@@ -71,7 +71,9 @@ public record CommandeDetailVue(
             String prixUnitaireTvac,
             String totalTvac,
             /** Clé de la mention du choix des pièces, nulle sans choix. */
-            String mentionPieces) {
+            String mentionPieces,
+            /** Ligne d'une pièce, et non d'une prestation. */
+            boolean piece) {
 
         static LigneVue de(LignePanier ligne) {
             return new LigneVue(
@@ -81,7 +83,8 @@ public record CommandeDetailVue(
                     pourcentage(ligne.getTauxTva()),
                     FormatageRdv.eurosEcran(ligne.prixUnitaireTvac()),
                     FormatageRdv.eurosEcran(ligne.totalTvac()),
-                    ChoixPieces.cleMentionDe(ligne.getChoixPieces()));
+                    ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
+                    !ligne.estService());
         }
 
         /** 21.00 s'affiche « 21 % » : les décimales nulles d'un taux belge sont du bruit. */
@@ -151,12 +154,12 @@ public record CommandeDetailVue(
     }
 
     /**
-     * Au moins une pièce : la notice sur la garantie légale ne vise que les biens. Les
-     * lignes de ce détail sont celles de {@code CommandeRepository.lignesDe}, qui ne rend
-     * que les lignes de pièce.
+     * Au moins une pièce : la notice sur la garantie légale ne vise que les biens. Le détail
+     * porte aussi les prestations ({@code CommandeRepository.toutesLesLignesDe}), une ligne
+     * quelconque ne suffit donc pas.
      */
     public boolean contientDesPieces() {
-        return !lignes.isEmpty();
+        return lignes.stream().anyMatch(LigneVue::piece);
     }
 
     /** Le lien de téléchargement n'apparaît que si la facture existe : condition de la liste. */
