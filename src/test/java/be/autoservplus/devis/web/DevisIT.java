@@ -159,7 +159,7 @@ class DevisIT extends SocleIntegration {
         ajouter(marie, piece("Filtre à huile", "9.99").getReference(), 1);
 
         mvc.perform(get("/panier").with(connecte(marie)).locale(Locale.FRENCH))
-                .andExpect(content().string(containsString("href=\"/mes-vehicules/nouveau\"")))
+                .andExpect(content().string(containsString("href=\"/mes-vehicules/nouveau?retour=/panier\"")))
                 .andExpect(content().string(not(containsString("action=\"/mes-devis\""))));
     }
 

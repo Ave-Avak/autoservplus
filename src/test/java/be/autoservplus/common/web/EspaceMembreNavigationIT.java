@@ -64,9 +64,9 @@ class EspaceMembreNavigationIT extends SocleIntegration {
                         .locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
-                        containsString("class=\"carte carte-lien\" href=\"/commandes\""),
-                        containsString("class=\"carte carte-lien\" href=\"/mes-messages\""),
-                        containsString("class=\"carte carte-lien\" href=\"/mes-notifications\""))));
+                        containsString("class=\"carte-compte\" href=\"/commandes\""),
+                        containsString("class=\"carte-compte\" href=\"/mes-messages\""),
+                        containsString("class=\"carte-compte\" href=\"/mes-notifications\""))));
     }
 
     @Test

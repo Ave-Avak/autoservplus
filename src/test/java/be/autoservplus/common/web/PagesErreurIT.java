@@ -138,13 +138,13 @@ class PagesErreurIT extends SocleIntegration {
 
             HttpResponse<String> fr = visiteur.lire("/pieces/inconnue/sous-page");
             assertThat(fr.statusCode()).isEqualTo(404);
-            assertThat(fr.body()).contains("<h1>Page introuvable</h1>", "<a href=\"/\">Retour à l&#39;accueil</a>")
+            assertThat(fr.body()).contains("<h1 class=\"page-formulaire__titre\">Page introuvable</h1>", "<a class=\"btn btn-action btn-lg\" href=\"/\">Retour à l&#39;accueil</a>")
                     .doesNotContain(WHITELABEL)
                     // Première page d'une session neuve : aucun lien ne porte son identifiant.
                     .doesNotContain("jsessionid");
 
             HttpResponse<String> nl = visiteur.lire("/pieces/inconnue/sous-page", "nl");
-            assertThat(nl.body()).contains("<h1>Pagina niet gevonden</h1>").doesNotContain(WHITELABEL);
+            assertThat(nl.body()).contains("<h1 class=\"page-formulaire__titre\">Pagina niet gevonden</h1>").doesNotContain(WHITELABEL);
         }
 
         @Test
@@ -152,7 +152,7 @@ class PagesErreurIT extends SocleIntegration {
         void membre() throws Exception {
             HttpResponse<String> page = connecte(TypeUtilisateur.MEMBRE).lire("/adresse-inconnue");
             assertThat(page.statusCode()).isEqualTo(404);
-            assertThat(page.body()).contains("<h1>Page introuvable</h1>", "<a href=\"/mon-compte\">")
+            assertThat(page.body()).contains("<h1 class=\"page-formulaire__titre\">Page introuvable</h1>", "<a class=\"btn btn-action btn-lg\" href=\"/mon-compte\">")
                     .doesNotContain(WHITELABEL);
         }
 
@@ -168,7 +168,7 @@ class PagesErreurIT extends SocleIntegration {
             HttpResponse<String> page = connecte(TypeUtilisateur.MEMBRE).lire(chemin + "?jeton=secret");
             assertThat(page.statusCode()).isEqualTo(404);
             assertThat(page.body())
-                    .contains("<h1>Page introuvable</h1>")
+                    .contains("<h1 class=\"page-formulaire__titre\">Page introuvable</h1>")
                     .contains("href=\"" + chemin + "?lang=nl\"", "href=\"" + chemin + "?lang=en\"")
                     .contains("class=\"bandeau-cookies\"")
                     .doesNotContain("/error?lang", "jeton=secret");
@@ -184,7 +184,7 @@ class PagesErreurIT extends SocleIntegration {
         void membreSurLeBackOffice() throws Exception {
             HttpResponse<String> page = connecte(TypeUtilisateur.MEMBRE).lire("/admin");
             assertThat(page.statusCode()).isEqualTo(403);
-            assertThat(page.body()).contains("<h1>Accès refusé</h1>", "<a href=\"/mon-compte\">")
+            assertThat(page.body()).contains("<h1 class=\"page-formulaire__titre\">Accès refusé</h1>", "<a class=\"btn btn-action btn-lg\" href=\"/mon-compte\">")
                     .doesNotContain(WHITELABEL);
         }
 
@@ -194,7 +194,7 @@ class PagesErreurIT extends SocleIntegration {
             HttpResponse<String> page = connecte(TypeUtilisateur.ADMINISTRATEUR)
                     .lire("/admin/comptes/administrateurs");
             assertThat(page.statusCode()).isEqualTo(403);
-            assertThat(page.body()).contains("<h1>Accès refusé</h1>", "<a href=\"/admin\">")
+            assertThat(page.body()).contains("<h1 class=\"page-formulaire__titre\">Accès refusé</h1>", "<a class=\"btn btn-action btn-lg\" href=\"/admin\">")
                     .doesNotContain(WHITELABEL);
         }
     }
@@ -218,14 +218,14 @@ class PagesErreurIT extends SocleIntegration {
         @Test
         @DisplayName("500 : page traduite, sans trace ni message technique")
         void erreurInterne() throws Exception {
-            assertThat(rendre(500)).contains("<h1>Erreur inattendue</h1>")
+            assertThat(rendre(500)).contains("<h1 class=\"page-formulaire__titre\">Erreur inattendue</h1>")
                     .doesNotContain(WHITELABEL, "Exception", "/quelque-part");
         }
 
         @Test
         @DisplayName("tout autre statut (405) : page de repli du projet")
         void repli() throws Exception {
-            assertThat(rendre(405)).contains("<h1>Demande impossible</h1>").doesNotContain(WHITELABEL);
+            assertThat(rendre(405)).contains("<h1 class=\"page-formulaire__titre\">Demande impossible</h1>").doesNotContain(WHITELABEL);
         }
     }
 }

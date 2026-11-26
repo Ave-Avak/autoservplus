@@ -204,7 +204,7 @@ class RetractationTemplatesIT extends SocleIntegration {
         org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).hasSize(1);
         // La redirection suivie : le message posé en flash doit être rendu par la liste,
         // pas seulement transmis. Un test arrêté à la redirection passait sans qu'il le soit.
-        suivre(confirmation, "message-succes");
+        suivre(confirmation, "alert alert-success");
     }
 
     @Test
@@ -220,7 +220,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(redirectedUrl("/commandes"))
                 .andReturn();
 
-        suivre(refus, "message-erreur");
+        suivre(refus, "alert alert-danger");
     }
 
     /** Ouvre la liste comme le navigateur après la redirection, avec le flash reçu. */

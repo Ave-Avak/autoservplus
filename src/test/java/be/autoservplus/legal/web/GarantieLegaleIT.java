@@ -122,7 +122,7 @@ class GarantieLegaleIT extends SocleIntegration {
                     .andReturn().getResponse().getContentAsString();
 
             assertThat(page)
-                    .contains("<title>" + titre + " | AutoServ+</title>")
+                    .contains("<title>" + titre + " | Bielle Bleue</title>")
                     .contains("href=\"" + youreurope + "\"");
         }
 
@@ -142,7 +142,7 @@ class GarantieLegaleIT extends SocleIntegration {
                     .contains("alt=\"" + alt.replace("'", "&#39;") + "\"")
                     .contains("<summary>")
                     .contains(">" + quefaire + "</h3>")
-                    .doesNotContain("<svg");
+                    .doesNotContainPattern("(?s)<main.*<svg.*</main>");
         }
 
         /**

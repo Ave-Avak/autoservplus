@@ -103,7 +103,7 @@ class ErreursSansDetailTechniqueIT extends SocleIntegration {
     private void verifier(String chemin, int statut, String langue, String titre) throws Exception {
         HttpResponse<String> page = lire(chemin, "text/html", langue);
         assertThat(page.statusCode()).as(chemin).isEqualTo(statut);
-        assertThat(page.body()).as(chemin).contains("<h1>" + titre + "</h1>").doesNotContain(INTERDITS);
+        assertThat(page.body()).as(chemin).contains("<h1 class=\"page-formulaire__titre\">" + titre + "</h1>").doesNotContain(INTERDITS);
 
         HttpResponse<String> json = lire(chemin, "application/json", langue);
         assertThat(json.statusCode()).as(chemin + " en JSON").isEqualTo(statut);

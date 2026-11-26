@@ -117,16 +117,16 @@ class RendezVousMultilingueIT extends SocleIntegration {
     @DisplayName("formulaire de réservation : libellés dans la langue de l'écran, le repli déclaré en français")
     void formulaire() throws Exception {
         String neerlandais = pageDuMembre("/mes-rendez-vous/nouveau", "nl");
-        assertThat(neerlandais).contains("<span>Olie verversen van de test</span>")
-                .contains("<span lang=\"fr\">Géométrie du test</span>")
+        assertThat(neerlandais).contains("<span class=\"prestation-rdv__nom\">Olie verversen van de test</span>")
+                .contains("<span class=\"prestation-rdv__nom\" lang=\"fr\">Géométrie du test</span>")
                 .contains(">Testonderhoud</h2>");
 
         String anglais = pageDuMembre("/mes-rendez-vous/nouveau", "en");
-        assertThat(anglais).contains("<span lang=\"fr\">Vidange du test</span>")
-                .contains("<h2 lang=\"fr\">Entretien du test</h2>");
+        assertThat(anglais).contains("<span class=\"prestation-rdv__nom\" lang=\"fr\">Vidange du test</span>")
+                .contains("<h2 class=\"groupe-prestations__titre\" lang=\"fr\">Entretien du test</h2>");
 
         assertThat(pageDuMembre("/mes-rendez-vous/nouveau", "fr"))
-                .contains("<span>Vidange du test</span>").contains("<h2>Entretien du test</h2>");
+                .contains("<span class=\"prestation-rdv__nom\">Vidange du test</span>").contains("<h2 class=\"groupe-prestations__titre\">Entretien du test</h2>");
     }
 
     @Test

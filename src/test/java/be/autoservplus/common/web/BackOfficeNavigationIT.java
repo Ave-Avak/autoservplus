@@ -67,9 +67,9 @@ class BackOfficeNavigationIT extends SocleIntegration {
                         .locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
-                        containsString("class=\"carte carte-lien\" href=\"/mon-profil\""),
-                        containsString("class=\"carte carte-lien\" href=\"/mon-profil/securite\""),
-                        containsString("class=\"carte carte-lien\" href=\"/admin\""),
+                        containsString("class=\"carte-compte\" href=\"/mon-profil\""),
+                        containsString("class=\"carte-compte\" href=\"/mon-profil/securite\""),
+                        containsString("class=\"carte-compte\" href=\"/admin\""),
                         not(containsString("href=\"/mes-vehicules\"")),
                         not(containsString("href=\"/admin/rendez-vous\"")))));
     }
@@ -79,7 +79,7 @@ class BackOfficeNavigationIT extends SocleIntegration {
     void lienBackOfficeDeLEnTete() throws Exception {
         mvc.perform(get("/contact").with(user("chef@exemple.be").roles("SUPER_ADMINISTRATEUR"))
                         .locale(Locale.FRENCH))
-                .andExpect(content().string(containsString("<a href=\"/admin\">Back-office</a>")));
+                .andExpect(content().string(containsString("<a class=\"nav-link\" href=\"/admin\">Back-office</a>")));
         mvc.perform(get("/contact").with(user("membre@exemple.be").roles("MEMBRE"))
                         .locale(Locale.FRENCH))
                 .andExpect(content().string(not(containsString("href=\"/admin\""))));

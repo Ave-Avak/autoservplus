@@ -154,7 +154,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(page).containsPattern(
-                "<div class=\"champ champ-case\">\\s*<input type=\"checkbox\" id=\"cgv\"");
+                "<div class=\"champ-site form-check\">\\s*<input class=\"form-check-input\" type=\"checkbox\" id=\"cgv\"");
     }
 
     @ParameterizedTest(name = "{0}")
