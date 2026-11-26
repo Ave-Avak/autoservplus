@@ -49,3 +49,12 @@
     transform: translateX(.1875rem);
   }
 }
+
+// Un lien dans une alerte prend la couleur foncée de l'alerte (celle de Bootstrap pour
+// .alert-link) : le bleu des liens descendait sous 4,5:1 sur le bleu pâle d'une alerte
+// d'information. Le soulignement le distingue du texte qui l'entoure.
+.alert a:not(.btn) {
+  color: var(--bs-alert-link-color);
+  font-weight: 600;
+  text-decoration: underline;
+}
