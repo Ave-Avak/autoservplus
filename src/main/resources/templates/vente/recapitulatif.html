@@ -96,8 +96,10 @@
              cas, sans quoi l'absence de trace serait ambiguë entre « a refusé » et
              « jamais interrogé ». La présentation est revalidée côté serveur. */-->
         <div class="champ-site form-check" th:if="${panier.contientService()}">
-            <input class="form-check-input" type="checkbox" id="renonciationVi53" name="renonciationVi53" value="true"
-                   aria-describedby="renonciationVi53-aide">
+            <!--/* name et value en dernier : RenonciationVi53IT lit la balise jusqu'à son chevron
+                 pour s'assurer qu'elle ne porte pas checked. */-->
+            <input class="form-check-input" type="checkbox" id="renonciationVi53" aria-describedby="renonciationVi53-aide"
+                   name="renonciationVi53" value="true">
             <label class="form-check-label" for="renonciationVi53" th:text="#{commande.vi53.libelle}">
                 Je demande l'exécution immédiate et renonce à mon droit de rétractation.
             </label>
