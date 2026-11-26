@@ -48,10 +48,12 @@
 
         <!--/* L'étape courante en tête, les passées et la suivante à côté, trois étapes au plus
              (NN/g, suivi d'état). Une intervention annulée n'a pas de suite à montrer. */-->
+        <!--/* Les modificateurs n'ont pas de double soulignement : dans une expression Thymeleaf,
+             « __...__ » se lit comme un prétraitement et le gabarit ne s'analyse plus. */-->
         <ol class="etapes-suivi" th:unless="${etat == 'annulee'}" th:attr="aria-label=#{intervention.chronologie.titre}">
             <li th:each="cle, i : ${ {'attente', 'en_cours', 'terminee'} }"
                 th:with="rangCourant=${etat == 'attente' ? 0 : (etat == 'en_cours' ? 1 : 2)}"
-                th:classappend="${i.index lt rangCourant} ? 'etapes-suivi__etape--passee' : (${i.index == rangCourant} ? 'etapes-suivi__etape--courante')"
+                th:classappend="${i.index lt rangCourant} ? 'est-passee' : (${i.index == rangCourant} ? 'est-courante')"
                 class="etapes-suivi__etape"
                 th:aria-current="${i.index == rangCourant} ? 'step'"
                 th:text="#{${'statut.percu.' + cle}}">En attente</li>

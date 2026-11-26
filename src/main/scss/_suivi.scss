@@ -82,7 +82,7 @@
   }
 }
 
-.etapes-suivi__etape--passee {
+.etapes-suivi__etape.est-passee {
   color: $gray-700;
 
   &::before {
@@ -96,7 +96,7 @@
   }
 }
 
-.etapes-suivi__etape--courante {
+.etapes-suivi__etape.est-courante {
   color: $marine;
   font-weight: 700;
 
