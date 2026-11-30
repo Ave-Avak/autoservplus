@@ -16,6 +16,7 @@ import be.autoservplus.intervention.domain.LigneIntervention;
 import be.autoservplus.messagerie.domain.Conversation;
 import be.autoservplus.messagerie.domain.Message;
 import be.autoservplus.notification.domain.Notification;
+import be.autoservplus.reservation.domain.AbonnementAgenda;
 import be.autoservplus.reservation.domain.LigneRdv;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
@@ -71,6 +72,7 @@ public record ExportDonnees(
             List<FactureExport> factures,
             List<DevisExport> devis,
             List<RdvExport> rendezVous,
+            List<AbonnementAgendaExport> abonnementsAgenda,
             List<InterventionExport> interventions,
             List<FilExport> messagerie,
             List<NotificationExport> notifications,
@@ -429,6 +431,24 @@ public record ExportDonnees(
                     notification.getCorps(), notification.getStatut().name(),
                     notification.getCanal().name(), notification.getDateEnvoi(),
                     notification.getDateLecture());
+        }
+    }
+
+    /**
+     * Abonnement du membre à l'agenda de ses rendez-vous (F38), actif ou révoqué.
+     *
+     * <p>Ni l'adresse ni l'empreinte de son jeton : l'adresse n'est connue qu'à sa
+     * création et la base ne la garde pas, et l'empreinte est un secret
+     * d'authentification au même titre que celle du mot de passe, voir
+     * {@link Exclusions}. Le dernier accès est un jour, au fuseau du garage, parce que
+     * la base ne garde rien de plus fin.</p>
+     */
+    public record AbonnementAgendaExport(Instant creeLe, Instant revoqueLe, LocalDate dernierAccesLe,
+                                         boolean actif) {
+
+        public static AbonnementAgendaExport de(AbonnementAgenda abonnement) {
+            return new AbonnementAgendaExport(abonnement.getCreatedAt(), abonnement.getRevoqueLe(),
+                    abonnement.getDernierAccesLe(), abonnement.estActif());
         }
     }
 

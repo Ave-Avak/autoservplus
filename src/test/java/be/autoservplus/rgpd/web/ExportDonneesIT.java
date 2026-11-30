@@ -23,10 +23,12 @@ import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.messagerie.domain.Conversation;
 import be.autoservplus.messagerie.domain.RoleExpediteur;
 import be.autoservplus.messagerie.repository.ConversationRepository;
+import be.autoservplus.reservation.domain.AbonnementAgenda;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.PosteAtelier;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.reservation.repository.PosteAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
@@ -116,6 +118,7 @@ class ExportDonneesIT extends SocleIntegration {
     @Autowired private CommandeRepository commandes;
     @Autowired private PosteAtelierRepository postes;
     @Autowired private RdvRepository rdvs;
+    @Autowired private AbonnementAgendaRepository abonnementsAgenda;
     @Autowired private InterventionRepository interventions;
     @Autowired private FactureService facturation;
     @Autowired private DevisRepository devis;
@@ -345,6 +348,38 @@ class ExportDonneesIT extends SocleIntegration {
 
         assertThat(racine.path("exclusions").path("donnees_bancaires").asText())
                 .containsIgnoringCase("carte bancaire");
+    }
+
+    @Test
+    @WithMockUser(username = "sophie@exemple.be")
+    @DisplayName("les abonnements à l'agenda du membre sortent, révoqués compris, sans empreinte ni ceux d'autrui")
+    void abonnementsAgenda() throws Exception {
+        Utilisateur sophie = membreComplet("sophie@exemple.be", MDP_MARIE, "5-SOP-001", "Peugeot",
+                "SOPHIE", "81.240.10.11", Instant.parse("2026-06-14T08:00:00Z"));
+        Utilisateur tom = membreComplet("tom@exemple.be", MDP_JEAN, "6-TOM-001", "Skoda",
+                "TOM", "195.130.1.2", Instant.parse("2026-06-15T08:00:00Z"));
+        String empreinteRevoquee = "a".repeat(64);
+        String empreinteActive = "b".repeat(64);
+        String empreinteDeTom = "c".repeat(64);
+        AbonnementAgenda revoque = new AbonnementAgenda(sophie, empreinteRevoquee);
+        revoque.revoquer(Instant.parse("2026-10-01T08:00:00Z"));
+        abonnementsAgenda.saveAndFlush(revoque);
+        abonnementsAgenda.saveAndFlush(new AbonnementAgenda(sophie, empreinteActive));
+        abonnementsAgenda.saveAndFlush(new AbonnementAgenda(tom, empreinteDeTom));
+
+        String document = exporter(MDP_MARIE);
+
+        JsonNode exportes = lecteur.readTree(document).path("donnees_personnelles").path("abonnements_agenda");
+        assertThat(exportes.size()).isEqualTo(2);
+        assertThat(exportes.get(0).path("actif").asBoolean()).isFalse();
+        assertThat(exportes.get(0).path("revoque_le").asText()).isEqualTo("2026-10-01T08:00:00Z");
+        assertThat(exportes.get(1).path("actif").asBoolean()).isTrue();
+        assertThat(exportes.get(1).path("revoque_le").isNull()).isTrue();
+        assertThat(exportes.get(1).has("cree_le")).isTrue();
+        assertThat(exportes.get(1).has("dernier_acces_le")).isTrue();
+        assertThat(document)
+                .doesNotContain(empreinteRevoquee).doesNotContain(empreinteActive)
+                .doesNotContain(empreinteDeTom).doesNotContain("empreinte_jeton");
     }
 
     @Test

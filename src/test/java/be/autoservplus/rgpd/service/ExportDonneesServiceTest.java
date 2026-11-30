@@ -37,6 +37,8 @@ import be.autoservplus.rgpd.repository.NotificationExportRepository;
 import be.autoservplus.rgpd.repository.PanierExportRepository;
 import be.autoservplus.rgpd.repository.PhotoExportRepository;
 import be.autoservplus.rgpd.repository.RdvExportRepository;
+import be.autoservplus.rgpd.repository.AbonnementAgendaExportRepository;
+import be.autoservplus.reservation.domain.AbonnementAgenda;
 import be.autoservplus.rgpd.repository.VehiculeExportRepository;
 import be.autoservplus.rgpd.service.dto.ExportDonnees;
 import be.autoservplus.rgpd.service.dto.FichierExport;
@@ -101,6 +103,7 @@ class ExportDonneesServiceTest {
     @Mock private UtilisateurRepository utilisateurs;
     @Mock private VehiculeExportRepository vehicules;
     @Mock private RdvExportRepository rendezVous;
+    @Mock private AbonnementAgendaExportRepository abonnementsAgenda;
     @Mock private InterventionExportRepository interventions;
     @Mock private CommandeExportRepository commandes;
     @Mock private FactureExportRepository factures;
@@ -135,7 +138,7 @@ class ExportDonneesServiceTest {
 
         Clock horloge = Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels"));
         registre = new RegistreExportsRecents(horloge);
-        service = new ExportDonneesService(utilisateurs, vehicules, rendezVous, interventions,
+        service = new ExportDonneesService(utilisateurs, vehicules, rendezVous, abonnementsAgenda, interventions,
                 commandes, factures, devis, fils, notificationsExport, avisExport, consentements, paniers, panierExport, photos, stockage, evenementsSecurite,
                 modificationsCompte, new CatalogueTraitements(messages), serialiseur, registre, encodeur, horloge);
 
@@ -187,6 +190,7 @@ class ExportDonneesServiceTest {
         lenient().when(utilisateurs.findByEmail(EMAIL)).thenReturn(Optional.of(marie));
         lenient().when(vehicules.pourMembre(ID_MARIE)).thenReturn(List.of());
         lenient().when(rendezVous.pourMembre(EMAIL)).thenReturn(List.of());
+        lenient().when(abonnementsAgenda.pourMembre(EMAIL)).thenReturn(List.of());
         lenient().when(commandes.pourMembre(EMAIL)).thenReturn(List.of());
         lenient().when(factures.pourMembre(EMAIL)).thenReturn(List.of());
         lenient().when(consentements.pourMembre(EMAIL)).thenReturn(List.of());
@@ -316,6 +320,29 @@ class ExportDonneesServiceTest {
                     assertThat(prestation.prixUnitaireHtva()).isEqualByComparingTo("49.00");
                 });
             });
+        }
+
+        @Test
+        @DisplayName("restitue les abonnements à l'agenda, révoqués compris, sans empreinte du jeton")
+        void abonnementsAgenda() {
+            compteSansDonnees();
+            AbonnementAgenda revoque = new AbonnementAgenda(marie, "a".repeat(64));
+            ReflectionTestUtils.setField(revoque, "createdAt", Instant.parse("2026-09-01T08:00:00Z"));
+            revoque.revoquer(Instant.parse("2026-10-01T08:00:00Z"));
+            AbonnementAgenda actif = new AbonnementAgenda(marie, "b".repeat(64));
+            ReflectionTestUtils.setField(actif, "createdAt", Instant.parse("2026-10-01T08:00:00Z"));
+            ReflectionTestUtils.setField(actif, "dernierAccesLe", LocalDate.of(2026, 11, 29));
+            when(abonnementsAgenda.pourMembre(EMAIL)).thenReturn(List.of(revoque, actif));
+
+            assertThat(service.assembler(EMAIL).donneesPersonnelles().abonnementsAgenda()).containsExactly(
+                    new ExportDonnees.AbonnementAgendaExport(Instant.parse("2026-09-01T08:00:00Z"),
+                            Instant.parse("2026-10-01T08:00:00Z"), null, false),
+                    new ExportDonnees.AbonnementAgendaExport(Instant.parse("2026-10-01T08:00:00Z"),
+                            null, LocalDate.of(2026, 11, 29), true));
+            // Le record n'a aucune composante pour l'empreinte : rien à masquer après coup.
+            assertThat(ExportDonnees.AbonnementAgendaExport.class.getRecordComponents())
+                    .extracting(java.lang.reflect.RecordComponent::getName)
+                    .containsExactly("creeLe", "revoqueLe", "dernierAccesLe", "actif");
         }
 
         @Test

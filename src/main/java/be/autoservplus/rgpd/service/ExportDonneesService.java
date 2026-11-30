@@ -9,6 +9,7 @@ import be.autoservplus.identite.repository.ModificationCompteRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.rgpd.repository.AbonnementAgendaExportRepository;
 import be.autoservplus.rgpd.repository.AjoutAuPanier;
 import be.autoservplus.rgpd.repository.AvisExportRepository;
 import be.autoservplus.rgpd.repository.CommandeExportRepository;
@@ -124,6 +125,7 @@ public class ExportDonneesService {
     private final UtilisateurRepository utilisateurs;
     private final VehiculeExportRepository vehicules;
     private final RdvExportRepository rendezVous;
+    private final AbonnementAgendaExportRepository abonnementsAgenda;
     private final InterventionExportRepository interventions;
     private final CommandeExportRepository commandes;
     private final FactureExportRepository factures;
@@ -147,6 +149,7 @@ public class ExportDonneesService {
     public ExportDonneesService(UtilisateurRepository utilisateurs,
                                 VehiculeExportRepository vehicules,
                                 RdvExportRepository rendezVous,
+                                AbonnementAgendaExportRepository abonnementsAgenda,
                                 InterventionExportRepository interventions,
                                 CommandeExportRepository commandes,
                                 FactureExportRepository factures,
@@ -169,6 +172,7 @@ public class ExportDonneesService {
         this.utilisateurs = utilisateurs;
         this.vehicules = vehicules;
         this.rendezVous = rendezVous;
+        this.abonnementsAgenda = abonnementsAgenda;
         this.interventions = interventions;
         this.commandes = commandes;
         this.factures = factures;
@@ -303,6 +307,9 @@ public class ExportDonneesService {
                                 .toList(),
                         rendezVous.pourMembre(email).stream()
                                 .map(rdv -> ExportDonnees.RdvExport.de(rdv, plaque(plaques, rdv.getVehicule())))
+                                .toList(),
+                        abonnementsAgenda.pourMembre(email).stream()
+                                .map(ExportDonnees.AbonnementAgendaExport::de)
                                 .toList(),
                         interventionsDuParc(plaques, joints),
                         fils.pourMembre(email).stream().map(ExportDonnees.FilExport::de).toList(),
