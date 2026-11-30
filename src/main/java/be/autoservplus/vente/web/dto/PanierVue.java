@@ -1,6 +1,7 @@
 package be.autoservplus.vente.web.dto;
 
 import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.i18n.LanguesSupportees;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -9,7 +10,6 @@ import be.autoservplus.vente.domain.Panier;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Vue du panier destinée au membre propriétaire (F13).
@@ -68,7 +68,8 @@ public record PanierVue(
 
     public record LignePanierVue(
             Long id,
-            UUID referencePiece,
+            /** Adresse de la fiche de l'article, relative au site. */
+            String fiche,
             String libelle,
             short quantite,
             /** Prix unitaire taxe comprise, au prix et au taux figés à l'ajout. */
@@ -81,9 +82,7 @@ public record PanierVue(
         public static LignePanierVue de(LignePanier ligne) {
             return new LignePanierVue(
                     ligne.getId(),
-                    ligne.estService()
-                            ? ligne.getPrestation().getReference()
-                            : ligne.getPiece().getReference(),
+                    fiche(ligne),
                     // Dans la langue de l'écran tant que la commande n'est pas conclue.
                     ligne.libelleAffiche(LanguesSupportees.plusProche(LocaleContextHolder.getLocale())),
                     ligne.getQuantite(),
@@ -95,6 +94,22 @@ public record PanierVue(
                             ? ligne.getPrestation().isActif()
                             : ligne.getPiece().isActif(),
                     ChoixPieces.cleMentionDe(ligne.getChoixPieces()));
+        }
+
+        /**
+         * Fiche sous le préfixe du type de l'article : une prestation sous {@code /services},
+         * un produit sous celui du rayon de sa catégorie. Une prestation sous {@code /pieces}
+         * menait à une page introuvable. Un produit sans rayon garde {@code /pieces}, que le
+         * catalogue redirige vers la bonne adresse.
+         */
+        private static String fiche(LignePanier ligne) {
+            if (ligne.estService()) {
+                return "/services/" + ligne.getPrestation().getReference();
+            }
+            String prefixe = ligne.getPiece().getCategorie().getRayon()
+                    .map(Rayon::prefixe)
+                    .orElse(Rayon.PIECES_AUTO.prefixe());
+            return "/" + prefixe + "/" + ligne.getPiece().getReference();
         }
     }
 }
