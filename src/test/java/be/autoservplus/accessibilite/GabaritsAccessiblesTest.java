@@ -71,12 +71,6 @@ class GabaritsAccessiblesTest {
     private static final List<String> TEXTES_INVARIABLES =
             List.of("AutoServ+", "Français", "Nederlands", "English");
 
-    /**
-     * Libellé du champ leurre des formulaires anonymes : masqué à l'écran et retiré du
-     * parcours d'accessibilité, il n'est lu que par un robot.
-     */
-    private static final String LEURRE = "fragments/antibot.html : <label> Société";
-
     private static final Pattern RETOUR_FLASH =
             Pattern.compile("<[a-z]+\\b[^>]*th:if=\"\\$\\{(?:erreur|message)\\}\"[^>]*>");
 
@@ -307,9 +301,6 @@ class GabaritsAccessiblesTest {
                     figes.add(nom(gabarit) + " : <" + balise.group(1) + "> " + texte);
                 }
             }
-            assertThat(figes).as("le champ leurre est toujours relevé, sinon l'exception est périmée")
-                    .contains(LEURRE);
-            figes.remove(LEURRE);
             assertThat(figes).as("textes servis en français dans les trois langues").isEmpty();
         }
     }

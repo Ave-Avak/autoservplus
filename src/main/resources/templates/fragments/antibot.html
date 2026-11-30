@@ -8,7 +8,8 @@
   pour ce qu'ils valent : ils ecartent le robot generique, pas l'adversaire determine.
 
   Le champ piege porte un nom metier plausible (societe) et non « honeypot », qu'un
-  robot reconnaitrait. Il est retire du parcours d'accessibilite : sans tabindex="-1"
+  robot reconnaitrait, et son libellé suit la langue de la page : un mot français sur
+  une page néerlandaise trahirait le champ. Il est retire du parcours d'accessibilite : sans tabindex="-1"
   et aria-hidden="true", un lecteur d'ecran l'annoncerait et un gestionnaire de mots
   de passe pourrait le remplir, le piege se refermerait sur les utilisateurs qu'il
   est cense servir. autocomplete="off" pour la meme raison.
@@ -19,7 +20,7 @@
 */-->
 <th:block th:fragment="pieges(horodatage)">
     <div class="piege" aria-hidden="true">
-        <label for="societe">Société</label>
+        <label for="societe" th:text="#{antibot.piege.libelle}">Société</label>
         <input type="text" id="societe" name="societe" tabindex="-1" autocomplete="off">
     </div>
     <input type="hidden" name="affiche" th:value="${horodatage}">
