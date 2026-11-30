@@ -38,12 +38,13 @@
         </th:block>
         <th:block th:if="${commande.estPayee() and !commande.paiementRecuApresAnnulation()}">
             <dt th:text="#{commande.detail.mode-paiement}">Mode de paiement</dt>
-            <dd th:if="${commande.methodePaiementConnue()}" th:text="${commande.methodePaiement()}">Bancontact</dd>
+            <dd th:if="${commande.methodePaiementConnue()}"
+                th:text="${#messages.msgOrNull('paiement.methode.' + commande.methodePaiement())} ?: #{commande.detail.mode-paiement.inconnu}">Bancontact</dd>
             <!--/* Le moyen employe est constate chez le prestataire. Le bouchon de
                  developpement ne le renseigne pas. On le dit plutot que d'afficher un
                  moyen inventé. */-->
             <dd th:unless="${commande.methodePaiementConnue()}" class="texte-discret"
-                th:text="#{commande.detail.mode-paiement.inconnu}">En ligne (moyen non communiqué)</dd>
+                th:text="#{commande.detail.mode-paiement.inconnu}">Paiement en ligne</dd>
 
             <th:block th:if="${commande.datePaiement() != null}">
                 <dt th:text="#{commande.detail.date-paiement}">Payée le</dt>

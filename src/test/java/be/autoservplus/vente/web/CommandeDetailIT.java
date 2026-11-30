@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -125,6 +126,8 @@ class CommandeDetailIT extends SocleIntegration {
                 .andExpect(status().isOk());
     }
 
+    @Autowired private JdbcTemplate jdbc;
+
     private String detail(String email, UUID reference) throws Exception {
         return mvc.perform(get("/commandes/{ref}", reference)
                         .with(user(email).roles("MEMBRE")).locale(Locale.FRENCH))
@@ -228,6 +231,25 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("moyen constaté chez le prestataire : traduit dans la langue de l'écran, jamais en code")
+        void moyenTraduit() throws Exception {
+            UUID reference = commander(MARIE, piece("Raclette", "8.00"), 1);
+            payer(MARIE, reference);
+            // Le bouchon ne renseigne pas le moyen : il est posé comme le prestataire réel
+            // le rapporte, par son identifiant.
+            jdbc.update("UPDATE paiement SET methode = 'creditcard' WHERE commande_id = "
+                    + "(SELECT id FROM commande WHERE reference = ?)", reference);
+
+            assertContient(detail(MARIE, reference), "Carte de crédit");
+            assertNeContientPas(detail(MARIE, reference), "creditcard");
+            String neerlandais = mvc.perform(get("/commandes/{ref}", reference)
+                            .with(user(MARIE).roles("MEMBRE")).locale(Locale.forLanguageTag("nl")))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertContient(neerlandais, "Kredietkaart");
+        }
+
+        @Test
         @DisplayName("affiche le statut courant et, une fois payee, le paiement")
         void statutEtPaiement() throws Exception {
             UUID reference = commander(MARIE, piece("Balai", "12.00"), 1);
@@ -242,9 +264,9 @@ class CommandeDetailIT extends SocleIntegration {
             String apresPaiement = detail(MARIE, reference);
             assertContient(apresPaiement, "Payée");
             assertContient(apresPaiement, "Mode de paiement");
-            // Le bouchon ne renseigne pas le moyen employe : l ecran le dit au lieu
-            // d en inventer un.
-            assertContient(apresPaiement, "moyen non communiqué");
+            // Le bouchon ne renseigne pas le moyen employe : l ecran dit le paiement en
+            // ligne sans inventer de moyen.
+            assertContient(apresPaiement, "Paiement en ligne");
         }
     }
 

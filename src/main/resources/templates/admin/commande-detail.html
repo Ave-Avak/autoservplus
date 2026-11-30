@@ -29,12 +29,19 @@
             <a th:href="@{/admin/comptes/{ref}(ref=${commande.referenceMembre()})}" th:text="${commande.client()}">Marie Dupont</a>
             <br><span th:text="${commande.email()}">marie@exemple.be</span>
         </dd>
+        <!--/* Au back-office, un identifiant que la traduction ne connaît pas s'affiche tel quel : le
+             garage le retrouve dans le tableau de bord du prestataire. Le membre lit « Paiement
+             en ligne ». */-->
         <dt th:text="#{commande.detail.mode-paiement}">Moyen de paiement</dt>
         <dd th:if="${commande.encaisseApresAnnulationLe() == null}"
-            th:text="${commande.methodePaiement()} ?: (${commande.datePaiement() != null} ? #{commande.detail.mode-paiement.inconnu} : #{admin.ventes.detail.aucun-paiement})">creditcard</dd>
+            th:text="${commande.methodePaiement() != null}
+                     ? (${#messages.msgOrNull('paiement.methode.' + commande.methodePaiement())} ?: ${commande.methodePaiement()})
+                     : (${commande.datePaiement() != null} ? #{commande.detail.mode-paiement.inconnu} : #{admin.ventes.detail.aucun-paiement})">Carte de crédit</dd>
         <!--/* Un paiement a bien abouti, après l'annulation : seul son moyen peut manquer. */-->
         <dd th:if="${commande.encaisseApresAnnulationLe() != null}"
-            th:text="${commande.methodePaiement()} ?: #{admin.paiements-tardifs.moyen.inconnu}">bancontact</dd>
+            th:text="${commande.methodePaiement() != null}
+                     ? (${#messages.msgOrNull('paiement.methode.' + commande.methodePaiement())} ?: ${commande.methodePaiement()})
+                     : #{admin.paiements-tardifs.moyen.inconnu}">Bancontact</dd>
         <th:block th:if="${commande.datePaiement() != null and commande.encaisseApresAnnulationLe() == null}">
             <dt th:text="#{commande.detail.date-paiement}">Payée le</dt>
             <dd th:text="${#temporals.format(commande.datePaiement(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:13</dd>
