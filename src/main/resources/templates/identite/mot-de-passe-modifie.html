@@ -2,20 +2,18 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{mot-de-passe.modifie.titre} + ' | AutoServ+'">Mot de passe modifié | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="#{mot-de-passe.modifie.titre} + ' | ' + ${garageSite.enseigne()}">Mot de passe modifié | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
-<header th:replace="~{fragments/entete :: entete}"></header>
-<main id="contenu">
-    <h1 th:text="#{mot-de-passe.modifie.message}">Votre mot de passe est modifié</h1>
-    <div class="message message-succes" role="status">
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{mot-de-passe.modifie.message}">Votre mot de passe est modifié</h1>
+    <div class="alert alert-success" role="status">
         <p th:text="#{mot-de-passe.modifie.connexion}">Vous pouvez vous connecter avec votre nouveau mot de passe.</p>
     </div>
-    <a class="btn-cta" th:href="@{/connexion}" th:text="#{connexion.envoyer}">Se connecter</a>
+    <a class="btn btn-action btn-lg" th:href="@{/connexion}" th:text="#{connexion.envoyer}">Se connecter</a>
 </main>
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

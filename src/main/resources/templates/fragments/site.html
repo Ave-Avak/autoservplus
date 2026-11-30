@@ -5,11 +5,9 @@
 <body>
 
 <!--/*
-  Gabarit du site public et de l'espace membre (groupe I, écrans migrés). Une page migrée
-  charge site.css par le fragment « ressources » et insère « entete » au début du corps,
-  « pied » à la fin. Les écrans pas encore migrés gardent fragments/entete et
-  fragments/pied avec autoservplus.css (Q-I-10) : les deux en-têtes coexistent jusqu'à la
-  fin de la migration, puis l'ancien disparaît.
+  Gabarit du site public et de l'espace membre. Une page charge site.css par le fragment
+  « ressources » et insère « entete » au début du corps, « pied » à la fin. Le back-office
+  garde son propre en-tête (fragments/back-office), avec fragments/pied et autoservplus.css.
 
   Emplacements (consigne de I3) : enseigne en haut à gauche, navigation principale à sa
   suite, zone utilitaire à droite dans l'ordre langue, recherche, compte, et le panier
@@ -108,16 +106,21 @@
                         </th:block>
 
                         <th:block sec:authorize="isAuthenticated() and !authentication.authorities.isEmpty()">
-                            <!--/* Le rafraîchissement du nombre de messages non lus (HTMX) reste à
-                                 l'ancien en-tête, seul servi aux pages qui chargent HTMX : il passe
-                                 ici avec elles, et la route du compteur avec lui. */-->
                             <li class="nav-item" sec:authorize="!hasRole('ADMINISTRATEUR')">
                                 <a class="nav-link lien-icone" th:href="@{/mes-messages}"
                                    th:attr="aria-current=${cheminCourant == '/mes-messages'} ? 'page' : null">
                                     <svg th:replace="~{fragments/icones :: enveloppe}"></svg>
-                                    <span class="libelle-icone" th:text="${nombreFilsNonLus != null} ? #{messagerie.nav(${nombreFilsNonLus})} : #{nav.messages}">Messages</span>
-                                    <span class="pastille-compteur chiffres" aria-hidden="true"
-                                          th:if="${nombreFilsNonLus != null and nombreFilsNonLus > 0}" th:text="${nombreFilsNonLus}">1</span>
+                                    <!--/* Libellé et pastille se rafraîchissent toutes les 30 secondes
+                                         sur les pages qui chargent HTMX (fil d'une conversation, suivi,
+                                         prise de rendez-vous), sans effet ailleurs. La route du
+                                         compteur rend ce fragment, 204 tant que le nombre ne change pas. */-->
+                                    <span th:fragment="compteurMessages" id="compteur-messages"
+                                          th:hx-get="${nombreFilsNonLus != null} ? @{/mes-messages/compteur(actuel=${nombreFilsNonLus},depuis=${instantPage})} : null"
+                                          th:hx-trigger="${nombreFilsNonLus != null} ? 'every 30s' : null"
+                                          hx-swap="outerHTML"><span class="libelle-icone"
+                                          th:text="${nombreFilsNonLus != null} ? #{messagerie.nav(${nombreFilsNonLus})} : #{nav.messages}">Messages</span><span
+                                          class="pastille-compteur chiffres" aria-hidden="true"
+                                          th:if="${nombreFilsNonLus != null and nombreFilsNonLus > 0}" th:text="${nombreFilsNonLus}">1</span></span>
                                 </a>
                             </li>
                             <!--/* L'exploitant n'est pas le garage : aucun avis ne lui est adressé. */-->

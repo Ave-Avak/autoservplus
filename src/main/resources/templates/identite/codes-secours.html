@@ -2,23 +2,21 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{codes-secours.titre} + ' | AutoServ+'">Vos codes de secours | AutoServ+</title>
+    <title th:text="#{codes-secours.titre} + ' | ' + ${garageSite.enseigne()}">Vos codes de secours | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{codes-secours.titre}">Vos codes de secours</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{codes-secours.titre}">Vos codes de secours</h1>
 
     <!--/* Affichés UNE fois : ils ne sont gardés qu'en empreinte, et cette page ne
          peut pas être rouverte. */-->
-    <p class="message message-succes" role="status" th:text="#{codes-secours.une-fois}">
+    <p class="alert alert-success" role="status" th:text="#{codes-secours.une-fois}">
         Notez-les maintenant : ils ne seront plus jamais affichés.</p>
 
     <p th:text="#{codes-secours.aide}">
@@ -28,16 +26,16 @@
         <li th:each="code : ${codesSecours}"><code th:text="${code}">ABCD-EFGH</code></li>
     </ul>
 
-    <p class="actions-page">
+    <p class="actions-formulaire">
         <!--/* Page d'arrivée du rôle : la fin d'un enrôlement à la connexion d'un administrateur
              mène au back-office, comme toute autre fin de connexion. */-->
-        <a class="btn-cta" sec:authorize="hasRole('ADMINISTRATEUR')" th:href="@{/admin}"
+        <a class="btn btn-action btn-lg" sec:authorize="hasRole('ADMINISTRATEUR')" th:href="@{/admin}"
            th:text="#{codes-secours.continuer}">J'ai noté mes codes</a>
-        <a class="btn-cta" sec:authorize="!hasRole('ADMINISTRATEUR')" th:href="@{/mon-compte}"
+        <a class="btn btn-action btn-lg" sec:authorize="!hasRole('ADMINISTRATEUR')" th:href="@{/mon-compte}"
            th:text="#{codes-secours.continuer}">J'ai noté mes codes</a>
     </p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

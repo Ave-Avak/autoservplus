@@ -144,7 +144,7 @@ public class MessagerieController {
         if (depuis != null) {
             modele.addAttribute("instantPage", depuis);
         }
-        return "fragments/entete :: compteurMessages";
+        return "fragments/site :: compteurMessages";
     }
 
     @PostMapping("/{reference}")

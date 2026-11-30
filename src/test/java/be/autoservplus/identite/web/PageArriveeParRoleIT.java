@@ -134,7 +134,7 @@ class PageArriveeParRoleIT extends SocleIntegration {
         mvc.perform(get(confirmation.getResponse().getRedirectedUrl()).session(session)
                         .flashAttrs(confirmation.getFlashMap()).locale(Locale.FRENCH))
                 .andExpect(content().string(allOf(
-                        containsString("<a class=\"btn-cta\" href=\"/admin\">"),
-                        not(containsString("<a class=\"btn-cta\" href=\"/mon-compte\">")))));
+                        containsString("<a class=\"btn btn-action btn-lg\" href=\"/admin\">"),
+                        not(containsString("<a class=\"btn btn-action btn-lg\" href=\"/mon-compte\">")))));
     }
 }

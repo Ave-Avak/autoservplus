@@ -2,59 +2,57 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{changement-email.titre} + ' | AutoServ+'">Changer mon adresse | AutoServ+</title>
+    <title th:text="#{changement-email.titre} + ' | ' + ${garageSite.enseigne()}">Changer mon adresse | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{changement-email.titre}">Changer mon adresse de courriel</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{changement-email.titre}">Changer mon adresse de courriel</h1>
 
     <p th:text="#{changement-email.actuelle(${email})}">Votre adresse actuelle est adresse@exemple.be.</p>
 
     <!--/* Le point essentiel pour le membre : rien ne change tant qu'il n'a pas cliqué
          le lien. Le taire ferait croire à un basculement immédiat, et une saisie
          erronée serait vécue comme la perte du compte. */-->
-    <p class="texte-info" th:text="#{changement-email.aide}">
+    <p class="form-text" th:text="#{changement-email.aide}">
         Votre adresse ne changera qu'après confirmation du lien envoyé à la nouvelle adresse.</p>
 
-    <form class="formulaire" th:action="@{/mon-profil/adresse}" th:object="${formulaire}" method="post">
+    <form th:action="@{/mon-profil/adresse}" th:object="${formulaire}" method="post">
 
-        <div class="message message-erreur" th:if="${#fields.hasGlobalErrors()}" role="alert">
+        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" role="alert">
             <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Erreur</p>
         </div>
 
-        <div class="champ">
-            <label for="nouvelleAdresse" th:text="#{changement-email.nouvelle}">Nouvelle adresse</label>
-            <input type="email" id="nouvelleAdresse" th:field="*{nouvelleAdresse}"
+        <div class="champ-site">
+            <label class="form-label" for="nouvelleAdresse" th:text="#{changement-email.nouvelle}">Nouvelle adresse</label>
+            <input class="form-control" th:errorclass="is-invalid" type="email" id="nouvelleAdresse" th:field="*{nouvelleAdresse}"
                    autocomplete="email" required>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('nouvelleAdresse')}"
                th:errors="*{nouvelleAdresse}"></p>
         </div>
 
-        <div class="champ">
-            <label for="motDePasse" th:text="#{changement-email.mot-de-passe}">Votre mot de passe</label>
-            <input type="password" id="motDePasse" name="motDePasse"
+        <div class="champ-site">
+            <label class="form-label" for="motDePasse" th:text="#{changement-email.mot-de-passe}">Votre mot de passe</label>
+            <input class="form-control" type="password" id="motDePasse" name="motDePasse"
                    autocomplete="current-password" required>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('motDePasse')}"
                th:errors="*{motDePasse}"></p>
-            <p class="texte-info" th:text="#{changement-email.mot-de-passe.aide}">
+            <p class="form-text" th:text="#{changement-email.mot-de-passe.aide}">
                 Votre mot de passe confirme que la demande vient bien de vous.</p>
         </div>
 
-        <p class="actions-page">
-            <button type="submit" class="btn-cta" th:text="#{changement-email.envoyer}">Envoyer le lien</button>
+        <p class="actions-formulaire">
+            <button type="submit" class="btn btn-action btn-lg" th:text="#{changement-email.envoyer}">Envoyer le lien</button>
             <a th:href="@{/mon-profil}" th:text="#{changement-email.retour}">Retour à mon profil</a>
         </p>
     </form>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

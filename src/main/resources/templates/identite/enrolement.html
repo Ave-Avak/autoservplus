@@ -2,21 +2,19 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{enrolement.titre} + ' | AutoServ+'">Activer la vérification en deux étapes | AutoServ+</title>
+    <title th:text="#{enrolement.titre} + ' | ' + ${garageSite.enseigne()}">Activer la vérification en deux étapes | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{enrolement.titre}">Activer la vérification en deux étapes</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{enrolement.titre}">Activer la vérification en deux étapes</h1>
 
-    <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Code incorrect.</div>
+    <div class="alert alert-danger" th:if="${erreur}" role="alert" th:text="${erreur}">Code incorrect.</div>
 
     <p th:if="${enConnexion}" th:text="#{enrolement.obligatoire}">
         La vérification en deux étapes est obligatoire pour les comptes du back-office.</p>
@@ -35,16 +33,16 @@
         <code class="cle-totp" th:text="${cle}">ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567</code>
     </p>
 
-    <form class="formulaire" th:action="@{${action}}" method="post">
-        <div class="champ">
-            <label for="code" th:text="#{enrolement.code}">Code affiché par l'application</label>
-            <input type="text" id="code" name="code" autocomplete="one-time-code"
+    <form th:action="@{${action}}" method="post">
+        <div class="champ-site">
+            <label class="form-label" for="code" th:text="#{enrolement.code}">Code affiché par l'application</label>
+            <input class="form-control" type="text" id="code" name="code" autocomplete="one-time-code"
                    inputmode="numeric" maxlength="7" required>
         </div>
-        <button type="submit" class="btn-cta" th:text="#{enrolement.confirmer}">Activer</button>
+        <button type="submit" class="btn btn-action btn-lg" th:text="#{enrolement.confirmer}">Activer</button>
     </form>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

@@ -136,3 +136,42 @@
   font-size: $h5-font-size;
   font-weight: 700;
 }
+
+// Second facteur : code QR sur fond blanc, avec sa marge de silence, pour rester lisible
+// par l'application d'authentification quel que soit le thème.
+.code-qr-conteneur {
+  max-width: 14rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid $gray-200;
+  border-radius: $border-radius;
+  background: $white;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+// Clé et codes de secours en chasse fixe. La clé compte huit groupes de quatre
+// caractères : elle se coupe entre deux groupes, sans quoi elle élargirait la page à
+// 320 px.
+.cle-totp,
+.liste-codes code {
+  font-family: $font-family-monospace;
+  letter-spacing: .05em;
+}
+
+.liste-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: .75rem;
+  margin: 1rem 0 1.5rem;
+  padding: 0;
+  list-style: none;
+
+  code {
+    white-space: nowrap;
+  }
+}

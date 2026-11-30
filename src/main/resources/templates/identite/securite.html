@@ -2,30 +2,28 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{securite.titre} + ' | AutoServ+'">Sécurité du compte | AutoServ+</title>
+    <title th:text="#{securite.titre} + ' | ' + ${garageSite.enseigne()}">Sécurité du compte | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{securite.titre}">Sécurité du compte</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{securite.titre}">Sécurité du compte</h1>
 
-    <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Fait.</div>
-    <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Refus.</div>
+    <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Fait.</div>
+    <div class="alert alert-danger" th:if="${erreur}" role="alert" th:text="${erreur}">Refus.</div>
 
     <h2 th:text="#{securite.mfa.titre}">Vérification en deux étapes</h2>
 
     <section th:unless="${etat.actif()}">
         <p th:text="#{securite.mfa.inactif}">
             Inactive. Après votre mot de passe, un code affiché par votre téléphone vous sera demandé.</p>
-        <p class="actions-page">
-            <a class="btn-cta" th:href="@{/mon-profil/securite/enrolement}" th:text="#{securite.mfa.activer}">Activer</a>
+        <p class="actions-formulaire">
+            <a class="btn btn-action btn-lg" th:href="@{/mon-profil/securite/enrolement}" th:text="#{securite.mfa.activer}">Activer</a>
         </p>
     </section>
 
@@ -34,40 +32,40 @@
             Active depuis le 01/10/2026. Codes de secours restants : 8.</p>
 
         <h3 th:text="#{securite.codes.titre}">Nouveaux codes de secours</h3>
-        <p class="texte-info" th:text="#{securite.codes.aide}">
+        <p class="form-text" th:text="#{securite.codes.aide}">
             Les codes actuels cesseront de fonctionner. Confirmez avec votre mot de passe et un code.</p>
-        <form class="formulaire" th:action="@{/mon-profil/securite/codes}" method="post">
-            <div class="champ">
-                <label for="mdp-codes" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                <input type="password" id="mdp-codes" name="motDePasse" autocomplete="current-password" required>
+        <form th:action="@{/mon-profil/securite/codes}" method="post">
+            <div class="champ-site">
+                <label class="form-label" for="mdp-codes" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
+                <input class="form-control" type="password" id="mdp-codes" name="motDePasse" autocomplete="current-password" required>
             </div>
-            <div class="champ">
-                <label for="code-codes" th:text="#{securite.code}">Code de vérification</label>
-                <input type="text" id="code-codes" name="code" autocomplete="one-time-code"
+            <div class="champ-site">
+                <label class="form-label" for="code-codes" th:text="#{securite.code}">Code de vérification</label>
+                <input class="form-control" type="text" id="code-codes" name="code" autocomplete="one-time-code"
                        inputmode="numeric" maxlength="7" required>
             </div>
-            <button type="submit" class="btn-cta" th:text="#{securite.codes.regenerer}">Générer de nouveaux codes</button>
+            <button type="submit" class="btn btn-action btn-lg" th:text="#{securite.codes.regenerer}">Générer de nouveaux codes</button>
         </form>
         <!--/* Même traitement qu'à la connexion : le code de secours a son propre champ,
              sans clavier numérique, dans un second formulaire vers la même route. */-->
         <details th:open="${secoursOuvert == 'codes'}">
             <summary th:text="#{securite.secours.lien}">Utiliser un code de secours</summary>
-            <form class="formulaire" th:action="@{/mon-profil/securite/codes}" method="post">
+            <form th:action="@{/mon-profil/securite/codes}" method="post">
                 <input type="hidden" name="mode" value="secours">
-                <div class="champ">
-                    <label for="mdp-codes-secours" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                    <input type="password" id="mdp-codes-secours" name="motDePasse"
+                <div class="champ-site">
+                    <label class="form-label" for="mdp-codes-secours" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
+                    <input class="form-control" type="password" id="mdp-codes-secours" name="motDePasse"
                            autocomplete="current-password" required>
                 </div>
-                <div class="champ">
-                    <label for="secours-codes" th:text="#{securite.secours.champ}">Code de secours</label>
-                    <input type="text" id="secours-codes" name="code" autocomplete="off"
+                <div class="champ-site">
+                    <label class="form-label" for="secours-codes" th:text="#{securite.secours.champ}">Code de secours</label>
+                    <input class="form-control" type="text" id="secours-codes" name="code" autocomplete="off"
                            autocapitalize="characters" spellcheck="false" maxlength="9" required
                            aria-describedby="aide-secours-codes">
-                    <p id="aide-secours-codes" class="texte-info" th:text="#{securite.secours.format}">
+                    <p id="aide-secours-codes" class="form-text" th:text="#{securite.secours.format}">
                         Huit caractères, avec ou sans le tiret. Le code utilisé ne servira plus.</p>
                 </div>
-                <button type="submit" class="btn-cta" th:text="#{securite.codes.regenerer}">Générer de nouveaux codes</button>
+                <button type="submit" class="btn btn-action btn-lg" th:text="#{securite.codes.regenerer}">Générer de nouveaux codes</button>
             </form>
         </details>
 
@@ -75,49 +73,49 @@
              n'est pas proposé, et le service le refuserait de toute façon. */-->
         <th:block th:unless="${etat.obligatoire()}">
             <h3 th:text="#{securite.desactiver.titre}">Désactiver la vérification en deux étapes</h3>
-            <form class="formulaire" th:action="@{/mon-profil/securite/desactivation}" method="post">
-                <div class="champ">
-                    <label for="mdp-retrait" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                    <input type="password" id="mdp-retrait" name="motDePasse" autocomplete="current-password" required>
+            <form th:action="@{/mon-profil/securite/desactivation}" method="post">
+                <div class="champ-site">
+                    <label class="form-label" for="mdp-retrait" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
+                    <input class="form-control" type="password" id="mdp-retrait" name="motDePasse" autocomplete="current-password" required>
                 </div>
-                <div class="champ">
-                    <label for="code-retrait" th:text="#{securite.code}">Code de vérification</label>
-                    <input type="text" id="code-retrait" name="code" autocomplete="one-time-code"
+                <div class="champ-site">
+                    <label class="form-label" for="code-retrait" th:text="#{securite.code}">Code de vérification</label>
+                    <input class="form-control" type="text" id="code-retrait" name="code" autocomplete="one-time-code"
                            inputmode="numeric" maxlength="7" required>
                 </div>
-                <button type="submit" class="btn-cta" th:text="#{securite.desactiver}">Désactiver</button>
+                <button type="submit" class="btn btn-action btn-lg" th:text="#{securite.desactiver}">Désactiver</button>
             </form>
             <details th:open="${secoursOuvert == 'desactivation'}">
                 <summary th:text="#{securite.secours.lien}">Utiliser un code de secours</summary>
-                <form class="formulaire" th:action="@{/mon-profil/securite/desactivation}" method="post">
+                <form th:action="@{/mon-profil/securite/desactivation}" method="post">
                     <input type="hidden" name="mode" value="secours">
-                    <div class="champ">
-                        <label for="mdp-retrait-secours" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                        <input type="password" id="mdp-retrait-secours" name="motDePasse"
+                    <div class="champ-site">
+                        <label class="form-label" for="mdp-retrait-secours" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
+                        <input class="form-control" type="password" id="mdp-retrait-secours" name="motDePasse"
                                autocomplete="current-password" required>
                     </div>
-                    <div class="champ">
-                        <label for="secours-retrait" th:text="#{securite.secours.champ}">Code de secours</label>
-                        <input type="text" id="secours-retrait" name="code" autocomplete="off"
+                    <div class="champ-site">
+                        <label class="form-label" for="secours-retrait" th:text="#{securite.secours.champ}">Code de secours</label>
+                        <input class="form-control" type="text" id="secours-retrait" name="code" autocomplete="off"
                                autocapitalize="characters" spellcheck="false" maxlength="9" required
                                aria-describedby="aide-secours-retrait">
-                        <p id="aide-secours-retrait" class="texte-info" th:text="#{securite.secours.format}">
+                        <p id="aide-secours-retrait" class="form-text" th:text="#{securite.secours.format}">
                             Huit caractères, avec ou sans le tiret. Le code utilisé ne servira plus.</p>
                     </div>
-                    <button type="submit" class="btn-cta" th:text="#{securite.desactiver}">Désactiver</button>
+                    <button type="submit" class="btn btn-action btn-lg" th:text="#{securite.desactiver}">Désactiver</button>
                 </form>
             </details>
 
         </th:block>
-        <p th:if="${etat.obligatoire()}" class="texte-info" th:text="#{securite.mfa.obligatoire}">
+        <p th:if="${etat.obligatoire()}" class="form-text" th:text="#{securite.mfa.obligatoire}">
             Obligatoire pour un compte du back-office : elle ne peut pas être désactivée.</p>
     </section>
 
-    <p class="actions-page">
+    <p class="actions-formulaire">
         <a th:href="@{/mon-profil}" th:text="#{profil.titre}">Mon profil</a>
     </p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

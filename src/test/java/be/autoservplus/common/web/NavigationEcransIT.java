@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -534,6 +535,31 @@ class NavigationEcransIT extends SocleIntegration {
                 }
             }
             assertThat(ecarts).as("statuts inattendus").isEmpty();
+        }
+
+        /**
+         * Garde de la mise en page : chaque écran public, ouvert en anonyme, et chaque écran
+         * du membre, ouvert par le membre, rend l'en-tête de la vitrine, page d'erreur
+         * comprise. Complète {@code GabaritVitrineTest}, qui lit les gabarits : celui-ci lit
+         * ce que le navigateur reçoit.
+         */
+        @Test
+        @DisplayName("chaque écran public ou membre rend l'en-tête de la vitrine")
+        void ecransDansLaVitrine() throws Exception {
+            List<String> horsVitrine = new ArrayList<>();
+            for (Route route : ROUTES) {
+                if (!route.ecran() || (route.acces() != Acces.PUBLIC && route.acces() != Acces.CONNECTE)) {
+                    continue;
+                }
+                Role role = route.acces() == Acces.PUBLIC ? Role.ANONYME : Role.MEMBRE;
+                MockHttpServletResponse reponse = ouvrir(route.appel(), role);
+                String type = String.valueOf(reponse.getContentType());
+                if (type.startsWith("text/html")
+                        && !reponse.getContentAsString(StandardCharsets.UTF_8).contains("<header class=\"entete-site\">")) {
+                    horsVitrine.add(role + " " + route.appel() + " (" + reponse.getStatus() + ")");
+                }
+            }
+            assertThat(horsVitrine).as("écrans sans l'en-tête de la vitrine").isEmpty();
         }
     }
 

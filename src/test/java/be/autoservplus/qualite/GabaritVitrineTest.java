@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,15 +30,6 @@ class GabaritVitrineTest {
     private static final String ENTETE_DU_SITE = "fragments/site :: entete";
     private static final String ENTETE_DU_BACK_OFFICE = "fragments/back-office :: entete";
 
-    /** Pages pas encore migrées. La liste ne fait que se vider. */
-    private static final Set<String> A_MIGRER = Set.of(
-            "identite/securite.html",
-            "identite/codes-secours.html",
-            "identite/enrolement.html",
-            "identite/changement-email.html",
-            "identite/mot-de-passe-changement.html",
-            "identite/mot-de-passe-modifie.html");
-
     @Test
     @DisplayName("chaque page insère l'en-tête du site ou celui du back-office")
     void chaquePageAUnEnteteActuel() {
@@ -49,8 +39,7 @@ class GabaritVitrineTest {
                 .map(GabaritVitrineTest::nom)
                 .toList();
 
-        assertThat(sansEntete).as("pages sans l'en-tête de la vitrine ni celui du back-office")
-                .containsExactlyInAnyOrderElementsOf(A_MIGRER);
+        assertThat(sansEntete).as("pages sans l'en-tête de la vitrine ni celui du back-office").isEmpty();
     }
 
     @Test
