@@ -136,6 +136,7 @@ public class TableFilAriane {
         fixe("/mes-vehicules/{reference}/historique", "historique.titre", "/mes-vehicules");
         fixe("/mes-rendez-vous", "rdv.liste.titre", "/mon-compte");
         fixe("/mes-rendez-vous/nouveau", "rdv.formulaire.titre", "/mes-rendez-vous");
+        fixe("/mes-rendez-vous/abonnement", "rdv.abonnement.titre", "/mes-rendez-vous");
         dynamique("/mes-rendez-vous/{reference}", "rdv.detail.titre", "/mes-rendez-vous",
                 attribut("rdv", RdvVue.class, RdvVue::numero));
         dynamique("/mes-rendez-vous/{reference}/modifier", "rdv.modification.titre", "/mes-rendez-vous",

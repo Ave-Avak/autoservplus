@@ -127,6 +127,9 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/changement-adresse/confirmation", "/changement-adresse/confirmation?jeton=inconnu",
                     Acces.PUBLIC, true, 404),
             new Route("/compte/definition", "/compte/definition?jeton=inconnu", Acces.PUBLIC, true, 404),
+            // Abonnement à l'agenda (F38) : lu par un client de calendrier, sans session. Un
+            // jeton bien formé mais inconnu répond 404, comme un jeton révoqué.
+            new Route("/agenda/{jeton}.ics", "/agenda/" + "A".repeat(43) + ".ics", Acces.PUBLIC, false, 404),
             variable("/services/{reference}", Acces.PUBLIC),
             variable("/pieces/{reference}", Acces.PUBLIC),
             variable("/accessoires/{reference}", Acces.PUBLIC),
@@ -152,7 +155,10 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/mes-vehicules/nouveau", Acces.CONNECTE),
             variable("/mes-vehicules/{reference}/modifier", Acces.CONNECTE),
             variable("/mes-vehicules/{reference}/historique", Acces.CONNECTE),
+            new Route("/mes-vehicules/{reference}/carnet.jsonld", "/mes-vehicules/" + REF + "/carnet.jsonld",
+                    Acces.CONNECTE, false, 404),
             ecran("/mes-rendez-vous", Acces.CONNECTE),
+            ecran("/mes-rendez-vous/abonnement", Acces.CONNECTE),
             ecran("/mes-rendez-vous/nouveau", Acces.CONNECTE),
             new Route("/mes-rendez-vous/nouveau/creneaux", "/mes-rendez-vous/nouveau/creneaux?date=2026-01-05",
                     Acces.CONNECTE, false, 200),
@@ -318,6 +324,7 @@ class NavigationEcransIT extends SocleIntegration {
         ATTEINTS_DEPUIS.put("/mon-profil/securite/enrolement", new Atteinte("/mon-profil/securite", Role.MEMBRE));
         ATTEINTS_DEPUIS.put("/mes-vehicules/nouveau", new Atteinte("/mes-vehicules", Role.MEMBRE));
         ATTEINTS_DEPUIS.put("/mes-messages/nouveau", new Atteinte("/mes-messages", Role.MEMBRE));
+        ATTEINTS_DEPUIS.put("/mes-rendez-vous/abonnement", new Atteinte("/mes-rendez-vous", Role.MEMBRE));
         ATTEINTS_DEPUIS.put("/admin/catalogue/prestations/nouvelle",
                 new Atteinte("/admin/catalogue/prestations", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/catalogue/pieces/nouvelle",

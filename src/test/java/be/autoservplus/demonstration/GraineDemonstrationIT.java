@@ -537,6 +537,9 @@ class GraineDemonstrationIT extends SocleIntegration {
 
     private static Map<String, Long> lignesAttendues() {
         Map<String, Long> lignes = new LinkedHashMap<>();
+        // Un abonnement à l'agenda naît d'un geste du membre et livre une adresse montrée
+        // une seule fois : semé, il ne servirait à personne.
+        lignes.put("abonnement_agenda", 0L);
         lignes.put("avis", 13L);
         lignes.put("avoir", 0L);
         lignes.put("categorie", 24L);
