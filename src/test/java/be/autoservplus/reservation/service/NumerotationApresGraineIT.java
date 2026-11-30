@@ -94,15 +94,22 @@ class NumerotationApresGraineIT extends SocleIntegration {
     void unitesDesLignesDeLaGraine() {
         migrerAvecLesGraines();
 
-        // V900 insère huit lignes : trois pièces (filtre, batterie, plaquettes) et cinq
-        // prestations (révision, vidange, deux plaquettes, diagnostic de l'intervention annulée).
+        // V900 et V915 insèrent leurs lignes sans unité, que V897 pose. Les lignes se
+        // comptent par leur intervention et non par un total écrit ici : chaque graine
+        // qui ajoute des interventions changerait ce total sans rien changer à la règle.
+        String lignesDeLaGraine = "SELECT count(*) FROM ligne_intervention l "
+                + "JOIN intervention i ON i.id = l.intervention_id WHERE i.created_by = 'demo'";
+        String lignesDePiece = lignesDeLaGraine + " AND l.piece_id IS NOT NULL";
+        String lignesDePrestation = lignesDeLaGraine + " AND l.piece_id IS NULL";
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM ligne_intervention WHERE created_by = 'demo' "
-                + "AND piece_id IS NOT NULL AND unite = 'PIECE'", Long.class)).isEqualTo(3L);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM ligne_intervention WHERE created_by = 'demo' "
-                + "AND piece_id IS NULL AND unite = 'FORFAIT'", Long.class)).isEqualTo(5L);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM ligne_intervention WHERE created_by = 'demo'",
-                Long.class)).isEqualTo(8L);
+        assertThat(jdbc.queryForObject(lignesDePiece, Long.class))
+                .as("la graine porte des lignes de pièce").isPositive();
+        assertThat(jdbc.queryForObject(lignesDePrestation, Long.class))
+                .as("la graine porte des lignes de prestation").isPositive();
+        assertThat(jdbc.queryForObject(lignesDePiece + " AND l.unite IS DISTINCT FROM 'PIECE'", Long.class))
+                .as("ligne de pièce hors de l'unité PIECE").isZero();
+        assertThat(jdbc.queryForObject(lignesDePrestation + " AND l.unite IS DISTINCT FROM 'FORFAIT'", Long.class))
+                .as("ligne de prestation hors du forfait").isZero();
     }
 
     @Test
