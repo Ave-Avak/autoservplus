@@ -2,21 +2,19 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{verification.renvoi.envoye.titre} + ' | AutoServ+'">Vérifiez votre courriel | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="#{verification.renvoi.envoye.titre} + ' | ' + ${garageSite.enseigne()}">Vérifiez votre courriel | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
-<header th:replace="~{fragments/entete :: entete}"></header>
-<main id="contenu">
-    <h1 th:text="#{verification.renvoi.envoye.titre}">Vérifiez votre courriel</h1>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{verification.renvoi.envoye.titre}">Vérifiez votre courriel</h1>
 
     <!--/* Message VOLONTAIREMENT identique dans les trois cas : adresse inconnue, adresse
          deja verifiee, renvoi effectue. L'adresse saisie n'est meme pas reaffichee : la
          reafficher ne dirait rien de plus, mais un ecran qui varierait selon le sort de
          la demande deviendrait un oracle d'existence de compte. */-->
-    <div class="message message-succes" role="status">
+    <div class="alert alert-success" role="status">
         <p th:text="#{verification.renvoi.envoye.neutre}">Si un compte non vérifié correspond à cette adresse, un e-mail vient d'être envoyé.</p>
         <!--/* Ligne de plafond. Elle parle du DEMANDEUR, jamais du compte : elle ne dit
              ni « cette adresse » ni « ce compte », et le compteur monte identiquement
@@ -28,11 +26,11 @@
 
     <p th:text="#{verification.renvoi.envoye.indesirables}">Vous ne recevez rien ? Vérifiez le dossier des indésirables.</p>
 
-    <p class="actions-page">
+    <p class="actions-formulaire">
         <a th:href="@{/inscription/renvoyer-verification}" th:text="#{verification.renvoi.envoye.autre}">Essayer avec une autre adresse</a>
         <a th:href="@{/connexion}" th:text="#{verification.renvoi.envoye.connexion}">Aller à la connexion</a>
     </p>
 </main>
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

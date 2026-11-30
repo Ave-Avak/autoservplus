@@ -33,21 +33,10 @@ class GabaritVitrineTest {
 
     /** Pages pas encore migrées. La liste ne fait que se vider. */
     private static final Set<String> A_MIGRER = Set.of(
-            "identite/verification.html",
-            "identite/renvoyer-verification.html",
-            "identite/renvoyer-verification-envoye.html",
-            "identite/mot-de-passe-oublie.html",
-            "identite/mot-de-passe-demande.html",
-            "identite/mot-de-passe-nouveau.html",
-            "identite/mot-de-passe-lien-invalide.html",
-            "identite/mot-de-passe-a-definir.html",
-            "identite/definition-lien-invalide.html",
-            "identite/definition-terminee.html",
             "identite/securite.html",
             "identite/codes-secours.html",
             "identite/enrolement.html",
             "identite/changement-email.html",
-            "identite/changement-email-resultat.html",
             "identite/mot-de-passe-changement.html",
             "identite/mot-de-passe-modifie.html");
 

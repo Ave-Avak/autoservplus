@@ -281,9 +281,9 @@ class JetonsHachesIT extends SocleIntegration {
             for (Map.Entry<String, List<String>> cas : attendus.entrySet()) {
                 mvc.perform(get(cas.getKey()).param("jeton", "inconnu").locale(Locale.FRENCH))
                         .andExpect(status().isNotFound())
-                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(0) + " | AutoServ+</title>")));
+                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(0) + " | Bielle Bleue</title>")));
                 mvc.perform(get(cas.getKey()).param("jeton", "inconnu").locale(Locale.forLanguageTag("nl")))
-                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(1) + " | AutoServ+</title>")));
+                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(1) + " | Bielle Bleue</title>")));
             }
         }
 

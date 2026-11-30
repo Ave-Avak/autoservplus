@@ -2,29 +2,27 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{verification.renvoi.titre} + ' | AutoServ+'">Renvoyer l'e-mail de vérification | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="#{verification.renvoi.titre} + ' | ' + ${garageSite.enseigne()}">Renvoyer l'e-mail de vérification | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
-<header th:replace="~{fragments/entete :: entete}"></header>
-<main id="contenu">
-    <h1 th:text="#{verification.renvoi.titre}">Renvoyer l'e-mail de vérification</h1>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{verification.renvoi.titre}">Renvoyer l'e-mail de vérification</h1>
     <p th:text="#{verification.renvoi.intro}">Votre compte n'est actif qu'une fois votre adresse confirmée.</p>
 
-    <form class="formulaire" th:action="@{/inscription/renvoyer-verification}" method="post">
-        <div class="champ">
-            <label for="email" th:text="#{verification.renvoi.email}">Adresse de courriel</label>
-            <input type="email" id="email" name="email" autocomplete="email" required autofocus>
+    <form th:action="@{/inscription/renvoyer-verification}" method="post">
+        <div class="champ-site">
+            <label class="form-label" for="email" th:text="#{verification.renvoi.email}">Adresse de courriel</label>
+            <input class="form-control" type="email" id="email" name="email" autocomplete="email" required autofocus>
         </div>
-        <button type="submit" class="btn-cta" th:text="#{verification.renvoi.envoyer}">Envoyer</button>
+        <button type="submit" class="btn btn-action btn-lg" th:text="#{verification.renvoi.envoyer}">Envoyer</button>
         <div th:replace="~{fragments/antibot :: pieges(${horodatageAntiBot})}"></div>
     <div th:replace="~{fragments/antibot :: turnstile(${cleTurnstile})}"></div>
 </form>
 
     <p><a th:href="@{/connexion}" th:text="#{verification.renvoi.retour}">Retour à la connexion</a></p>
 </main>
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

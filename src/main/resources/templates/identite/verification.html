@@ -2,25 +2,23 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{verification.titre} + ' | AutoServ+'">Vérification de votre adresse | AutoServ+</title>
+    <title th:text="#{verification.titre} + ' | ' + ${garageSite.enseigne()}">Vérification de votre adresse | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
-<header th:replace="~{fragments/entete :: entete}"></header>
-<main id="contenu">
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
     <div th:if="${succes}">
-        <h1 th:text="#{verification.succes.titre}">Votre adresse est vérifiée</h1>
-        <div class="message message-succes" role="status">
+        <h1 class="page-formulaire__titre" th:text="#{verification.succes.titre}">Votre adresse est vérifiée</h1>
+        <div class="alert alert-success" role="status">
             <p th:text="#{verification.succes.message}">Votre compte est actif. Vous pouvez maintenant vous connecter.</p>
         </div>
-        <a class="btn-cta" th:href="@{/connexion}" th:text="#{connexion.envoyer}">Se connecter</a>
+        <a class="btn btn-action btn-lg" th:href="@{/connexion}" th:text="#{connexion.envoyer}">Se connecter</a>
     </div>
     <div th:unless="${succes}">
-        <h1 th:text="#{verification.echec.titre}">Vérification impossible</h1>
-        <div class="message message-erreur" role="alert">
+        <h1 class="page-formulaire__titre" th:text="#{verification.echec.titre}">Vérification impossible</h1>
+        <div class="alert alert-danger" role="alert">
             <p th:text="#{lien-courriel.invalide}">Ce lien ne peut pas être utilisé.</p>
         </div>
         <!--/* Cas de loin le plus fréquent : le jeton a expiré (24 h). L'écran offre donc
@@ -30,6 +28,6 @@
         <p><a th:href="@{/}" th:text="#{erreur.retour-accueil}">Retour à l'accueil</a></p>
     </div>
 </main>
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

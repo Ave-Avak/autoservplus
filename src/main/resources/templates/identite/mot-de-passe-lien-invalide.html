@@ -2,21 +2,19 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{mot-de-passe.invalide.titre} + ' | AutoServ+'">Lien invalide | AutoServ+</title>
+    <title th:text="#{mot-de-passe.invalide.titre} + ' | ' + ${garageSite.enseigne()}">Lien invalide | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
-<header th:replace="~{fragments/entete :: entete}"></header>
-<main id="contenu">
-    <h1 th:text="#{mot-de-passe.invalide.titre}">Lien invalide</h1>
-    <div class="message message-erreur" role="alert">
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{mot-de-passe.invalide.titre}">Lien invalide</h1>
+    <div class="alert alert-danger" role="alert">
         <p th:text="#{lien-courriel.invalide}">Ce lien ne peut pas être utilisé.</p>
     </div>
-    <a class="btn-cta" th:href="@{/mot-de-passe/oublie}" th:text="#{mot-de-passe.invalide.nouveau-lien}">Demander un nouveau lien</a>
+    <a class="btn btn-action btn-lg" th:href="@{/mot-de-passe/oublie}" th:text="#{mot-de-passe.invalide.nouveau-lien}">Demander un nouveau lien</a>
 </main>
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

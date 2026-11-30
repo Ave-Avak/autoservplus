@@ -2,46 +2,44 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{mot-de-passe-a-definir.titre} + ' | AutoServ+'">Choisissez votre mot de passe | AutoServ+</title>
+    <title th:text="#{mot-de-passe-a-definir.titre} + ' | ' + ${garageSite.enseigne()}">Choisissez votre mot de passe | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{mot-de-passe-a-definir.titre}">Choisissez votre mot de passe</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{mot-de-passe-a-definir.titre}">Choisissez votre mot de passe</h1>
 
     <p th:text="${enConnexion} ? #{mot-de-passe-a-definir.aide.impose} : #{mot-de-passe-a-definir.aide.definition}">
         Le mot de passe actuel de ce compte vous a été remis : choisissez le vôtre avant de continuer.</p>
 
-    <form class="formulaire" th:action="@{${action}}" th:object="${formulaire}" method="post" novalidate>
+    <form th:action="@{${action}}" th:object="${formulaire}" method="post" novalidate>
         <input type="hidden" name="jeton" th:if="${jeton != null}" th:value="${jeton}">
 
-        <div class="champ">
-            <label for="motDePasse" th:text="#{mot-de-passe-a-definir.nouveau}">Nouveau mot de passe</label>
-            <input type="password" id="motDePasse" name="motDePasse"
+        <div class="champ-site">
+            <label class="form-label" for="motDePasse" th:text="#{mot-de-passe-a-definir.nouveau}">Nouveau mot de passe</label>
+            <input class="form-control" type="password" id="motDePasse" name="motDePasse"
                    autocomplete="new-password" required aria-describedby="aide-mdp" autofocus>
-            <p id="aide-mdp" class="texte-info" th:text="#{validation.motDePasse.aide}">
+            <p id="aide-mdp" class="form-text" th:text="#{validation.motDePasse.aide}">
                 Au moins 15 caractères. Une phrase que vous seul connaissez convient, espaces compris.</p>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('motDePasse')}" th:errors="*{motDePasse}"></p>
         </div>
 
-        <div class="champ">
-            <label for="confirmation" th:text="#{mot-de-passe-a-definir.confirmation}">Confirmez le mot de passe</label>
-            <input type="password" id="confirmation" name="confirmation"
+        <div class="champ-site">
+            <label class="form-label" for="confirmation" th:text="#{mot-de-passe-a-definir.confirmation}">Confirmez le mot de passe</label>
+            <input class="form-control" type="password" id="confirmation" name="confirmation"
                    autocomplete="new-password" required>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('confirmation')}" th:errors="*{confirmation}"></p>
         </div>
 
-        <button type="submit" class="btn-cta" th:text="#{mot-de-passe-a-definir.enregistrer}">Enregistrer</button>
+        <button type="submit" class="btn btn-action btn-lg" th:text="#{mot-de-passe-a-definir.enregistrer}">Enregistrer</button>
     </form>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

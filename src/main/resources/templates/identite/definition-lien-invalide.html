@@ -2,25 +2,23 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{definition.invalide.titre} + ' | AutoServ+'">Lien invalide | AutoServ+</title>
+    <title th:text="#{definition.invalide.titre} + ' | ' + ${garageSite.enseigne()}">Lien invalide | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{definition.invalide.titre}">Lien invalide</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{definition.invalide.titre}">Lien invalide</h1>
     <!--/* Un seul message pour l'expiré, le consommé et l'inconnu : la page n'a pas à
          dire qu'un lien a existé. */-->
     <p th:text="#{definition.invalide.aide}">
         Demandez à un super-administrateur de vous envoyer un nouveau lien.</p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>
