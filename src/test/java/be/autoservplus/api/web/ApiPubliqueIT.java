@@ -70,7 +70,7 @@ class ApiPubliqueIT extends SocleIntegration {
         void listePaginee() throws Exception {
             mvc.perform(get("/api/v1/prestations"))
                     .andExpect(status().isOk())
-                    .andExpect(content().contentTypeCompatibleWith("application/json"))
+                    .andExpect(content().contentTypeCompatibleWith("application/hal+json"))
                     .andExpect(jsonPath("$.page.numero").value(0))
                     .andExpect(jsonPath("$.page.taille").value(20))
                     .andExpect(jsonPath("$.page.total").isNumber())
