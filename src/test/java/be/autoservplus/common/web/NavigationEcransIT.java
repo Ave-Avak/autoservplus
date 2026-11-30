@@ -291,6 +291,11 @@ class NavigationEcransIT extends SocleIntegration {
     }
 
     static {
+        // L'en-tête du site ne mène qu'à /catalogue, redirection temporaire sans page à
+        // elle, où le test ne peut lire aucun lien. Les prestations sont atteintes depuis
+        // l'accueil, les pièces par les onglets des prestations.
+        ATTEINTS_DEPUIS.put("/services", new Atteinte("/", Role.ANONYME));
+        ATTEINTS_DEPUIS.put("/pieces", new Atteinte("/services", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/recherche", new Atteinte("/services", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/accessoires", new Atteinte("/services", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/entretien", new Atteinte("/services", Role.ANONYME));
