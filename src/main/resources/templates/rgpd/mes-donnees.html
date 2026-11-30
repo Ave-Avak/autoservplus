@@ -2,31 +2,27 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{rgpd.donnees.titre} + ' | AutoServ+'">Mes données personnelles | AutoServ+</title>
+    <title th:text="#{rgpd.donnees.titre} + ' | ' + ${garageSite.enseigne()}">Mes données personnelles | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <p><a th:href="@{/mon-compte}" th:text="#{rgpd.donnees.retour}">Retour à mon compte</a></p>
+<main id="contenu" class="container page-membre" tabindex="-1">
+    <h1 class="page-membre__titre" th:text="#{rgpd.donnees.titre}">Mes données personnelles</h1>
 
-    <h1 th:text="#{rgpd.donnees.titre}">Mes données personnelles</h1>
-
-    <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
-    <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
+    <div class="alert alert-danger" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
+    <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Message</div>
 
     <p th:text="#{rgpd.donnees.intro}">
         Le règlement général sur la protection des données vous donne le droit d'obtenir
         une copie des données que nous détenons sur vous.
     </p>
 
-    <h2 th:text="#{rgpd.donnees.contenu.titre}">Ce que contient le fichier</h2>
+    <h2 class="titre-section" th:text="#{rgpd.donnees.contenu.titre}">Ce que contient le fichier</h2>
     <ul>
         <li th:text="#{rgpd.donnees.contenu.profil}">Votre profil.</li>
         <li th:text="#{rgpd.donnees.contenu.vehicules}">Vos véhicules.</li>
@@ -42,7 +38,7 @@
 
     <!--/* Enoncer les exclusions evite qu'une absence ne se lise comme un oubli :
          la meme liste figure dans le fichier lui-meme. */-->
-    <h2 th:text="#{rgpd.donnees.exclusions.titre}">Ce que le fichier ne contient pas</h2>
+    <h2 class="titre-section" th:text="#{rgpd.donnees.exclusions.titre}">Ce que le fichier ne contient pas</h2>
     <ul>
         <li th:text="#{rgpd.donnees.exclusions.mot-de-passe}">Votre mot de passe.</li>
         <li th:text="#{rgpd.donnees.exclusions.carte}">Vos données de carte bancaire.</li>
@@ -51,27 +47,31 @@
 
     <!--/* Re-authentification : une session ouverte ne suffit pas a rassembler tout
          le dossier d'une personne en un seul fichier. */-->
-    <h2 th:text="#{rgpd.donnees.confirmation.titre}">Confirmez votre mot de passe</h2>
-    <form th:action="@{/mes-donnees/export}" method="post" class="formulaire">
-        <div class="champ">
-            <label for="motDePasse" th:text="#{rgpd.donnees.champ.mot-de-passe}">Mot de passe</label>
-            <input type="password" id="motDePasse" name="motDePasse" required
+    <form th:action="@{/mes-donnees/export}" method="post">
+      <fieldset class="bloc-formulaire">
+        <legend class="bloc-formulaire__titre" th:text="#{rgpd.donnees.confirmation.titre}">Confirmez votre mot de passe</legend>
+        <div class="champ-site">
+            <label class="form-label" for="motDePasse" th:text="#{rgpd.donnees.champ.mot-de-passe}">Mot de passe</label>
+            <input class="form-control" type="password" id="motDePasse" name="motDePasse" required
                    autocomplete="current-password" aria-describedby="aide-mot-de-passe">
-            <p id="aide-mot-de-passe" class="aide" th:text="#{rgpd.donnees.confirmation.aide}">
+            <p id="aide-mot-de-passe" class="form-text" th:text="#{rgpd.donnees.confirmation.aide}">
                 Votre mot de passe est redemandé pour qu'une session laissée ouverte ne
                 suffise pas à télécharger l'ensemble de vos données.
             </p>
         </div>
-        <p class="actions-page">
-            <button type="submit" class="btn-cta" th:disabled="${!exportPossible}"
+        <div class="actions-formulaire">
+            <button type="submit" class="btn btn-action btn-lg" th:disabled="${!exportPossible}"
                     th:text="#{rgpd.donnees.bouton}">Exporter mes données</button>
-        </p>
-        <p class="aide" th:text="#{rgpd.donnees.limite.rappel}">
+        </div>
+        <p class="form-text" th:text="#{rgpd.donnees.limite.rappel}">
             Un export est possible une fois par 24 heures.
         </p>
+      </fieldset>
     </form>
+
+    <p class="page-membre__retour"><a th:href="@{/mon-compte}" th:text="#{rgpd.donnees.retour}">Retour à mon compte</a></p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

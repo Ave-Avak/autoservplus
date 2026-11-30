@@ -3,18 +3,16 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{legal.confidentialite.titre} + ' | AutoServ+'">Politique de confidentialité | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="#{legal.confidentialite.titre} + ' | ' + ${garageSite.enseigne()}">Politique de confidentialité | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{legal.confidentialite.titre}">Politique de confidentialité</h1>
+<main id="contenu" class="container page-legal" tabindex="-1">
+    <h1 class="page-legal__titre" th:text="#{legal.confidentialite.titre}">Politique de confidentialité</h1>
 
     <div th:replace="~{fragments/legal :: brouillon}"></div>
 
@@ -43,8 +41,8 @@
 
     <section>
         <h2 id="titre-legal-confidentialite-1" th:text="#{legal.confidentialite.finalites.titre}">Finalités et bases légales</h2>
-        <div class="defilement" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-1">
-            <table class="tableau">
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-1">
+            <table class="table tableau-site">
                 <thead>
                 <tr>
                     <th scope="col" th:text="#{legal.confidentialite.finalites.colonne.finalite}">Finalité</th>
@@ -72,8 +70,8 @@
 
     <section>
         <h2 id="titre-legal-confidentialite-2" th:text="#{legal.confidentialite.destinataires.titre}">Destinataires et sous-traitants</h2>
-        <div class="defilement" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-2">
-            <table class="tableau">
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-2">
+            <table class="table tableau-site">
                 <thead>
                 <tr>
                     <th scope="col" th:text="#{legal.confidentialite.destinataires.colonne.nom}">Destinataire</th>
@@ -99,8 +97,8 @@
 
     <section>
         <h2 id="titre-legal-confidentialite-3" th:text="#{legal.confidentialite.durees.titre}">Durées de conservation</h2>
-        <div class="defilement" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-3">
-            <table class="tableau">
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-3">
+            <table class="table tableau-site">
                 <thead>
                 <tr>
                     <th scope="col" th:text="#{legal.confidentialite.durees.colonne.donnees}">Données</th>
@@ -125,8 +123,8 @@
 
     <section>
         <h2 id="titre-legal-confidentialite-4" th:text="#{legal.confidentialite.droits.titre}">Vos droits</h2>
-        <div class="defilement" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-4">
-            <table class="tableau">
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="titre-legal-confidentialite-4">
+            <table class="table tableau-site">
                 <thead>
                 <tr>
                     <th scope="col" th:text="#{legal.confidentialite.droits.colonne.droit}">Droit</th>
@@ -172,6 +170,6 @@
     </nav>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

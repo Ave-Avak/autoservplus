@@ -55,7 +55,7 @@ class RecherchePageIT extends SocleIntegration {
     void resultatsEnFrancais() throws Exception {
         String page = ouvrir("/recherche?q=ecrou zqx", Locale.FRENCH);
 
-        assertThat(page).contains("<title>Recherche : ecrou zqx | AutoServ+</title>");
+        assertThat(page).contains("<title>Recherche : ecrou zqx | Bielle Bleue</title>");
         assertThat(page).contains("14 résultats pour « ecrou zqx ».");
         assertThat(page).contains("Pièces auto (14)");
         assertThat(page).doesNotContain("id=\"prestations\"");
@@ -67,14 +67,14 @@ class RecherchePageIT extends SocleIntegration {
     @DisplayName("la page se rend en néerlandais et en anglais, titre et prix compris")
     void autresLangues() throws Exception {
         String neerlandais = ouvrir("/recherche?q=zqx", Locale.of("nl"));
-        assertThat(neerlandais).contains("<title>Zoeken: zqx | AutoServ+</title>");
+        assertThat(neerlandais).contains("<title>Zoeken: zqx | Bielle Bleue</title>");
         assertThat(neerlandais).contains("15 resultaten voor &quot;zqx&quot;.");
         assertThat(neerlandais).contains("Diensten (1)").contains("Auto-onderdelen (14)");
         assertThat(neerlandais).contains("1.493,75 €");
         assertThat(neerlandais).doesNotContain("Recherche").doesNotContain("résultat");
 
         String anglais = ouvrir("/recherche?q=zqx", Locale.ENGLISH);
-        assertThat(anglais).contains("<title>Search: zqx | AutoServ+</title>");
+        assertThat(anglais).contains("<title>Search: zqx | Bielle Bleue</title>");
         assertThat(anglais).contains("15 results for &quot;zqx&quot;.");
         assertThat(anglais).contains("1,493.75 €");
     }
@@ -113,10 +113,6 @@ class RecherchePageIT extends SocleIntegration {
         String trop = "zqx" + "a".repeat(147);
         String page = ouvrir("/recherche?q=" + trop, Locale.FRENCH);
 
-        // Champ de l'ancien en-tête, servi aux écrans pas encore migrés : le gabarit du
-        // site n'a plus de champ, un lien mène à cette page.
-        assertThat(ouvrir("/mentions-legales", Locale.FRENCH))
-                .contains("id=\"recherche-entete\" name=\"q\" maxlength=\"100\"");
         assertThat(page).contains("id=\"q\" name=\"q\" maxlength=\"100\"");
         assertThat(page).contains("value=\"" + trop.substring(0, 100) + "\"");
         // L'adresse d'origine reste dans les liens du sélecteur de langue : le terme
@@ -132,7 +128,7 @@ class RecherchePageIT extends SocleIntegration {
         assertThat(page).contains("Saisissez au moins 2 caractères.");
         assertThat(page).contains("aria-invalid=\"true\"").contains("aria-describedby=\"recherche-erreur\"");
         assertThat(page).contains("value=\"z\"");
-        assertThat(page).doesNotContain("résultat").doesNotContain("class=\"carte\"");
+        assertThat(page).doesNotContain("résultat").doesNotContain("class=\"carte-article\"");
 
         assertThat(ouvrir("/recherche?q=z", Locale.of("nl"))).contains("Voer minstens 2 tekens in.");
     }
@@ -142,7 +138,7 @@ class RecherchePageIT extends SocleIntegration {
     void sansTerme() throws Exception {
         String page = ouvrir("/recherche", Locale.FRENCH);
 
-        assertThat(page).contains("<title>Recherche | AutoServ+</title>");
+        assertThat(page).contains("<title>Recherche | Bielle Bleue</title>");
         assertThat(page).doesNotContain("recherche-erreur").doesNotContain("résultat");
         assertThat(ouvrir("/recherche?q=%20%20", Locale.FRENCH)).doesNotContain("recherche-erreur");
     }
@@ -165,18 +161,16 @@ class RecherchePageIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("l'en-tête public porte la recherche, sauf sur la page de recherche et au back-office")
+    @DisplayName("l'en-tête public mène à la recherche, sauf sur la page de recherche elle-même")
     void barreDeLEnTete() throws Exception {
         String barre = "id=\"recherche-entete\"";
-        // Gabarit du site (écrans migrés) : un lien vers la page de recherche, en icône dans
-        // la zone utilitaire, décision du 2026-11-25. Ancien en-tête : le champ.
+        // Un lien vers la page de recherche, en icône dans la zone utilitaire, décision du
+        // 2026-11-25. L'ancien en-tête, qui portait un champ, a disparu avec la migration.
         String lien = "class=\"nav-link lien-icone\" href=\"/recherche\"";
 
         assertThat(ouvrir("/services", Locale.FRENCH)).contains(lien).doesNotContain(barre);
         assertThat(ouvrir("/contact", Locale.FRENCH)).contains(lien).doesNotContain(barre);
-        assertThat(ouvrir("/mentions-legales", Locale.FRENCH)).contains(barre)
-                .contains("<form class=\"recherche-entete\" action=\"/recherche\" method=\"get\" role=\"search\"");
-        assertThat(ouvrir("/mentions-legales", Locale.of("nl"))).contains("placeholder=\"Een dienst of onderdeel zoeken\"");
+        assertThat(ouvrir("/mentions-legales", Locale.FRENCH)).contains(lien).doesNotContain(barre);
         assertThat(ouvrir("/recherche?q=zqx", Locale.FRENCH)).doesNotContain(barre).doesNotContain(lien);
 
         String membre = mvc.perform(get("/pieces").with(user("membre@exemple.be").roles("MEMBRE")))

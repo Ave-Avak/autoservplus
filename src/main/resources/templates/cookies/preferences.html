@@ -3,20 +3,18 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{cookies.page.titre} + ' | AutoServ+'">Gérer mes cookies | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="#{cookies.page.titre} + ' | ' + ${garageSite.enseigne()}">Gérer mes cookies | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{cookies.page.titre}">Gérer mes cookies</h1>
+<main id="contenu" class="container page-legal" tabindex="-1">
+    <h1 class="page-legal__titre" th:text="#{cookies.page.titre}">Gérer mes cookies</h1>
 
-    <div th:if="${choixEnregistre}" class="message message-succes" role="status"
+    <div th:if="${choixEnregistre}" class="alert alert-success" role="status"
          th:text="#{cookies.page.enregistre}">
         Votre choix a bien été enregistré.
     </div>
@@ -28,7 +26,7 @@
     <!--/* Même formulaire et mêmes catégories que le bandeau : un seul chemin d'écriture
          côté serveur, donc aucun risque que « gérer » et « accepter » n'enregistrent
          pas la même chose. Les cases reflètent le choix courant, relu du cookie. */-->
-    <form method="post" th:action="@{/cookies/preferences}" class="formulaire-cookies">
+    <form method="post" th:action="@{/cookies/preferences}">
         <input type="hidden" name="retour" value="/cookies?enregistre">
 
         <div th:replace="~{fragments/cookies :: categories}"></div>
@@ -44,11 +42,11 @@
         </div>
     </form>
 
-    <p class="actions-page">
+    <p class="page-membre__retour">
         <a th:href="@{/}" th:text="#{cookies.page.retour}">Retour à l'accueil</a>
     </p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

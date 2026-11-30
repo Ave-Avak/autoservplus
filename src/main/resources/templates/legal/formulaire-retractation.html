@@ -2,27 +2,25 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${formulaire.titre()} + ' | AutoServ+'">Modèle de formulaire de rétractation | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="${formulaire.titre()} + ' | ' + ${garageSite.enseigne()}">Modèle de formulaire de rétractation | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="${formulaire.titre()}">Modèle de formulaire de rétractation</h1>
+<main id="contenu" class="container page-legal" tabindex="-1">
+    <h1 class="page-legal__titre" th:text="${formulaire.titre()}">Modèle de formulaire de rétractation</h1>
 
-    <p class="texte-info" th:text="#{retractation.formulaire.usage}">
+    <p class="form-text" th:text="#{retractation.formulaire.usage}">
         Vous pouvez utiliser ce formulaire pour vous rétracter, mais ce n'est pas obligatoire.
     </p>
 
     <!--/* Texte de l'annexe 2 du livre VI du CDE (FR, NL) et de l'annexe I, B, de la
            directive 2011/83/UE (EN), mot pour mot, prérempli de l'identité du garage. */-->
     <section aria-labelledby="titre-modele">
-        <h2 id="titre-modele" class="visuellement-cache" th:text="${formulaire.titre()}">Modèle</h2>
+        <h2 id="titre-modele" class="visually-hidden" th:text="${formulaire.titre()}">Modèle</h2>
         <p th:text="${formulaire.entete()}">(Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat)</p>
         <ul>
             <li th:text="${formulaire.destinataire()}">A l'attention de Garage, adresse, courriel:</li>
@@ -31,13 +29,13 @@
         <p th:text="${formulaire.note()}">(*) Biffez la mention inutile.</p>
     </section>
 
-    <p class="actions-page">
-        <a class="btn-cta" th:href="@{/retractation/formulaire/pdf}"
+    <p class="actions-formulaire">
+        <a class="btn btn-action btn-lg" th:href="@{/retractation/formulaire/pdf}"
            th:text="#{retractation.formulaire.telecharger}">Télécharger le formulaire (PDF)</a>
     </p>
 
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

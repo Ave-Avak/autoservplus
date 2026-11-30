@@ -3,18 +3,16 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{legal.archive.titre} + ' | AutoServ+'">Texte archivé | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="#{legal.archive.titre} + ' | ' + ${garageSite.enseigne()}">Texte archivé | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1>
+<main id="contenu" class="container page-legal" tabindex="-1">
+    <h1 class="page-legal__titre">
         <span th:text="#{${libelleDocument}}">Conditions générales de vente</span>
         <span th:text="${archive.version()}">CGV-2026-01</span>
     </h1>
@@ -39,7 +37,7 @@
     <!--/* Une version retirée du jeu résolvable reste consultable : une preuve qui la
          désigne doit continuer à mener à son texte, sans quoi retirer une version
          reviendrait à effacer ce que des membres ont accepté. */-->
-    <p class="avis-version-retiree" role="note" th:if="${!archive.actif()}"
+    <p class="alert alert-warning" role="note" th:if="${!archive.actif()}"
        th:text="#{legal.archive.retiree}">
         Cette version n'est plus en vigueur.
     </p>
@@ -63,6 +61,6 @@
     </nav>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

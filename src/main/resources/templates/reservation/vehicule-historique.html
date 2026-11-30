@@ -2,41 +2,37 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{historique.titre} + ' | AutoServ+'">Historique d'entretien | AutoServ+</title>
+    <title th:text="#{historique.titre} + ' | ' + ${garageSite.enseigne()}">Historique d'entretien | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <p><a th:href="@{/mes-vehicules}" th:text="#{historique.retour}">Retour à mes véhicules</a></p>
-
-    <h1 th:text="#{historique.titre}">Historique d'entretien</h1>
+<main id="contenu" class="container page-membre" tabindex="-1">
+    <h1 class="page-membre__titre" th:text="#{historique.titre}">Historique d'entretien</h1>
     <p><strong th:text="${historique.vehicule()}">VW Golf (1-ABC-123)</strong></p>
 
     <p th:unless="${historique.interventions().isEmpty()}">
         <a th:href="@{/mes-vehicules/{ref}/carnet.jsonld(ref=${historique.vehiculeReference()})}" download
            th:text="#{historique.carnet.telecharger}">Télécharger le carnet d'entretien (JSON-LD)</a>
-        <br><span th:text="#{historique.carnet.aide}">Fichier au format ouvert schema.org.</span>
+        <br><span class="form-text" th:text="#{historique.carnet.aide}">Fichier au format ouvert schema.org.</span>
     </p>
 
-    <p th:if="${historique.interventions().isEmpty()}" class="message"
+    <p th:if="${historique.interventions().isEmpty()}" class="page-membre__vide"
        th:text="#{historique.vide}">Aucune intervention n'a encore été réalisée sur ce véhicule.</p>
 
-    <div class="defilement" th:unless="${historique.interventions().isEmpty()}" tabindex="0" role="region" aria-labelledby="legende-reservation-vehicule-historique">
-        <table class="tableau">
+    <div class="table-responsive" th:unless="${historique.interventions().isEmpty()}" tabindex="0" role="region" aria-labelledby="legende-reservation-vehicule-historique">
+        <table class="table tableau-site">
             <caption id="legende-reservation-vehicule-historique" th:text="#{historique.legende}">Interventions sur ce véhicule, de la plus récente à la plus ancienne</caption>
             <thead>
             <tr>
                 <th scope="col" th:text="#{historique.colonne.date}">Date</th>
                 <th scope="col" th:text="#{historique.colonne.reference}">Référence</th>
                 <th scope="col" th:text="#{historique.colonne.travaux}">Prestations et pièces</th>
-                <th scope="col" th:text="#{historique.colonne.total}">Total TVAC</th>
+                <th scope="col" class="text-end" th:text="#{historique.colonne.total}">Total TVAC</th>
                 <th scope="col" th:text="#{historique.colonne.statut}">Statut</th>
             </tr>
             </thead>
@@ -51,14 +47,15 @@
                             th:text="#{${'historique.type.' + l.type()}} + ' : ' + ${l.libelle()} + ' x' + ${l.quantite()}">Prestation : Vidange x1</li>
                     </ul>
                 </td>
-                <td th:text="${i.totalTvac()}">59,29 €</td>
+                <td class="text-end chiffres" th:text="${i.totalTvac()}">59,29 €</td>
                 <td th:text="#{${i.clePercue()}}">Terminée</td>
             </tr>
             </tbody>
         </table>
     </div>
+    <p class="page-membre__retour"><a th:href="@{/mes-vehicules}" th:text="#{historique.retour}">Retour à mes véhicules</a></p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

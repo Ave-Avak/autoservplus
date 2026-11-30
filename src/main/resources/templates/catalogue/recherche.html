@@ -3,38 +3,37 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="(${terme != null} ? #{recherche.titre.terme(${terme})} : #{recherche.titre}) + ' | AutoServ+'">Recherche | AutoServ+</title>
+    <title th:text="(${terme != null} ? #{recherche.titre.terme(${terme})} : #{recherche.titre}) + ' | ' + ${garageSite.enseigne()}">Recherche | Bielle Bleue</title>
     <!--/* Une page de résultats n'a pas vocation à être indexée : son contenu dépend du
          terme saisi et n'apporte rien aux moteurs de recherche. */-->
     <meta name="robots" content="noindex, follow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{recherche.titre}">Recherche</h1>
+<main id="contenu" class="container catalogue" tabindex="-1">
+    <h1 class="catalogue__titre" th:text="#{recherche.titre}">Recherche</h1>
 
-    <form class="recherche" th:action="@{/recherche}" method="get" role="search">
-        <label for="q" class="visuellement-cache" th:text="#{catalogue.recherche.libelle}">Rechercher dans le catalogue</label>
-        <input type="search" id="q" name="q" maxlength="100" th:value="${terme}" th:placeholder="#{catalogue.recherche.exemple}"
+    <form class="recherche-page" th:action="@{/recherche}" method="get" role="search">
+        <label for="q" class="visually-hidden" th:text="#{catalogue.recherche.libelle}">Rechercher dans le catalogue</label>
+        <input class="form-control" type="search" id="q" name="q" maxlength="100" th:value="${terme}"
+               th:placeholder="#{catalogue.recherche.exemple}" th:classappend="${tropCourt} ? 'is-invalid' : ''"
                th:attr="aria-invalid=${tropCourt} ? 'true' : null, aria-describedby=${tropCourt} ? 'recherche-erreur' : null">
-        <button type="submit" class="btn-cta" th:text="#{catalogue.recherche.bouton}">Rechercher</button>
-        <p class="texte-erreur recherche-erreur" id="recherche-erreur" role="alert" th:if="${tropCourt}"
-           th:text="#{recherche.minimum(${minimum})}">Saisissez au moins 2 caractères.</p>
+        <button type="submit" class="btn btn-action" th:text="#{catalogue.recherche.bouton}">Rechercher</button>
     </form>
+    <p class="texte-erreur" id="recherche-erreur" role="alert" th:if="${tropCourt}"
+       th:text="#{recherche.minimum(${minimum})}">Saisissez au moins 2 caractères.</p>
 
     <th:block th:if="${terme != null and !tropCourt}">
-        <p class="resultats-compte" role="status"
+        <p class="recherche-page__compte" role="status"
            th:text="${total == 0} ? #{recherche.resultats.aucun(${terme})}
                     : (${total == 1} ? #{recherche.resultats.un(${terme})} : #{recherche.resultats.plusieurs(${total}, ${terme})})">
             3 résultats pour « terme ».</p>
 
-        <p th:if="${total == 0}" class="message">
+        <p th:if="${total == 0}" class="catalogue__vide">
             <span th:text="#{recherche.aucun.conseil}">Vérifiez l'orthographe, ou essayez un terme plus général. Vous pouvez aussi parcourir</span>
             <a th:href="@{/services}" th:text="#{recherche.aucun.prestations}">nos prestations</a>
             <span th:text="#{recherche.aucun.ou}">ou</span>
@@ -42,30 +41,35 @@
         </p>
     </th:block>
 
-    <section th:each="section : ${sections}" th:id="${section.ancre()}"
+    <!--/* Mêmes cartes que les listes du catalogue, sans photo : la recherche ne charge pas
+         les vignettes, et la catégorie dit ce qu'est l'article. */-->
+    <section class="recherche-page__section" th:each="section : ${sections}" th:id="${section.ancre()}"
              th:if="${section.resultats().totalElements > 0}">
-        <h2 th:text="#{${section.cleTitre()}(${section.resultats().totalElements})}">Prestations (3)</h2>
+        <h2 class="titre-section" th:text="#{${section.cleTitre()}(${section.resultats().totalElements})}">Prestations (3)</h2>
         <ul class="grille-articles">
-            <li class="carte" th:each="article : ${section.resultats().content}">
-                <h3>
-                    <a th:href="@{${article.chemin()}}"
-                       th:text="${article.libelle()}" th:lang="${article.langueLibelle()}">Libellé</a>
-                </h3>
-                <p class="carte-categorie" th:text="${article.categorie()}" th:lang="${article.langueCategorie()}">Catégorie</p>
-                <p class="carte-description" th:text="${article.description()}" th:lang="${article.langueDescription()}">Description</p>
-                <p class="carte-meta" th:if="${article.dureeMinutes() != null and !article.aLHeure()}">
-                    <span th:text="#{catalogue.duree}">Durée :</span> <span th:text="${article.dureeLisible()}">1 h</span>
-                </p>
-                <p class="carte-meta" th:if="${article.marque() != null}" th:text="${article.marque()}">Marque</p>
-                <p class="carte-prix">
-                    <strong th:text="${#numbers.formatDecimal(article.prixTvac(), 1, 'DEFAULT', 2, 'DEFAULT')} + ' €'">0,00 €</strong>
-                    <span th:if="${article.aLHeure()}" th:text="#{catalogue.prix.par-heure}">/ h</span>
-                    <span class="carte-htva"
-                          th:text="#{catalogue.prix.htva(${#numbers.formatDecimal(article.prixHtva(), 1, 'DEFAULT', 2, 'DEFAULT')})}">
-                        (0,00 € HTVA)</span>
-                </p>
-                <p class="texte-erreur" th:if="${article.rayon() != null and !article.disponible()}"
-                   th:text="#{catalogue.indisponible}">Momentanément indisponible</p>
+            <li class="carte-article" th:each="article : ${section.resultats().content}">
+                <div class="carte-article__corps">
+                    <p class="carte-article__categorie" th:text="${article.categorie()}" th:lang="${article.langueCategorie()}">Catégorie</p>
+                    <h3 class="carte-article__nom">
+                        <a th:href="@{${article.chemin()}}"
+                           th:text="${article.libelle()}" th:lang="${article.langueLibelle()}">Libellé</a>
+                    </h3>
+                    <p class="carte-article__description" th:text="${article.description()}" th:lang="${article.langueDescription()}">Description</p>
+                    <p class="carte-article__meta" th:if="${(article.dureeMinutes() != null and !article.aLHeure()) or article.marque() != null}">
+                        <span th:if="${article.dureeMinutes() != null and !article.aLHeure()}">
+                            <span th:text="#{catalogue.duree}">Durée :</span> <span th:text="${article.dureeLisible()}">1 h</span></span>
+                        <span th:if="${article.marque() != null}" th:text="${article.marque()}">Marque</span>
+                    </p>
+                    <p class="carte-article__prix">
+                        <strong class="chiffres" th:text="${#numbers.formatDecimal(article.prixTvac(), 1, 'DEFAULT', 2, 'DEFAULT')} + ' €'">0,00 €</strong>
+                        <span th:if="${article.aLHeure()}" th:text="#{catalogue.prix.par-heure}">/ h</span>
+                        <span class="carte-article__htva"
+                              th:text="#{catalogue.prix.htva(${#numbers.formatDecimal(article.prixHtva(), 1, 'DEFAULT', 2, 'DEFAULT')})}">
+                            (0,00 € HTVA)</span>
+                    </p>
+                    <p class="carte-article__indisponible" th:if="${article.rayon() != null and !article.disponible()}"
+                       th:text="#{catalogue.indisponible}">Momentanément indisponible</p>
+                </div>
             </li>
         </ul>
         <nav class="pagination" th:if="${section.resultats().totalPages > 1}" th:attr="aria-label=#{${section.clePagination()}}">
@@ -78,6 +82,6 @@
     </section>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

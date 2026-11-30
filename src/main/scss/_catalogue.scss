@@ -265,3 +265,26 @@
   font-size: .875rem;
   font-weight: 600;
 }
+
+// Page de recherche : le champ prend la largeur, le bouton reste à sa droite, puis passe
+// dessous sur un téléphone étroit.
+.recherche-page {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  max-width: 40rem;
+  margin-bottom: 1rem;
+
+  .form-control {
+    flex: 1 1 16rem;
+  }
+}
+
+.recherche-page__compte {
+  margin-bottom: 1rem;
+  color: $gray-700;
+}
+
+.recherche-page__section {
+  margin-bottom: 2rem;
+}

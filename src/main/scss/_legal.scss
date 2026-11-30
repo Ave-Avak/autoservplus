@@ -102,3 +102,28 @@
     cursor: pointer;
   }
 }
+
+// Texte archivé d'une version de document (F24). Il est stocké en texte brut : ses sauts
+// de ligne portent la structure, d'où pre-wrap, et non pre, qui ferait défiler la page
+// horizontalement sur un téléphone.
+.meta-archive {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .25rem 1rem;
+  margin: 1rem 0 1.5rem;
+
+  dt {
+    color: $gray-700;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.texte-archive {
+  max-width: 70ch;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}

@@ -2,58 +2,58 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{notifications.titre} + ' | AutoServ+'">Mes notifications | AutoServ+</title>
+    <title th:text="#{notifications.titre} + ' | ' + ${garageSite.enseigne()}">Mes notifications | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{notifications.titre}">Mes notifications</h1>
+<main id="contenu" class="container page-membre" tabindex="-1">
+    <div class="page-membre__tete">
+        <h1 class="page-membre__titre" th:text="#{notifications.titre}">Mes notifications</h1>
+        <!--/* Le bouton « tout marquer comme lu » n'a de sens que s'il reste des non-lues :
+             l'afficher en permanence proposerait une action sans effet. */-->
+        <form th:if="${nombreNotificationsNonLues > 0}"
+              th:action="@{/mes-notifications/tout-lu}" method="post">
+            <button type="submit" class="btn btn-outline-primary"
+                    th:text="#{notifications.tout-marquer}">Tout marquer comme lu</button>
+        </form>
+    </div>
 
-    <p role="status" class="message" th:if="${message}" th:text="${message}">Notification marquée comme lue.</p>
+    <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}">Notification marquée comme lue.</div>
 
-    <p th:if="${#lists.isEmpty(notifications)}" th:text="#{notifications.aucune}">
+    <p th:if="${#lists.isEmpty(notifications)}" class="page-membre__vide" th:text="#{notifications.aucune}">
         Vous n'avez aucune notification.
     </p>
 
-    <!--/* Le bouton « tout marquer comme lu » n'a de sens que s'il reste des non-lues :
-         l'afficher en permanence proposerait une action sans effet. */-->
-    <form th:if="${nombreNotificationsNonLues > 0}"
-          th:action="@{/mes-notifications/tout-lu}" method="post" class="actions-page">
-        <button type="submit" th:text="#{notifications.tout-marquer}">Tout marquer comme lu</button>
-    </form>
-
     <ul class="liste-notifications" th:unless="${#lists.isEmpty(notifications)}">
-        <li th:each="n : ${notifications}" th:classappend="${n.lue()} ? 'lue' : 'non-lue'">
-            <p class="notification-titre">
+        <li th:each="n : ${notifications}" class="notification" th:classappend="${n.lue()} ? '' : 'notification--non-lue'">
+            <p class="notification__titre">
                 <strong th:text="${n.titre()}">Rendez-vous confirmé</strong>
                 <!--/* Marqueur textuel et non purement visuel : un lecteur d'écran doit
                      percevoir la distinction lu/non-lu, qu'une seule couleur ne rend pas. */-->
-                <span th:if="${!n.lue()}" class="badge"
+                <span th:if="${!n.lue()}" class="badge statut-suivi" data-etat="attente"
                       th:text="#{notifications.non-lue}">Non lue</span>
             </p>
-            <p th:text="${n.corps()}">Votre rendez-vous RDV-2026-0007 a été confirmé.</p>
-            <p class="carte-meta" th:text="${#temporals.format(n.date(), 'EEEE d MMMM yyyy')}">23 août 2026</p>
+            <p class="mb-1" th:text="${n.corps()}">Votre rendez-vous RDV-2026-0007 a été confirmé.</p>
+            <p class="texte-discret mb-0" th:text="${#temporals.format(n.date(), 'EEEE d MMMM yyyy')}">23 août 2026</p>
             <form th:if="${!n.lue()}"
                   th:action="@{/mes-notifications/{id}/lue(id=${n.id()})}" method="post">
-                <button type="submit" class="lien-bouton"
+                <button type="submit" class="btn btn-link px-0"
                         th:text="#{notifications.marquer-lue}">Marquer comme lue</button>
             </form>
         </li>
     </ul>
     <nav th:replace="~{fragments/pagination :: liensSimples(${resultats}, '/mes-notifications')}"></nav>
 
-    <p class="actions-page">
+    <p class="page-membre__retour">
         <a th:href="@{/mon-compte}" th:text="#{notifications.retour}">Retour à mon compte</a>
     </p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

@@ -2,59 +2,58 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{avis.formulaire.titre} + ' | AutoServ+'">Déposer un avis | AutoServ+</title>
+    <title th:text="#{avis.formulaire.titre} + ' | ' + ${garageSite.enseigne()}">Déposer un avis | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{avis.formulaire.titre}">Déposer un avis</h1>
+<main id="contenu" class="container page-formulaire" tabindex="-1">
+    <h1 class="page-formulaire__titre" th:text="#{avis.formulaire.titre}">Déposer un avis</h1>
 
-    <p th:text="#{avis.formulaire.intro(${numeroIntervention})}">
+    <p class="page-formulaire__intro" th:text="#{avis.formulaire.intro(${numeroIntervention})}">
         Votre avis sur l'intervention ITV-2026-0011.
     </p>
 
     <form th:action="@{/mes-avis/{ref}(ref=${referenceIntervention})}"
           th:object="${formulaire}" method="post">
 
-        <fieldset>
-            <legend th:text="#{avis.formulaire.note}">Votre note</legend>
+        <fieldset class="bloc-formulaire">
+            <legend class="bloc-formulaire__titre" th:text="#{avis.formulaire.note}">Votre note</legend>
             <!--/* Boutons radio et non une liste deroulante : les cinq valeurs sont
                  visibles d'un coup et atteignables au clavier sans ouvrir de menu. */-->
-            <p th:each="valeur : ${#numbers.sequence(1, 5)}">
-                <input type="radio" th:id="'note-' + ${valeur}" th:field="*{note}" th:value="${valeur}">
-                <label th:for="'note-' + ${valeur}" th:text="#{avis.note(${valeur})}">1 sur 5</label>
-            </p>
+            <div class="form-check" th:each="valeur : ${#numbers.sequence(1, 5)}">
+                <input class="form-check-input" type="radio" th:id="'note-' + ${valeur}" th:field="*{note}" th:value="${valeur}">
+                <label class="form-check-label" th:for="'note-' + ${valeur}" th:text="#{avis.note(${valeur})}">1 sur 5</label>
+            </div>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('note')}"
                th:errors="*{note}">Note obligatoire.</p>
         </fieldset>
 
-        <p>
-            <label for="commentaire" th:text="#{avis.formulaire.commentaire}">Votre commentaire (facultatif)</label>
-            <textarea id="commentaire" th:field="*{commentaire}" rows="6" maxlength="2000"></textarea>
-        </p>
-        <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('commentaire')}"
-           th:errors="*{commentaire}">Commentaire trop long.</p>
+        <div class="champ-site">
+            <label class="form-label" for="commentaire" th:text="#{avis.formulaire.commentaire}">Votre commentaire (facultatif)</label>
+            <textarea class="form-control" th:errorclass="is-invalid" id="commentaire" th:field="*{commentaire}"
+                      rows="6" maxlength="2000"></textarea>
+            <p role="alert" class="invalid-feedback" th:if="${#fields.hasErrors('commentaire')}"
+               th:errors="*{commentaire}">Commentaire trop long.</p>
+        </div>
 
-        <p class="carte-meta" th:text="#{avis.formulaire.avertissement}">
+        <p class="form-text" th:text="#{avis.formulaire.avertissement}">
             Votre avis est publié avec votre prénom uniquement.
         </p>
 
-        <p>
-            <button type="submit" class="btn-cta" th:text="#{avis.formulaire.envoyer}">Publier mon avis</button>
-        </p>
+        <div class="actions-formulaire">
+            <button type="submit" class="btn btn-action btn-lg" th:text="#{avis.formulaire.envoyer}">Publier mon avis</button>
+        </div>
     </form>
 
-    <p><a th:href="@{/mes-interventions/{ref}(ref=${referenceIntervention})}"
+    <p class="page-membre__retour"><a th:href="@{/mes-interventions/{ref}(ref=${referenceIntervention})}"
           th:text="#{avis.formulaire.retour}">Retour à l'intervention</a></p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

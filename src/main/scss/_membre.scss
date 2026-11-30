@@ -57,3 +57,31 @@
   margin: 2rem 0 .75rem;
   font-size: $h4-font-size;
 }
+
+// Notifications du membre : une carte par notification, la non lue marquée d'un liseré
+// marine en plus du badge textuel, qui porte seul l'information pour un lecteur d'écran.
+.liste-notifications {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.notification {
+  margin-bottom: .75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid $gray-200;
+  border-radius: $border-radius;
+  background: $white;
+}
+
+.notification--non-lue {
+  border-left: .25rem solid $marine;
+}
+
+.notification__titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .25rem;
+}
