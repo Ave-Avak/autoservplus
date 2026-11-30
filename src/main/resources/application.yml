@@ -145,6 +145,14 @@ autoservplus:
   # fichier servi et le fichier joint au courriel soient identiques à l'octet près :
   # deux variantes du même UID se remplaceraient l'une l'autre dans l'agenda.
   url-publique: ${URL_PUBLIQUE:http://localhost:8080}
+  # Hébergeur nommé par les mentions légales. Il dépend du déploiement et non du garage,
+  # d'où sa place hors de autoservplus.garage. Obligatoire sous prod (démarrage refusé
+  # sans lui), celui de la démonstration en ligne sous demo, absent sous dev.
+  plateforme:
+    hebergeur:
+      nom: ${HEBERGEUR_NOM:}
+      adresse: ${HEBERGEUR_ADRESSE:}
+      site: ${HEBERGEUR_SITE:}
 
   # Courriels transactionnels, en texte brut, remis à un relais SMTP. Le fournisseur
   # est un réglage : Brevo en production, Mailpit sur le poste (docker-compose.yml),
@@ -392,6 +400,15 @@ spring:
     # inferieur, que Flyway classerait « ignored » et refuserait a la validation sur une
     # base de demonstration persistante. Sous ce seul profil, elle s applique apres coup.
     out-of-order: true
+# Hébergeur de la démonstration en ligne (rapport écrit, section 5.11). Dénomination et
+# adresse publiées par l'addendum de traitement des données de Railway
+# (https://railway.com/legal/dpa, annexe B), lu le 2026-12-01.
+autoservplus:
+  plateforme:
+    hebergeur:
+      nom: ${HEBERGEUR_NOM:Railway Corporation}
+      adresse: ${HEBERGEUR_ADRESSE:548 Market St PMB 68956, San Francisco, CA 94104, États-Unis}
+      site: ${HEBERGEUR_SITE:https://railway.com}
 ---
 # Cache des ressources statiques, sous prod seulement. Sans réglage, la chaîne de sécurité
 # pose « no-store » sur toute réponse : la feuille de style, les scripts et les notices de

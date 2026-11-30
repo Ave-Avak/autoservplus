@@ -27,13 +27,18 @@
     </section>
 
     <section>
-        <!--/* L'hébergeur est nommé en toutes lettres, et non lu de la configuration
-             autoservplus.garage.* comme le reste de cette page : il ne dépend pas du
-             garage mais du déploiement de la plateforme, que le garage ne choisit pas.
-             Le rendre surchargeable laisserait un exploitant publier un hébergeur qui
-             n'est pas le sien : une mention légale fausse. */-->
+        <!--/* L'hébergeur vient de la configuration de la plateforme
+             (autoservplus.plateforme.hebergeur), jamais de celle du garage : il dépend du
+             déploiement, que le garage ne choisit pas. Écrit en dur, il restait faux dès
+             que la plateforme changeait d'hébergeur. Obligatoire sous prod. */-->
         <h2 th:text="#{legal.mentions.hebergeur.titre}">Hébergeur</h2>
-        <p th:text="#{legal.mentions.hebergeur.completer}">Le site est hébergé par Hetzner Online GmbH, en Allemagne.</p>
+        <th:block th:if="${hebergeur.nom() != null and !hebergeur.nom().isBlank()}">
+            <p th:text="#{legal.mentions.hebergeur.texte(${hebergeur.nom()}, ${hebergeur.adresse()})}">
+                Le site est hébergé par Railway Corporation, 548 Market St PMB 68956, San Francisco, CA 94104, États-Unis.</p>
+            <p><a th:href="${hebergeur.site()}" th:text="${hebergeur.site()}" rel="noopener">https://railway.com</a></p>
+        </th:block>
+        <p th:unless="${hebergeur.nom() != null and !hebergeur.nom().isBlank()}"
+           th:text="#{legal.mentions.hebergeur.local}">Version de développement, sans mise en ligne.</p>
     </section>
 
     <section>
@@ -57,6 +62,13 @@
     <section>
         <h2 th:text="#{legal.mentions.liens.titre}">Documents liés</h2>
         <nav th:attr="aria-label=#{legal.liens.aria}" aria-label="Documents légaux">
+            <ul>
+                <li><a th:href="@{/cgv}" th:text="#{legal.lien.cgv}">Conditions générales de vente</a></li>
+                <li><a th:href="@{/confidentialite}" th:text="#{legal.lien.confidentialite}">Politique de confidentialité</a></li>
+                <li><a th:href="@{/cookies}" th:text="#{cookies.gerer}">Gérer mes cookies</a></li>
+                <li><a th:href="@{/garantie-legale}" th:text="#{garantie-legale.titre}">Garantie légale</a></li>
+                <li><a th:href="@{/retractation/formulaire}" th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></li>
+            </ul>
         </nav>
     </section>
 </main>

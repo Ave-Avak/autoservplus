@@ -72,6 +72,9 @@ GARAGE_IBAN=<IBAN du garage>
 GARAGE_TELEPHONE=<téléphone>
 GARAGE_COURRIEL=<courriel>
 GARAGE_LANGUES_DOCUMENTS=<nl en Flandre, fr en Wallonie, fr,nl ou nl,fr à Bruxelles>
+HEBERGEUR_NOM=<dénomination de l'hébergeur>
+HEBERGEUR_ADRESSE=<adresse postale sur une ligne, pays compris>
+HEBERGEUR_SITE=<adresse du site de l'hébergeur>
 SMTP_HOTE=host.docker.internal
 SMTP_PORT=1025
 SMTP_STARTTLS=false
@@ -97,6 +100,11 @@ l'IBAN échoue à sa clé de contrôle. Le message nomme toutes les variables fa
 une fois. Restent facultatives `GARAGE_NOM_COMMERCIAL`, que remplace alors la raison
 sociale, ainsi que `GARAGE_FORME_JURIDIQUE` et `GARAGE_RPM`, pour un garage tenu par une
 personne physique.
+
+Les mentions légales nomment l'hébergeur de la plateforme, lu de `HEBERGEUR_NOM`,
+`HEBERGEUR_ADRESSE` et `HEBERGEUR_SITE`, et non de la configuration du garage, qui ne
+choisit pas le déploiement. Sous `prod`, le démarrage est refusé si l'une des trois manque.
+Sous `demo`, elles valent Railway par défaut.
 
 Cinq mentions s'écrivent autrement en néerlandais : la forme juridique, la rue, la
 localité, le pays et la mention du registre des personnes morales. Un siège bruxellois,

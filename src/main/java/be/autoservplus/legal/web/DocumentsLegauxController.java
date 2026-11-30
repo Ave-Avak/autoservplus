@@ -1,6 +1,7 @@
 package be.autoservplus.legal.web;
 
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.config.HebergeurPlateforme;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
@@ -54,14 +55,16 @@ public class DocumentsLegauxController {
     private final CatalogueTraitements traitements;
     private final VersionsDocumentsService versionsDocuments;
     private final Environment environnement;
+    private final HebergeurPlateforme hebergeur;
 
     public DocumentsLegauxController(IdentiteGarage garage, CatalogueTraitements traitements,
                                      VersionsDocumentsService versionsDocuments,
-                                     Environment environnement) {
+                                     Environment environnement, HebergeurPlateforme hebergeur) {
         this.garage = garage;
         this.traitements = traitements;
         this.versionsDocuments = versionsDocuments;
         this.environnement = environnement;
+        this.hebergeur = hebergeur;
     }
 
     @GetMapping("/cgv")
@@ -79,6 +82,7 @@ public class DocumentsLegauxController {
     @GetMapping("/mentions-legales")
     public String mentionsLegales(Model modele) {
         modele.addAttribute("garage", garage);
+        modele.addAttribute("hebergeur", hebergeur);
         // Les photos de la graine ne sont pas la propriété du garage : sous le profil demo,
         // la page dit d'où elles viennent et sous quelle licence (crédits complets dans
         // docs/credits-photos.md). Hors de ce profil, aucune de ces photos n'est servie.

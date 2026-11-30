@@ -15,6 +15,6 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 @EnableConfigurationProperties({IdentiteGarage.class, MollieProprietes.class,
-        ProprietesCourriel.class})
+        ProprietesCourriel.class, HebergeurPlateforme.class})
 public class ProprietesConfig {
 }
