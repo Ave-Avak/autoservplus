@@ -145,8 +145,12 @@
 }
 
 // Tableau qui défile seul sous 576 px. Il reçoit le focus pour se faire défiler au
-// clavier, le contour le montre.
+// clavier, le contour le montre. Positionné pour contenir les textes masqués des
+// en-têtes (.visually-hidden, en position absolue) : sans ancêtre positionné, celui de
+// la colonne des actions du panier se plaçait hors du défilement et élargissait la
+// page à 320 px.
 .tableau-site {
+  position: relative;
   max-width: 48rem;
   margin-bottom: 1.5rem;
   border: 1px solid $gray-200;

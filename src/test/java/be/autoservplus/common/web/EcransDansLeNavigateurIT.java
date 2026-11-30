@@ -353,14 +353,33 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
      * dans le journal de l'intégration continue, où les polices ne sont pas celles du
      * poste et où personne n'a la page sous les yeux. Un élément logé dans un conteneur
      * qui coupe ou fait défiler son contenu n'élargit pas le document : il est écarté.
+     * Un élément fixe, ou logé dans un élément fixe, ne l'élargit pas non plus. Un élément
+     * en position absolue n'est coupé que par un conteneur placé au-dessus de son bloc
+     * conteneur : sans ancêtre positionné, il échappe au défilement et élargit la page,
+     * comme le texte masqué de la colonne des actions du panier à 320 px.
      * Parmi les éléments de même bord droit, le plus profond est le plus précis.
      */
     private static final String MESURE_DU_DEBORDEMENT = """
             () => {
                 const racine = document.documentElement;
                 const contenu = element => {
+                    const style = getComputedStyle(element);
+                    if (style.position === 'fixed') {
+                        return true;
+                    }
+                    let absolu = style.position === 'absolute';
                     for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-                        if (getComputedStyle(parent).overflowX !== 'visible') {
+                        const cadre = getComputedStyle(parent);
+                        if (cadre.position === 'fixed') {
+                            return true;
+                        }
+                        if (absolu) {
+                            if (cadre.position === 'static') {
+                                continue;
+                            }
+                            absolu = cadre.position === 'absolute';
+                        }
+                        if (cadre.overflowX !== 'visible') {
                             return true;
                         }
                     }
