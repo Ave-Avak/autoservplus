@@ -241,6 +241,26 @@ class ChoixPiecesIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("sans pose seule : ni choix ni prix vide sur la fiche, ajout au panier accepté")
+        void sansPoseSeule() throws Exception {
+            Prestation geometrie = vidange(false);
+
+            mvc.perform(get("/services/{ref}", geometrie.getReference()).with(user(email).roles("MEMBRE"))
+                            .locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("name=\"choix\""))))
+                    .andExpect(content().string(not(containsString("null"))));
+            mvc.perform(post("/panier/ajouter-service").with(user(email).roles("MEMBRE")).with(csrf())
+                            .locale(Locale.FRENCH)
+                            .param("reference", geometrie.getReference().toString()).param("quantite", "1"))
+                    .andExpect(redirectedUrl("/panier"));
+
+            assertThat(base().queryForObject("""
+                    SELECT count(*) FROM ligne_panier l JOIN panier p ON p.id = l.panier_id WHERE p.membre_id = ?
+                    """, Integer.class, idMembre)).isEqualTo(1);
+        }
+
+        @Test
         @DisplayName("sans choix : retour à la fiche avec l'erreur, rien au panier")
         void choixObligatoire() throws Exception {
             Prestation vidange = vidange(true);

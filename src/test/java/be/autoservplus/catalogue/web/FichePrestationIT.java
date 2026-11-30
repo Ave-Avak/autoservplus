@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FichePrestationIT extends SocleIntegration {
 
     private static final Pattern BOUTON_RENDEZ_VOUS =
-            Pattern.compile("<a class=\"btn btn-action btn-lg\" href=\"([^\"]+)\"\\s*>Prendre rendez-vous</a>");
+            Pattern.compile("<a class=\"btn btn-action btn-lg\" href=\"([^\"]+)\"[^>]*>Prendre rendez-vous</a>");
 
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
