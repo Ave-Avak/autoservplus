@@ -19,10 +19,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,6 +57,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WithAnonymousUser
 @DisplayName("API publique v1 (integration)")
 class ApiPubliqueIT extends SocleIntegration {
+
+    /** Valeurs de Vary, qu'elles viennent d'un seul en-tête séparé par des virgules ou de plusieurs. */
+    private static ResultMatcher varieSur(String... entetes) {
+        return resultat -> assertThat(resultat.getResponse().getHeaders("Vary").stream()
+                .flatMap(valeur -> Arrays.stream(valeur.split(",")))
+                .map(String::trim)
+                .toList()).as("Vary").contains(entetes);
+    }
 
     @Autowired private MockMvc mvc;
     @Autowired private CategorieRepository categories;
@@ -180,7 +190,7 @@ class ApiPubliqueIT extends SocleIntegration {
             mvc.perform(get("/api/v1/prestations").header("Accept-Language", "nl-BE, fr;q=0.8"))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Content-Language", "nl"))
-                    .andExpect(header().stringValues("Vary", hasItem(containsString("Accept-Language"))));
+                    .andExpect(varieSur("Accept", "Accept-Language"));
 
             Map<String, Object> prestation = prestationSemee("nl-BE, fr;q=0.8");
             assertThat(prestation).containsEntry("libelle", "Dienst van de API")
@@ -243,6 +253,19 @@ class ApiPubliqueIT extends SocleIntegration {
                     .andExpect(jsonPath("$.page.total").value(1))
                     .andExpect(jsonPath("$._embedded.garages[0].raisonSociale").isNotEmpty())
                     .andExpect(jsonPath("$._embedded.garages[0].localite").isNotEmpty());
+        }
+
+        @Test
+        @DisplayName("HAL ou JSON à la même adresse : Vary sur Accept, en liste comme en ressource seule")
+        void varySurAccept() throws Exception {
+            String corps = mvc.perform(get("/api/v1/garages").accept("application/json"))
+                    .andExpect(content().contentTypeCompatibleWith("application/json"))
+                    .andExpect(varieSur("Accept"))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            String self = JsonPath.read(corps, "$._embedded.garages[0]._links.self.href");
+            mvc.perform(get(self.substring(self.indexOf("/api/v1/"))))
+                    .andExpect(status().isOk())
+                    .andExpect(varieSur("Accept"));
         }
 
         @Test

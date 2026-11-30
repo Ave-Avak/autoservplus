@@ -104,7 +104,8 @@ public class ApiPubliqueController {
                                     + "reste en français dans une réponse nl ou en.",
                             schema = @Schema(type = "string", allowableValues = {"fr", "nl", "en"})),
                     @Header(name = HttpHeaders.VARY,
-                            description = "Accept-Language : la réponse dépend de la langue demandée.",
+                            description = "Accept, Accept-Language : la réponse dépend du format et de "
+                                    + "la langue demandés.",
                             schema = @Schema(type = "string"))})
     @GetMapping("/prestations")
     public ResponseEntity<PagePublique<PrestationPublique>> prestations(
@@ -151,7 +152,8 @@ public class ApiPubliqueController {
                             description = "Langue négociée : fr, nl ou en.",
                             schema = @Schema(type = "string", allowableValues = {"fr", "nl", "en"})),
                     @Header(name = HttpHeaders.VARY,
-                            description = "Accept-Language : la réponse dépend de la langue demandée.",
+                            description = "Accept, Accept-Language : la réponse dépend du format et de "
+                                    + "la langue demandés.",
                             schema = @Schema(type = "string"))})
     @ApiResponse(responseCode = "400", description = "Rayon inconnu")
     @GetMapping("/articles")
@@ -191,26 +193,29 @@ public class ApiPubliqueController {
             description = "La V1 est mono-tenant : la collection contient un seul élément. "
                     + "Le contrat est déjà celui de la V2 multi-tenant. Point d'entrée de l'API : "
                     + "les liens du garage mènent à son catalogue et à ses pages.")
+    @ApiResponse(responseCode = "200", description = "Le garage de l'instance et ses liens",
+            headers = @Header(name = HttpHeaders.VARY,
+                    description = "Accept : HAL ou JSON selon l'en-tête.", schema = @Schema(type = "string")))
     @GetMapping("/garages")
     public ResponseEntity<PagePublique<GaragePublic>> garages(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "" + TAILLE_DEFAUT) int taille) {
 
-        return ResponseEntity.ok()
-                .cacheControl(cacheCourt())
-                .body(paginer("garages", List.of(garage()), page, taille));
+        return enCache().body(paginer("garages", List.of(garage()), page, taille));
     }
 
     @Operation(summary = "Décrit un garage",
             description = "L'identifiant est le numéro d'entreprise, chiffres seuls.")
-    @ApiResponse(responseCode = "200", description = "Le garage et ses liens")
+    @ApiResponse(responseCode = "200", description = "Le garage et ses liens",
+            headers = @Header(name = HttpHeaders.VARY,
+                    description = "Accept : HAL ou JSON selon l'en-tête.", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "404", description = "Identifiant inconnu")
     @GetMapping("/garages/{identifiant}")
     public ResponseEntity<GaragePublic> garage(@PathVariable String identifiant) {
         if (!identifiant.equals(GaragePublic.identifiantDe(identite))) {
             throw new RessourceIntrouvableException("Garage", identifiant);
         }
-        return ResponseEntity.ok().cacheControl(cacheCourt()).body(garage());
+        return enCache().body(garage());
     }
 
     // --- ressources et leurs liens -----------------------------------------------------
@@ -333,11 +338,24 @@ public class ApiPubliqueController {
 
     // --- en-têtes ---------------------------------------------------------------------
 
+    /**
+     * Réponse en cache public, avec {@code Vary: Accept} : la même adresse rend du HAL ou du
+     * JSON selon l'en-tête, et un cache partagé qui l'ignorerait servirait l'un à qui demande
+     * l'autre.
+     */
+    private static ResponseEntity.BodyBuilder enCache() {
+        return ResponseEntity.ok()
+                .cacheControl(cacheCourt())
+                .varyBy(HttpHeaders.ACCEPT);
+    }
+
+    /** Comme {@link #enCache()}, pour une réponse qui dépend aussi de la langue négociée. */
     private static ResponseEntity.BodyBuilder dansLaLangue(Locale langue) {
+        // Un seul appel à varyBy : chaque appel remplace la liste au lieu de la compléter.
         return ResponseEntity.ok()
                 .cacheControl(cacheCourt())
                 .header(HttpHeaders.CONTENT_LANGUAGE, langue.getLanguage())
-                .varyBy(HttpHeaders.ACCEPT_LANGUAGE);
+                .varyBy(HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_LANGUAGE);
     }
 
     /** Catalogue public et peu changeant : une minute de cache absorbe un pic sans servir un tarif périmé. */

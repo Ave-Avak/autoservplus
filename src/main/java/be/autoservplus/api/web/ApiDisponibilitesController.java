@@ -9,15 +9,19 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +30,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -44,9 +49,11 @@ import java.util.UUID;
  * ({@code _links}) sont ceux du reste de l'API, et un lecteur JSON-LD ignore ce terme
  * qu'aucun contexte ne définit.</p>
  *
- * <p>{@code Cache-Control: public, max-age=60} et un {@code ETag} calculé sur le corps : un
- * client qui revient avec {@code If-None-Match} reçoit un 304 sans corps tant que rien n'a
- * changé. Le calcul lui-même est gardé une minute par le service.</p>
+ * <p>Rendue en {@code application/ld+json} par défaut, en {@code application/json} pour un
+ * client qui le préfère, d'où {@code Vary: Accept}. {@code Cache-Control: public, max-age=60}
+ * et un {@code ETag} calculé sur le type et le corps : un client qui revient avec
+ * {@code If-None-Match} reçoit un 304 sans corps tant que rien n'a changé. Le calcul
+ * lui-même est gardé une minute par le service.</p>
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -54,6 +61,8 @@ import java.util.UUID;
 public class ApiDisponibilitesController {
 
     static final String JSON_LD = "application/ld+json";
+
+    private static final MediaType TYPE_JSON_LD = MediaType.parseMediaType(JSON_LD);
 
     /**
      * Au-delà, 400. La route est anonyme : chaque référence distincte coûte une lecture du
@@ -84,7 +93,9 @@ public class ApiDisponibilitesController {
                     + "prestation, des créneaux de la durée du pas de l'atelier. Aucun poste "
                     + "n'est exposé.")
     @ApiResponse(responseCode = "200", description = "Liste de Schedule schema.org",
-            content = @Content(mediaType = JSON_LD))
+            content = {@Content(mediaType = JSON_LD), @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)},
+            headers = @Header(name = HttpHeaders.VARY,
+                    description = "Accept : JSON-LD par défaut, JSON sur demande.", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "304", description = "Inchangé depuis l'ETag envoyé dans If-None-Match")
     @ApiResponse(responseCode = "400", description = "Référence mal formée, ou plus de "
             + PRESTATIONS_MAX + " prestations")
@@ -93,7 +104,8 @@ public class ApiDisponibilitesController {
     public ResponseEntity<byte[]> disponibilites(
             @Parameter(description = "Référence d'une prestation à réserver, répétable : les durées "
                     + "s'additionnent. Au plus " + PRESTATIONS_MAX + " références, 400 au-delà.")
-            @RequestParam(name = "prestation", required = false) List<UUID> prestations) {
+            @RequestParam(name = "prestation", required = false) List<UUID> prestations,
+            @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.ACCEPT, required = false) String accept) {
 
         List<UUID> references = prestations == null ? List.of() : prestations;
         // Compté après conversion : « a,b,c » dans un seul paramètre donne aussi trois références.
@@ -102,12 +114,14 @@ public class ApiDisponibilitesController {
         }
         DisponibilitesPubliques resultat = disponibilites.prochainsJours(references);
         byte[] corps = serialiser(document(resultat));
+        MediaType type = typeDemande(accept);
         // HttpEntityMethodProcessor compare cet ETag à If-None-Match et répond 304 de
         // lui-même sur une requête GET.
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(JSON_LD + ";charset=UTF-8"))
+                .contentType(new MediaType(type, StandardCharsets.UTF_8))
                 .cacheControl(CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic())
-                .eTag(empreinte(corps))
+                .varyBy(HttpHeaders.ACCEPT)
+                .eTag(empreinte(type, corps))
                 .body(corps);
     }
 
@@ -155,10 +169,57 @@ public class ApiDisponibilitesController {
         }
     }
 
-    /** ETag fort : l'empreinte SHA-256 du corps, la même pour deux corps identiques. */
-    private static String empreinte(byte[] corps) {
+    /**
+     * Type rendu : JSON-LD, sauf si le client accorde à JSON une qualité plus haute. La
+     * qualité d'un type est celle de la plage la plus précise qui le couvre (RFC 9110,
+     * §12.5.1) : {@code application/json} seul donne du JSON, {@code *}{@code /*} ou aucun
+     * en-tête du JSON-LD. Le corps est le même, seul l'en-tête {@code Content-Type} change.
+     */
+    static MediaType typeDemande(String accept) {
+        if (accept == null || accept.isBlank()) {
+            return TYPE_JSON_LD;
+        }
+        List<MediaType> demandes = MediaType.parseMediaTypes(accept);
+        return qualite(demandes, MediaType.APPLICATION_JSON) > qualite(demandes, TYPE_JSON_LD)
+                ? MediaType.APPLICATION_JSON
+                : TYPE_JSON_LD;
+    }
+
+    private static double qualite(List<MediaType> demandes, MediaType type) {
+        MediaType retenue = null;
+        for (MediaType demande : demandes) {
+            if (demande.includes(type) && (retenue == null || precision(demande) > precision(retenue))) {
+                retenue = demande;
+            }
+        }
+        return retenue == null ? 0 : retenue.getQualityValue();
+    }
+
+    /**
+     * Précision d'une plage, sans la qualité. {@code MediaType.isMoreSpecific} compare la
+     * qualité d'abord : une plage {@code *}{@code /*} l'emporterait alors sur un
+     * {@code application/ld+json;q=0} qui refuse expressément JSON-LD.
+     */
+    private static int precision(MediaType plage) {
+        if (plage.isWildcardType()) {
+            return 0;
+        }
+        if (plage.isWildcardSubtype()) {
+            return plage.getSubtypeSuffix() == null ? 1 : 2;
+        }
+        return 3;
+    }
+
+    /**
+     * ETag fort : l'empreinte SHA-256 du type et du corps. Deux types pour un même corps
+     * sont deux représentations, chacune avec son ETag (RFC 9110, §8.8.3).
+     */
+    private static String empreinte(MediaType type, byte[] corps) {
         try {
-            return "\"" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(corps)) + "\"";
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            sha.update(type.toString().getBytes(StandardCharsets.US_ASCII));
+            sha.update((byte) 0);
+            return "\"" + HexFormat.of().formatHex(sha.digest(corps)) + "\"";
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 absent de la JVM", e);
         }

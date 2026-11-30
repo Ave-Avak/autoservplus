@@ -17,6 +17,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -78,6 +79,42 @@ class ApiDisponibilitesControllerTest {
         mvc.perform(get("/api/v1/disponibilites").header("If-None-Match", etag))
                 .andExpect(status().isNotModified())
                 .andExpect(content().string(""));
+    }
+
+    @Test
+    @DisplayName("JSON sur demande, même corps, Vary sur Accept et un ETag par type")
+    void typeNegocie() throws Exception {
+        String etagJsonLd = mvc.perform(get("/api/v1/disponibilites"))
+                .andExpect(content().contentTypeCompatibleWith("application/ld+json"))
+                .andExpect(header().string("Vary", containsString("Accept")))
+                .andReturn().getResponse().getHeader("ETag");
+
+        String etagJson = mvc.perform(get("/api/v1/disponibilites").accept("application/json"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(header().string("Vary", containsString("Accept")))
+                .andExpect(jsonPath("$['@type']").value("ItemList"))
+                .andReturn().getResponse().getHeader("ETag");
+
+        assertThat(etagJson).isNotEqualTo(etagJsonLd);
+        mvc.perform(get("/api/v1/disponibilites").accept("application/json").header("If-None-Match", etagJsonLd))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("type retenu : la plage la plus précise donne la qualité, JSON-LD à égalité")
+    void typeDemande() {
+        assertThat(ApiDisponibilitesController.typeDemande(null)).hasToString("application/ld+json");
+        assertThat(ApiDisponibilitesController.typeDemande("*/*")).hasToString("application/ld+json");
+        assertThat(ApiDisponibilitesController.typeDemande("application/json")).hasToString("application/json");
+        assertThat(ApiDisponibilitesController.typeDemande("application/ld+json")).hasToString("application/ld+json");
+        assertThat(ApiDisponibilitesController.typeDemande("application/json, */*")).hasToString("application/ld+json");
+        assertThat(ApiDisponibilitesController.typeDemande("application/json, */*;q=0.8"))
+                .hasToString("application/json");
+        assertThat(ApiDisponibilitesController.typeDemande("application/json;q=0.5, application/ld+json"))
+                .hasToString("application/ld+json");
+        assertThat(ApiDisponibilitesController.typeDemande("application/ld+json;q=0, */*"))
+                .hasToString("application/json");
     }
 
     @Test
