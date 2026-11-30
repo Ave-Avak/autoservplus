@@ -258,6 +258,10 @@ class ChoixPiecesIT extends SocleIntegration {
             assertThat(base().queryForObject("""
                     SELECT count(*) FROM ligne_panier l JOIN panier p ON p.id = l.panier_id WHERE p.membre_id = ?
                     """, Integer.class, idMembre)).isEqualTo(1);
+            // Un panier de prestations ramène aux prestations, pas aux pièces.
+            mvc.perform(get("/panier").with(user(email).roles("MEMBRE")).locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("<a href=\"/services\">Continuer mes achats</a>")));
         }
 
         @Test

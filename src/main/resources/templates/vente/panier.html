@@ -11,7 +11,9 @@
 <th:block th:replace="~{fragments/site :: entete}"></th:block>
 
 <main id="contenu" class="container page-membre" tabindex="-1">
-    <p class="page-membre__precedent"><a th:href="@{/pieces}" th:text="#{panier.continuer}">Continuer mes achats</a></p>
+    <!--/* Un panier n'est que d'une nature : continuer ramène au catalogue de cette nature. */-->
+    <p class="page-membre__precedent"><a th:href="${panier.contientService()} ? @{/services} : @{/pieces}"
+                                         th:text="#{panier.continuer}">Continuer mes achats</a></p>
 
     <h1 id="titre-vente-panier" class="page-membre__titre mb-4" th:text="#{panier.titre}">Mon panier</h1>
 
