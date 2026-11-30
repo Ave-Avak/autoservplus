@@ -160,6 +160,38 @@ class AdminCatalogueTemplatesIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("RM-29 : suppression forcée d'une pièce au panier, refus expliqué, la pièce reste")
+    void suppressionForceeDUnePieceReferencee() throws Exception {
+        utilisateurs.save(new Utilisateur(
+                "marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE));
+        panierService.ajouterPiece("marie@exemple.be", plaquettes.getReference(), 2);
+
+        mvc.perform(post("/admin/catalogue/pieces/{ref}/supprimer", plaquettes.getReference())
+                        .with(csrf()).locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/catalogue/pieces"))
+                .andExpect(flash().attribute("erreur", containsString("Suppression impossible")));
+
+        assertThat(pieces.findByReference(plaquettes.getReference())).isPresent();
+    }
+
+    @Test
+    @DisplayName("RM-29 : suppression forcée d'une prestation au panier, refus expliqué, la prestation reste")
+    void suppressionForceeDUnePrestationReferencee() throws Exception {
+        utilisateurs.save(new Utilisateur(
+                "marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE));
+        panierService.ajouterService("marie@exemple.be", vidange.getReference(), 1);
+
+        mvc.perform(post("/admin/catalogue/prestations/{ref}/supprimer", vidange.getReference())
+                        .with(csrf()).locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/catalogue/prestations"))
+                .andExpect(flash().attribute("erreur", containsString("Suppression impossible")));
+
+        assertThat(prestations.findByReference(vidange.getReference())).isPresent();
+    }
+
+    @Test
     @DisplayName("RM-29 : la confirmation d une piece jamais referencee propose la suppression definitive")
     void ecranSuppressionPieceLibre() throws Exception {
         mvc.perform(get("/admin/catalogue/pieces/{ref}/supprimer", plaquettes.getReference())
