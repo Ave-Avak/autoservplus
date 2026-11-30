@@ -155,6 +155,22 @@ class RedactionAgendaTest {
     }
 
     @Test
+    @DisplayName("description sans ligne de prestations quand le rendez-vous n'en porte aucune")
+    void descriptionSansPrestation() {
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        RedactionAgenda redaction = new RedactionAgenda(garage("12", "Bruxelles", "Belgique"), messages,
+                Clock.fixed(Instant.parse("2026-09-10T08:00:00Z"), ZoneOffset.UTC), "https://exemple.be");
+        Rdv avec = rdv(prestation("VID", "Vidange"));
+        Rdv sans = rdv(prestation("VID", "Vidange"));
+        ReflectionTestUtils.setField(sans, "lignes", new ArrayList<>());
+
+        assertThat(redaction.pourLAbonnement(List.of(avec), Locale.FRENCH)).contains("rdv.agenda.prestations");
+        assertThat(redaction.pourLAbonnement(List.of(sans), Locale.FRENCH))
+                .doesNotContain("rdv.agenda.prestations").contains("DESCRIPTION:rdv.agenda.vehicule");
+    }
+
+    @Test
     @DisplayName("raccourci en caractères, sans couper un caractère hors du plan de base")
     void raccourcirEnCaracteres() {
         String voiture = new String(Character.toChars(0x1F697));

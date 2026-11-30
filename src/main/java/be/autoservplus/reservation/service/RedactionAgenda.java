@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -116,10 +117,14 @@ public class RedactionAgenda {
         String resume = titre(rdv, langue, statut);
         String lien = urlPublique + "/mes-rendez-vous/" + rdv.getReference();
 
-        String description = String.join("\n",
-                message("rdv.agenda.prestations", langue, prestations(rdv, langue)),
-                message("rdv.agenda.vehicule", langue, vehicule(rdv)),
-                message("rdv.agenda.lien", langue, lien));
+        // Sans prestation, la ligne disparaît au lieu de rester vide.
+        String prestations = prestations(rdv, langue);
+        String description = Stream.of(
+                        prestations.isEmpty() ? null : message("rdv.agenda.prestations", langue, prestations),
+                        message("rdv.agenda.vehicule", langue, vehicule(rdv)),
+                        message("rdv.agenda.lien", langue, lien))
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining("\n"));
 
         return new EvenementIcal(
                 // L UID est la reference du rendez-vous, deja unique et deja stable :
@@ -134,7 +139,7 @@ public class RedactionAgenda {
                 rdv.getDebut(),
                 rdv.getFin(),
                 resume,
-                lieu(),
+                lieu(garage.pour(langue)),
                 description,
                 lien,
                 RAPPEL,
@@ -211,14 +216,11 @@ public class RedactionAgenda {
         return vehicule.getMarque() + " " + vehicule.getModele() + " (" + vehicule.getPlaque() + ")";
     }
 
-    private String lieu() {
-        return lieu(garage);
-    }
-
     /**
      * Adresse complète du garage sur une ligne, pays compris : le fichier est lu hors du
-     * site. Une partie absente disparaît avec son séparateur, au lieu de laisser une
-     * virgule suivie d'un champ vide.
+     * site. Elle est prise dans la langue du fichier, qui donne la rue et la localité
+     * néerlandaises d'un garage bruxellois à un membre néerlandophone. Une partie absente
+     * disparaît avec son séparateur, au lieu de laisser une virgule suivie d'un champ vide.
      */
     static String lieu(IdentiteGarage garage) {
         return joindre(", ", garage.raisonSociale(),

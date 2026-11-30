@@ -243,7 +243,9 @@ class ExportAgendaIT extends SocleIntegration {
 
             // « Vidange » n'a pas de traduction : la langue se lit dans la description.
             assertThat(deplier(fichier.contenu()))
-                    .contains("SUMMARY:Vidange · Polo · Bielle Bleue", "DESCRIPTION:Diensten: Vidange");
+                    .contains("SUMMARY:Vidange · Polo · Bielle Bleue", "DESCRIPTION:Diensten: Vidange",
+                            // Adresse dans la langue du fichier : variante néerlandaise du siège.
+                            "LOCATION:Bielle Bleue\\, Werkplaatsstraat 12\\, 1000 Brussel\\, België");
             assertThat(fichier.nomFichier()).startsWith("afspraak-");
         }
     }
