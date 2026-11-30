@@ -155,3 +155,16 @@ lue : `heroicons-2.2.0.tgz` du registre npm, SHA-256
 `6c3e9d04b8495c9512a91b0b08804f2c3614a8e5d7df39bbfe02b6450fb7c640`. L'attribut `data-slot` est
 retiré, `class` et `focusable` sont ajoutés. Les icônes sont écrites dans la page, aucune
 requête ne part vers un service tiers.
+
+## Plan du quartier, OpenStreetMap
+
+`src/main/resources/demonstration/plan/plan-quartier.webp` (1024 x 768) et sa version de
+480 x 360 assemblent 25 tuiles de la couche standard d'openstreetmap.org
+(`https://tile.openstreetmap.org/{z}/{x}/{y}.png`), relevées le 2026-11-25 au niveau de
+zoom 16, sur le centre de Bruxelles (environ 1,5 km de large), sans marqueur. Le plan
+n'est servi que sous la démonstration, avec la mention « Plan fictif » : l'adresse du
+garage de démonstration est fictive et le plan ne la situe pas.
+
+Données © les contributeurs d'OpenStreetMap, sous licence Open Database License (ODbL)
+1.0, https://www.openstreetmap.org/copyright. L'attribution est écrite sur la page, sous
+le plan, avec un lien vers cette adresse. Crédit repris dans `docs/credits-photos.md`.
