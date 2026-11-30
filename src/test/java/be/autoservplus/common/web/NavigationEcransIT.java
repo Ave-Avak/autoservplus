@@ -199,6 +199,7 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/admin", Acces.BACK_OFFICE),
             ecran("/admin/rendez-vous", Acces.BACK_OFFICE),
             ecran("/admin/rendez-vous/agenda", Acces.BACK_OFFICE),
+            ecran("/admin/rendez-vous/historique", Acces.BACK_OFFICE),
             variable("/admin/rendez-vous/{reference}", Acces.BACK_OFFICE),
             variable("/admin/rendez-vous/{reference}/refuser", Acces.BACK_OFFICE),
             variable("/admin/rendez-vous/{reference}/annuler", Acces.BACK_OFFICE),
@@ -323,6 +324,8 @@ class NavigationEcransIT extends SocleIntegration {
                 new Atteinte("/admin/planning/postes", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/planning/indisponibilites/nouvelle",
                 new Atteinte("/admin/planning/indisponibilites", Role.ADMINISTRATEUR));
+        ATTEINTS_DEPUIS.put("/admin/rendez-vous/historique",
+                new Atteinte("/admin/rendez-vous", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/avoirs", new Atteinte("/admin/factures", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/paiements-a-rembourser",
                 new Atteinte("/admin/commandes", Role.ADMINISTRATEUR));
