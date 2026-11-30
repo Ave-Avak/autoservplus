@@ -95,6 +95,16 @@ class GenerateurPdfAvoirTest {
     }
 
     @Test
+    @DisplayName("porte la mention de l'arrêté royal n° 4, article 4, qui conditionne la restitution de la TVA")
+    void mentionDeRestitution() throws Exception {
+        String texte = texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(avoir()))
+                .replaceAll("\s+", " ");
+
+        assertThat(texte).contains("TVA à reverser à l'État dans la mesure où elle a été initialement déduite")
+                .doesNotContain("restituée par le fournisseur");
+    }
+
+    @Test
     @DisplayName("personne physique : ni forme juridique ni mention RPM, et rien à leur place")
     void personnePhysique() throws Exception {
         String texte = texteDu(new GenerateurPdfAvoir(messageSourceReel(), PERSONNE_PHYSIQUE)
