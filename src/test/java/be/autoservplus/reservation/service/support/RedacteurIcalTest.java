@@ -244,15 +244,6 @@ class RedacteurIcalTest {
         }
 
         @Test
-        @DisplayName("un rendez-vous annulé est publié CANCELLED, sans rappel")
-        void annuleSansRappel() {
-            String ics = RedacteurIcal.abonnement("Agenda", Duration.ofHours(1),
-                    List.of(statut("a@autoservplus", EvenementIcal.Statut.CANCELLED)));
-
-            assertThat(ics).contains("STATUS:CANCELLED\r\n").doesNotContain("VALARM");
-        }
-
-        @Test
         @DisplayName("sans rendez-vous, un calendrier vide reste valide")
         void vide() {
             assertThat(RedacteurIcal.abonnement("Agenda", Duration.ofHours(1), List.of()))

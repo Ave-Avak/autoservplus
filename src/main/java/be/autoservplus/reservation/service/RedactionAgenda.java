@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -80,23 +81,28 @@ public class RedactionAgenda {
      */
     public String pourLAbonnement(List<Rdv> rendezVous, Locale langue) {
         List<EvenementIcal> evenements = rendezVous.stream()
-                .map(rdv -> evenement(rdv, langue, statut(rdv.getStatut())))
+                .flatMap(rdv -> statutPublie(rdv.getStatut()).map(statut -> evenement(rdv, langue, statut)).stream())
                 .toList();
         return RedacteurIcal.abonnement(message("rdv.abonnement.nom", langue, garage.raisonSociale()),
                 RELECTURE, evenements);
     }
 
     /**
-     * Une demande en attente est publiée comme provisoire : le garage peut encore la
-     * refuser. Un rendez-vous refusé, annulé ou expiré est publié annulé, ce qui le
-     * retire de l'agenda où il figurait déjà, au lieu de disparaître du flux en laissant
-     * l'entrée en place sur les clients qui ne retirent pas un événement absent.
+     * Statut publié d'un rendez-vous, ou rien s'il ne figure plus dans le flux.
+     *
+     * <p>Une demande en attente est provisoire : le garage peut encore la refuser. Un
+     * rendez-vous absent reste confirmé, comme un rendez-vous honoré : l'agenda montre ce
+     * qui était prévu. Un rendez-vous refusé, annulé ou expiré n'est plus publié. Publié
+     * en {@code CANCELLED}, il restait affiché comme un rendez-vous normal dans Google
+     * Agenda et d'une autre teinte dans Outlook, la RFC 5545 n'imposant aucun rendu.
+     * Retiré du flux, il disparaît au rafraîchissement suivant, comme un rendez-vous sorti
+     * de la fenêtre de publication.</p>
      */
-    static EvenementIcal.Statut statut(StatutRdv statut) {
+    static Optional<EvenementIcal.Statut> statutPublie(StatutRdv statut) {
         return switch (statut) {
-            case EN_ATTENTE -> EvenementIcal.Statut.TENTATIVE;
-            case CONFIRME, HONORE, ABSENT -> EvenementIcal.Statut.CONFIRMED;
-            case REFUSE, ANNULE, EXPIRE -> EvenementIcal.Statut.CANCELLED;
+            case EN_ATTENTE -> Optional.of(EvenementIcal.Statut.TENTATIVE);
+            case CONFIRME, HONORE, ABSENT -> Optional.of(EvenementIcal.Statut.CONFIRMED);
+            case REFUSE, ANNULE, EXPIRE -> Optional.empty();
         };
     }
 

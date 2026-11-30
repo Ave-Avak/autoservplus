@@ -77,6 +77,8 @@ class AbonnementAgendaIT extends SocleIntegration {
     @Autowired private Clock horloge;
 
     private Utilisateur marie;
+    private Vehicule golf;
+    private Prestation vidange;
     private Rdv rdvDeMarie;
     private Rdv rdvDePaul;
 
@@ -87,16 +89,20 @@ class AbonnementAgendaIT extends SocleIntegration {
         marie.setStatut(StatutUtilisateur.ACTIF);
         Utilisateur paul = utilisateurs.save(new Utilisateur("paul@exemple.be", "$2a$12$h", "Martin", "Paul", TypeUtilisateur.MEMBRE));
         Categorie entretien = categories.save(new Categorie("IT-AB-" + suffixe, "Entretien", TypeCategorie.SERVICE));
-        Prestation vidange = prestations.save(new Prestation(entretien, "IT-AB-VID-" + suffixe, "Vidange",
+        vidange = prestations.save(new Prestation(entretien, "IT-AB-VID-" + suffixe, "Vidange",
                 new BigDecimal("49.00"), 60));
-        rdvDeMarie = rdv(marie, vehicules.save(new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL)), vidange);
+        golf = vehicules.save(new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL));
+        rdvDeMarie = rdv(marie, golf, vidange);
         rdvDePaul = rdv(paul, vehicules.save(new Vehicule(paul, "1-XYZ-789", "Renault", "Clio", Motorisation.ESSENCE)), vidange);
     }
 
     private Rdv rdv(Utilisateur membre, Vehicule vehicule, Prestation prestation) {
-        PosteAtelier poste = postes.save(new PosteAtelier("Pont " + UUID.randomUUID().toString().substring(0, 8)));
         // Dans les jours qui viennent : la fenêtre publiée part de 30 jours avant la lecture.
-        Instant debut = horloge.instant().plus(Duration.ofDays(3));
+        return rdv(membre, vehicule, prestation, horloge.instant().plus(Duration.ofDays(3)));
+    }
+
+    private Rdv rdv(Utilisateur membre, Vehicule vehicule, Prestation prestation, Instant debut) {
+        PosteAtelier poste = postes.save(new PosteAtelier("Pont " + UUID.randomUUID().toString().substring(0, 8)));
         return rdvs.saveAndFlush(new Rdv("RDV-2026-%04d".formatted(COMPTEUR.getAndIncrement()), membre, vehicule,
                 poste, debut, Duration.ofMinutes(30), List.of(prestation), null));
     }
@@ -128,6 +134,39 @@ class AbonnementAgendaIT extends SocleIntegration {
 
         assertThat(jdbc.queryForObject("SELECT dernier_acces_le IS NOT NULL FROM abonnement_agenda "
                 + "WHERE membre_id = ? AND revoque_le IS NULL", Boolean.class, marie.getId())).isTrue();
+    }
+
+    @Test
+    @WithMockUser(username = "marie@exemple.be")
+    @DisplayName("refusé, annulé et expiré absents du flux, rendez-vous manqué publié confirmé")
+    void statutsPublies() throws Exception {
+        Instant maintenant = horloge.instant();
+        Rdv refuse = rdv(marie, golf, vidange, maintenant.plus(Duration.ofDays(4)));
+        refuse.refuser("Atelier complet", maintenant);
+        Rdv annule = rdv(marie, golf, vidange, maintenant.plus(Duration.ofDays(5)));
+        annule.confirmer(maintenant);
+        annule.annulerParLeGarage("Fermeture exceptionnelle", maintenant);
+        Rdv expire = rdv(marie, golf, vidange, maintenant.plus(Duration.ofDays(6)));
+        expire.fixerEcheanceReponse(maintenant);
+        expire.expirer(maintenant);
+        Rdv absent = rdv(marie, golf, vidange, maintenant.minus(Duration.ofDays(2)));
+        absent.confirmer(absent.getDebut().minus(Duration.ofDays(1)));
+        absent.marquerAbsent(maintenant);
+        rdvs.saveAllAndFlush(List.of(refuse, annule, expire, absent));
+        String jeton = creerParLeFormulaire();
+
+        String ics = mvc.perform(get("/agenda/{jeton}.ics", jeton).with(anonymous()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(ics).doesNotContain(uid(refuse), uid(annule), uid(expire), "STATUS:CANCELLED");
+        String evenementAbsent = ics.substring(ics.indexOf(uid(absent)));
+        assertThat(evenementAbsent.substring(0, evenementAbsent.indexOf("END:VEVENT")))
+                .contains("STATUS:CONFIRMED");
+    }
+
+    private static String uid(Rdv rdv) {
+        return "UID:" + rdv.getReference() + "@autoservplus";
     }
 
     @Test

@@ -97,14 +97,14 @@ class RedactionAgendaTest {
     }
 
     @Test
-    @DisplayName("en attente provisoire, confirmé ou passé confirmé, refusé, annulé ou expiré annulé")
+    @DisplayName("en attente provisoire, confirmé, honoré ou absent confirmé, refusé, annulé ou expiré non publié")
     void statuts() {
-        assertThat(RedactionAgenda.statut(StatutRdv.EN_ATTENTE)).isEqualTo(EvenementIcal.Statut.TENTATIVE);
+        assertThat(RedactionAgenda.statutPublie(StatutRdv.EN_ATTENTE)).contains(EvenementIcal.Statut.TENTATIVE);
         for (StatutRdv statut : List.of(StatutRdv.CONFIRME, StatutRdv.HONORE, StatutRdv.ABSENT)) {
-            assertThat(RedactionAgenda.statut(statut)).isEqualTo(EvenementIcal.Statut.CONFIRMED);
+            assertThat(RedactionAgenda.statutPublie(statut)).contains(EvenementIcal.Statut.CONFIRMED);
         }
         for (StatutRdv statut : List.of(StatutRdv.REFUSE, StatutRdv.ANNULE, StatutRdv.EXPIRE)) {
-            assertThat(RedactionAgenda.statut(statut)).isEqualTo(EvenementIcal.Statut.CANCELLED);
+            assertThat(RedactionAgenda.statutPublie(statut)).isEmpty();
         }
     }
 

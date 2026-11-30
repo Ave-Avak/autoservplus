@@ -119,9 +119,7 @@ public final class RedacteurIcal {
         ligne(ics, "URL", evenement.url());
         ligne(ics, "STATUS", evenement.statut().name());
 
-        // Pas de rappel pour un rendez-vous annulé : il sonnerait pour un rendez-vous
-        // qui n'a plus lieu, sur les clients qui gardent l'événement barré.
-        if (evenement.rappelAvant() != null && evenement.statut() != EvenementIcal.Statut.CANCELLED) {
+        if (evenement.rappelAvant() != null) {
             ligne(ics, "BEGIN", "VALARM");
             ligne(ics, "ACTION", "DISPLAY");
             ligne(ics, "DESCRIPTION", echapper(evenement.resume()));
