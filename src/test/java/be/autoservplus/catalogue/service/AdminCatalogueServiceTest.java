@@ -8,6 +8,10 @@ import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.domain.TypeEntiteCatalogue;
 import be.autoservplus.catalogue.repository.CategorieRepository;
+import be.autoservplus.catalogue.repository.CategorieRepository.OccupationCategorie;
+import be.autoservplus.catalogue.service.dto.CategorieVueAdmin;
+import be.autoservplus.catalogue.service.dto.DonneesCategorie;
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.catalogue.repository.HistoriqueModificationCatalogueRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
@@ -22,6 +26,7 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.AuteurCourant;
+import be.autoservplus.stockage.service.StockageMedia;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,6 +81,7 @@ class AdminCatalogueServiceTest {
     @Mock private PieceRepository pieces;
     @Mock private HistoriqueModificationCatalogueRepository historiques;
     @Mock private AuteurCourant auteurCourant;
+    @Mock private StockageMedia stockage;
 
     private AdminCatalogueService service;
 
@@ -87,7 +93,7 @@ class AdminCatalogueServiceTest {
         // Horloge figee : l horodatage du journal des modifications (A2, A5) est une
         // valeur attendue du test, pas un instant subi.
         service = new AdminCatalogueService(categories, prestations, pieces, historiques,
-                auteurCourant, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
+                auteurCourant, stockage, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
     }
 
     /** Les lignes d historique ecrites par l appel qui vient de se produire, dans l ordre. */
@@ -823,6 +829,151 @@ class AdminCatalogueServiceTest {
             when(pieces.enAlerteDeStock()).thenReturn(List.of(piece));
 
             assertThat(service.piecesEnAlerteDeStock()).containsExactly(piece);
+        }
+    }
+
+    @Nested
+    @DisplayName("catégories (D11, RM-29)")
+    class Categories {
+
+        private Categorie huiles;
+
+        @BeforeEach
+        void preparer() {
+            huiles = new Categorie("P_HUILES", "Huiles", Rayon.ENTRETIEN);
+            ReflectionTestUtils.setField(huiles, "id", 12L);
+        }
+
+        private OccupationCategorie occupation(long id, long articles, long actifs) {
+            return new OccupationCategorie() {
+                @Override public Long getCategorie() { return id; }
+                @Override public long getArticles() { return articles; }
+                @Override public long getActifs() { return actifs; }
+            };
+        }
+
+        private DonneesCategorie donnees(TypeCategorie type, Rayon rayon) {
+            return new DonneesCategorie("P_LAVE_GLACE", type, rayon, "Lave-glace", "Ruitenvloeistof", " ",
+                    "  Liquides d'hiver  ", (short) 4);
+        }
+
+        @Test
+        @DisplayName("la liste lit le décompte de chaque catégorie, zéro quand elle n'en a pas")
+        void listeAvecDecompte() {
+            ReflectionTestUtils.setField(entretien, "id", 3L);
+            when(categories.findAllByOrderByTypeDescOrdreAscLibelleAsc()).thenReturn(List.of(entretien, huiles));
+            when(categories.occupations()).thenReturn(List.of(occupation(12L, 5, 2)));
+
+            List<CategorieVueAdmin> vues = service.categoriesPourAdmin();
+
+            assertThat(vues).extracting(CategorieVueAdmin::code, CategorieVueAdmin::articles,
+                            CategorieVueAdmin::articlesActifs, CategorieVueAdmin::suppressionPossible)
+                    .containsExactly(tuple("ENTRETIEN", 0L, 0L, true), tuple("P_HUILES", 5L, 2L, false));
+        }
+
+        @Test
+        @DisplayName("création d'une catégorie de produits : rayon, traductions, description nettoyée")
+        void creationProduits() {
+            when(categories.save(any(Categorie.class))).thenAnswer(appel -> appel.getArgument(0));
+
+            Categorie creee = service.creerCategorie(donnees(TypeCategorie.PIECE, Rayon.ACCESSOIRES));
+
+            assertThat(creee.getRayon()).contains(Rayon.ACCESSOIRES);
+            assertThat(creee.getLibelleNl()).isEqualTo("Ruitenvloeistof");
+            assertThat(creee.getLibelleEn()).isNull();
+            assertThat(creee.getDescription()).isEqualTo("Liquides d'hiver");
+            assertThat(creee.getOrdre()).isEqualTo((short) 4);
+        }
+
+        @Test
+        @DisplayName("création : une catégorie de produits sans rayon est refusée, une de prestations ignore le rayon")
+        void rayon() {
+            assertThatThrownBy(() -> service.creerCategorie(donnees(TypeCategorie.PIECE, null)))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getCleMessage())
+                    .isEqualTo("admin.categories.erreur.rayon");
+            when(categories.save(any(Categorie.class))).thenAnswer(appel -> appel.getArgument(0));
+
+            assertThat(service.creerCategorie(donnees(TypeCategorie.SERVICE, Rayon.ACCESSOIRES)).getRayon()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("création : un code déjà pris est refusé sur le champ code")
+        void codeEnDouble() {
+            when(categories.existsByCode("P_LAVE_GLACE")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.creerCategorie(donnees(TypeCategorie.PIECE, Rayon.ENTRETIEN)))
+                    .isInstanceOf(DoublonCatalogueException.class);
+            verify(categories, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("modification : libellé, rayon et ordre changent, le code reste")
+        void modification() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+
+            service.modifierCategorie("P_HUILES", donnees(TypeCategorie.SERVICE, Rayon.PIECES_AUTO));
+
+            assertThat(huiles.getCode()).isEqualTo("P_HUILES");
+            assertThat(huiles.getLibelle()).isEqualTo("Lave-glace");
+            assertThat(huiles.getRayon()).contains(Rayon.PIECES_AUTO);
+            assertThat(huiles.getType()).isEqualTo(TypeCategorie.PIECE);
+        }
+
+        @Test
+        @DisplayName("désactivation refusée tant qu'un article actif s'y rattache, permise sinon")
+        void desactivation() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 3, 2), occupation(12L, 3, 0));
+
+            assertThatThrownBy(() -> service.desactiverCategorie("P_HUILES"))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getArguments()[0])
+                    .isEqualTo(2L);
+            assertThat(huiles.isActif()).isTrue();
+
+            service.desactiverCategorie("P_HUILES");
+            assertThat(huiles.isActif()).isFalse();
+        }
+
+        @Test
+        @DisplayName("RM-29 : suppression refusée dès qu'un article s'y rattache, même archivé")
+        void suppressionRefusee() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 1, 0));
+
+            assertThatThrownBy(() -> service.supprimerCategorie("P_HUILES"))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getCodeRegle())
+                    .isEqualTo("RM-29");
+            verify(categories, never()).delete(any());
+            verifyNoInteractions(stockage);
+        }
+
+        @Test
+        @DisplayName("suppression d'une catégorie vide : ligne effacée, puis fichiers de ses photos")
+        void suppression() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 0, 0));
+            when(categories.fichiersDesPhotos(12L)).thenReturn(List.of("categories/a.webp", "categories/a-vignette.webp"));
+
+            service.supprimerCategorie("P_HUILES");
+
+            verify(categories).delete(huiles);
+            verify(stockage).supprimer("categories/a.webp");
+            verify(stockage).supprimer("categories/a-vignette.webp");
+        }
+
+        @Test
+        @DisplayName("suppression : un article rattaché pendant l'opération donne le même refus, aucun fichier effacé")
+        void suppressionConcurrente() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 0, 0));
+            when(categories.fichiersDesPhotos(12L)).thenReturn(List.of("categories/a.webp"));
+            doThrow(new DataIntegrityViolationException("fk_piece_categorie")).when(categories).flush();
+
+            assertThatThrownBy(() -> service.supprimerCategorie("P_HUILES")).isInstanceOf(RefusTraduit.class);
+            verifyNoInteractions(stockage);
         }
     }
 }

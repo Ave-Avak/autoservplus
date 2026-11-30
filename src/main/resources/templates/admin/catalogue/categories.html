@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.categories.titre} + ' | AutoServ+'">Catégories du catalogue | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <p>
+        <a th:href="@{/admin/catalogue/prestations}" th:text="#{admin.catalogue.nav.prestations}">Gérer les prestations</a>
+        ·
+        <a th:href="@{/admin/catalogue/pieces}" th:text="#{admin.catalogue.nav.pieces}">Gérer les pièces</a>
+        ·
+        <strong th:text="#{admin.catalogue.nav.categories}">Gérer les catégories</strong>
+    </p>
+
+    <h1 id="titre-admin-categories" th:text="#{admin.categories.titre}">Catégories du catalogue</h1>
+    <p class="texte-info" th:text="#{admin.categories.intro}">Les catégories rangent les prestations et les produits du site.</p>
+
+    <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
+    <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
+
+    <p class="actions-page">
+        <a class="btn-cta" th:href="@{/admin/catalogue/categories/nouvelle}"
+           th:text="#{admin.categories.nouvelle}">Nouvelle catégorie</a>
+    </p>
+
+    <p th:if="${categories.isEmpty()}" class="message" th:text="#{admin.categories.vide}">Aucune catégorie.</p>
+
+    <div class="defilement" th:unless="${categories.isEmpty()}" tabindex="0" role="region" aria-labelledby="legende-admin-categories">
+        <table class="tableau">
+            <caption id="legende-admin-categories" th:text="#{admin.categories.legende}">
+                Catégories, prestations puis produits, dans l'ordre d'affichage.</caption>
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{admin.catalogue.colonne.code}">Code</th>
+                <th scope="col" th:text="#{admin.catalogue.colonne.nom}">Nom</th>
+                <th scope="col" th:text="#{admin.categories.colonne.type}">Type</th>
+                <th scope="col" th:text="#{admin.catalogue.colonne.rayon}">Rayon</th>
+                <th scope="col" th:text="#{admin.categories.colonne.ordre}">Ordre</th>
+                <th scope="col" th:text="#{admin.categories.colonne.articles}">Articles</th>
+                <th scope="col" th:text="#{admin.categories.colonne.actifs}">Articles actifs</th>
+                <th scope="col" th:text="#{admin.catalogue.colonne.statut}">Statut</th>
+                <th scope="col"><span class="visuellement-cache" th:text="#{admin.catalogue.colonne.actions}">Actions</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${categories}">
+                <td th:text="${c.code()}">P_FILTRES</td>
+                <td><span th:text="${c.libelle()}">Filtres</span>
+                    <span th:unless="${c.traduite()}" class="badge badge-en_attente"
+                          th:text="#{admin.catalogue.non-traduit}">Non traduit</span>
+                </td>
+                <td th:text="#{'admin.categories.type.' + ${c.type()}}">Produits</td>
+                <td th:text="${c.rayon() != null} ? #{${c.rayon().cleLibelle()}} : ''">Pièces auto</td>
+                <td th:text="${c.ordre()}">1</td>
+                <td th:text="${c.articles()}">6</td>
+                <td th:text="${c.articlesActifs()}">5</td>
+                <td>
+                    <span th:if="${c.actif()}" class="badge badge-confirme"
+                          th:text="#{admin.catalogue.statut.actif}">Actif</span>
+                    <span th:unless="${c.actif()}" class="badge badge-annule"
+                          th:text="#{admin.catalogue.statut.inactif}">Inactif</span>
+                </td>
+                <td>
+                    <a th:href="@{/admin/catalogue/categories/{code}/modifier(code=${c.code()})}"
+                       th:aria-label="#{admin.catalogue.action.modifier.aria(${c.libelle()})}"
+                       th:text="#{admin.catalogue.action.modifier}">Modifier</a>
+                    <a th:href="@{/admin/catalogue/categories/{code}/supprimer(code=${c.code()})}"
+                       th:aria-label="#{admin.categories.action.supprimer.aria(${c.libelle()})}"
+                       th:text="#{admin.categories.action.supprimer}">Supprimer</a>
+                    <form th:if="${c.actif()}" method="post"
+                          th:action="@{/admin/catalogue/categories/{code}/desactiver(code=${c.code()})}">
+                        <button type="submit" class="lien-bouton"
+                                th:aria-label="#{admin.catalogue.action.desactiver.aria(${c.libelle()})}"
+                                th:text="#{admin.catalogue.action.desactiver}">Désactiver</button>
+                    </form>
+                    <form th:unless="${c.actif()}" method="post"
+                          th:action="@{/admin/catalogue/categories/{code}/activer(code=${c.code()})}">
+                        <button type="submit" class="lien-bouton"
+                                th:aria-label="#{admin.catalogue.action.activer.aria(${c.libelle()})}"
+                                th:text="#{admin.catalogue.action.activer}">Réactiver</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

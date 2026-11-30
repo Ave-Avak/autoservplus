@@ -221,6 +221,10 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/admin/catalogue/pieces/nouvelle", Acces.BACK_OFFICE),
             variable("/admin/catalogue/pieces/{reference}/modifier", Acces.BACK_OFFICE),
             variable("/admin/catalogue/pieces/{reference}/supprimer", Acces.BACK_OFFICE),
+            ecran("/admin/catalogue/categories", Acces.BACK_OFFICE),
+            ecran("/admin/catalogue/categories/nouvelle", Acces.BACK_OFFICE),
+            variable("/admin/catalogue/categories/{code}/modifier", Acces.BACK_OFFICE),
+            variable("/admin/catalogue/categories/{code}/supprimer", Acces.BACK_OFFICE),
             ecran("/admin/planning/plages", Acces.BACK_OFFICE),
             ecran("/admin/planning/plages/nouvelle", Acces.BACK_OFFICE),
             // Les plages n'ont pas de référence publique : identifiant numérique inconnu.
@@ -318,6 +322,8 @@ class NavigationEcransIT extends SocleIntegration {
                 new Atteinte("/admin/catalogue/prestations", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/catalogue/pieces/nouvelle",
                 new Atteinte("/admin/catalogue/pieces", Role.ADMINISTRATEUR));
+        ATTEINTS_DEPUIS.put("/admin/catalogue/categories/nouvelle",
+                new Atteinte("/admin/catalogue/categories", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/planning/plages/nouvelle",
                 new Atteinte("/admin/planning/plages", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/planning/postes/nouveau",

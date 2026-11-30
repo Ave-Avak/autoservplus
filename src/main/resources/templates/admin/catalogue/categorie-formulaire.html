@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="(${edition} ? #{admin.categories.modifier.titre} : #{admin.categories.creer.titre}) + ' | AutoServ+'">Nouvelle catégorie | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <p><a th:href="@{/admin/catalogue/categories}" th:text="#{admin.catalogue.retour}">Retour à la liste</a></p>
+
+    <h1 th:text="${edition} ? #{admin.categories.modifier.titre} : #{admin.categories.creer.titre}">Nouvelle catégorie</h1>
+
+    <form class="formulaire" method="post" th:object="${formulaire}" novalidate
+          th:action="${edition}
+              ? @{/admin/catalogue/categories/{code}/modifier(code=${formulaire.code})}
+              : @{/admin/catalogue/categories}">
+
+        <!--/* Code et type fixés à la création : le code sert d'adresse et de clé aux
+             graines, le type décide des articles que la catégorie peut porter. En
+             modification ils voyagent en champs cachés, le contrôleur les relit en base. */-->
+        <th:block th:unless="${edition}">
+            <div class="champ">
+                <label for="code" th:text="#{admin.catalogue.champ.code}">Code</label>
+                <input type="text" id="code" th:field="*{code}" maxlength="40" required
+                       aria-describedby="aide-code">
+                <p id="aide-code" class="texte-info" th:text="#{admin.categories.champ.code.aide}">
+                    Majuscules, chiffres et tirets bas, par exemple P_FILTRES. Définitif.</p>
+                <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('code')}" th:errors="*{code}"></p>
+            </div>
+            <div class="champ">
+                <label for="type" th:text="#{admin.categories.champ.type}">Type</label>
+                <select id="type" th:field="*{type}" required>
+                    <option value="" th:text="#{admin.categories.champ.type.choisir}">Choisir le type</option>
+                    <option th:each="t : ${types}" th:value="${t}"
+                            th:text="#{'admin.categories.type.' + ${t}}">Produits</option>
+                </select>
+                <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('type')}" th:errors="*{type}"></p>
+            </div>
+        </th:block>
+        <th:block th:if="${edition}">
+            <dl class="vehicule-details">
+                <div>
+                    <dt th:text="#{admin.catalogue.champ.code}">Code</dt>
+                    <dd th:text="${formulaire.code}">P_FILTRES</dd>
+                </div>
+                <div>
+                    <dt th:text="#{admin.categories.champ.type}">Type</dt>
+                    <dd th:text="#{'admin.categories.type.' + ${formulaire.type}}">Produits</dd>
+                </div>
+            </dl>
+            <p class="texte-info" th:text="#{admin.categories.champ.immuables}">Le code et le type sont définitifs.</p>
+            <input type="hidden" th:field="*{code}">
+            <input type="hidden" th:field="*{type}">
+        </th:block>
+
+        <div class="champ">
+            <label for="rayon">
+                <span th:text="#{admin.categories.champ.rayon}">Rayon</span>
+            </label>
+            <select id="rayon" th:field="*{rayon}" aria-describedby="aide-rayon">
+                <option value="" th:text="#{admin.categories.champ.rayon.aucun}">Aucun (prestations)</option>
+                <option th:each="r : ${rayons}" th:value="${r}" th:text="#{${r.cleLibelle()}}">Pièces auto</option>
+            </select>
+            <p id="aide-rayon" class="texte-info" th:text="#{admin.categories.champ.rayon.aide}">
+                Obligatoire pour une catégorie de produits, ignoré pour une catégorie de prestations.</p>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('rayon')}" th:errors="*{rayon}"></p>
+        </div>
+
+        <div class="champ">
+            <label for="libelle" th:text="#{admin.catalogue.colonne.nom}">Nom</label>
+            <input type="text" id="libelle" th:field="*{libelle}" maxlength="120" required>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('libelle')}" th:errors="*{libelle}"></p>
+        </div>
+
+        <fieldset>
+            <legend th:text="#{admin.catalogue.traductions.titre}">Traductions</legend>
+            <p class="texte-info" th:text="#{admin.catalogue.traductions.aide}">
+                Facultatives. Sans traduction, le site affiche le texte français.</p>
+            <div class="champ">
+                <label for="libelleNl">
+                    <span th:text="#{admin.catalogue.champ.nom.nl}">Nom en néerlandais</span>
+                    <span class="champ-facultatif" th:text="#{admin.catalogue.champ.facultatif}">(facultatif)</span>
+                </label>
+                <input type="text" id="libelleNl" th:field="*{libelleNl}" maxlength="120" lang="nl">
+                <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('libelleNl')}" th:errors="*{libelleNl}"></p>
+            </div>
+            <div class="champ">
+                <label for="libelleEn">
+                    <span th:text="#{admin.catalogue.champ.nom.en}">Nom en anglais</span>
+                    <span class="champ-facultatif" th:text="#{admin.catalogue.champ.facultatif}">(facultatif)</span>
+                </label>
+                <input type="text" id="libelleEn" th:field="*{libelleEn}" maxlength="120" lang="en">
+                <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('libelleEn')}" th:errors="*{libelleEn}"></p>
+            </div>
+        </fieldset>
+
+        <div class="champ">
+            <label for="description">
+                <span th:text="#{admin.catalogue.champ.description}">Description</span>
+                <span class="champ-facultatif" th:text="#{admin.catalogue.champ.facultatif}">(facultatif)</span>
+            </label>
+            <textarea id="description" th:field="*{description}" rows="3"></textarea>
+        </div>
+
+        <div class="champ">
+            <label for="ordre" th:text="#{admin.categories.champ.ordre}">Ordre d'affichage</label>
+            <input type="number" id="ordre" th:field="*{ordre}" min="0" max="999" required
+                   aria-describedby="aide-ordre">
+            <p id="aide-ordre" class="texte-info" th:text="#{admin.categories.champ.ordre.aide}">
+                Les plus petits nombres viennent en premier.</p>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('ordre')}" th:errors="*{ordre}"></p>
+        </div>
+
+        <p class="actions-page">
+            <button type="submit" class="btn-cta" th:text="#{admin.categories.enregistrer}">Enregistrer</button>
+            <a th:href="@{/admin/catalogue/categories}" th:text="#{admin.categories.annuler}">Annuler</a>
+        </p>
+    </form>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

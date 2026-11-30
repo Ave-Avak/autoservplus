@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.categories.supprimer.titre} + ' | AutoServ+'">Supprimer la catégorie | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <p><a th:href="@{/admin/catalogue/categories}" th:text="#{admin.catalogue.retour}">Retour à la liste</a></p>
+
+    <h1 th:text="#{admin.categories.supprimer.titre}">Supprimer la catégorie</h1>
+
+    <dl class="vehicule-details">
+        <div>
+            <dt th:text="#{admin.catalogue.colonne.code}">Code</dt>
+            <dd th:text="${categorie.code()}">P_FILTRES</dd>
+        </div>
+        <div>
+            <dt th:text="#{admin.catalogue.colonne.nom}">Nom</dt>
+            <dd th:text="${categorie.libelle()}">Filtres</dd>
+        </div>
+        <div>
+            <dt th:text="#{admin.categories.colonne.articles}">Articles</dt>
+            <dd th:text="${categorie.articles()}">0</dd>
+        </div>
+    </dl>
+
+    <!--/* RM-29 : seule l'action permise est proposée. Suppression si aucun article,
+         même archivé, ne s'y rattache. Sinon désactivation, elle-même refusée tant
+         qu'un article actif y reste. */-->
+    <div th:if="${categorie.suppressionPossible()}">
+        <p th:text="#{admin.categories.supprimer.question}">
+            Aucun article ne se rattache à cette catégorie. Ses photos seront effacées avec elle. La supprimer définitivement ?</p>
+        <form method="post" th:action="@{/admin/catalogue/categories/{code}/supprimer(code=${categorie.code()})}">
+            <p class="actions-page">
+                <button type="submit" class="btn-cta" th:text="#{admin.catalogue.supprimer.confirmer}">Oui, supprimer définitivement</button>
+                <a th:href="@{/admin/catalogue/categories}" th:text="#{admin.categories.annuler}">Annuler</a>
+            </p>
+        </form>
+    </div>
+
+    <div th:unless="${categorie.suppressionPossible()}">
+        <p class="texte-info" th:text="#{admin.categories.supprimer.occupee(${categorie.articles()})}">
+            Cette catégorie porte des articles : elle ne peut pas être supprimée.</p>
+        <form th:if="${categorie.desactivationPossible()}" method="post"
+              th:action="@{/admin/catalogue/categories/{code}/desactiver(code=${categorie.code()})}">
+            <p class="actions-page">
+                <button type="submit" class="btn-cta" th:text="#{admin.catalogue.supprimer.desactiver}">Désactiver</button>
+                <a th:href="@{/admin/catalogue/categories}" th:text="#{admin.categories.annuler}">Annuler</a>
+            </p>
+        </form>
+        <p th:if="${categorie.actif() and !categorie.desactivationPossible()}"
+           th:text="#{admin.categories.erreur.desactivation(${categorie.articlesActifs()})}">
+            Cette catégorie porte des articles actifs : désactivez-les ou déplacez-les d'abord.</p>
+        <p th:unless="${categorie.actif()}" th:text="#{admin.categories.supprimer.deja-inactive}">
+            Cette catégorie est déjà désactivée.</p>
+        <p th:unless="${categorie.desactivationPossible()}">
+            <a th:href="@{/admin/catalogue/categories}" th:text="#{admin.catalogue.retour}">Retour à la liste</a>
+        </p>
+    </div>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

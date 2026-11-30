@@ -50,6 +50,8 @@
                                    th:attr="aria-current=${#strings.startsWith(c, '/admin/catalogue/prestations')} ? 'page' : null">Prestations</a></li>
                             <li><a th:href="@{/admin/catalogue/pieces}" th:text="#{admin.nav.pieces}"
                                    th:attr="aria-current=${#strings.startsWith(c, '/admin/catalogue/pieces')} ? 'page' : null">Pièces</a></li>
+                            <li><a th:href="@{/admin/catalogue/categories}" th:text="#{admin.nav.categories}"
+                                   th:attr="aria-current=${#strings.startsWith(c, '/admin/catalogue/categories')} ? 'page' : null">Catégories</a></li>
                             <li><a th:href="@{/admin/import}" th:text="#{admin.nav.import}"
                                    th:attr="aria-current=${#strings.startsWith(c, '/admin/import')} ? 'page' : null">Import</a></li>
                         </ul>

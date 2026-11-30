@@ -225,6 +225,89 @@ class AdminCatalogueTemplatesIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("la liste des pièces se filtre par statut et par recherche, et propose d'effacer les filtres")
+    void filtresDesPieces() throws Exception {
+        mvc.perform(get("/admin/catalogue/pieces").param("actif", "true").param("recherche", "PLAQ")
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Plaquettes avant")))
+                .andExpect(content().string(containsString("Effacer les filtres")));
+        mvc.perform(get("/admin/catalogue/pieces").param("actif", "false").param("recherche", "IT-TPL-001")
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Plaquettes avant"))))
+                .andExpect(content().string(containsString("Aucun article ne correspond à ces filtres.")));
+    }
+
+    @Test
+    @DisplayName("la liste des prestations se filtre par catégorie et par code")
+    void filtresDesPrestations() throws Exception {
+        mvc.perform(get("/admin/catalogue/prestations").param("categorie", "IT-TPL-ENT")
+                        .param("recherche", "it-tpl-dia").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Diagnostic")))
+                .andExpect(content().string(not(containsString("Vidange"))));
+    }
+
+    @Test
+    @DisplayName("l'écran des catégories liste les catégories avec leurs articles")
+    void listeDesCategories() throws Exception {
+        mvc.perform(get("/admin/catalogue/categories").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Catégories du catalogue")))
+                .andExpect(content().string(containsString("IT-TPL-FRE")))
+                .andExpect(content().string(containsString("Nouvelle catégorie")));
+    }
+
+    @Test
+    @DisplayName("création d'une catégorie de produits de bout en bout, avec son rayon")
+    void creationDeCategorie() throws Exception {
+        mvc.perform(get("/admin/catalogue/categories/nouvelle").locale(Locale.FRENCH))
+                .andExpect(status().isOk());
+        mvc.perform(post("/admin/catalogue/categories").with(csrf()).locale(Locale.FRENCH)
+                        .param("code", "IT_TPL_LAVE").param("type", "PIECE").param("rayon", "ENTRETIEN")
+                        .param("libelle", "Lave-glace").param("ordre", "3"))
+                .andExpect(redirectedUrl("/admin/catalogue/categories"))
+                .andExpect(flash().attributeExists("message"));
+
+        assertThat(categories.findByCode("IT_TPL_LAVE").orElseThrow().getRayon()).contains(Rayon.ENTRETIEN);
+    }
+
+    @Test
+    @DisplayName("RM-29 : une catégorie qui porte des articles ne se supprime ni ne se désactive")
+    void categorieOccupee() throws Exception {
+        mvc.perform(get("/admin/catalogue/categories/{code}/supprimer", "IT-TPL-FRE").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("elle ne peut pas être supprimée")))
+                .andExpect(content().string(not(containsString("Oui, supprimer définitivement"))));
+        mvc.perform(post("/admin/catalogue/categories/{code}/supprimer", "IT-TPL-FRE").with(csrf())
+                        .locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/catalogue/categories"))
+                .andExpect(flash().attributeExists("erreur"));
+        mvc.perform(post("/admin/catalogue/categories/{code}/desactiver", "IT-TPL-FRE").with(csrf())
+                        .locale(Locale.FRENCH))
+                .andExpect(flash().attributeExists("erreur"));
+
+        assertThat(categories.findByCode("IT-TPL-FRE").orElseThrow().isActif()).isTrue();
+    }
+
+    @Test
+    @DisplayName("une catégorie vide se supprime après confirmation")
+    void categorieVideSupprimee() throws Exception {
+        categories.save(new Categorie("IT-TPL-VIDE", "Vide", Rayon.ACCESSOIRES));
+
+        mvc.perform(get("/admin/catalogue/categories/{code}/supprimer", "IT-TPL-VIDE").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Oui, supprimer définitivement")));
+        mvc.perform(post("/admin/catalogue/categories/{code}/supprimer", "IT-TPL-VIDE").with(csrf())
+                        .locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/catalogue/categories"))
+                .andExpect(flash().attributeExists("message"));
+
+        assertThat(categories.findByCode("IT-TPL-VIDE")).isEmpty();
+    }
+
+    @Test
     @DisplayName("POST sans jeton CSRF est rejete")
     void csrfRequis() throws Exception {
         mvc.perform(post("/admin/catalogue/prestations")

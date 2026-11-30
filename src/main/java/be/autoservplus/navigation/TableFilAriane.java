@@ -192,6 +192,12 @@ public class TableFilAriane {
                 "/admin/catalogue/pieces");
         fixe("/admin/catalogue/pieces/{reference}/supprimer", "admin.catalogue.supprimer.titre",
                 "/admin/catalogue/pieces");
+        fixe("/admin/catalogue/categories", "admin.categories.titre", BACK_OFFICE);
+        fixe("/admin/catalogue/categories/nouvelle", "admin.categories.creer.titre", "/admin/catalogue/categories");
+        fixe("/admin/catalogue/categories/{code}/modifier", "admin.categories.modifier.titre",
+                "/admin/catalogue/categories");
+        fixe("/admin/catalogue/categories/{code}/supprimer", "admin.categories.supprimer.titre",
+                "/admin/catalogue/categories");
         fixe("/admin/planning/plages", "admin.planning.plages.titre", BACK_OFFICE);
         fixe("/admin/planning/plages/nouvelle", "admin.planning.plage.creer.titre", "/admin/planning/plages");
         fixe("/admin/planning/plages/{id}/modifier", "admin.planning.plage.modifier.titre", "/admin/planning/plages");

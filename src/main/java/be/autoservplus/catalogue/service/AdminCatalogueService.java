@@ -10,26 +10,33 @@ import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.domain.UnitePrestation;
 import be.autoservplus.catalogue.domain.TypeEntiteCatalogue;
 import be.autoservplus.catalogue.repository.CategorieRepository;
+import be.autoservplus.catalogue.repository.CategorieRepository.OccupationCategorie;
 import be.autoservplus.catalogue.repository.HistoriqueModificationCatalogueRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.catalogue.service.dto.ArticleVueAdmin;
+import be.autoservplus.catalogue.service.dto.CategorieVueAdmin;
 import be.autoservplus.catalogue.service.dto.ComposantVue;
+import be.autoservplus.catalogue.service.dto.DonneesCategorie;
 import be.autoservplus.catalogue.service.dto.DonneesPiece;
 import be.autoservplus.catalogue.service.dto.DonneesPrestation;
 import be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin;
 import be.autoservplus.catalogue.service.dto.ModificationCatalogueVue;
 import be.autoservplus.catalogue.service.dto.PropositionSuppression;
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.AuteurCourant;
+import be.autoservplus.stockage.service.StockageMedia;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -76,6 +83,7 @@ public class AdminCatalogueService {
     private final PieceRepository pieces;
     private final HistoriqueModificationCatalogueRepository historiques;
     private final AuteurCourant auteurCourant;
+    private final StockageMedia stockage;
     private final Clock horloge;
 
     public AdminCatalogueService(CategorieRepository categories,
@@ -83,12 +91,14 @@ public class AdminCatalogueService {
                                  PieceRepository pieces,
                                  HistoriqueModificationCatalogueRepository historiques,
                                  AuteurCourant auteurCourant,
+                                 StockageMedia stockage,
                                  Clock horloge) {
         this.categories = categories;
         this.prestations = prestations;
         this.pieces = pieces;
         this.historiques = historiques;
         this.auteurCourant = auteurCourant;
+        this.stockage = stockage;
         this.horloge = horloge;
     }
 
@@ -364,6 +374,152 @@ public class AdminCatalogueService {
         return prestation.getComposition().stream()
                 .map(c -> c.getPiece().getReferenceFabricant() + " (" + c.getQuantite() + ")")
                 .collect(Collectors.joining(", "));
+    }
+
+    // --- catégories (D11, RM-29) ------------------------------------------------------
+
+    /** Toutes les catégories, actives et inactives, avec le nombre d'articles de chacune. */
+    public List<CategorieVueAdmin> categoriesPourAdmin() {
+        Map<Long, OccupationCategorie> parCategorie = categories.occupations().stream()
+                .collect(Collectors.toMap(OccupationCategorie::getCategorie, occupation -> occupation));
+        return categories.findAllByOrderByTypeDescOrdreAscLibelleAsc().stream()
+                .map(categorie -> vue(categorie, parCategorie.get(categorie.getId())))
+                .toList();
+    }
+
+    public CategorieVueAdmin vueCategorie(String code) {
+        Categorie categorie = chargerCategorieParCode(code);
+        return vue(categorie, categories.occupation(categorie.getId()));
+    }
+
+    /**
+     * Crée une catégorie. Une catégorie de produits exige un rayon (ck_categorie_rayon),
+     * une catégorie de prestations n'en a jamais : un rayon reçu pour elle est ignoré.
+     *
+     * @throws DoublonCatalogueException si le code est déjà pris
+     */
+    @Transactional
+    public Categorie creerCategorie(DonneesCategorie donnees) {
+        if (categories.existsByCode(donnees.code())) {
+            throw new DoublonCatalogueException("code", donnees.code(),
+                    "Le code de catégorie « %s » est déjà utilisé.".formatted(donnees.code()));
+        }
+        Categorie categorie = donnees.type() == TypeCategorie.PIECE
+                ? new Categorie(donnees.code(), donnees.libelle(), rayonExige(donnees))
+                : new Categorie(donnees.code(), donnees.libelle(), TypeCategorie.SERVICE);
+        completer(categorie, donnees);
+        return categories.save(categorie);
+    }
+
+    /**
+     * Modifie le libellé, ses traductions, la description, l'ordre et, pour une catégorie
+     * de produits, le rayon. Le code et le type ne changent pas : le code sert d'adresse
+     * et de clé aux graines, et changer le type laisserait des prestations dans une
+     * catégorie de produits.
+     */
+    @Transactional
+    public void modifierCategorie(String code, DonneesCategorie donnees) {
+        Categorie categorie = chargerCategorieParCode(code);
+        categorie.renommer(donnees.libelle());
+        if (categorie.getType() == TypeCategorie.PIECE) {
+            categorie.ranger(rayonExige(donnees));
+        }
+        completer(categorie, donnees);
+    }
+
+    /**
+     * Désactive une catégorie, refusé tant qu'elle porte des articles actifs. Les listes
+     * publiques ne lisent le drapeau que pour la liste des catégories : une catégorie
+     * désactivée avec ses articles les laisserait en vente sous une catégorie invisible.
+     * Le refus dit combien d'articles désactiver ou déplacer d'abord.
+     */
+    @Transactional
+    public void desactiverCategorie(String code) {
+        Categorie categorie = chargerCategorieParCode(code);
+        long actifs = categories.occupation(categorie.getId()).getActifs();
+        if (actifs > 0) {
+            throw new RefusTraduit(null, "admin.categories.erreur.desactivation", new Object[]{actifs},
+                    "La catégorie « %s » porte %d article(s) actif(s).".formatted(code, actifs));
+        }
+        categorie.desactiver();
+    }
+
+    @Transactional
+    public void activerCategorie(String code) {
+        chargerCategorieParCode(code).activer();
+    }
+
+    /**
+     * Supprime une catégorie, sous la garde <b>RM-29</b> : refusé dès qu'un article, même
+     * inactif ou archivé, s'y rattache, le refus proposant la désactivation. Suppression
+     * physique, comme celle d'un article jamais référencé : le code unique n'a pas d'index
+     * partiel sur {@code deleted_at}, une suppression logique le gèlerait.
+     *
+     * <p>Les photos de la catégorie partent avec elle ({@code ON DELETE CASCADE}, V79).
+     * Leurs fichiers ne sont effacés qu'une fois la transaction validée : effacés avant,
+     * une annulation laisserait des lignes qui pointent vers des fichiers disparus.</p>
+     */
+    @Transactional
+    public void supprimerCategorie(String code) {
+        Categorie categorie = chargerCategorieParCode(code);
+        long articles = categories.occupation(categorie.getId()).getArticles();
+        if (articles > 0) {
+            throw refusSuppressionCategorie(code, articles);
+        }
+        List<String> fichiers = categories.fichiersDesPhotos(categorie.getId());
+        try {
+            categories.delete(categorie);
+            categories.flush();
+        } catch (DataIntegrityViolationException e) {
+            // Article rattaché entre le décompte et la suppression : la clé RESTRICT refuse.
+            throw refusSuppressionCategorie(code, 1);
+        }
+        apresValidation(() -> fichiers.forEach(stockage::supprimer));
+    }
+
+    private static RefusTraduit refusSuppressionCategorie(String code, long articles) {
+        return new RefusTraduit("RM-29", "admin.categories.erreur.suppression", new Object[]{articles},
+                "La catégorie « %s » porte %d article(s) : seule la désactivation est permise.".formatted(code, articles));
+    }
+
+    private static CategorieVueAdmin vue(Categorie categorie, OccupationCategorie occupation) {
+        return occupation == null
+                ? CategorieVueAdmin.de(categorie, 0, 0)
+                : CategorieVueAdmin.de(categorie, occupation.getArticles(), occupation.getActifs());
+    }
+
+    private static Rayon rayonExige(DonneesCategorie donnees) {
+        if (donnees.rayon() == null) {
+            throw new RefusTraduit(null, "admin.categories.erreur.rayon",
+                    "Une catégorie de produits doit avoir un rayon.");
+        }
+        return donnees.rayon();
+    }
+
+    private static void completer(Categorie categorie, DonneesCategorie donnees) {
+        categorie.traduire(donnees.libelleNl(), donnees.libelleEn());
+        categorie.setDescription(donnees.description() == null || donnees.description().isBlank()
+                ? null : donnees.description().trim());
+        categorie.setOrdre(donnees.ordre());
+    }
+
+    private Categorie chargerCategorieParCode(String code) {
+        return categories.findByCode(code)
+                .orElseThrow(() -> new RessourceIntrouvableException("Categorie", code));
+    }
+
+    /** Hors transaction (tests, appel direct), l'action s'exécute tout de suite. */
+    private static void apresValidation(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 
     // --- suppression ou desactivation (A3, A6) -----------------------------------------
