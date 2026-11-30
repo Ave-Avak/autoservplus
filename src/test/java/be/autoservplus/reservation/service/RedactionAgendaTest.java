@@ -9,7 +9,9 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.PosteAtelier;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.service.support.EvenementIcal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -71,6 +73,39 @@ class RedactionAgendaTest {
                 .isEqualTo("Garage de démonstration, Rue de l'Atelier, 1000 Bruxelles");
         assertThat(RedactionAgenda.lieu(garage("12", null, " ")))
                 .isEqualTo("Garage de démonstration, Rue de l'Atelier 12, 1000");
+    }
+
+    @Test
+    @DisplayName("abonnement : même UID que le fichier seul, statut selon le rendez-vous")
+    void abonnement() {
+        Instant maintenant = Instant.parse("2026-09-10T08:00:00Z");
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        RedactionAgenda redaction = new RedactionAgenda(garage("12", "Bruxelles", "Belgique"), messages,
+                Clock.fixed(maintenant, ZoneOffset.UTC), "https://exemple.be");
+        Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+        Prestation vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                "VID", "Vidange", new BigDecimal("49.00"), 60);
+        Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, new PosteAtelier("Pont 1"),
+                Instant.parse("2026-09-15T08:00:00Z"), Duration.ofMinutes(30), List.of(vidange), null);
+
+        String ics = redaction.pourLAbonnement(List.of(rdv), Locale.FRENCH);
+
+        assertThat(ics).contains("UID:" + rdv.getReference() + "@autoservplus", "STATUS:TENTATIVE",
+                "NAME:rdv.abonnement.nom");
+    }
+
+    @Test
+    @DisplayName("en attente provisoire, confirmé ou passé confirmé, refusé, annulé ou expiré annulé")
+    void statuts() {
+        assertThat(RedactionAgenda.statut(StatutRdv.EN_ATTENTE)).isEqualTo(EvenementIcal.Statut.TENTATIVE);
+        for (StatutRdv statut : List.of(StatutRdv.CONFIRME, StatutRdv.HONORE, StatutRdv.ABSENT)) {
+            assertThat(RedactionAgenda.statut(statut)).isEqualTo(EvenementIcal.Statut.CONFIRMED);
+        }
+        for (StatutRdv statut : List.of(StatutRdv.REFUSE, StatutRdv.ANNULE, StatutRdv.EXPIRE)) {
+            assertThat(RedactionAgenda.statut(statut)).isEqualTo(EvenementIcal.Statut.CANCELLED);
+        }
     }
 
     private static IdentiteGarage garage(String numeroRue, String localite, String pays) {

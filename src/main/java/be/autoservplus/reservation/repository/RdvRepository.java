@@ -48,6 +48,19 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
                                 @Param("fin") Instant fin,
                                 @Param("statutsActifs") Collection<StatutRdv> statutsActifs);
 
+    /**
+     * Rendez-vous d'un membre commencés depuis un instant, tous statuts, avec véhicule et
+     * prestations. Sert au calendrier d'abonnement (F38), qui publie aussi les annulés.
+     */
+    @Query("""
+            SELECT DISTINCT r FROM Rdv r
+            JOIN FETCH r.vehicule
+            LEFT JOIN FETCH r.lignes l LEFT JOIN FETCH l.prestation
+            WHERE r.membre.id = :membre AND r.debut >= :depuis
+            ORDER BY r.debut
+            """)
+    List<Rdv> duMembreDepuis(@Param("membre") Long membreId, @Param("depuis") Instant depuis);
+
     long countByMembreEmailAndStatut(String email, StatutRdv statut);
 
     /**

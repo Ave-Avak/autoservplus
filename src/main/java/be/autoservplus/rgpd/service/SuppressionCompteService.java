@@ -9,6 +9,7 @@ import be.autoservplus.identite.repository.CodeSecoursRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.identite.service.HistoriqueModificationsCompte;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.rgpd.repository.EchangesSuppressionRepository;
 import be.autoservplus.rgpd.repository.TracesAuditRepository;
 import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
@@ -50,7 +51,7 @@ import java.util.Map;
  * mutation, elles ne la rattrapent pas.</p>
  *
  * <p><b>Ordre transactionnel</b> : capture de l'adresse, devis, fils et notifications,
- * véhicules, compte, flush,
+ * abonnements à l'agenda, véhicules, compte, flush,
  * puis balayage des traces d'audit. Le flush n'est pas cosmétique. Sans lui, l'audit
  * JPA réécrirait {@code updated_by} avec l'adresse du membre <i>après</i> le passage
  * du balayage, et l'adresse réapparaîtrait sur la ligne qu'on vient de vider.</p>
@@ -101,6 +102,7 @@ public class SuppressionCompteService {
     private final EchangesSuppressionRepository echanges;
     private final TracesAuditRepository tracesAudit;
     private final CodeSecoursRepository codesSecours;
+    private final AbonnementAgendaRepository abonnementsAgenda;
     private final HistoriqueModificationsCompte historiqueCompte;
     private final PasswordEncoder encodeur;
     private final ApplicationEventPublisher evenements;
@@ -113,6 +115,7 @@ public class SuppressionCompteService {
                                     EchangesSuppressionRepository echanges,
                                     TracesAuditRepository tracesAudit,
                                     CodeSecoursRepository codesSecours,
+                                    AbonnementAgendaRepository abonnementsAgenda,
                                     HistoriqueModificationsCompte historiqueCompte,
                                     PasswordEncoder encodeur,
                                     ApplicationEventPublisher evenements,
@@ -124,6 +127,7 @@ public class SuppressionCompteService {
         this.echanges = echanges;
         this.tracesAudit = tracesAudit;
         this.codesSecours = codesSecours;
+        this.abonnementsAgenda = abonnementsAgenda;
         this.historiqueCompte = historiqueCompte;
         this.encodeur = encodeur;
         this.evenements = evenements;
@@ -168,6 +172,9 @@ public class SuppressionCompteService {
         // lui est adressé, et l'anonymisation du compte ne le viderait pas (Q-H-21).
         int filsSupprimes = echanges.supprimerLesFils(membre.getId());
         int notificationsSupprimees = echanges.supprimerLesNotifications(membre.getId());
+        // Les abonnements à l'agenda partent aussi, ce qui coupe l'adresse encore active :
+        // un calendrier ne lirait plus rien d'un compte supprimé (F38).
+        int abonnementsSupprimes = abonnementsAgenda.supprimerDuMembre(membre.getId());
         int supprimes = anonymiserLeParc(membre);
         int avisNeutralises = anonymiserLesAvis(membre);
         // Un ancien nom ou une ancienne adresse resterait lisible dans l'historique du
@@ -185,10 +192,11 @@ public class SuppressionCompteService {
         // la personne. Une trace de suppression qui contiendrait le nom ou l'adresse
         // recréerait ce que la suppression vient d'effacer.
         JOURNAL.info("Compte {} anonymise : {} vehicule(s) supprime(s), {} devis supprime(s), "
-                        + "{} fil(s) et {} notification(s) supprime(s), {} avis neutralise(s), "
+                        + "{} fil(s) et {} notification(s) supprime(s), {} abonnement(s) agenda supprime(s), "
+                        + "{} avis neutralise(s), "
                         + "{} modification(s) de compte videe(s), {} trace(s) d audit nettoyee(s).",
                 membre.getReference(), supprimes, devisSupprimes, filsSupprimes,
-                notificationsSupprimees, avisNeutralises, modifications, traces);
+                notificationsSupprimees, abonnementsSupprimes, avisNeutralises, modifications, traces);
 
         evenements.publishEvent(evenement);
     }

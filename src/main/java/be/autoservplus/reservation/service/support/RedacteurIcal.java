@@ -4,16 +4,20 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 /**
  * Mise en forme d un evenement au format iCalendar (RFC 5545).
  *
- * <p><b>Ecrit a la main, sans bibliotheque.</b> Un seul {@code VEVENT} sans
- * recurrence, sans fuseau embarque et sans piece jointe demande trois regles de
- * serialisation (echappement, pliage de ligne, horodatage UTC) toutes enoncees
- * ci-dessous. Ajouter une dependance pour les trois aurait coute davantage a
- * justifier qu a ecrire : une bibliotheque de calendrier traine son propre modele
+ * <p><b>Écrit à la main, sans bibliothèque.</b> Des {@code VEVENT} sans
+ * récurrence, sans fuseau embarqué et sans pièce jointe demandent trois règles de
+ * sérialisation (échappement, pliage de ligne, horodatage UTC) toutes énoncées
+ * ci-dessous. Ajouter une dépendance pour les trois aurait coûté davantage à
+ * justifier qu'à écrire : une bibliothèque de calendrier traîne son propre modèle
  * objet, ses formats de date et sa licence, pour un fichier de vingt lignes.</p>
+ *
+ * <p>Un abonnement ({@link #abonnement}) met plusieurs {@code VEVENT} dans le même
+ * calendrier, sans rien changer aux trois règles.</p>
  *
  * <p>Les trois regles, chacune un piege classique :</p>
  * <ul>
@@ -60,6 +64,34 @@ public final class RedacteurIcal {
     /** Le calendrier complet, pret a etre servi ou joint a un courriel. */
     public static String calendrier(EvenementIcal evenement) {
         StringBuilder ics = new StringBuilder();
+        entete(ics);
+        evenement(ics, evenement);
+        ligne(ics, "END", "VCALENDAR");
+        return ics.toString();
+    }
+
+    /**
+     * Calendrier d'abonnement : plusieurs événements, un nom et une fréquence de
+     * relecture.
+     *
+     * <p>{@code REFRESH-INTERVAL} est la propriété de la RFC 7986, {@code X-PUBLISHED-TTL}
+     * son équivalent plus ancien, encore le seul lu par certains clients. Sans l'un ni
+     * l'autre, chaque client choisit sa fréquence, parfois une fois par jour, et un
+     * rendez-vous déplacé le matin resterait à l'ancienne heure jusqu'au lendemain.</p>
+     */
+    public static String abonnement(String nom, Duration relecture, List<EvenementIcal> evenements) {
+        StringBuilder ics = new StringBuilder();
+        entete(ics);
+        ligne(ics, "NAME", echapper(nom));
+        ligne(ics, "X-WR-CALNAME", echapper(nom));
+        ligne(ics, "REFRESH-INTERVAL;VALUE=DURATION", "PT" + relecture.toMinutes() + "M");
+        ligne(ics, "X-PUBLISHED-TTL", "PT" + relecture.toMinutes() + "M");
+        evenements.forEach(evenement -> evenement(ics, evenement));
+        ligne(ics, "END", "VCALENDAR");
+        return ics.toString();
+    }
+
+    private static void entete(StringBuilder ics) {
         ligne(ics, "BEGIN", "VCALENDAR");
         ligne(ics, "VERSION", "2.0");
         ligne(ics, "PRODID", PRODUCTEUR);
@@ -70,7 +102,9 @@ public final class RedacteurIcal {
         // decision se prend sur le site, et une reponse partie du calendrier
         // n arriverait nulle part.
         ligne(ics, "METHOD", "PUBLISH");
+    }
 
+    private static void evenement(StringBuilder ics, EvenementIcal evenement) {
         ligne(ics, "BEGIN", "VEVENT");
         ligne(ics, "UID", evenement.uid());
         ligne(ics, "SEQUENCE", Long.toString(evenement.sequence()));
@@ -83,9 +117,11 @@ public final class RedacteurIcal {
         // URL porte une valeur de type URI : elle n est PAS echappee comme du texte,
         // sous peine de transformer les separateurs de l adresse en litteraux.
         ligne(ics, "URL", evenement.url());
-        ligne(ics, "STATUS", "CONFIRMED");
+        ligne(ics, "STATUS", evenement.statut().name());
 
-        if (evenement.rappelAvant() != null) {
+        // Pas de rappel pour un rendez-vous annulé : il sonnerait pour un rendez-vous
+        // qui n'a plus lieu, sur les clients qui gardent l'événement barré.
+        if (evenement.rappelAvant() != null && evenement.statut() != EvenementIcal.Statut.CANCELLED) {
             ligne(ics, "BEGIN", "VALARM");
             ligne(ics, "ACTION", "DISPLAY");
             ligne(ics, "DESCRIPTION", echapper(evenement.resume()));
@@ -94,8 +130,6 @@ public final class RedacteurIcal {
         }
 
         ligne(ics, "END", "VEVENT");
-        ligne(ics, "END", "VCALENDAR");
-        return ics.toString();
     }
 
     /**

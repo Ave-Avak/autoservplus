@@ -5,6 +5,7 @@ import be.autoservplus.devis.repository.DevisRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.CodeSecoursRepository;
+import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.identite.service.HistoriqueModificationsCompte;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -63,6 +64,7 @@ class SuppressionCompteServiceTest {
     @Mock private EchangesSuppressionRepository echanges;
     @Mock private TracesAuditRepository tracesAudit;
     @Mock private CodeSecoursRepository codesSecours;
+    @Mock private AbonnementAgendaRepository abonnementsAgenda;
     @Mock private HistoriqueModificationsCompte historiqueCompte;
     @Mock private ApplicationEventPublisher evenements;
 
@@ -75,7 +77,7 @@ class SuppressionCompteServiceTest {
     @BeforeEach
     void setUp() {
         service = new SuppressionCompteService(utilisateurs, vehicules, avis, devis, echanges, tracesAudit,
-                codesSecours, historiqueCompte, encodeur, evenements, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
+                codesSecours, abonnementsAgenda, historiqueCompte, encodeur, evenements, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
         marie = new Utilisateur("marie@exemple.be", encodeur.encode(MOT_DE_PASSE),
                 "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     }
@@ -114,6 +116,7 @@ class SuppressionCompteServiceTest {
             verify(devis, never()).supprimerDuMembre(any());
             verify(echanges, never()).supprimerLesFils(any());
             verify(echanges, never()).supprimerLesNotifications(any());
+            verify(abonnementsAgenda, never()).supprimerDuMembre(any());
             verify(tracesAudit, never()).anonymiser(anyString(), anyString());
             verify(evenements, never()).publishEvent(any(CompteSupprimeEvent.class));
         }
@@ -241,17 +244,18 @@ class SuppressionCompteServiceTest {
         }
 
         @Test
-        @DisplayName("les devis, les fils et les notifications du membre sont supprimés, avant l'anonymisation du compte")
+        @DisplayName("devis, fils, notifications et abonnements à l'agenda du membre supprimés avant l'anonymisation du compte")
         void devisSupprimes() {
             compteExiste();
             parcVide();
 
             service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER");
 
-            InOrder ordre = inOrder(devis, echanges, utilisateurs);
+            InOrder ordre = inOrder(devis, echanges, abonnementsAgenda, utilisateurs);
             ordre.verify(devis).supprimerDuMembre(marie.getId());
             ordre.verify(echanges).supprimerLesFils(marie.getId());
             ordre.verify(echanges).supprimerLesNotifications(marie.getId());
+            ordre.verify(abonnementsAgenda).supprimerDuMembre(marie.getId());
             ordre.verify(utilisateurs).saveAndFlush(marie);
         }
     }

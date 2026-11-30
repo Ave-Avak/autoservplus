@@ -33,6 +33,10 @@ import java.time.Instant;
  *                     rien.
  * @param rappelAvant  delai du {@code VALARM} avant le debut, ou {@code null} pour
  *                     ne pas en produire.
+ * @param statut       {@code STATUS} de l'événement. Un abonnement publie aussi les
+ *                     demandes en attente et les rendez-vous annulés : le client de
+ *                     calendrier montre les premières comme provisoires et retire les
+ *                     seconds.
  */
 public record EvenementIcal(
         String uid,
@@ -44,5 +48,9 @@ public record EvenementIcal(
         String lieu,
         String description,
         String url,
-        Duration rappelAvant) {
+        Duration rappelAvant,
+        Statut statut) {
+
+    /** Valeurs de {@code STATUS} d'un {@code VEVENT} (RFC 5545 §3.8.1.11). */
+    public enum Statut { TENTATIVE, CONFIRMED, CANCELLED }
 }

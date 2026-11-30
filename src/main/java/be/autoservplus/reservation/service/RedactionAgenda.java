@@ -2,6 +2,7 @@ package be.autoservplus.reservation.service;
 
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.dto.FichierAgenda;
 import be.autoservplus.reservation.service.support.EvenementIcal;
 import be.autoservplus.reservation.service.support.RedacteurIcal;
@@ -17,8 +18,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Rédaction du fichier d'agenda d'un rendez-vous (F38, RFC 5545), à partir d'un
- * rendez-vous déjà chargé.
+ * Rédaction du fichier d'agenda d'un rendez-vous et du calendrier d'abonnement d'un
+ * membre (F38, RFC 5545), à partir de rendez-vous déjà chargés.
  *
  * <p>Séparée d'{@link ExportAgendaService} parce que l'accusé d'une demande confirmée
  * d'office en a besoin : l'accusé part de la réservation, et {@code ExportAgendaService}
@@ -35,6 +36,9 @@ public class RedactionAgenda {
 
     /** Rappel la veille, exigence du cahier des charges pour F38. */
     private static final Duration RAPPEL = Duration.ofHours(24);
+
+    /** Fréquence de relecture demandée aux clients d'un abonnement. */
+    private static final Duration RELECTURE = Duration.ofHours(1);
 
     private final IdentiteGarage garage;
     private final MessageSource messages;
@@ -65,6 +69,38 @@ public class RedactionAgenda {
     }
 
     private FichierAgenda construire(Rdv rdv, Locale langue) {
+        return new FichierAgenda(nomFichier(rdv, langue),
+                RedacteurIcal.calendrier(evenement(rdv, langue, EvenementIcal.Statut.CONFIRMED)));
+    }
+
+    /**
+     * Calendrier d'abonnement d'un membre : un événement par rendez-vous, sous le même UID
+     * que le fichier d'un rendez-vous seul. Un membre qui a d'abord importé ce fichier
+     * voit donc l'abonnement reprendre l'entrée au lieu de la doubler.
+     */
+    public String pourLAbonnement(List<Rdv> rendezVous, Locale langue) {
+        List<EvenementIcal> evenements = rendezVous.stream()
+                .map(rdv -> evenement(rdv, langue, statut(rdv.getStatut())))
+                .toList();
+        return RedacteurIcal.abonnement(message("rdv.abonnement.nom", langue, garage.raisonSociale()),
+                RELECTURE, evenements);
+    }
+
+    /**
+     * Une demande en attente est publiée comme provisoire : le garage peut encore la
+     * refuser. Un rendez-vous refusé, annulé ou expiré est publié annulé, ce qui le
+     * retire de l'agenda où il figurait déjà, au lieu de disparaître du flux en laissant
+     * l'entrée en place sur les clients qui ne retirent pas un événement absent.
+     */
+    static EvenementIcal.Statut statut(StatutRdv statut) {
+        return switch (statut) {
+            case EN_ATTENTE -> EvenementIcal.Statut.TENTATIVE;
+            case CONFIRME, HONORE, ABSENT -> EvenementIcal.Statut.CONFIRMED;
+            case REFUSE, ANNULE, EXPIRE -> EvenementIcal.Statut.CANCELLED;
+        };
+    }
+
+    private EvenementIcal evenement(Rdv rdv, Locale langue, EvenementIcal.Statut statut) {
         String resume = message("rdv.agenda.resume", langue, garage.raisonSociale());
         String lien = urlPublique + "/mes-rendez-vous/" + rdv.getReference();
 
@@ -73,7 +109,7 @@ public class RedactionAgenda {
                 message("rdv.agenda.vehicule", langue, vehicule(rdv)),
                 message("rdv.agenda.lien", langue, lien));
 
-        EvenementIcal evenement = new EvenementIcal(
+        return new EvenementIcal(
                 // L UID est la reference du rendez-vous, deja unique et deja stable :
                 // reexporter le meme rendez-vous met a jour l entree existante au lieu
                 // d en creer une seconde.
@@ -89,9 +125,8 @@ public class RedactionAgenda {
                 lieu(),
                 description,
                 lien,
-                RAPPEL);
-
-        return new FichierAgenda(nomFichier(rdv, langue), RedacteurIcal.calendrier(evenement));
+                RAPPEL,
+                statut);
     }
 
     /** Les prestations dans la langue du fichier, en français pour celles qui ne sont pas traduites. */

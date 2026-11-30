@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{rdv.abonnement.titre} + ' | ' + ${garageSite.enseigne()}">Abonnement à mon agenda | Bielle Bleue</title>
+    <meta name="robots" content="noindex, nofollow">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+</head>
+<body>
+
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
+
+<main id="contenu" class="container page-membre" tabindex="-1">
+    <div class="page-membre__tete">
+        <h1 class="page-membre__titre" th:text="#{rdv.abonnement.titre}">Abonnement à mon agenda</h1>
+    </div>
+
+    <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Message</div>
+
+    <p th:text="#{rdv.abonnement.intro}">Votre application d'agenda peut lire vos rendez-vous à une adresse personnelle.</p>
+    <p th:text="#{rdv.abonnement.prudence}">Cette adresse donne accès à vos rendez-vous sans mot de passe.</p>
+
+    <!--/* L'adresse n'est rendue qu'ici, dans la réponse à la création : la base n'en garde
+         que l'empreinte, elle ne pourra plus être affichée. */-->
+    <section th:if="${adresse}" class="bloc-formulaire" aria-labelledby="titre-adresse">
+        <h2 id="titre-adresse" class="bloc-formulaire__titre" th:text="#{rdv.abonnement.adresse}">Votre adresse d'abonnement</h2>
+        <label class="form-label" for="adresse-abonnement" th:text="#{rdv.abonnement.adresse}">Votre adresse d'abonnement</label>
+        <input class="form-control" id="adresse-abonnement" type="text" readonly th:value="${adresse}"
+               aria-describedby="aide-adresse" autocomplete="off" spellcheck="false">
+        <p id="aide-adresse" class="form-text" th:text="#{rdv.abonnement.adresse.aide}">Copiez-la maintenant. Elle ne sera plus affichée.</p>
+        <button type="button" class="btn btn-outline-primary mb-3" hidden data-copier="adresse-abonnement"
+                th:attr="data-copiee=#{rdv.abonnement.copiee}"
+                th:text="#{rdv.abonnement.copier}">Copier l'adresse</button>
+    </section>
+
+    <p th:if="${abonnement == null}" class="page-membre__vide" th:text="#{rdv.abonnement.aucun}">Vous n'avez pas d'abonnement actif.</p>
+
+    <th:block th:if="${abonnement != null}">
+        <p th:text="#{rdv.abonnement.actif(${#temporals.format(abonnement.creeLe(), 'd MMMM yyyy')})}">
+            Abonnement actif depuis le 26 novembre 2026.</p>
+        <p th:if="${abonnement.dernierAcces() != null}"
+           th:text="#{rdv.abonnement.acces(${#temporals.format(abonnement.dernierAcces(), 'd MMMM yyyy')})}">
+            Dernière lecture par un agenda : 26 novembre 2026.</p>
+        <p th:if="${abonnement.dernierAcces() == null}" th:text="#{rdv.abonnement.jamais-lu}">
+            Aucun agenda n'a encore lu cette adresse.</p>
+    </th:block>
+
+    <form th:action="@{/mes-rendez-vous/abonnement}" method="post" class="mb-3">
+        <button type="submit" class="btn btn-action"
+                th:text="${abonnement == null} ? #{rdv.abonnement.creer} : #{rdv.abonnement.regenerer}">
+            Créer mon adresse d'abonnement</button>
+        <p class="form-text" th:if="${abonnement != null and adresse == null}"
+           th:text="#{rdv.abonnement.regenerer.aide}">L'adresse actuelle cessera de fonctionner.</p>
+    </form>
+
+    <form th:if="${abonnement != null}" th:action="@{/mes-rendez-vous/abonnement/revoquer}"
+          method="post" class="formulaire-suppression mb-3"
+          th:data-message="#{rdv.abonnement.revoquer.confirmation}">
+        <button type="submit" class="btn btn-link lien-danger" th:text="#{rdv.abonnement.revoquer}">Révoquer l'adresse</button>
+    </form>
+
+    <p class="page-membre__retour"><a th:href="@{/mes-rendez-vous}" th:text="#{rdv.abonnement.retour}">Retour à mes rendez-vous</a></p>
+</main>
+
+<script th:src="@{/js/confirmation.js}"></script>
+<script th:src="@{/js/copier.js}"></script>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
+</body>
+</html>

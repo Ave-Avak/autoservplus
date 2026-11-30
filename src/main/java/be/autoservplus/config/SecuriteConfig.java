@@ -269,6 +269,12 @@ public class SecuriteConfig {
                                 "/api/v1/prestations/**", "/api/v1/articles/**", "/api/v1/garages/**",
                                 "/api/v1/disponibilites")
                         .permitAll()
+                        // Abonnement à l'agenda (F38) : un client de calendrier ne
+                        // s'authentifie pas, le jeton de 256 bits du chemin en tient lieu.
+                        // Le service répond 404 à tout jeton qui ne mène pas à un
+                        // abonnement actif d'un compte actif, et ne garde que l'empreinte
+                        // du jeton (V81). Lecture seule, un seul segment sous /agenda.
+                        .requestMatchers(HttpMethod.GET, "/agenda/*.ics").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                         .permitAll()
                         // Webhook du prestataire de paiement : appel serveur à serveur,

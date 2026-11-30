@@ -13,10 +13,10 @@ import java.util.UUID;
 /**
  * Export d un rendez-vous confirme vers l agenda du membre (F38, RFC 5545).
  *
- * <p>Perimetre V1 : un <b>fichier</b> par rendez-vous. L URL d abonnement recurrent
- * evoquee au cahier des charges est renvoyee en V2. Elle suppose un jeton d acces
- * porte par l adresse elle-meme, puisqu un client de calendrier ne s authentifie
- * pas : c est un sujet de securite entier, pas une variante du meme ecran.</p>
+ * <p>Un <b>fichier</b> par rendez-vous. L'adresse d'abonnement, qui tient l'agenda à
+ * jour sans téléchargement, est {@link AbonnementAgendaService} : elle porte un jeton,
+ * puisqu'un client de calendrier ne s'authentifie pas, et publie aussi les demandes en
+ * attente, comme provisoires.</p>
  *
  * <p><b>Confirme seulement.</b> Une demande en attente n a pas de date arretee : le
  * garage peut encore la refuser ou proposer autre chose. La deposer dans l agenda

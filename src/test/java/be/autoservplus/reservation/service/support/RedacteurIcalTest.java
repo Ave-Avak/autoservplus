@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,7 +30,7 @@ class RedacteurIcalTest {
     private static EvenementIcal evenement(String resume, String lieu, String description) {
         return new EvenementIcal("abc@autoservplus", 3, PRODUCTION, DEBUT, FIN,
                 resume, lieu, description, "https://exemple.be/mes-rendez-vous/abc",
-                Duration.ofHours(24));
+                Duration.ofHours(24), EvenementIcal.Statut.CONFIRMED);
     }
 
     private static EvenementIcal nominal() {
@@ -101,7 +102,8 @@ class RedacteurIcalTest {
         @DisplayName("omet le VALARM quand aucun rappel n est demande")
         void sansRappel() {
             EvenementIcal sansAlarme = new EvenementIcal("abc@autoservplus", 3, PRODUCTION, DEBUT, FIN,
-                    "Rendez-vous", "Rue 12", "Prestations", "https://exemple.be/x", null);
+                    "Rendez-vous", "Rue 12", "Prestations", "https://exemple.be/x", null,
+                    EvenementIcal.Statut.CONFIRMED);
 
             assertThat(RedacteurIcal.calendrier(sansAlarme)).doesNotContain("VALARM");
         }
@@ -154,7 +156,8 @@ class RedacteurIcalTest {
         @DisplayName("n echappe pas l URL, qui n est pas une valeur de texte")
         void urlNonEchappee() {
             EvenementIcal avecParametres = new EvenementIcal("abc@autoservplus", 3, PRODUCTION, DEBUT, FIN,
-                    "r", "l", "d", "https://exemple.be/x?a=1&b=2", null);
+                    "r", "l", "d", "https://exemple.be/x?a=1&b=2", null,
+                    EvenementIcal.Statut.CONFIRMED);
 
             assertThat(RedacteurIcal.calendrier(avecParametres))
                     .contains("URL:https://exemple.be/x?a=1&b=2");
@@ -213,6 +216,47 @@ class RedacteurIcalTest {
         @DisplayName("laisse intacte une ligne qui tient dans la limite")
         void ligneCourteInchangee() {
             assertThat(RedacteurIcal.plier("VERSION:2.0")).isEqualTo("VERSION:2.0");
+        }
+    }
+
+    @Nested
+    @DisplayName("Calendrier d'abonnement")
+    class Abonnement {
+
+        private EvenementIcal statut(String uid, EvenementIcal.Statut statut) {
+            return new EvenementIcal(uid, 1, PRODUCTION, DEBUT, FIN, "Rendez-vous", "Rue 12",
+                    "Prestations", "https://exemple.be/x", Duration.ofHours(24), statut);
+        }
+
+        @Test
+        @DisplayName("un VCALENDAR, un nom, une relecture d'une heure et un VEVENT par rendez-vous")
+        void plusieursEvenements() {
+            String ics = RedacteurIcal.abonnement("Rendez-vous au Garage", Duration.ofHours(1), List.of(
+                    statut("a@autoservplus", EvenementIcal.Statut.CONFIRMED),
+                    statut("b@autoservplus", EvenementIcal.Statut.TENTATIVE)));
+
+            assertThat(ics).startsWith("BEGIN:VCALENDAR\r\n").endsWith("END:VCALENDAR\r\n")
+                    .contains("NAME:Rendez-vous au Garage\r\n", "X-WR-CALNAME:Rendez-vous au Garage\r\n",
+                            "REFRESH-INTERVAL;VALUE=DURATION:PT60M\r\n", "X-PUBLISHED-TTL:PT60M\r\n",
+                            "UID:a@autoservplus", "UID:b@autoservplus", "STATUS:TENTATIVE\r\n");
+            assertThat(ics.split("BEGIN:VEVENT", -1)).hasSize(3);
+            assertThat(ics.split("BEGIN:VCALENDAR", -1)).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("un rendez-vous annulé est publié CANCELLED, sans rappel")
+        void annuleSansRappel() {
+            String ics = RedacteurIcal.abonnement("Agenda", Duration.ofHours(1),
+                    List.of(statut("a@autoservplus", EvenementIcal.Statut.CANCELLED)));
+
+            assertThat(ics).contains("STATUS:CANCELLED\r\n").doesNotContain("VALARM");
+        }
+
+        @Test
+        @DisplayName("sans rendez-vous, un calendrier vide reste valide")
+        void vide() {
+            assertThat(RedacteurIcal.abonnement("Agenda", Duration.ofHours(1), List.of()))
+                    .contains("BEGIN:VCALENDAR", "END:VCALENDAR").doesNotContain("VEVENT");
         }
     }
 }
