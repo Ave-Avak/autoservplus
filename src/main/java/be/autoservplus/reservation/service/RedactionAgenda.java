@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -40,6 +41,11 @@ public class RedactionAgenda {
 
     /** Fréquence de relecture demandée aux clients d'un abonnement. */
     private static final Duration RELECTURE = Duration.ofHours(1);
+
+    /** Longueur maximale du titre d'un événement, en caractères. */
+    static final int TITRE_MAX = 80;
+
+    private static final String POINTS_DE_SUSPENSION = "...";
 
     private final IdentiteGarage garage;
     private final MessageSource messages;
@@ -107,7 +113,7 @@ public class RedactionAgenda {
     }
 
     private EvenementIcal evenement(Rdv rdv, Locale langue, EvenementIcal.Statut statut) {
-        String resume = message("rdv.agenda.resume", langue, garage.raisonSociale());
+        String resume = titre(rdv, langue, statut);
         String lien = urlPublique + "/mes-rendez-vous/" + rdv.getReference();
 
         String description = String.join("\n",
@@ -135,12 +141,69 @@ public class RedactionAgenda {
                 statut);
     }
 
+    /**
+     * Titre de l'événement ({@code SUMMARY}), repris par le rappel : première prestation,
+     * nombre des autres, modèle du véhicule et enseigne du garage, préfixé pour une demande
+     * en attente.
+     *
+     * <p>Jamais la plaque : le titre s'affiche sur l'écran verrouillé, dans les
+     * notifications et dans un agenda partagé, alors que la description ne s'ouvre qu'à
+     * la demande. L'enseigne et non la raison sociale, qui porte la forme juridique d'une
+     * société.</p>
+     *
+     * <p>Au plus {@link #TITRE_MAX} caractères, dont seul le libellé de la première
+     * prestation fait les frais : c'est la seule partie de longueur libre, le modèle et
+     * l'enseigne disant à eux deux de quel rendez-vous il s'agit.</p>
+     */
+    String titre(Rdv rdv, Locale langue, EvenementIcal.Statut statut) {
+        List<String> libelles = libelles(rdv, langue);
+        String enseigne = garage.enseigne();
+        if (libelles.isEmpty()) {
+            return enAttente(message("rdv.agenda.titre.sans-prestation", langue, enseigne), langue, statut);
+        }
+        String modele = rdv.getVehicule().getModele().strip();
+        int autres = libelles.size() - 1;
+        UnaryOperator<String> composer = libelle -> enAttente(message("rdv.agenda.titre", langue,
+                autres == 0 ? libelle : message("rdv.agenda.titre.plusieurs", langue, libelle, autres),
+                modele, enseigne), langue, statut);
+        int place = TITRE_MAX - longueur(composer.apply(""));
+        return composer.apply(raccourcir(libelles.get(0), place));
+    }
+
+    private String enAttente(String titre, Locale langue, EvenementIcal.Statut statut) {
+        return statut == EvenementIcal.Statut.TENTATIVE
+                ? message("rdv.agenda.titre.attente", langue, titre)
+                : titre;
+    }
+
+    /**
+     * Libellé ramené à {@code place} caractères, points de suspension compris. Il garde au
+     * moins les points de suspension : un modèle ou une enseigne hors norme ne sont pas
+     * coupés, quitte à dépasser la borne.
+     */
+    static String raccourcir(String libelle, int place) {
+        if (longueur(libelle) <= place) {
+            return libelle;
+        }
+        int garde = Math.max(0, place - POINTS_DE_SUSPENSION.length());
+        String debut = libelle.substring(0, libelle.offsetByCodePoints(0, garde)).stripTrailing();
+        return debut + POINTS_DE_SUSPENSION;
+    }
+
+    /** En caractères et non en unités UTF-16 : un caractère hors du plan de base compte pour un. */
+    private static int longueur(String texte) {
+        return texte.codePointCount(0, texte.length());
+    }
+
     /** Les prestations dans la langue du fichier, en français pour celles qui ne sont pas traduites. */
-    private String prestations(Rdv rdv, Locale langue) {
-        List<String> libelles = rdv.getLignes().stream()
+    private static List<String> libelles(Rdv rdv, Locale langue) {
+        return rdv.getLignes().stream()
                 .map(ligne -> ligne.getPrestation().libelle(langue).texte())
                 .toList();
-        return String.join(", ", libelles);
+    }
+
+    private String prestations(Rdv rdv, Locale langue) {
+        return String.join(", ", libelles(rdv, langue));
     }
 
     private String vehicule(Rdv rdv) {

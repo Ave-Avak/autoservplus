@@ -153,7 +153,8 @@ class ExportAgendaIT extends SocleIntegration {
             String ics = deplier(telecharger(rdv));
 
             assertThat(ics)
-                    .contains("SUMMARY:Rendez-vous au Bielle Bleue")
+                    // Prestation, modèle et enseigne, jamais la plaque.
+                    .contains("SUMMARY:Vidange · Golf · Bielle Bleue")
                     // L adresse vient de autoservplus.garage.*. Ses virgules sont
                     // echappees, sans quoi LOCATION serait scinde en trois valeurs.
                     .contains("LOCATION:Bielle Bleue\\, Rue de l'Atelier 12\\, 1000 Bruxelles\\, Belgique")
@@ -220,7 +221,7 @@ class ExportAgendaIT extends SocleIntegration {
             Rdv rdv = rdvConfirme(marie, golf);
 
             mvc.perform(get("/mes-rendez-vous/{ref}/agenda.ics?lang=nl", rdv.getReference()))
-                    .andExpect(content().string(containsString("SUMMARY:Afspraak bij Bielle Bleue")))
+                    .andExpect(content().string(containsString("DESCRIPTION:Diensten: Vidange")))
                     .andExpect(header().string("Content-Disposition", containsString("afspraak-")));
         }
 
@@ -240,7 +241,9 @@ class ExportAgendaIT extends SocleIntegration {
 
             FichierAgenda fichier = exportAgenda.pourLeCourriel(rdvConfirme(neerlandophone, polo));
 
-            assertThat(deplier(fichier.contenu())).contains("SUMMARY:Afspraak bij Bielle Bleue");
+            // « Vidange » n'a pas de traduction : la langue se lit dans la description.
+            assertThat(deplier(fichier.contenu()))
+                    .contains("SUMMARY:Vidange · Polo · Bielle Bleue", "DESCRIPTION:Diensten: Vidange");
             assertThat(fichier.nomFichier()).startsWith("afspraak-");
         }
     }

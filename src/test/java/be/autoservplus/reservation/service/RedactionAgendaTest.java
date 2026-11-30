@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -106,6 +107,83 @@ class RedactionAgendaTest {
         for (StatutRdv statut : List.of(StatutRdv.REFUSE, StatutRdv.ANNULE, StatutRdv.EXPIRE)) {
             assertThat(RedactionAgenda.statutPublie(statut)).isEmpty();
         }
+    }
+
+    @Test
+    @DisplayName("titre : première prestation, modèle et enseigne, jamais la plaque")
+    void titreSimple() {
+        Rdv rdv = rdv(prestation("VID", "Vidange"));
+
+        String titre = redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.CONFIRMED);
+
+        assertThat(titre).isEqualTo("Vidange · Golf · Garage Démo").doesNotContain("1-ABC-123");
+    }
+
+    @Test
+    @DisplayName("titre : nombre des autres prestations, préfixe d'une demande en attente")
+    void titreDemandeAPlusieursPrestations() {
+        Rdv rdv = rdv(prestation("VID", "Vidange"), prestation("FRE", "Freins"), prestation("PNE", "Pneus"));
+
+        String titre = redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.TENTATIVE);
+
+        assertThat(titre).isEqualTo("Demande en attente · Vidange + 2 · Golf · Garage Démo");
+    }
+
+    @Test
+    @DisplayName("titre : 80 caractères au plus, seul le libellé de la première prestation raccourci")
+    void titreBorne() {
+        Rdv rdv = rdv(prestation("LON", "Remplacement complet du kit de distribution avec pompe à eau, "
+                + "galets tendeurs et courroie d'accessoires"));
+
+        String titre = redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.TENTATIVE);
+
+        assertThat(titre.codePointCount(0, titre.length())).isEqualTo(RedactionAgenda.TITRE_MAX);
+        assertThat(titre).startsWith("Demande en attente · Remplacement complet")
+                .endsWith("... · Golf · Garage Démo");
+    }
+
+    @Test
+    @DisplayName("titre : sans prestation, l'enseigne seule")
+    void titreSansPrestation() {
+        Rdv rdv = rdv(prestation("VID", "Vidange"));
+        // Cas des rendez-vous de la graine de démonstration écrits sans ligne : le
+        // constructeur, lui, refuse un rendez-vous sans prestation.
+        ReflectionTestUtils.setField(rdv, "lignes", new ArrayList<>());
+
+        assertThat(redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.CONFIRMED))
+                .isEqualTo("Rendez-vous · Garage Démo");
+    }
+
+    @Test
+    @DisplayName("raccourci en caractères, sans couper un caractère hors du plan de base")
+    void raccourcirEnCaracteres() {
+        String voiture = new String(Character.toChars(0x1F697));
+        assertThat(RedactionAgenda.raccourcir("Vidange", 7)).isEqualTo("Vidange");
+        assertThat(RedactionAgenda.raccourcir("Vidange moteur", 10)).isEqualTo("Vidange...");
+        assertThat(RedactionAgenda.raccourcir(voiture.repeat(5), 4)).isEqualTo(voiture + "...");
+        assertThat(RedactionAgenda.raccourcir("Vidange", 2)).isEqualTo("...");
+    }
+
+    private static RedactionAgenda redactionEnFrancais() {
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.addMessage("rdv.agenda.titre", Locale.FRENCH, "{0} · {1} · {2}");
+        messages.addMessage("rdv.agenda.titre.plusieurs", Locale.FRENCH, "{0} + {1}");
+        messages.addMessage("rdv.agenda.titre.attente", Locale.FRENCH, "Demande en attente · {0}");
+        messages.addMessage("rdv.agenda.titre.sans-prestation", Locale.FRENCH, "Rendez-vous · {0}");
+        return new RedactionAgenda(garage("12", "Bruxelles", "Belgique"), messages,
+                Clock.fixed(Instant.parse("2026-09-10T08:00:00Z"), ZoneOffset.UTC), "https://exemple.be");
+    }
+
+    private static Prestation prestation(String code, String libelle) {
+        return new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                code, libelle, new BigDecimal("49.00"), 60);
+    }
+
+    private static Rdv rdv(Prestation... prestations) {
+        Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+        return new Rdv("RDV-2026-0001", marie, golf, new PosteAtelier("Pont 1"),
+                Instant.parse("2026-09-15T08:00:00Z"), Duration.ofMinutes(30), List.of(prestations), null);
     }
 
     private static IdentiteGarage garage(String numeroRue, String localite, String pays) {

@@ -229,9 +229,12 @@ class AbonnementAgendaIT extends SocleIntegration {
     @DisplayName("la page dit, dans les trois langues, quelles données partent vers le service d'agenda")
     void donneesTransmisesAnnoncees() throws Exception {
         Map<String, List<String>> attendus = Map.of(
-                "fr", List.of("la plaque du véhicule", "au service d&#39;agenda que vous choisissez"),
-                "nl", List.of("de nummerplaat van het voertuig", "de agendadienst die u kiest"),
-                "en", List.of("registration plate of the vehicle", "the calendar service you choose"));
+                "fr", List.of("la plaque du véhicule", "au service d&#39;agenda que vous choisissez",
+                        "nomme la première prestation et le modèle, jamais la plaque"),
+                "nl", List.of("de nummerplaat van het voertuig", "de agendadienst die u kiest",
+                        "noemt de eerste dienst en het model, nooit de nummerplaat"),
+                "en", List.of("registration plate of the vehicle", "the calendar service you choose",
+                        "names the first service and the model, never the registration plate"));
         for (Map.Entry<String, List<String>> langue : attendus.entrySet()) {
             String page = mvc.perform(get("/mes-rendez-vous/abonnement").param("lang", langue.getKey()))
                     .andExpect(status().isOk())
