@@ -17,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.AuditorAware;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -286,20 +287,30 @@ public class PaiementService {
     @Transactional
     @PreAuthorize("isAuthenticated()")
     public SituationPaiement constaterRetour(UUID referenceCommande, String email) {
+        // Ni la commande ni le paiement ne sont chargés avant la relecture. Chargés plus tôt,
+        // ils resteraient dans la session à l'état d'avant une notification concurrente : le
+        // verrou de la relecture ne rafraîchit pas une entité déjà en session, et le retour
+        // échouait sur la version du paiement ou aurait confirmé deux fois la commande
+        // (recette du 2026-11-30, retour en 500 après un paiement réussi). La requête filtre
+        // sur le membre : rien n'est relu pour la commande d'un autre.
+        List<String> references = paiements.referencesDesTentatives(referenceCommande, email, PageRequest.of(0, 1));
+        String reference = references.isEmpty() ? null : references.get(0);
+        // Une tentative sans référence prestataire n'a jamais quitté le site : il n'y a rien
+        // à relire chez lui.
+        Optional<IssueRelecture> issue = reference == null || reference.isBlank()
+                ? Optional.empty()
+                : Optional.of(traiterNotification(reference));
+
         Commande commande = commandeDuMembre(referenceCommande, email);
+        issue.ifPresentOrElse(
+                relecture -> journaliserRetour(commande, relecture),
+                () -> log.info("Retour du membre pour la commande {} : statut relu chez "
+                                + "le prestataire = aucun, aucune tentative n a quitte "
+                                + "le site.",
+                        commande.getNumero()));
         Optional<Paiement> derniere = paiements.findFirstByCommandeOrderByDateInitiationDescIdDesc(commande);
-        derniere.map(Paiement::getReferenceMollie)
-                // Une tentative sans référence prestataire n'a jamais quitté le site :
-                // il n'y a rien à relire chez lui.
-                .filter(reference -> reference != null && !reference.isBlank())
-                .ifPresentOrElse(
-                        reference -> journaliserRetour(commande, traiterNotification(reference)),
-                        () -> log.info("Retour du membre pour la commande {} : statut relu chez "
-                                        + "le prestataire = aucun, aucune tentative n a quitte "
-                                        + "le site.",
-                                commande.getNumero()));
-        // La commande et la tentative sont les entités gérées que la relecture vient de
-        // faire évoluer : leurs statuts sont ceux qu'elle a constatés.
+        // Chargées après la relecture, la commande et la tentative portent l'état qu'elle a
+        // constaté, ou celui qu'une notification concurrente a validé avant elle.
         return SituationPaiement.de(commande.getStatut(),
                 derniere.map(Paiement::getStatut).orElse(null),
                 commande.delaiDePaiementDepasse(horloge.instant(),
@@ -338,9 +349,17 @@ public class PaiementService {
      */
     @Transactional
     public IssueRelecture traiterNotification(String referencePrestataire) {
-        Paiement paiement = paiementPrestataire(referencePrestataire);
-        // Stratégie sécurité §11 : seul l'état relu chez le prestataire fait foi.
-        return appliquer(paiement, prestataire.lireEtat(referencePrestataire));
+        // Une référence inconnue s'arrête avant tout appel au prestataire : elle arrive par
+        // une requête anonyme.
+        if (!paiements.existsByReferenceMollie(referencePrestataire)) {
+            throw new RessourceIntrouvableException("Paiement", referencePrestataire);
+        }
+        // Stratégie sécurité §11 : seul l'état relu chez le prestataire fait foi. Il est relu
+        // avant le verrou, qui ne retient pas la ligne pendant un aller-retour réseau. Un
+        // état relu plus tôt qu'une notification concurrente ne défait rien : appliquer ne
+        // fait avancer le paiement que vers un état qu'il n'a pas encore.
+        EtatPaiement etat = prestataire.lireEtat(referencePrestataire);
+        return appliquer(paiementPrestataire(referencePrestataire), etat);
     }
 
     /**
@@ -354,7 +373,7 @@ public class PaiementService {
     }
 
     private Paiement paiementPrestataire(String referencePrestataire) {
-        return paiements.findByReferenceMollie(referencePrestataire)
+        return paiements.verrouillerParReferenceMollie(referencePrestataire)
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Paiement", referencePrestataire));
     }

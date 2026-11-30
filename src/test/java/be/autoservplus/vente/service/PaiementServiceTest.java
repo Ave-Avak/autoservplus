@@ -40,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -102,7 +103,10 @@ class PaiementServiceTest {
     private Paiement paiementInitie() {
         Paiement paiement = new Paiement(commande, commande.getMontantTvac(), MAINTENANT);
         paiement.enregistrerReferencePrestataire("tr_fictif_0001");
-        when(paiements.findByReferenceMollie("tr_fictif_0001")).thenReturn(Optional.of(paiement));
+        // Seule une notification vérifie l'existence avant de relire : la reprise d'une
+        // tentative verrouille le paiement directement.
+        lenient().when(paiements.existsByReferenceMollie("tr_fictif_0001")).thenReturn(true);
+        when(paiements.verrouillerParReferenceMollie("tr_fictif_0001")).thenReturn(Optional.of(paiement));
         return paiement;
     }
 
@@ -517,7 +521,7 @@ class PaiementServiceTest {
         @Test
         @DisplayName("reference inconnue : 404, le prestataire n'est meme pas consulte")
         void referenceInconnue() {
-            when(paiements.findByReferenceMollie("tr_forge")).thenReturn(Optional.empty());
+            when(paiements.existsByReferenceMollie("tr_forge")).thenReturn(false);
 
             assertThatThrownBy(() -> service.traiterNotification("tr_forge"))
                     .isInstanceOf(RessourceIntrouvableException.class);
