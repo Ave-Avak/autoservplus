@@ -34,6 +34,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -182,6 +183,22 @@ class AbonnementAgendaIT extends SocleIntegration {
 
         mvc.perform(get("/agenda/{jeton}.ics", jeton).with(anonymous()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "marie@exemple.be")
+    @DisplayName("la page dit, dans les trois langues, quelles données partent vers le service d'agenda")
+    void donneesTransmisesAnnoncees() throws Exception {
+        Map<String, List<String>> attendus = Map.of(
+                "fr", List.of("la plaque du véhicule", "au service d&#39;agenda que vous choisissez"),
+                "nl", List.of("de nummerplaat van het voertuig", "de agendadienst die u kiest"),
+                "en", List.of("registration plate of the vehicle", "the calendar service you choose"));
+        for (Map.Entry<String, List<String>> langue : attendus.entrySet()) {
+            String page = mvc.perform(get("/mes-rendez-vous/abonnement").param("lang", langue.getKey()))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(page).as("langue %s", langue.getKey()).contains(langue.getValue());
+        }
     }
 
     @Test
