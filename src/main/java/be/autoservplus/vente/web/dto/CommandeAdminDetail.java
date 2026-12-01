@@ -52,7 +52,9 @@ public record CommandeAdminDetail(
         boolean renonciationVi53,
         LocalDate dateRemise,
         LocalDate dernierJourRetractation,
-        boolean demandeDeRetractation) {
+        boolean demandeDeRetractation,
+        /** Langue du contrat, celle des libellés figés : voir {@link CommandeDetailVue#langueContrat()}. */
+        String langueContrat) {
 
     /**
      * La section de la remise ne s'affiche pas sur une commande annulée, sauf si une date
@@ -101,7 +103,8 @@ public record CommandeAdminDetail(
                 commande.getDateRemise(),
                 commande.getDateRemise() == null ? null
                         : DelaiRetractation.dernierJour(commande.getDateRemise()),
-                demandeDeRetractation);
+                demandeDeRetractation,
+                commande.getLangueDocument().name());
     }
 
     private static LocalDateTime local(Instant instant, ZoneId zone) {

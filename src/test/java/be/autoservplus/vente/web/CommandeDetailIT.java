@@ -353,6 +353,21 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("libellés dans la langue du contrat, dite à l'écran et posée en attribut lang")
+        void langueDuContrat() throws Exception {
+            UUID reference = commander(MARIE, piece("Courroie de distribution", "30.00"), 1);
+
+            String page = mvc.perform(get("/commandes/{ref}", reference)
+                            .with(user(MARIE).roles("MEMBRE"))
+                            .locale(Locale.forLanguageTag("nl")))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertContient(page, "Omschrijvingen zoals in het contract, in het Frans.");
+            assertContient(page, "<span lang=\"fr\">Courroie de distribution</span>");
+        }
+
+        @Test
         @DisplayName("la liste mene au detail : le numero est un lien")
         void listeMeneAuDetail() throws Exception {
             UUID reference = commander(MARIE, piece("Bougie", "8.00"), 1);

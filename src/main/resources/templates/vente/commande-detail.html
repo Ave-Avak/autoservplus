@@ -66,6 +66,7 @@
     </p>
 
     <h2 class="titre-section" th:text="#{commande.detail.lignes}">Articles commandés</h2>
+    <p th:text="#{|commande.detail.langue-contrat.${commande.langueContrat()}|}">Articles tels qu'au contrat, en français.</p>
 
     <div class="table-responsive tableau-site tableau-site--large" tabindex="0" role="region" aria-labelledby="legende-vente-commande-detail">
         <table class="table mb-0">
@@ -82,7 +83,7 @@
             </thead>
             <tbody>
             <tr th:each="ligne : ${commande.lignes()}">
-                <th scope="row"><span th:text="${ligne.libelle()}">Plaquettes de frein avant</span>
+                <th scope="row"><span th:lang="${commande.langueContrat()}" th:text="${ligne.libelle()}">Plaquettes de frein avant</span>
                     <small th:replace="~{fragments/choix-pieces :: mention(${ligne.mentionPieces()})}"></small></th>
                 <td th:text="${ligne.quantite()}">2</td>
                 <td th:text="${ligne.prixUnitaireTvac()}">24,20 €</td>

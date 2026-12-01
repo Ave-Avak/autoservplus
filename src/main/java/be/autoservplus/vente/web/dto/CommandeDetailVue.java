@@ -57,7 +57,15 @@ public record CommandeDetailVue(
         /** Paiement reçu après l'annulation de la commande (V64), ou {@code null}. */
         java.time.LocalDateTime recuApresAnnulationLe,
         /** Remboursement de ce paiement, ou {@code null} tant qu'il est à venir. */
-        java.time.LocalDateTime rembourseApresAnnulationLe) {
+        java.time.LocalDateTime rembourseApresAnnulationLe,
+        /**
+         * Langue du contrat et de la facture ({@code fr}, {@code nl} ou {@code en}), celle des
+         * libellés figés. L'écran la dit et la pose en attribut {@code lang} sur chaque
+         * libellé, qui peut différer de la langue de la page (WCAG 2.1, critère 3.1.2).
+         * Traduire le libellé dans la langue de l'écran a été écarté : le détail montrerait
+         * un intitulé que ni le contrat ni la facture ne portent.
+         */
+        String langueContrat) {
 
     /**
      * Une ligne commandée. {@code quantite} est un {@code int} et non le {@code short}
@@ -119,7 +127,8 @@ public record CommandeDetailVue(
                 paiement == null ? null : paiement.getStatut(),
                 situation, null, null,
                 paiement == null ? null : local(paiement.getRecuApresAnnulationLe(), zone),
-                paiement == null ? null : local(paiement.getRembourseLe(), zone));
+                paiement == null ? null : local(paiement.getRembourseLe(), zone),
+                commande.getLangueDocument().name());
     }
 
     /** TVA par taux des lignes données, par le même calcul que la facture. */
@@ -150,7 +159,7 @@ public record CommandeDetailVue(
         return new CommandeDetailVue(reference, numero, date, statut, lignes,
                 totalHtva, totalTva, tvaParTaux, totalTvac, methodePaiement, datePaiement,
                 statutPaiement, situation, referenceFacture, numeroFacture,
-                recuApresAnnulationLe, rembourseApresAnnulationLe);
+                recuApresAnnulationLe, rembourseApresAnnulationLe, langueContrat);
     }
 
     /**
