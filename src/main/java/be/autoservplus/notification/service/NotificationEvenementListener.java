@@ -13,6 +13,7 @@ import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
+import be.autoservplus.vente.service.CommandeExpireeEvent;
 import be.autoservplus.vente.service.PaiementApresAnnulationEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,6 +125,21 @@ public class NotificationEvenementListener {
                 log.warn("Commande {} payée : aucun administrateur actif à notifier.",
                         commande.getNumero());
             }
+            return true;
+        });
+    }
+
+    /** Commande annulée faute de paiement : le membre est prévenu dans son espace. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void surCommandeExpiree(CommandeExpireeEvent evenement) {
+        deposer("commande", evenement.referenceCommande(), () -> {
+            var commande = commandes.findByReference(evenement.referenceCommande()).orElse(null);
+            if (commande == null) {
+                return false;
+            }
+            notifications.deposer(commande.getMembre(), TypeNotification.COMMANDE_EXPIREE,
+                    commande.getNumero());
             return true;
         });
     }

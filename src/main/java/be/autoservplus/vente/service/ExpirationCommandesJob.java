@@ -9,6 +9,7 @@ import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
@@ -81,6 +82,7 @@ public class ExpirationCommandesJob {
     private final PrestatairePaiement prestataire;
     private final PaiementService paiementService;
     private final TransactionOperations transaction;
+    private final ApplicationEventPublisher evenements;
     private final Clock horloge;
 
     /**
@@ -95,12 +97,14 @@ public class ExpirationCommandesJob {
                                   PrestatairePaiement prestataire,
                                   PaiementService paiementService,
                                   TransactionOperations transaction,
+                                  ApplicationEventPublisher evenements,
                                   Clock horloge) {
         this.commandes = commandes;
         this.paiements = paiements;
         this.prestataire = prestataire;
         this.paiementService = paiementService;
         this.transaction = transaction;
+        this.evenements = evenements;
         this.horloge = horloge;
     }
 
@@ -198,6 +202,7 @@ public class ExpirationCommandesJob {
         }
         commande.annuler(MotifAnnulationCommande.TIMEOUT_PAIEMENT, maintenant);
         commandes.saveAndFlush(commande);
+        evenements.publishEvent(new CommandeExpireeEvent(commande.getReference()));
         log.info("Commande {} annulée : non payée à l'échéance de {} minutes (RM-21).",
                 commande.getNumero(), DELAI_PAIEMENT.toMinutes());
     }

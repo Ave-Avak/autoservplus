@@ -255,6 +255,13 @@ public interface ServiceCourriel {
     void envoyerAvisPaiementApresAnnulation(Utilisateur destinataire, String numeroCommande,
                                             String montantTvac);
 
+    /**
+     * La commande est annulée faute de paiement à l'échéance (RM-21). L'avis dit qu'aucun
+     * paiement n'a été reçu et mène au détail de la commande. Langue du compte.
+     */
+    void envoyerAvisCommandeExpiree(Utilisateur destinataire, String numeroCommande,
+                                    UUID referenceCommande);
+
     /** Le paiement reçu après annulation vient d'être remboursé. Langue du compte. */
     void envoyerAvisRemboursementApresAnnulation(Utilisateur destinataire, String numeroCommande,
                                                  String montantTvac);

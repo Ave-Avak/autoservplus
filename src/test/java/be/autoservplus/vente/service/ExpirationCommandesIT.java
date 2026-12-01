@@ -5,7 +5,11 @@ import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
+import be.autoservplus.communication.service.Courriel;
+import be.autoservplus.communication.service.TransportCourriel;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.notification.domain.TypeNotification;
+import be.autoservplus.notification.repository.NotificationRepository;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.Commande;
@@ -21,18 +25,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.verify;
 
 /**
  * Le job RM-21 contre le prestataire fictif et la base réelle : chaque cas que le
@@ -60,6 +68,8 @@ class ExpirationCommandesIT extends SocleIntegration {
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private NotificationRepository notifications;
+    @MockitoSpyBean private TransportCourriel transport;
 
     private Piece filtre;
 
@@ -121,6 +131,35 @@ class ExpirationCommandesIT extends SocleIntegration {
         assertThat(relue(reference).getStatut()).isEqualTo(StatutCommande.ANNULEE);
         assertThat(relue(reference).getMotifAnnulation())
                 .isEqualTo(MotifAnnulationCommande.TIMEOUT_PAIEMENT);
+    }
+
+    @Test
+    @DisplayName("commande annulée à l'échéance : le membre reçoit une notification et un courriel")
+    void membrePrevenu() {
+        UUID reference = commande();
+        vieillir(reference);
+        String numero = relue(reference).getNumero();
+
+        job.annulerLesCommandesExpirees();
+
+        assertThat(notifications.findByMembreOrderByDateEnvoiDescIdDesc(relue(reference).getMembre())
+                .stream()
+                .filter(n -> n.getType() == TypeNotification.COMMANDE_EXPIREE)
+                .filter(n -> numero.equals(n.getCorps())))
+                .hasSize(1);
+        assertThat(courriels("commande-expiree"))
+                .filteredOn(courriel -> courriel.corps().contains(numero))
+                .singleElement()
+                .satisfies(courriel -> {
+                    assertThat(courriel.adresse()).isEqualTo(EMAIL);
+                    assertThat(courriel.corps()).contains("/commandes/" + reference);
+                });
+    }
+
+    private List<Courriel> courriels(String type) {
+        ArgumentCaptor<Courriel> remis = ArgumentCaptor.forClass(Courriel.class);
+        verify(transport, atLeast(0)).transmettre(remis.capture());
+        return remis.getAllValues().stream().filter(courriel -> type.equals(courriel.type())).toList();
     }
 
     @Test

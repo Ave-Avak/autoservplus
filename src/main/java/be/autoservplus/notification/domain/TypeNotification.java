@@ -57,7 +57,9 @@ public enum TypeNotification {
      * Paiement encaissé sur une commande déjà annulée, à rembourser depuis le
      * back-office. Adressée à chaque administrateur actif.
      */
-    PAIEMENT_A_REMBOURSER;
+    PAIEMENT_A_REMBOURSER,
+    /** Commande annulée faute de paiement à l'échéance (RM-21), adressée au membre. */
+    COMMANDE_EXPIREE;
 
     /** Cle i18n du titre affiche. */
     public String cleTitre() {

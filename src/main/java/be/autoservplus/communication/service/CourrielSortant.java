@@ -452,6 +452,13 @@ public class CourrielSortant implements ServiceCourriel {
     }
 
     @Override
+    public void envoyerAvisCommandeExpiree(Utilisateur destinataire, String numeroCommande,
+                                           UUID referenceCommande) {
+        auCompte("commande-expiree", destinataire, null, numeroCommande,
+                liens.vers("/commandes/" + referenceCommande));
+    }
+
+    @Override
     public void envoyerAvisRemboursementApresAnnulation(Utilisateur destinataire,
                                                         String numeroCommande, String montantTvac) {
         auCompte("remboursement-apres-annulation", destinataire, null, numeroCommande, montantTvac);

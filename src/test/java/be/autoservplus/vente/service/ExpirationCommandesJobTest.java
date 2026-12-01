@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionOperations;
@@ -59,6 +60,7 @@ class ExpirationCommandesJobTest {
     @Mock private PaiementRepository paiements;
     @Mock private PrestatairePaiement prestataire;
     @Mock private PaiementService paiementService;
+    @Mock private ApplicationEventPublisher evenements;
 
     private ExpirationCommandesJob job;
     private Commande commande;
@@ -67,7 +69,7 @@ class ExpirationCommandesJobTest {
     @BeforeEach
     void setUp() {
         job = new ExpirationCommandesJob(commandes, paiements, prestataire, paiementService,
-                TransactionOperations.withoutTransaction(),
+                TransactionOperations.withoutTransaction(), evenements,
                 Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
 
         Utilisateur marie = new Utilisateur(
@@ -121,6 +123,7 @@ class ExpirationCommandesJobTest {
         assertThat(commande.getStatut()).isEqualTo(StatutCommande.ANNULEE);
         assertThat(commande.getMotifAnnulation()).isEqualTo(MotifAnnulationCommande.TIMEOUT_PAIEMENT);
         assertThat(commande.getDateAnnulation()).isEqualTo(MAINTENANT);
+        verify(evenements).publishEvent(new CommandeExpireeEvent(commande.getReference()));
     }
 
     @Test
