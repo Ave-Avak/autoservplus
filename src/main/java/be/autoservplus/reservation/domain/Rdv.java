@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.domain;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.PrestationChoisie;
 import be.autoservplus.common.ReserveAuxTests;
@@ -142,15 +143,7 @@ public class Rdv extends BaseEntity {
     public Rdv(String numero, Utilisateur membre, Vehicule vehicule, PosteAtelier poste,
                Instant debut, Duration pas, List<PrestationChoisie> prestations,
                String commentaire) {
-        this.reference = UUID.randomUUID();
-        this.numero = Objects.requireNonNull(numero, "numero");
-        this.membre = Objects.requireNonNull(membre, "membre");
-        this.vehicule = Objects.requireNonNull(vehicule, "vehicule");
-        this.poste = Objects.requireNonNull(poste, "poste");
-        this.debut = Objects.requireNonNull(debut, "debut");
-        if (!vehicule.appartientA(membre)) {
-            throw new IllegalArgumentException("Le vehicule n appartient pas au membre (RM-06).");
-        }
+        identifier(numero, membre, vehicule, poste, debut);
         if (prestations == null || prestations.isEmpty()) {
             throw new IllegalArgumentException("Un rendez-vous porte sur au moins une prestation.");
         }
@@ -161,6 +154,62 @@ public class Rdv extends BaseEntity {
         prestations.forEach(p -> this.lignes.add(new LigneRdv(this, p.prestation(), (short) 1, p.choix())));
         this.fin = debut.plus(dureeArrondie(dureeEstimeeMinutes(), pas));
         this.commentaire = (commentaire == null || commentaire.isBlank()) ? null : commentaire.trim();
+    }
+
+    /**
+     * Prestation payée en ligne que le rendez-vous exécute, telle que la commande l'a figée.
+     *
+     * @param ligneCommandeId ligne de commande exécutée, gardée sur la ligne du rendez-vous
+     * @param choix           {@code null} quand la prestation ne propose pas de choix
+     */
+    public record LignePayee(Prestation prestation, short quantite, BigDecimal prixUnitaireHtva,
+                             BigDecimal tauxTva, ChoixPieces choix, Long ligneCommandeId) {
+        public LignePayee {
+            Objects.requireNonNull(prestation, "prestation");
+            Objects.requireNonNull(prixUnitaireHtva, "prixUnitaireHtva");
+            Objects.requireNonNull(tauxTva, "tauxTva");
+            Objects.requireNonNull(ligneCommandeId, "ligneCommandeId");
+        }
+    }
+
+    /**
+     * Rendez-vous qui exécute des prestations déjà payées en ligne : le membre paie, puis
+     * choisit sa date. Mêmes invariants qu'une réservation (véhicule du membre, une ligne par
+     * prestation), lignes reprises de la commande au prix payé.
+     */
+    public static Rdv pourLignesPayees(String numero, Utilisateur membre, Vehicule vehicule,
+                                       PosteAtelier poste, Instant debut, Duration pas,
+                                       List<LignePayee> payees, String commentaire) {
+        Rdv rdv = new Rdv();
+        rdv.identifier(numero, membre, vehicule, poste, debut);
+        if (payees == null || payees.isEmpty()) {
+            throw new IllegalArgumentException("Un rendez-vous porte sur au moins une prestation.");
+        }
+        if (payees.stream().map(LignePayee::prestation).distinct().count() != payees.size()) {
+            throw new IllegalArgumentException("Une prestation figure deux fois dans le rendez-vous.");
+        }
+        payees.forEach(payee -> rdv.lignes.add(new LigneRdv(rdv, payee)));
+        rdv.fin = debut.plus(dureeArrondie(rdv.dureeEstimeeMinutes(), pas));
+        rdv.commentaire = (commentaire == null || commentaire.isBlank()) ? null : commentaire.trim();
+        return rdv;
+    }
+
+    private void identifier(String numero, Utilisateur membre, Vehicule vehicule, PosteAtelier poste,
+                            Instant debut) {
+        this.reference = UUID.randomUUID();
+        this.numero = Objects.requireNonNull(numero, "numero");
+        this.membre = Objects.requireNonNull(membre, "membre");
+        this.vehicule = Objects.requireNonNull(vehicule, "vehicule");
+        this.poste = Objects.requireNonNull(poste, "poste");
+        this.debut = Objects.requireNonNull(debut, "debut");
+        if (!vehicule.appartientA(membre)) {
+            throw new IllegalArgumentException("Le vehicule n appartient pas au membre (RM-06).");
+        }
+    }
+
+    /** Au moins une prestation est déjà payée en ligne : le rendez-vous exécute une commande. */
+    public boolean executeUneCommande() {
+        return lignes.stream().anyMatch(LigneRdv::estPayeeEnLigne);
     }
 
     /** Arrondit une duree au multiple superieur du pas : 50 min sur un pas de 30 donne 60. */

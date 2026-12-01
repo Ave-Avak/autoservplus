@@ -8,6 +8,7 @@ import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.web.dto.CommandeHistoriqueVue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,7 @@ class HistoriqueCommandeControllerTest {
     @MockitoBean private FactureService factures;
     @MockitoBean private PanierService paniers;
     @MockitoBean private RetractationService retractations;
+    @MockitoBean private RendezVousCommandeService rendezVous;
 
     private static CommandeHistoriqueVue ligne(UUID reference, String numero, StatutCommande statut) {
         return new CommandeHistoriqueVue(reference, numero, java.time.LocalDateTime.of(2026, 8, 22, 10, 0), "48,38 €",

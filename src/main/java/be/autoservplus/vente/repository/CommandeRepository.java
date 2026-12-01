@@ -1,5 +1,6 @@
 package be.autoservplus.vente.repository;
 
+import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.StatutCommande;
@@ -167,4 +168,39 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             ORDER BY c.dateCommande DESC, c.id DESC
             """)
     List<Commande> commandesDuMembre(@Param("membre") UUID membre);
+
+    /**
+     * Lignes de service de la commande qu'aucun rendez-vous en cours ni aucun dossier
+     * d'atelier n'exécute (V82). Un rendez-vous refusé, annulé ou expiré ne compte plus,
+     * un rendez-vous honoré ou manqué compte encore. Un dossier né de la commande au
+     * back-office exécute toutes ses lignes, sauf s'il est annulé.
+     *
+     * <p>En SQL : le statut du rendez-vous et la ligne exécutée vivent dans deux modules,
+     * et la vente ne lit pas les entités de l'atelier.</p>
+     */
+    @Query(value = """
+            SELECT lp.* FROM ligne_panier lp
+            WHERE lp.commande_id = :commandeId
+              AND lp.service_id IS NOT NULL
+              AND NOT EXISTS (
+                    SELECT 1 FROM rdv_service rs JOIN rdv r ON r.id = rs.rdv_id
+                    WHERE rs.ligne_panier_id = lp.id
+                      AND r.deleted_at IS NULL
+                      AND r.statut IN ('EN_ATTENTE', 'CONFIRME', 'HONORE', 'ABSENT'))
+              AND NOT EXISTS (
+                    SELECT 1 FROM intervention i
+                    WHERE i.commande_id = lp.commande_id
+                      AND i.deleted_at IS NULL
+                      AND i.statut <> 'ANNULEE')
+            ORDER BY lp.id
+            """, nativeQuery = true)
+    List<LignePanier> lignesAPlanifier(@Param("commandeId") Long commandeId);
+
+    /** Rendez-vous qui exécutent au moins une ligne de la commande, du plus ancien au plus récent. */
+    @Query("""
+            SELECT DISTINCT r FROM Rdv r JOIN r.lignes l
+            WHERE l.ligneCommandeId IN (SELECT lp.id FROM LignePanier lp WHERE lp.commande = :commande)
+            ORDER BY r.debut
+            """)
+    List<Rdv> rendezVousQuiExecutent(@Param("commande") Commande commande);
 }

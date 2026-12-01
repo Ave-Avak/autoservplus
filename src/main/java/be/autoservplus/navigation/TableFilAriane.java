@@ -158,6 +158,7 @@ public class TableFilAriane {
         dynamique("/commandes/{reference}", "commande.detail.titre", "/commandes",
                 attribut("commande", CommandeDetailVue.class, CommandeDetailVue::numero));
         fixe("/commandes/{reference}/annulation", "retractation.titre", "/commandes");
+        fixe("/commandes/{reference}/rendez-vous", "commande.planification.choisir", "/commandes");
         // Le numéro, et non « Commande enregistrée » : la page sert aussi une commande annulée.
         dynamique("/commande/{reference}/confirmation", "commande.detail.titre", "/commandes",
                 attribut("commande", ConfirmationCommandeVue.class, ConfirmationCommandeVue::numero));

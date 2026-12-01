@@ -98,6 +98,14 @@ public class LigneIntervention {
     @Column(name = "pieces_client", updatable = false)
     private ChoixPieces choixPieces;
 
+    /**
+     * Ligne de commande payée en ligne que cette ligne exécute (V82), ou {@code null}. Déjà
+     * facturée par la commande, elle n'entre pas dans la facture d'atelier. Un identifiant
+     * comme sur la ligne du rendez-vous dont elle est copiée.
+     */
+    @Column(name = "ligne_panier_id", updatable = false)
+    private Long ligneCommandeId;
+
     @Column(name = "ajoutee_en_cours", nullable = false)
     private boolean ajouteeEnCours;
 
@@ -169,6 +177,18 @@ public class LigneIntervention {
         this.ajouteeEnCours = ajouteeEnCours;
         copierLaComposition(prestation);
     }
+
+    /** Rattache la ligne à la ligne de commande payée qu'elle exécute, à la création du dossier. */
+    void executer(Long ligneCommandeId) {
+        this.ligneCommandeId = ligneCommandeId;
+    }
+
+    /** Prestation déjà payée en ligne : hors de la facture d'atelier. */
+    public boolean estPayeeEnLigne() {
+        return ligneCommandeId != null;
+    }
+
+    public Long getLigneCommandeId() { return ligneCommandeId; }
 
     /**
      * Les pièces que la prestation consomme deviennent les pièces incluses de la ligne, fois sa

@@ -6,6 +6,7 @@ import be.autoservplus.retractation.service.RetractationService;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.web.dto.CommandeDetailVue;
 import be.autoservplus.vente.web.dto.CommandeHistoriqueVue;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -49,10 +50,13 @@ public class HistoriqueCommandeController {
     private final FactureService factures;
     private final RetractationService retractations;
     private final MessageSource messages;
+    private final RendezVousCommandeService rendezVous;
 
     public HistoriqueCommandeController(CommandeService commandes, FactureService factures,
                                         RetractationService retractations,
-                                        MessageSource messages) {
+                                        MessageSource messages,
+                                        RendezVousCommandeService rendezVous) {
+        this.rendezVous = rendezVous;
         this.commandes = commandes;
         this.factures = factures;
         this.retractations = retractations;
@@ -115,6 +119,7 @@ public class HistoriqueCommandeController {
         modele.addAttribute("titre", msg("commande.detail.titre", vue.numero()));
         modele.addAttribute("commande", vue);
         modele.addAttribute("retractation", retractations.etatDeLaCommande(email, reference));
+        modele.addAttribute("planification", rendezVous.etat(reference, email));
         return "vente/commande-detail";
     }
 

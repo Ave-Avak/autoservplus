@@ -65,6 +65,22 @@
         Votre paiement, reçu après l'annulation de cette commande, a été remboursé.
     </p>
 
+    <section th:if="${planification.aPlanifier() or !planification.rendezVous().isEmpty()}"
+             aria-labelledby="titre-planification">
+        <h2 class="titre-section" id="titre-planification" th:text="#{commande.planification.titre}">Rendez-vous</h2>
+        <p th:if="${planification.aPlanifier()}" th:text="#{commande.planification.a-planifier}">
+            Les prestations payées de cette commande attendent leur rendez-vous.</p>
+        <p th:if="${planification.aPlanifier()}">
+            <a class="btn btn-action" th:href="@{/commandes/{ref}/rendez-vous(ref=${commande.reference()})}"
+               th:text="#{commande.planification.choisir}">Choisir mon rendez-vous</a></p>
+        <ul th:unless="${planification.rendezVous().isEmpty()}">
+            <li th:each="r : ${planification.rendezVous()}">
+                <a th:href="@{/mes-rendez-vous/{ref}(ref=${r.reference()})}"
+                   th:text="#{commande.planification.rendez-vous(${r.numero()}, ${#temporals.format(r.debut(), 'EEEE d MMMM yyyy, HH:mm')}, #{|rdv.membre.statut.${r.statut()}|})}">RDV-2026-0001, le lundi 21 décembre 2026, 09:00 (Confirmé)</a>
+            </li>
+        </ul>
+    </section>
+
     <h2 class="titre-section" th:text="#{commande.detail.lignes}">Articles commandés</h2>
     <p th:text="#{|commande.detail.langue-contrat.${commande.langueContrat()}|}">Articles tels qu'au contrat, en français.</p>
 

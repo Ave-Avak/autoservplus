@@ -26,6 +26,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import be.autoservplus.reservation.service.dto.ConditionsReservation;
 import be.autoservplus.reservation.service.dto.CreneauDisponible;
@@ -158,16 +159,51 @@ public class RdvService {
 
         int dureeMinutes = choisies.stream().mapToInt(Prestation::getDureeMinutes).sum();
         Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes, p.pas()));
+        PosteAtelier poste = posteLibre(debut, fin);
 
+        Rdv rdv = new Rdv(numeros.prochain(), membre, vehicule, poste, debut, p.pas(), retenues, commentaire);
+        return enregistrerDemande(rdv, p, poste, debut, fin, email);
+    }
+
+    /**
+     * Rendez-vous choisi par le membre pour des prestations déjà payées en ligne. Créneau,
+     * poste et confirmation suivent les règles d'une réservation ordinaire.
+     *
+     * <p>La limite des demandes en attente ne s'applique pas : elle borne les demandes sans
+     * engagement, et ces prestations sont payées. L'appelant tient la commande sous verrou et
+     * a vérifié que ces lignes restent à planifier, d'où la transaction obligatoire.</p>
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Rdv reserverLignesPayees(String email, UUID vehiculeReference, List<Rdv.LignePayee> payees,
+                                    Instant debut, String commentaire) {
+        ParametreAtelier p = parametres.courants();
+        Utilisateur membre = membres.findByEmail(email)
+                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
+        Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
+        PosteAtelier poste = posteLibre(debut, fin);
+        Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
+                payees, commentaire);
+        return enregistrerDemande(rdv, p, poste, debut, fin, email);
+    }
+
+    /** Durée de travail des lignes payées, quantité comprise, comme {@code LigneRdv.dureeMinutes}. */
+    public static int dureeMinutes(List<Rdv.LignePayee> payees) {
+        return payees.stream().mapToInt(l -> l.prestation().getDureeMinutes() * l.quantite()).sum();
+    }
+
+    private PosteAtelier posteLibre(Instant debut, Instant fin) {
         if (!disponibilites.estReservable(debut, fin)) {
             throw new CreneauIndisponibleException(CreneauIndisponibleException.NON_OUVERT,
                     "Ce créneau n'est pas ouvert à la réservation.");
         }
-        PosteAtelier poste = disponibilites.premierPosteLibre(debut, fin)
+        return disponibilites.premierPosteLibre(debut, fin)
                 .orElseThrow(() -> new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
                         "Ce créneau vient d'être pris. Choisissez-en un autre."));
+    }
 
-        Rdv rdv = new Rdv(numeros.prochain(), membre, vehicule, poste, debut, p.pas(), retenues, commentaire);
+    private Rdv enregistrerDemande(Rdv rdv, ParametreAtelier p, PosteAtelier poste, Instant debut,
+                                   Instant fin, String email) {
         if (p.isConfirmationAutomatique()) {
             rdv.confirmer(horloge.instant());
         } else {
@@ -300,6 +336,20 @@ public class RdvService {
                 .filter(Prestation::isActif)
                 .filter(p -> !p.estALHeure())
                 .map(Prestation::getReference);
+    }
+
+    /** Heures de départ un jour donné pour une durée de travail donnée. */
+    public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes) {
+        if (jour == null || dureeMinutes <= 0) {
+            return List.of();
+        }
+        ZoneId zone = parametres.courants().zone();
+        return disponibilites.creneauxDuJour(jour, dureeMinutes).stream()
+                .map(c -> new CreneauVue(
+                        c.debut().toString(),
+                        FormatageRdv.heureLisible(c.debut(), zone) + " - " + FormatageRdv.heureLisible(c.fin(), zone),
+                        c.postesLibres()))
+                .toList();
     }
 
     /** Heures de depart un jour donne pour les prestations choisies. */

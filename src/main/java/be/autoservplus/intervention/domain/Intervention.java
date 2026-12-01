@@ -181,9 +181,11 @@ public class Intervention extends BaseEntity {
         this.rdv = Objects.requireNonNull(rdv, "rdv");
         this.vehicule = Objects.requireNonNull(rdv.getVehicule(), "rdv.vehicule");
         for (LigneRdv l : rdv.getLignes()) {
-            this.lignes.add(new LigneIntervention(this, l.getPrestation(),
+            LigneIntervention ligne = new LigneIntervention(this, l.getPrestation(),
                     BigDecimal.valueOf(l.getQuantite()), l.getPrixUnitaireHtva(), l.getTauxTva(), false,
-                    l.getChoixPieces().orElse(null)));
+                    l.getChoixPieces().orElse(null));
+            ligne.executer(l.getLigneCommandeId());
+            this.lignes.add(ligne);
         }
         this.montantDevisInitialHtva = totalDevisInitialHtva();
     }
@@ -226,9 +228,11 @@ public class Intervention extends BaseEntity {
                 throw new IllegalArgumentException(
                         "Seules les lignes de service donnent lieu a une intervention.");
             }
-            it.lignes.add(new LigneIntervention(it, ligne.getPrestation(),
+            LigneIntervention executee = new LigneIntervention(it, ligne.getPrestation(),
                     BigDecimal.valueOf(ligne.getQuantite()), ligne.getPrixUnitaireHtva(), ligne.getTauxTva(),
-                    false, ligne.getChoixPieces().orElse(null)));
+                    false, ligne.getChoixPieces().orElse(null));
+            executee.executer(ligne.getId());
+            it.lignes.add(executee);
         }
         it.montantDevisInitialHtva = it.totalDevisInitialHtva();
         return it;
@@ -593,12 +597,14 @@ public class Intervention extends BaseEntity {
     /**
      * Lignes de la facture d'atelier émise à la clôture (A15, RM-17, Q-H-41). Née d'une
      * commande payée, l'intervention a déjà sa facture pour les prestations achetées : seuls
-     * les ajouts acceptés restent à facturer. Sinon, toutes les lignes facturables. Une
-     * liste vide signifie qu'aucune facture n'est émise.
+     * les ajouts acceptés restent à facturer. Née d'un rendez-vous, toutes les lignes
+     * facturables, sauf celles déjà payées en ligne avec leur commande. Une liste vide
+     * signifie qu'aucune facture n'est émise.
      */
     public List<LigneIntervention> lignesAFacturer() {
         return lignes.stream()
-                .filter(commande != null ? LigneIntervention::estAcceptee : LigneIntervention::estFacturable)
+                .filter(commande != null ? LigneIntervention::estAcceptee
+                        : ligne -> ligne.estFacturable() && !ligne.estPayeeEnLigne())
                 .toList();
     }
 

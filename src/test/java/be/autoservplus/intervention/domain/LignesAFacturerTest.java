@@ -70,4 +70,25 @@ class LignesAFacturerTest {
         assertThat(it.lignesAFacturer()).extracting(LigneIntervention::getLibelleFige)
                 .containsExactly("Petite");
     }
+
+    @Test
+    @DisplayName("rendez-vous d'une prestation payée en ligne : la ligne payée reste hors de la facture d'atelier")
+    void rendezVousDUnePrestationPayee() {
+        Rdv rdv = Rdv.pourLignesPayees("RDV-2026-0002", marie, golf, new PosteAtelier("Pont 1"), DEBUT,
+                Duration.ofMinutes(30), List.of(new Rdv.LignePayee(vidange, (short) 1,
+                        new BigDecimal("45.00"), TVA, null, 7L)), null);
+        Intervention it = new Intervention("INT-2026-0003", rdv);
+        it.demarrer(DEBUT);
+
+        assertThat(it.getLignes()).singleElement()
+                .satisfies(ligne -> {
+                    assertThat(ligne.estPayeeEnLigne()).isTrue();
+                    assertThat(ligne.getPrixUnitaireHtva()).isEqualByComparingTo("45.00");
+                });
+        assertThat(it.lignesAFacturer()).isEmpty();
+
+        it.ajouterLigneMainOeuvre(petite, BigDecimal.ONE, petite.getPrixHtva(), TVA);
+        assertThat(it.lignesAFacturer()).extracting(LigneIntervention::getLibelleFige)
+                .containsExactly("Petite");
+    }
 }
