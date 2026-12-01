@@ -145,7 +145,7 @@ class FactureAtelierIT extends SocleIntegration {
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 1000) RETURNING reference",
                 UUID.class, "INT-FAT-" + COMPTEUR.getAndIncrement(), vehicule.getId());
-        enAdministrateur(() -> interventions.demarrer(reference));
+        enAdministrateur(() -> interventions.demarrer(reference, false));
         return reference;
     }
 
@@ -260,7 +260,8 @@ class FactureAtelierIT extends SocleIntegration {
         UUID commande = commandePayee(marie);
         UUID dossier = enAdministrateur(() -> interventions.creerDepuisCommande(commande, golf.getReference()))
                 .getReference();
-        enAdministrateur(() -> interventions.demarrer(dossier));
+        // Dossier né d'une commande sans renonciation, dans le délai : le garage confirme.
+        enAdministrateur(() -> interventions.demarrer(dossier, true));
 
         mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
                         .locale(Locale.FRENCH))
@@ -278,7 +279,7 @@ class FactureAtelierIT extends SocleIntegration {
         UUID commande = commandePayee(marie);
         UUID dossier = enAdministrateur(() -> interventions.creerDepuisCommande(commande, golf.getReference()))
                 .getReference();
-        enAdministrateur(() -> interventions.demarrer(dossier));
+        enAdministrateur(() -> interventions.demarrer(dossier, true));
         // Une heure à 1,00 HTVA reste sous le seuil RM-15 : l'ajout est accepté d'office.
         ajouter(dossier, prestation("1.00", UnitePrestation.HEURE), "1");
 
@@ -432,7 +433,7 @@ class FactureAtelierIT extends SocleIntegration {
             UUID commande = commandePayee(marie);
             UUID dossier = enAdministrateur(() -> interventions.creerDepuisCommande(commande, golf.getReference()))
                     .getReference();
-            enAdministrateur(() -> interventions.demarrer(dossier));
+            enAdministrateur(() -> interventions.demarrer(dossier, true));
             ajouter(dossier, prestation("1.00", UnitePrestation.HEURE), "1");
             enAdministrateur(() -> interventions.terminer(dossier));
 

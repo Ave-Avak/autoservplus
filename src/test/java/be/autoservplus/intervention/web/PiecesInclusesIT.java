@@ -119,7 +119,7 @@ class PiecesInclusesIT extends SocleIntegration {
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 5000.00) RETURNING reference",
                 UUID.class, "INT-INC-" + n + "-" + COMPTEUR.getAndIncrement(), golf.getId());
-        service.demarrer(reference);
+        service.demarrer(reference, false);
         return reference;
     }
 

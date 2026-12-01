@@ -66,7 +66,7 @@ class StockClotureConcurrenceIT extends SocleIntegration {
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 1000) RETURNING reference",
                 UUID.class, "INT-STK-" + suffixe, vehicule);
         enAdministrateur(() -> {
-            service.demarrer(reference);
+            service.demarrer(reference, false);
             return service.ajouterLignePiece(reference, piece.getReference(), (short) 1);
         });
         return reference;

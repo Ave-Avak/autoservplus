@@ -109,6 +109,7 @@ public class InterventionService {
     private final ServiceCourriel courriel;
     private final ApplicationEventPublisher evenements;
     private final IdentiteGarage identite;
+    private final ExecutionPendantRetractation executionPendantRetractation;
     private final Clock horloge;
 
     public InterventionService(InterventionRepository interventions,
@@ -129,6 +130,7 @@ public class InterventionService {
                                ServiceCourriel courriel,
                                ApplicationEventPublisher evenements,
                                IdentiteGarage identite,
+                               ExecutionPendantRetractation executionPendantRetractation,
                                Clock horloge) {
         this.interventions = interventions;
         this.lignes = lignes;
@@ -148,6 +150,7 @@ public class InterventionService {
         this.courriel = courriel;
         this.evenements = evenements;
         this.identite = identite;
+        this.executionPendantRetractation = executionPendantRetractation;
         this.horloge = horloge;
     }
 
@@ -230,9 +233,29 @@ public class InterventionService {
         });
     }
 
+    /** Délai de rétractation d'un dossier né d'une commande payée en ligne, pour l'écran du garage. */
+    @Transactional(readOnly = true)
+    public Optional<ExecutionPendantRetractation.Delai> delaiExecution(UUID reference) {
+        return executionPendantRetractation.delai(charger(reference));
+    }
+
+    /** Vrai si démarrer ce dossier maintenant demande la confirmation du garage. */
+    @Transactional(readOnly = true)
+    public boolean confirmationDemarrageRequise(UUID reference) {
+        return executionPendantRetractation.confirmationRequise(charger(reference));
+    }
+
+    /**
+     * Démarre le dossier. Né d'une commande payée en ligne sans demande expresse
+     * d'exécution pendant le délai de rétractation, il ne démarre avant la fin du délai
+     * qu'avec la confirmation du garage ({@link ExecutionPendantRetractation}).
+     *
+     * @param confirmeAvantFinDuDelai le garage démarre en connaissance de cause avant la fin du délai
+     */
     @Transactional
-    public Intervention demarrer(UUID reference) {
+    public Intervention demarrer(UUID reference, boolean confirmeAvantFinDuDelai) {
         Intervention it = charger(reference);
+        executionPendantRetractation.exigerConfirmation(it, confirmeAvantFinDuDelai);
         StatutIntervention avant = it.getStatut();
         it.demarrer(horloge.instant());
         historiser(it, avant, it.getStatut(), null);

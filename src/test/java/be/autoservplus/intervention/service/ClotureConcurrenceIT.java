@@ -86,7 +86,7 @@ class ClotureConcurrenceIT extends SocleIntegration {
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 5000) RETURNING reference",
                 UUID.class, "INT-CLO-" + suffixe, vehicule);
         enAdministrateur(() -> {
-            service.demarrer(reference);
+            service.demarrer(reference, false);
             return service.ajouterLignePiece(reference, posee.getReference(), 1);
         });
         return new Dossier(reference, posee, ajoutee);

@@ -103,7 +103,7 @@ class PiecesInclusesConcurrenceIT extends SocleIntegration {
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 5000) RETURNING reference",
                 UUID.class, "INT-INCC-" + suffixe, vehicule);
         Long ligne = enAdministrateur(() -> {
-            service.demarrer(dossier);
+            service.demarrer(dossier, false);
             LigneIntervention creee = service.ajouterLigneMainOeuvre(dossier, vidange.getReference(),
                     BigDecimal.ONE, ChoixPieces.FOURNIES_PAR_GARAGE);
             return creee.getId();

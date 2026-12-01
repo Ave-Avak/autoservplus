@@ -4,6 +4,7 @@ import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RefusTraduit;
+import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.web.PagesBackOffice;
 import be.autoservplus.common.web.PaginationVue;
@@ -79,6 +80,8 @@ public class AdminInterventionController {
         modele.addAttribute("facture", service.factureAtelier(reference).orElse(null));
         // Avertissement à la réception, avant que la clôture ne refuse (Q-H-42).
         modele.addAttribute("compteSansAdresse", service.compteSansAdresse(reference).orElse(null));
+        modele.addAttribute("delaiExecution", service.delaiExecution(reference).orElse(null));
+        modele.addAttribute("confirmationDemarrage", service.confirmationDemarrageRequise(reference));
         return "admin/intervention-detail";
     }
 
@@ -87,9 +90,10 @@ public class AdminInterventionController {
     @PostMapping("/{reference}/demarrer")
     public String demarrer(@AuthenticationPrincipal UserDetails admin,
                            @PathVariable UUID reference,
+                           @RequestParam(defaultValue = "false") boolean confirmeAvantFinDuDelai,
                            RedirectAttributes redirection) {
         return appliquerTransition(reference, redirection,
-                () -> service.demarrer(reference), "admin.intervention.message.demarree");
+                () -> service.demarrer(reference, confirmeAvantFinDuDelai), "admin.intervention.message.demarree");
     }
 
     @PostMapping("/{reference}/suspendre")
@@ -358,6 +362,10 @@ public class AdminInterventionController {
             redirection.addFlashAttribute("message", action.get());
         } catch (ConflitConcurrenceException e) {
             redirection.addFlashAttribute("erreur", message("erreur.409.message"));
+        } catch (TransitionRefusee e) {
+            // Refus qui porte sa propre phrase d'écran, comme le démarrage avant la fin du
+            // délai de rétractation : plus précis que le message générique de l'état.
+            redirection.addFlashAttribute("erreur", message(e.getCleMessage()));
         } catch (IllegalStateException e) {
             // Machine à états du domaine : la phrase française reste aux journaux.
             redirection.addFlashAttribute("erreur", message("admin.intervention.erreur.etat"));

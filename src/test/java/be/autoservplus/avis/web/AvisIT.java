@@ -112,7 +112,7 @@ class AvisIT extends SocleIntegration {
         // l'objet du test : on lui donne son propre contexte plutot que d'imposer le
         // role ADMINISTRATEUR aux tests qui doivent justement s'en passer.
         enAdministrateur(() -> {
-            interventionService.demarrer(reference);
+            interventionService.demarrer(reference, false);
             interventionService.terminer(reference);
         });
         return new Contexte(email, reference);

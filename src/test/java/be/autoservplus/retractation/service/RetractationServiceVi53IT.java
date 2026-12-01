@@ -31,9 +31,13 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.test.context.support.WithMockUser;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -132,7 +136,8 @@ class RetractationServiceVi53IT extends SocleIntegration {
         UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
         enAdministrateur(() -> {
             var it = interventions.creerDepuisCommande(commande, vehicule);
-            interventions.demarrer(it.getReference());
+            // Le garage démarre avant la fin du délai : sans renonciation, il le confirme.
+            interventions.demarrer(it.getReference(), true);
             interventions.terminer(it.getReference());
         });
     }
@@ -173,7 +178,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
             UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
             enAdministrateur(() -> {
                 var it = interventions.creerDepuisCommande(commande, vehicule);
-                interventions.demarrer(it.getReference());
+                interventions.demarrer(it.getReference(), false);
             });
 
             assertThatCode(() -> retractations.demander(membre, commande, null))
@@ -192,6 +197,60 @@ class RetractationServiceVi53IT extends SocleIntegration {
                     .isInstanceOf(RetractationImpossibleException.class)
                     .hasFieldOrPropertyWithValue("motif",
                             MotifRefusRetractation.SERVICE_EXECUTE_APRES_RENONCIATION);
+        }
+    }
+
+    @Nested
+    @DisplayName("Démarrage au back-office pendant le délai de rétractation")
+    class DemarrageAuBackOffice {
+
+        @Test
+        @WithMockUser
+        @DisplayName("sans renonciation : date annoncée, démarrage refusé sans confirmation, accepté avec")
+        void sansRenonciation() throws Exception {
+            UUID commande = commandePayee(false);
+            UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
+            UUID[] dossier = new UUID[1];
+            enAdministrateur(() -> dossier[0] = interventions.creerDepuisCommande(commande, vehicule).getReference());
+            var garage = user("garage@autoservplus.be").roles("ADMINISTRATEUR");
+
+            String page = mvc.perform(get("/admin/interventions/{ref}", dossier[0]).with(garage)
+                            .locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(page).contains("exécution prévue à partir du")
+                    .contains("name=\"confirmeAvantFinDuDelai\"");
+
+            mvc.perform(post("/admin/interventions/{ref}/demarrer", dossier[0]).with(garage).with(csrf())
+                            .locale(Locale.FRENCH))
+                    .andExpect(flash().attribute("erreur", containsString("cochez la confirmation")));
+            assertThat(statut(dossier[0])).isEqualTo("PLANIFIEE");
+
+            mvc.perform(post("/admin/interventions/{ref}/demarrer", dossier[0]).with(garage).with(csrf())
+                            .param("confirmeAvantFinDuDelai", "true").locale(Locale.FRENCH))
+                    .andExpect(flash().attributeExists("message"));
+            assertThat(statut(dossier[0])).isEqualTo("EN_COURS");
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("avec renonciation : la demande expresse est annoncée, rien à confirmer")
+        void avecRenonciation() throws Exception {
+            UUID commande = commandePayee(true);
+            UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
+            UUID[] dossier = new UUID[1];
+            enAdministrateur(() -> dossier[0] = interventions.creerDepuisCommande(commande, vehicule).getReference());
+
+            String page = mvc.perform(get("/admin/interventions/{ref}", dossier[0])
+                            .with(user("garage@autoservplus.be").roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(page).contains("a demandé l&#39;exécution pendant le délai de rétractation")
+                    .doesNotContain("name=\"confirmeAvantFinDuDelai\"");
+        }
+
+        private String statut(UUID dossier) {
+            return jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?", String.class, dossier);
         }
     }
 

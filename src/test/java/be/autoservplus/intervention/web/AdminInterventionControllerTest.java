@@ -144,14 +144,14 @@ class AdminInterventionControllerTest {
         @WithMockUser(roles = "ADMINISTRATEUR")
         @DisplayName("demarrer redirige avec flash message et appelle le service")
         void demarrer() throws Exception {
-            doReturn(interventionMock).when(service).demarrer(REF);
+            doReturn(interventionMock).when(service).demarrer(REF, false);
 
             mvc.perform(post("/admin/interventions/{ref}/demarrer", REF).with(csrf()))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("/admin/interventions/" + REF))
                     .andExpect(flash().attributeExists("message"));
 
-            verify(service).demarrer(REF);
+            verify(service).demarrer(REF, false);
         }
 
         @Test
@@ -159,7 +159,7 @@ class AdminInterventionControllerTest {
         @DisplayName("conflit concurrence -> flash erreur")
         void conflit() throws Exception {
             doThrow(new ConflitConcurrenceException("stale"))
-                    .when(service).demarrer(REF);
+                    .when(service).demarrer(REF, false);
 
             mvc.perform(post("/admin/interventions/{ref}/demarrer", REF).with(csrf()))
                     .andExpect(status().is3xxRedirection())

@@ -8,6 +8,7 @@ import be.autoservplus.facturation.domain.Facture;
 import be.autoservplus.facturation.service.AvoirService;
 import be.autoservplus.facturation.service.EncaissementService;
 import be.autoservplus.facturation.service.FactureService;
+import be.autoservplus.support.FuseauxDeTest;
 import be.autoservplus.support.GaragesDeTest;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
@@ -116,7 +117,7 @@ class InterventionServiceTest {
         service = new InterventionService(interventions, lignes, historiques, prestations, pieces, factures, avoirs, encaissements,
                 commandes, vehicules, parametres,
                 auteurCourant, journalPiecesIncluses, auditeur, numeros, courriel, evenements,
-                GaragesDeTest.bruxellois(), horloge);
+                GaragesDeTest.bruxellois(), new ExecutionPendantRetractation(FuseauxDeTest.bruxelles(), horloge), horloge);
 
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         // Adresse complète : la clôture émet une facture, qui porte l'adresse du client (Q-H-23).
@@ -190,7 +191,7 @@ class InterventionServiceTest {
         when(interventions.findByReference(ref)).thenReturn(Optional.of(it));
         when(interventions.saveAndFlush(it)).thenReturn(it);
 
-        Intervention resultat = service.demarrer(ref);
+        Intervention resultat = service.demarrer(ref, false);
 
         assertThat(resultat.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
         assertThat(resultat.getDebutReel()).isEqualTo(MAINTENANT);
@@ -202,7 +203,7 @@ class InterventionServiceTest {
         UUID ref = UUID.randomUUID();
         when(interventions.findByReference(ref)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.demarrer(ref))
+        assertThatThrownBy(() -> service.demarrer(ref, false))
                 .isInstanceOf(RessourceIntrouvableException.class);
     }
 
@@ -215,7 +216,7 @@ class InterventionServiceTest {
         doThrow(new OptimisticLockingFailureException("stale"))
                 .when(interventions).saveAndFlush(it);
 
-        assertThatThrownBy(() -> service.demarrer(ref))
+        assertThatThrownBy(() -> service.demarrer(ref, false))
                 .isInstanceOf(ConflitConcurrenceException.class)
                 .hasMessageContaining("rechargez");
     }
@@ -585,7 +586,7 @@ class InterventionServiceTest {
         void demarrerHistorise() {
             Intervention it = interventionChargee();
 
-            service.demarrer(it.getReference());
+            service.demarrer(it.getReference(), false);
 
             HistoriqueStatutIntervention entree = derniereEntree();
             assertThat(entree.getStatutAvant()).isEqualTo(StatutIntervention.PLANIFIEE);
@@ -695,7 +696,7 @@ class InterventionServiceTest {
             when(auteurCourant.resoudre()).thenReturn(admin);
             Intervention it = interventionChargee();
 
-            service.demarrer(it.getReference());
+            service.demarrer(it.getReference(), false);
 
             assertThat(derniereEntree().getAuteur()).isSameAs(admin);
         }
@@ -777,7 +778,7 @@ class InterventionServiceTest {
         void autresTransitionsSansEvenement() {
             Intervention it = interventionChargee();
 
-            service.demarrer(it.getReference());
+            service.demarrer(it.getReference(), false);
             service.suspendre(it.getReference());
             service.reprendre(it.getReference());
             service.annuler(it.getReference());

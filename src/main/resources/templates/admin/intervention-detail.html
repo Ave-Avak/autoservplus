@@ -94,10 +94,25 @@
          états. La confirmation de l'annulation passe par confirmation.js : un gestionnaire
          onsubmit écrit dans l'attribut serait bloqué par la politique de sécurité du
          contenu, comme un attribut style. */-->
+    <!--/* Dossier né d'une commande payée en ligne : le garage voit si le client a demandé
+         l'exécution pendant le délai de rétractation (CDE, art. VI.46, § 8, et VI.53) et,
+         sinon, la date à partir de laquelle il l'exécute sans risque de la faire gratuitement
+         (art. VI.51, § 4). */-->
+    <p class="message" th:if="${delaiExecution != null and delaiExecution.renonciation()}"
+       th:text="#{admin.intervention.vi53.renonciation}">Le client a demandé l'exécution pendant le délai de rétractation.</p>
+    <p class="message" th:if="${delaiExecution != null and !delaiExecution.renonciation()}"
+       th:text="#{admin.intervention.vi53.sans-renonciation(${#temporals.format(delaiExecution.permiseLe(), 'dd/MM/yyyy')})}">
+        Le client n'a pas demandé l'exécution pendant le délai de rétractation : exécution prévue à partir du 15/12/2026.</p>
     <div class="actions-page">
         <form th:if="${intervention.peutDemarrer()}"
               th:action="@{/admin/interventions/{ref}/demarrer(ref=${intervention.reference()})}"
               method="post">
+            <p th:if="${confirmationDemarrage}">
+                <input type="checkbox" id="confirme-avant-fin-du-delai" name="confirmeAvantFinDuDelai" value="true" required>
+                <label for="confirme-avant-fin-du-delai"
+                       th:text="#{admin.intervention.vi53.confirmer(${#temporals.format(delaiExecution.permiseLe(), 'dd/MM/yyyy')})}">
+                    Je démarre avant le 15/12/2026 : si le client se rétracte, il ne devra rien pour le travail fait.</label>
+            </p>
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.demarrer}">Démarrer</button>
         </form>
         <form th:if="${intervention.peutSuspendre()}"

@@ -114,7 +114,7 @@ class NotificationInterventionIT extends SocleIntegration {
                     Duration.ofMinutes(30), List.of(prestation), null));
             return interventions.saveAndFlush(new Intervention(numeros.prochain(), rdv)).getReference();
         });
-        service.demarrer(ref);
+        service.demarrer(ref, false);
         return ref;
     }
 

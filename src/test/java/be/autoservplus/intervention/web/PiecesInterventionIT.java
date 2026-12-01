@@ -87,7 +87,7 @@ class PiecesInterventionIT extends SocleIntegration {
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', ?) RETURNING reference",
                 UUID.class, "INT-PCE-" + n, vehicule, new BigDecimal(devisHtva));
-        service.demarrer(reference);
+        service.demarrer(reference, false);
         return reference;
     }
 

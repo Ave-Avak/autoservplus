@@ -324,7 +324,7 @@ class ChoixPiecesIT extends SocleIntegration {
                     INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva)
                     VALUES (?, ?, 'PLANIFIEE', 1000.00) RETURNING reference
                     """, UUID.class, "INT-" + suffixe, golf.getId());
-            interventions.demarrer(reference);
+            interventions.demarrer(reference, false);
             return reference;
         }
 
