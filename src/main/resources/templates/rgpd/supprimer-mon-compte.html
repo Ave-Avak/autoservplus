@@ -40,6 +40,17 @@
         <a th:href="@{/mes-donnees}" th:text="#{suppression.export.lien}">Exporter mes données</a>
     </p>
 
+    <!--/* Une prestation payée qui attend son exécution bloque la suppression : l'écran le dit
+         avant le formulaire, avec les commandes en cause et le moyen d'en sortir. */-->
+    <div class="alert alert-warning" th:unless="${commandesBloquantes.isEmpty()}" role="status">
+        <p th:text="#{suppression.prestation-payee.explication}">Votre compte ne peut pas être supprimé tant qu'une prestation payée en ligne n'est ni exécutée ni remboursée.</p>
+        <ul>
+            <li th:each="c : ${commandesBloquantes}">
+                <a th:href="@{/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a>
+            </li>
+        </ul>
+    </div>
+
     <form th:action="@{/supprimer-mon-compte}" method="post" novalidate>
         <div class="champ-site">
             <label class="form-label" for="motDePasse" th:text="#{suppression.champ.mot-de-passe}">Mot de passe</label>

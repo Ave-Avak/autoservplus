@@ -203,4 +203,26 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             ORDER BY r.debut
             """)
     List<Rdv> rendezVousQuiExecutent(@Param("commande") Commande commande);
+
+    /**
+     * Commandes payées du membre dont au moins une prestation n'est pas encore exécutée :
+     * aucun dossier terminé ne l'exécute, qu'il soit né de la commande ou d'un rendez-vous.
+     * Une commande remboursée n'est plus payée et n'y figure pas.
+     */
+    @Query(value = """
+            SELECT DISTINCT c.* FROM commande c
+            JOIN ligne_panier lp ON lp.commande_id = c.id
+            WHERE c.membre_id = :membreId
+              AND c.deleted_at IS NULL
+              AND c.statut = 'PAYEE'
+              AND lp.service_id IS NOT NULL
+              AND NOT EXISTS (
+                    SELECT 1 FROM intervention i
+                    WHERE i.commande_id = c.id AND i.deleted_at IS NULL AND i.statut = 'TERMINEE')
+              AND NOT EXISTS (
+                    SELECT 1 FROM ligne_intervention li JOIN intervention i ON i.id = li.intervention_id
+                    WHERE li.ligne_panier_id = lp.id AND i.deleted_at IS NULL AND i.statut = 'TERMINEE')
+            ORDER BY c.numero
+            """, nativeQuery = true)
+    List<Commande> avecPrestationPayeeNonExecutee(@Param("membreId") Long membreId);
 }

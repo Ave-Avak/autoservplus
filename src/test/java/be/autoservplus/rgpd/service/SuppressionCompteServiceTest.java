@@ -67,6 +67,7 @@ class SuppressionCompteServiceTest {
     @Mock private AbonnementAgendaRepository abonnementsAgenda;
     @Mock private HistoriqueModificationsCompte historiqueCompte;
     @Mock private ApplicationEventPublisher evenements;
+    @Mock private be.autoservplus.vente.repository.CommandeRepository commandes;
 
     /** Encodeur reel : la re-authentification doit etre exercee, pas simulee. */
     private final PasswordEncoder encodeur = new BCryptPasswordEncoder(4);
@@ -77,7 +78,7 @@ class SuppressionCompteServiceTest {
     @BeforeEach
     void setUp() {
         service = new SuppressionCompteService(utilisateurs, vehicules, avis, devis, echanges, tracesAudit,
-                codesSecours, abonnementsAgenda, historiqueCompte, encodeur, evenements, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
+                codesSecours, abonnementsAgenda, historiqueCompte, encodeur, evenements, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")), commandes);
         marie = new Utilisateur("marie@exemple.be", encodeur.encode(MOT_DE_PASSE),
                 "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     }
@@ -119,6 +120,20 @@ class SuppressionCompteServiceTest {
             verify(abonnementsAgenda, never()).supprimerDuMembre(any());
             verify(tracesAudit, never()).anonymiser(anyString(), anyString());
             verify(evenements, never()).publishEvent(any(CompteSupprimeEvent.class));
+        }
+
+        @Test
+        @DisplayName("prestation payée ni exécutée ni remboursée : refus motivé, rien n'est écrit")
+        void prestationPayeeNonExecutee() {
+            compteExiste();
+            org.mockito.Mockito.when(commandes.avecPrestationPayeeNonExecutee(any()))
+                    .thenReturn(java.util.List.of(org.mockito.Mockito.mock(be.autoservplus.vente.domain.Commande.class)));
+
+            assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
+                    .isInstanceOf(PrestationPayeeNonExecuteeException.class);
+
+            assertThat(marie.estAnonymise()).isFalse();
+            verify(devis, never()).supprimerDuMembre(any());
         }
 
         @Test

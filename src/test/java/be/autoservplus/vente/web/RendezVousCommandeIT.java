@@ -326,6 +326,19 @@ class RendezVousCommandeIT extends SocleIntegration {
         assertThat(detail(commande)).contains("Choisir mon rendez-vous");
     }
 
+    @Test
+    @DisplayName("prestation payée non exécutée : la page de suppression du compte nomme la commande")
+    void suppressionDuCompteBloquee() throws Exception {
+        UUID commande = commandePayee(prestation("Distribution à exécuter"), true);
+        String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class, commande);
+
+        mvc.perform(get("/supprimer-mon-compte").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("ne peut pas être supprimé")))
+                .andExpect(content().string(containsString("/commandes/" + commande)))
+                .andExpect(content().string(containsString(numero)));
+    }
+
     /** Action de service sous une identité posée à la main, dans sa transaction. */
     private <T> T executerEn(String email, String role, java.util.function.Supplier<T> action) {
         SecurityContext precedent = SecurityContextHolder.getContext();

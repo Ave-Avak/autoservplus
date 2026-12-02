@@ -13,6 +13,7 @@ import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.rgpd.repository.EchangesSuppressionRepository;
 import be.autoservplus.rgpd.repository.TracesAuditRepository;
 import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
+import be.autoservplus.vente.repository.CommandeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,6 +29,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Suppression de compte par anonymisation (F23, RM-05 : article 17 RGPD).
@@ -107,6 +109,7 @@ public class SuppressionCompteService {
     private final PasswordEncoder encodeur;
     private final ApplicationEventPublisher evenements;
     private final Clock horloge;
+    private final CommandeRepository commandes;
 
     public SuppressionCompteService(UtilisateurRepository utilisateurs,
                                     VehiculeAnonymisationRepository vehicules,
@@ -119,7 +122,9 @@ public class SuppressionCompteService {
                                     HistoriqueModificationsCompte historiqueCompte,
                                     PasswordEncoder encodeur,
                                     ApplicationEventPublisher evenements,
-                                    Clock horloge) {
+                                    Clock horloge,
+                                    CommandeRepository commandes) {
+        this.commandes = commandes;
         this.utilisateurs = utilisateurs;
         this.vehicules = vehicules;
         this.avis = avis;
@@ -135,6 +140,23 @@ public class SuppressionCompteService {
     }
 
     /**
+     * Commandes qui empêchent la suppression : une prestation payée y attend son exécution.
+     * L'écran les liste avant le formulaire, avec le moyen d'en sortir.
+     */
+    @Transactional(readOnly = true)
+    public List<CommandeBloquante> commandesBloquantes(String email) {
+        return utilisateurs.findByEmail(email)
+                .map(membre -> commandes.avecPrestationPayeeNonExecutee(membre.getId()).stream()
+                        .map(commande -> new CommandeBloquante(commande.getReference(), commande.getNumero()))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    /** Commande payée dont une prestation n'est ni exécutée ni remboursée. */
+    public record CommandeBloquante(UUID reference, String numero) {
+    }
+
+    /**
      * Anonymise le compte du membre connecté et son parc, puis publie l'événement de
      * notification.
      *
@@ -147,6 +169,8 @@ public class SuppressionCompteService {
      * @throws RessourceIntrouvableException             adresse inconnue
      * @throws ReauthentificationEchoueeException        mot de passe incorrect
      * @throws ConfirmationSuppressionInvalideException  mot de confirmation absent ou faux
+     * @throws PrestationPayeeNonExecuteeException       une commande payée porte une prestation
+     *                                                   ni exécutée ni remboursée
      * @throws IllegalStateException                     compte déjà anonymisé, ou administrateur
      */
     @Transactional
@@ -156,6 +180,9 @@ public class SuppressionCompteService {
 
         exigerMotDePasse(membre, motDePasse);
         exigerConfirmation(membre, confirmation);
+        if (!commandes.avecPrestationPayeeNonExecutee(membre.getId()).isEmpty()) {
+            throw new PrestationPayeeNonExecuteeException();
+        }
 
         // Capture AVANT tout écrasement : après l'anonymisation, l'adresse réelle
         // n'existe plus nulle part et le courriel de confirmation n'aurait plus de
