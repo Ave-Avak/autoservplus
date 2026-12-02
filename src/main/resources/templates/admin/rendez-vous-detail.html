@@ -58,7 +58,8 @@
             <dd>
                 <ul class="liste-simple">
                     <li th:each="p : ${rdv.lignes()}"><span th:text="${p.libelle()}">Vidange</span>
-                        <small th:replace="~{fragments/choix-pieces :: mention(${p.mentionPieces()})}"></small></li>
+                        <small th:replace="~{fragments/choix-pieces :: mention(${p.mentionPieces()})}"></small>
+                        <small th:if="${p.payeeEnLigne()}" th:text="#{ligne.payee-en-ligne}">payée en ligne</small></li>
                 </ul>
             </dd>
         </div>

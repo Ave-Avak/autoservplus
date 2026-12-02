@@ -121,12 +121,13 @@ public record InterventionVueMembre(
      *                       voit ce qui est posé, jamais sur la facture
      */
     public record LigneVue(String libelle, String quantite, String mentionPieces,
-                           List<PieceIncluseVue> piecesIncluses) {
+                           List<PieceIncluseVue> piecesIncluses, boolean payeeEnLigne) {
         public static LigneVue de(LigneIntervention l) {
             return new LigneVue(l.getLibelleFige(),
                     FormatageQuantite.lisible(l.getQuantite(), l.getUnite(), LanguesSupportees.deLEcran()),
                     ChoixPieces.cleMentionDe(l.getChoixPieces()),
-                    l.getPiecesIncluses().stream().map(i -> PieceIncluseVue.de(i, Set.of())).toList());
+                    l.getPiecesIncluses().stream().map(i -> PieceIncluseVue.de(i, Set.of())).toList(),
+                    l.estPayeeEnLigne());
         }
     }
 

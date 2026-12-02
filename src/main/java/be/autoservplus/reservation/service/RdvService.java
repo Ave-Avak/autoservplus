@@ -412,7 +412,8 @@ public class RdvService {
                 rdv.getVehicule().getMarque() + " " + rdv.getVehicule().getModele() + " (" + rdv.getVehicule().getPlaque() + ")",
                 rdv.getLignes().stream().map(l -> l.getPrestation().libelle(langue).texte()).toList(),
                 rdv.getLignes().stream()
-                        .map(l -> PrestationRetenueVue.de(l.getPrestation().libelle(langue).texte(), l.getChoixPieces()))
+                        .map(l -> PrestationRetenueVue.de(l.getPrestation().libelle(langue).texte(), l.getChoixPieces(),
+                                l.estPayeeEnLigne()))
                         .toList(),
                 FormatageRdv.eurosEcran(rdv.montantTvac()),
                 rdv.getCommentaire(),

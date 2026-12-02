@@ -122,7 +122,9 @@ public record InterventionVueAdmin(
             Long id, String type, String libelle, String quantite,
             String prixUnitaireHtva, String totalHtva,
             String cleEtat, boolean compteDansLeTotal, boolean aCommander, String mentionPieces,
-            boolean porteDesPiecesIncluses, List<PieceIncluseVue> piecesIncluses) {
+            boolean porteDesPiecesIncluses, List<PieceIncluseVue> piecesIncluses,
+            /** Payée en ligne avec une commande : hors de la facture d'atelier. */
+            boolean payeeEnLigne) {
 
         public static LigneInterventionVue de(LigneIntervention l, Set<Long> piecesACommander) {
             return new LigneInterventionVue(
@@ -138,7 +140,8 @@ public record InterventionVueAdmin(
                             && piecesACommander.contains(l.getPiece().getId()),
                     ChoixPieces.cleMentionDe(l.getChoixPieces()),
                     l.porteDesPiecesIncluses(),
-                    l.getPiecesIncluses().stream().map(i -> PieceIncluseVue.de(i, piecesACommander)).toList());
+                    l.getPiecesIncluses().stream().map(i -> PieceIncluseVue.de(i, piecesACommander)).toList(),
+                    l.estPayeeEnLigne());
         }
 
         private static String cleEtat(LigneIntervention l) {

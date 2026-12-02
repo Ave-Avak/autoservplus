@@ -11,6 +11,7 @@ import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.reservation.service.AdminRdvService;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.retractation.service.AdminRetractationService;
 import be.autoservplus.retractation.service.RetractationService;
@@ -81,6 +82,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RetractationService retractations;
+    @Autowired private AdminRdvService adminRdv;
     @Autowired private AdminRetractationService adminRetractations;
 
     private UUID golf;
@@ -277,6 +279,51 @@ class RendezVousCommandeIT extends SocleIntegration {
         assertThat(jdbc.queryForObject("SELECT motif_refus FROM rdv WHERE reference = ?", String.class, rdv))
                 .contains("Rétractation de la commande");
         assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+    }
+
+    /** Planifie au premier créneau et rend la référence du rendez-vous. */
+    private UUID planifier(UUID commande) throws Exception {
+        String redirection = mvc.perform(post("/commandes/{ref}/rendez-vous", commande)
+                        .with(user(MARIE).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", golf.toString()).param("debut", premierCreneau(commande).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        return UUID.fromString(redirection.replace("/mes-rendez-vous/", ""));
+    }
+
+    @Test
+    @DisplayName("prestation retirée du catalogue après l'achat : planifiable au prix payé, marquée payée en ligne")
+    void prestationRetireeAuPrixPaye() throws Exception {
+        Prestation alignement = prestation("Alignement retiré");
+        UUID commande = commandePayee(alignement, true);
+        transactions.executeWithoutResult(statut -> {
+            Prestation relue = prestations.findByReference(alignement.getReference()).orElseThrow();
+            relue.desactiver();
+            prestations.save(relue);
+        });
+        jdbc.update("UPDATE service SET prix_htva = 99.00 WHERE reference = ?", alignement.getReference());
+
+        UUID rdv = planifier(commande);
+
+        assertThat(jdbc.queryForObject("""
+                SELECT rs.prix_unitaire_htva FROM rdv_service rs JOIN rdv r ON r.id = rs.rdv_id
+                WHERE r.reference = ?
+                """, BigDecimal.class, rdv)).isEqualByComparingTo("49.00");
+        mvc.perform(get("/mes-rendez-vous/{ref}", rdv).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("payée en ligne")));
+    }
+
+    @Test
+    @DisplayName("rendez-vous annulé par le garage : les prestations redeviennent à planifier")
+    void annulationParLeGarage() throws Exception {
+        UUID commande = commandePayee(prestation("Climatisation annulée"), true);
+        UUID rdv = planifier(commande);
+
+        executerEn("admin@autoservplus.be", "ROLE_ADMINISTRATEUR",
+                () -> adminRdv.annulerParLeGarage(rdv, "Pont en panne"));
+
+        assertThat(detail(commande)).contains("Choisir mon rendez-vous");
     }
 
     /** Action de service sous une identité posée à la main, dans sa transaction. */

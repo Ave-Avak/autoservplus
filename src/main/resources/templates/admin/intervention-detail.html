@@ -244,6 +244,7 @@
                     <td>
                         <span th:text="${l.libelle()}">Vidange</span>
                         <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
+                        <small th:if="${l.payeeEnLigne()}" th:text="#{ligne.payee-en-ligne}">payée en ligne</small>
                         <!--/* Calculée à l'affichage (Q-H-30) : elle disparaît quand le stock
                              saisi couvre les interventions ouvertes. */-->
                         <span th:if="${l.aCommander()}" class="badge badge-en_attente"

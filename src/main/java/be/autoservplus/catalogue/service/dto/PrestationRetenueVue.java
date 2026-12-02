@@ -10,9 +10,14 @@ import java.util.Optional;
  *
  * @param mentionPieces clé i18n de la mention, {@code null} quand aucun choix n'a été proposé
  */
-public record PrestationRetenueVue(String libelle, String mentionPieces) {
+public record PrestationRetenueVue(String libelle, String mentionPieces, boolean payeeEnLigne) {
 
     public static PrestationRetenueVue de(String libelle, Optional<ChoixPieces> choix) {
-        return new PrestationRetenueVue(libelle, ChoixPieces.cleMentionDe(choix));
+        return de(libelle, choix, false);
+    }
+
+    /** @param payeeEnLigne déjà payée avec une commande en ligne, rien à régler à l'atelier */
+    public static PrestationRetenueVue de(String libelle, Optional<ChoixPieces> choix, boolean payeeEnLigne) {
+        return new PrestationRetenueVue(libelle, ChoixPieces.cleMentionDe(choix), payeeEnLigne);
     }
 }
