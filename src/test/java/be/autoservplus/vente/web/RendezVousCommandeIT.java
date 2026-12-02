@@ -12,6 +12,8 @@ import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.web.dto.CreneauVue;
+import be.autoservplus.retractation.service.AdminRetractationService;
+import be.autoservplus.retractation.service.RetractationService;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.DelaiRetractation;
@@ -26,6 +28,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -73,6 +80,8 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private FuseauGarage fuseau;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private RetractationService retractations;
+    @Autowired private AdminRetractationService adminRetractations;
 
     private UUID golf;
 
@@ -245,5 +254,43 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/commandes/*"));
         assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+    }
+
+    @Test
+    @DisplayName("rétractation acceptée après planification : le rendez-vous à venir est annulé, motif dans la langue du membre")
+    void retractationAnnuleLeRendezVous() throws Exception {
+        UUID commande = commandePayee(prestation("Pneus rétractés"), true);
+        String redirection = mvc.perform(post("/commandes/{ref}/rendez-vous", commande)
+                        .with(user(MARIE).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", golf.toString()).param("debut", premierCreneau(commande).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        UUID rdv = UUID.fromString(redirection.replace("/mes-rendez-vous/", ""));
+
+        UUID demande = executerEn(MARIE, "ROLE_MEMBRE",
+                () -> retractations.demander(MARIE, commande, null).getReference());
+        executerEn("admin@autoservplus.be", "ROLE_ADMINISTRATEUR",
+                () -> adminRetractations.valider(demande, "admin@autoservplus.be"));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
+                .isEqualTo("ANNULE");
+        assertThat(jdbc.queryForObject("SELECT motif_refus FROM rdv WHERE reference = ?", String.class, rdv))
+                .contains("Rétractation de la commande");
+        assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+    }
+
+    /** Action de service sous une identité posée à la main, dans sa transaction. */
+    private <T> T executerEn(String email, String role, java.util.function.Supplier<T> action) {
+        SecurityContext precedent = SecurityContextHolder.getContext();
+        SecurityContext contexte = SecurityContextHolder.createEmptyContext();
+        List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority(role));
+        contexte.setAuthentication(new UsernamePasswordAuthenticationToken(
+                new User(email, "n/a", roles), "n/a", roles));
+        SecurityContextHolder.setContext(contexte);
+        try {
+            return transactions.execute(statut -> action.get());
+        } finally {
+            SecurityContextHolder.setContext(precedent);
+        }
     }
 }

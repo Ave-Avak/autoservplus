@@ -3,17 +3,23 @@ package be.autoservplus.vente.service;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.temps.FuseauGarage;
+import be.autoservplus.i18n.LanguesSupportees;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import be.autoservplus.reservation.service.RdvService;
+import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -42,14 +48,21 @@ public class RendezVousCommandeService {
     private final CommandeRepository commandes;
     private final VehiculeRepository vehicules;
     private final RdvService rdvs;
+    private final RdvRepository rendezVous;
     private final FuseauGarage fuseau;
+    private final MessageSource messages;
+    private final ApplicationEventPublisher evenements;
 
     public RendezVousCommandeService(CommandeRepository commandes, VehiculeRepository vehicules,
-                                     RdvService rdvs, FuseauGarage fuseau) {
+                                     RdvService rdvs, RdvRepository rendezVous, FuseauGarage fuseau,
+                                     MessageSource messages, ApplicationEventPublisher evenements) {
         this.commandes = commandes;
         this.vehicules = vehicules;
         this.rdvs = rdvs;
+        this.rendezVous = rendezVous;
         this.fuseau = fuseau;
+        this.messages = messages;
+        this.evenements = evenements;
     }
 
     /** Véhicule du membre, proposé au choix. */
@@ -127,6 +140,31 @@ public class RendezVousCommandeService {
                     "Jour antérieur au premier jour proposé pour cette commande.");
         }
         return rdvs.reserverLignesPayees(email, vehicule, payees(lignes), debut, commentaire);
+    }
+
+    /**
+     * Une rétractation acceptée annule, dans sa transaction, les rendez-vous à venir qui
+     * exécutaient les prestations de la commande. Le motif est rédigé dans la langue du
+     * membre, qui le lit sur son rendez-vous. Un rendez-vous déjà commencé reste : le
+     * garage a accepté la rétractation en sachant que l'exécution avait eu lieu (CDE, art.
+     * VI.51, § 3).
+     *
+     * @return le nombre de rendez-vous annulés
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int annulerPourRetractation(Commande commande, Instant maintenant) {
+        String motif = messages.getMessage("rdv.motif.retractation", new Object[]{commande.getNumero()},
+                LanguesSupportees.duCompte(commande.getMembre().getLangue()));
+        int annules = 0;
+        for (Rdv rdv : commandes.rendezVousQuiExecutent(commande)) {
+            if (rdv.peutEtreAnnuleParLeGarage(maintenant)) {
+                rdv.annulerParLeGarage(motif, maintenant);
+                rendezVous.saveAndFlush(rdv);
+                evenements.publishEvent(new RdvStatutModifieEvent(rdv.getReference()));
+                annules++;
+            }
+        }
+        return annules;
     }
 
     /**

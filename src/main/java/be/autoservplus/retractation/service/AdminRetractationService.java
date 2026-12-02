@@ -21,6 +21,7 @@ import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.DemandeRemboursement;
 import be.autoservplus.vente.service.PrestatairePaiement;
 import be.autoservplus.vente.service.RemboursementCree;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -86,6 +87,7 @@ public class AdminRetractationService {
     private final ApplicationEventPublisher evenements;
     private final Clock horloge;
     private final FuseauGarage fuseau;
+    private final RendezVousCommandeService rendezVous;
 
     public AdminRetractationService(DemandeAnnulationRepository demandes,
                                     CommandeRepository commandes,
@@ -96,7 +98,9 @@ public class AdminRetractationService {
                                     UtilisateurRepository utilisateurs,
                                     ApplicationEventPublisher evenements,
                                     Clock horloge,
-                                    FuseauGarage fuseau) {
+                                    FuseauGarage fuseau,
+                                    RendezVousCommandeService rendezVous) {
+        this.rendezVous = rendezVous;
         this.fuseau = fuseau;
         this.demandes = demandes;
         this.commandes = commandes;
@@ -180,6 +184,9 @@ public class AdminRetractationService {
 
         commande.rembourser(maintenant);
         demande.valider(avoir, administrateur, maintenant);
+        // Une prestation rétractée ne s'exécute plus : ses rendez-vous à venir tombent avec
+        // la décision, et un refus du prestataire plus bas les rétablit.
+        rendezVous.annulerPourRetractation(commande, maintenant);
         try {
             commandes.saveAndFlush(commande);
             demandes.saveAndFlush(demande);

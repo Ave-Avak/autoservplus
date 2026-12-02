@@ -21,6 +21,7 @@ import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.DemandeRemboursement;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.PrestatairePaiement;
 import be.autoservplus.vente.service.RemboursementCree;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,6 +70,7 @@ class AdminRetractationServiceTest {
     @Mock private PrestatairePaiement prestataire;
     @Mock private UtilisateurRepository utilisateurs;
     @Mock private ApplicationEventPublisher evenements;
+    @Mock private RendezVousCommandeService rendezVous;
 
     private AdminRetractationService service;
 
@@ -83,7 +85,7 @@ class AdminRetractationServiceTest {
     void setUp() {
         service = new AdminRetractationService(demandes, commandes, paiements, factures,
                 avoirs, prestataire, utilisateurs, evenements,
-                Clock.fixed(MAINTENANT, BRUXELLES), FuseauxDeTest.bruxelles());
+                Clock.fixed(MAINTENANT, BRUXELLES), FuseauxDeTest.bruxelles(), rendezVous);
 
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);
