@@ -40,9 +40,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
             // Une version = un jeu de trois textes publies ensemble. Le compte total croit
             // donc de trois a chaque publication, et non de un : V33 amorce trois documents,
             // V35 publie une seconde version des CGV, V43 une nouvelle version des trois,
-            // V53 une quatrieme version des CGV.
+            // V53 une quatrieme version des CGV, V84_1 une troisieme version des cookies.
             assertThat(versions.count())
-                    .isEqualTo((2L * TypeDocumentVersionne.values().length + 2)
+                    .isEqualTo((2L * TypeDocumentVersionne.values().length + 3)
                             * Langue.values().length);
 
             for (TypeDocumentVersionne type : TypeDocumentVersionne.values()) {
@@ -90,11 +90,12 @@ class VersionnageDocumentsIT extends SocleIntegration {
         void continuite() {
             // CGV a change de version avec V35 (article 9, conservation portee a dix ans),
             // puis les trois documents avec V43 (typographie), puis CGV avec V53 (annexe 1
-            // du livre VI, confirmation du contrat).
+            // du livre VI, confirmation du contrat), puis les cookies avec V84_1 (introduction
+            // du bandeau raccourcie).
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                     .isEqualTo("CGV-2026-04");
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.COOKIES))
-                    .isEqualTo("COOKIES-2026-02");
+                    .isEqualTo("COOKIES-2026-03");
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.RENONCIATION_RETRACTATION))
                     .isEqualTo("VI53-2026-02");
         }

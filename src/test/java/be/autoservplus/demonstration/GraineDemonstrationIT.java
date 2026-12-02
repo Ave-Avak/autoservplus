@@ -591,7 +591,7 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("service", 31L);
         lignes.put("utilisateur", 15L);
         lignes.put("vehicule", 14L);
-        lignes.put("version_document", 24L);
+        lignes.put("version_document", 27L);
         return Collections.unmodifiableMap(lignes);
     }
 
