@@ -162,7 +162,7 @@ public class RdvService {
         PosteAtelier poste = posteLibre(debut, fin);
 
         Rdv rdv = new Rdv(numeros.prochain(), membre, vehicule, poste, debut, p.pas(), retenues, commentaire);
-        return enregistrerDemande(rdv, p, poste, debut, fin, email);
+        return enregistrerDemande(rdv, p, poste, debut, fin);
     }
 
     /**
@@ -184,7 +184,7 @@ public class RdvService {
         PosteAtelier poste = posteLibre(debut, fin);
         Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
                 payees, commentaire);
-        return enregistrerDemande(rdv, p, poste, debut, fin, email);
+        return enregistrerDemande(rdv, p, poste, debut, fin);
     }
 
     /**
@@ -233,7 +233,7 @@ public class RdvService {
     }
 
     private Rdv enregistrerDemande(Rdv rdv, ParametreAtelier p, PosteAtelier poste, Instant debut,
-                                   Instant fin, String email) {
+                                   Instant fin) {
         if (p.isConfirmationAutomatique()) {
             rdv.confirmer(horloge.instant());
         } else {
@@ -243,8 +243,10 @@ public class RdvService {
         }
 
         Rdv enregistre = inserer(rdv, poste, debut);
-        log.info("Rendez-vous {} demande par {} sur {} de {} a {}",
-                enregistre.getNumero(), email, poste.getLibelle(), debut, fin);
+        // La référence du compte et non son adresse : une donnée personnelle n'a rien à
+        // faire dans un journal d'exploitation.
+        log.info("Rendez-vous {} demandé par le compte {} sur {} de {} à {}",
+                enregistre.getNumero(), enregistre.getMembre().getReference(), poste.getLibelle(), debut, fin);
         Instant maintenant = horloge.instant();
         if (enregistre.confirmationTientLieuDeRappel(maintenant, p.delaiRappel())) {
             rdvs.reserverRappel(enregistre.getId(), maintenant);
