@@ -11,6 +11,9 @@ import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
 import be.autoservplus.vente.repository.PanierRepository;
@@ -20,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -54,21 +58,26 @@ public class PanierService {
     private final PieceRepository pieces;
     private final PrestationRepository prestations;
     private final UtilisateurRepository utilisateurs;
+    private final VehiculeRepository vehicules;
 
     public PanierService(PanierRepository paniers,
                          PieceRepository pieces,
                          PrestationRepository prestations,
-                         UtilisateurRepository utilisateurs) {
+                         UtilisateurRepository utilisateurs,
+                         VehiculeRepository vehicules) {
         this.paniers = paniers;
         this.pieces = pieces;
         this.prestations = prestations;
         this.utilisateurs = utilisateurs;
+        this.vehicules = vehicules;
     }
 
     // --- consultation -----------------------------------------------------------------
 
     public PanierVue panierDuMembre(String email) {
-        return paniers.findByMembreEmail(email).map(PanierVue::de).orElseGet(PanierVue::vide);
+        return paniers.findByMembreEmail(email)
+                .map(panier -> PanierVue.de(panier, vehicules.findByMembre(email)))
+                .orElseGet(PanierVue::vide);
     }
 
     /** Nombre d'articles pour le compteur d'en-tête. 0 si aucun panier n'existe. */
@@ -117,8 +126,34 @@ public class PanierService {
             throw new PrestationInactiveException(prestation.getLibelle());
         }
         Panier panier = trouveOuCree(email);
-        panier.ajouterService(prestation, quantite, choix);
-        return PanierVue.de(paniers.saveAndFlush(panier));
+        // Le véhicule est désigné d'office quand le membre n'en a qu'un, sinon sur la ligne
+        // du panier. Une prestation déjà au panier pour chacun de ses véhicules n'a plus de
+        // véhicule à viser : refusée ici plutôt que d'ajouter une ligne impossible à conclure.
+        List<Vehicule> parc = vehicules.findByMembre(email);
+        if (!parc.isEmpty() && panier.quantitePour(prestation) >= parc.size()) {
+            throw PrestationUniqueAuPanierException.dejaAuPanier(prestation.getLibelle());
+        }
+        panier.ajouterService(prestation, quantite, choix, parc.size() == 1 ? parc.get(0) : null);
+        return PanierVue.de(paniers.saveAndFlush(panier), parc);
+    }
+
+    /**
+     * Désigne le véhicule d'une prestation au panier. Un véhicule d'un autre membre répond
+     * comme un véhicule inconnu (404).
+     *
+     * @throws PrestationUniqueAuPanierException la prestation vise déjà ce véhicule sur une
+     *                                           autre ligne
+     */
+    @Transactional
+    public PanierVue choisirVehicule(String email, Long ligneId, UUID referenceVehicule) {
+        Panier panier = panierExistant(email, ligneId);
+        Vehicule vehicule = vehicules.findByReference(referenceVehicule)
+                .filter(v -> v.getMembre().getEmail().equals(email))
+                .orElseThrow(() -> new RessourceIntrouvableException("Vehicule", referenceVehicule));
+        if (!panier.choisirVehicule(ligneId, vehicule)) {
+            throw new RessourceIntrouvableException("LignePanier", ligneId);
+        }
+        return PanierVue.de(paniers.saveAndFlush(panier), vehicules.findByMembre(email));
     }
 
     /**

@@ -3,6 +3,10 @@ package be.autoservplus.vente.service;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.support.GaragesDeTest;
 import be.autoservplus.catalogue.domain.Piece;
+import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.reservation.domain.Motorisation;
+import be.autoservplus.reservation.domain.Vehicule;
+import org.springframework.test.util.ReflectionTestUtils;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.Consentement;
@@ -36,6 +40,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +70,8 @@ class CommandeServiceTest {
     @Mock private ConsentementRepository consentements;
     @Mock private GenerateurNumeroCommande numeros;
     @Mock private VersionsDocumentsService versionsDocuments;
+    @Mock private be.autoservplus.reservation.repository.VehiculeRepository vehicules;
+    @Mock private FenetreExecution fenetres;
 
     private CommandeService service;
 
@@ -76,7 +83,7 @@ class CommandeServiceTest {
     void setUp() {
         service = new CommandeService(commandes, paiements, paniers, consentements, numeros,
                 versionsDocuments, GaragesDeTest.bruxellois(), Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
-                FuseauxDeTest.bruxelles());
+                FuseauxDeTest.bruxelles(), vehicules, fenetres);
 
         marie = MembresDeTest.membre(EMAIL, "$2a$12$h", "Dupont", "Marie");
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);
@@ -233,6 +240,50 @@ class CommandeServiceTest {
             assertThatThrownBy(() -> service.passerCommande(EMAIL, true, false, IP))
                     .isInstanceOf(PanierVideException.class);
 
+            verifyNoInteractions(commandes, consentements);
+        }
+
+        private Vehicule golf() {
+            Vehicule golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
+            ReflectionTestUtils.setField(golf, "id", 7L);
+            return golf;
+        }
+
+        private Prestation vidange() {
+            return new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE), "ENT-001",
+                    "Vidange", new BigDecimal("80.00"), 60);
+        }
+
+        @Test
+        @DisplayName("prestation sans véhicule du parc : refus, aucune commande (V84)")
+        void prestationSansVehicule() {
+            Panier panier = new Panier(marie);
+            panier.ajouterService(vidange(), 1, null, null);
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf()));
+
+            assertThatThrownBy(() -> service.passerCommande(EMAIL, true, true, IP))
+                    .isInstanceOf(VehiculeAChoisirException.class);
+            verifyNoInteractions(commandes, consentements);
+        }
+
+        @Test
+        @DisplayName("aucun créneau assez long dans la fenêtre : refus, aucune commande ni preuve (Q-v11-20)")
+        void aucunCreneauDansLaFenetre() {
+            Vehicule golf = golf();
+            Panier panier = new Panier(marie);
+            panier.ajouterService(vidange(), 1, null, golf);
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf));
+            FenetreExecution.Fenetre fenetre = new FenetreExecution.Fenetre(
+                    java.time.LocalDate.of(2026, 9, 15), java.time.LocalDate.of(2026, 10, 14));
+            when(fenetres.siConclueAujourdhui(true)).thenReturn(fenetre);
+            when(fenetres.creneauExiste(fenetre, 60)).thenReturn(false);
+
+            assertThatThrownBy(() -> service.passerCommande(EMAIL, true, true, IP))
+                    .isInstanceOf(AucunCreneauDansLaFenetreException.class)
+                    .satisfies(e -> assertThat(((AucunCreneauDansLaFenetreException) e).getVehicule())
+                            .isEqualTo("Volkswagen Golf (1-ABC-123)"));
             verifyNoInteractions(commandes, consentements);
         }
 

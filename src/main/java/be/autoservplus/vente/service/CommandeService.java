@@ -1,6 +1,8 @@
 package be.autoservplus.vente.service;
 
 import be.autoservplus.config.IdentiteGarage;
+import be.autoservplus.i18n.LanguesSupportees;
+import org.springframework.context.i18n.LocaleContextHolder;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.temps.FuseauGarage;
@@ -9,6 +11,8 @@ import be.autoservplus.identite.domain.TypeDocumentConsentement;
 import be.autoservplus.identite.repository.ConsentementRepository;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
+import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Paiement;
@@ -28,8 +32,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Conversion du panier validé en commande (première moitié de F14, sans paiement).
@@ -66,6 +74,8 @@ public class CommandeService {
     private final IdentiteGarage identite;
     private final Clock horloge;
     private final FuseauGarage fuseau;
+    private final VehiculeRepository vehicules;
+    private final FenetreExecution fenetres;
 
     public CommandeService(CommandeRepository commandes,
                            PaiementRepository paiements,
@@ -75,8 +85,12 @@ public class CommandeService {
                            VersionsDocumentsService versionsDocuments,
                            IdentiteGarage identite,
                            Clock horloge,
-                           FuseauGarage fuseau) {
+                           FuseauGarage fuseau,
+                           VehiculeRepository vehicules,
+                           FenetreExecution fenetres) {
         this.fuseau = fuseau;
+        this.vehicules = vehicules;
+        this.fenetres = fenetres;
         this.commandes = commandes;
         this.paiements = paiements;
         this.paniers = paniers;
@@ -133,6 +147,14 @@ public class CommandeService {
                         ligne.getQuantite(), piece.getQuantiteStock());
             }
         }
+        // Chaque prestation vise un véhicule encore au parc du membre (V84) : la fenêtre
+        // d'exécution et le rendez-vous se décident véhicule par véhicule.
+        Map<Long, Vehicule> parc = vehicules.findByMembre(email).stream()
+                .collect(Collectors.toMap(Vehicule::getId, Function.identity()));
+        panier.prestationsSansVehicule(parc.keySet()).stream().findFirst().ifPresent(ligne -> {
+            throw new VehiculeAChoisirException(ligne.libelleAffiche(
+                    LanguesSupportees.plusProche(LocaleContextHolder.getLocale())));
+        });
 
         // Montants figés (RM-30) : sommés ligne à ligne des valeurs figées du panier,
         // TVA = TVAC - HTVA par construction, et le CHECK ck_commande_coherence passera.
@@ -141,6 +163,9 @@ public class CommandeService {
         // formulaire est IGNOREE : validation serveur, jamais confiance au client.
         boolean panierDeServices = panier.estPanierDeServices();
         boolean renonciationRetenue = panierDeServices && renonciationVi53;
+        if (panierDeServices) {
+            exigerUnCreneauParVehicule(panier, renonciationRetenue, parc);
+        }
 
         Commande commande = commandes.saveAndFlush(new Commande(
                 numeros.prochain(), panier.getMembre(),
@@ -181,6 +206,28 @@ public class CommandeService {
 
         return ConfirmationCommandeVue.de(commande, SituationPaiement.A_PAYER,
                 lignes.stream().anyMatch(ligne -> !ligne.estService()));
+    }
+
+    /**
+     * Avant de prendre le paiement, un créneau assez long pour les prestations de chaque
+     * véhicule doit exister dans la fenêtre que le récapitulatif annonce (Q-v11-20). Sans
+     * lui, le garage s'engagerait sur une date qu'il ne peut pas tenir. Le contrôle porte sur
+     * les créneaux libres maintenant : un rendez-vous pris entre la commande et la
+     * planification peut encore occuper le dernier, ce que le garage règle en planifiant
+     * lui-même au back-office.
+     */
+    private void exigerUnCreneauParVehicule(Panier panier, boolean renonciation, Map<Long, Vehicule> parc) {
+        FenetreExecution.Fenetre fenetre = fenetres.siConclueAujourdhui(renonciation);
+        Map<Long, Integer> dureeParVehicule = panier.getLignes().stream()
+                .filter(LignePanier::estService)
+                .collect(Collectors.groupingBy(LignePanier::getVehiculeId, LinkedHashMap::new,
+                        Collectors.summingInt(l -> l.getPrestation().getDureeMinutes() * l.getQuantite())));
+        dureeParVehicule.forEach((vehicule, duree) -> {
+            if (!fenetres.creneauExiste(fenetre, duree)) {
+                throw new AucunCreneauDansLaFenetreException(parc.get(vehicule).designation(),
+                        fenetre.auPlusTard());
+            }
+        });
     }
 
     /**

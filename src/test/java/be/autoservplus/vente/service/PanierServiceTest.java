@@ -28,6 +28,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +50,7 @@ class PanierServiceTest {
     @Mock private PieceRepository pieces;
     @Mock private be.autoservplus.catalogue.repository.PrestationRepository prestations;
     @Mock private UtilisateurRepository utilisateurs;
+    @Mock private be.autoservplus.reservation.repository.VehiculeRepository vehicules;
 
     private PanierService service;
 
@@ -58,7 +60,7 @@ class PanierServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PanierService(paniers, pieces, prestations, utilisateurs);
+        service = new PanierService(paniers, pieces, prestations, utilisateurs, vehicules);
 
         marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);
@@ -459,6 +461,57 @@ class PanierServiceTest {
 
             assertThat(vue.contientPieceInactive()).isTrue();
             assertThat(vue.lignes().get(0).pieceActive()).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("Véhicule d'une prestation (V84)")
+    class VehiculeDUnePrestation {
+
+        private Prestation vidange;
+
+        @BeforeEach
+        void prestation() {
+            vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                    "ENT-001", "Vidange", new BigDecimal("80.00"), 60);
+            when(prestations.findByReference(vidange.getReference())).thenReturn(Optional.of(vidange));
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(new Panier(marie)));
+            when(paniers.saveAndFlush(any(Panier.class))).thenAnswer(appel -> appel.getArgument(0));
+        }
+
+        private be.autoservplus.reservation.domain.Vehicule vehicule(long id, String plaque) {
+            var vehicule = new be.autoservplus.reservation.domain.Vehicule(marie, plaque, "Renault", "Clio",
+                    be.autoservplus.reservation.domain.Motorisation.ESSENCE);
+            ReflectionTestUtils.setField(vehicule, "id", id);
+            return vehicule;
+        }
+
+        @Test
+        @DisplayName("un seul véhicule au parc : désigné d'office")
+        void seulVehiculeDesigne() {
+            var clio = vehicule(1L, "1-CLI-001");
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(clio));
+
+            PanierVue vue = service.ajouterService(EMAIL, vidange.getReference(), 1, null);
+
+            assertThat(vue.lignes().get(0).vehicule()).isEqualTo(clio.getReference());
+            assertThat(vue.prestationSansVehicule()).isFalse();
+        }
+
+        @Test
+        @DisplayName("deux véhicules : à choisir sur la ligne, et une troisième fois la même prestation est refusée")
+        void deuxVehiculesAChoisir() {
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(vehicule(1L, "1-CLI-001"), vehicule(2L, "1-CLI-002")));
+
+            PanierVue vue = service.ajouterService(EMAIL, vidange.getReference(), 1, null);
+            assertThat(vue.lignes().get(0).vehicule()).isNull();
+            assertThat(vue.prestationSansVehicule()).isTrue();
+
+            Panier panier = paniers.findByMembreEmail(EMAIL).orElseThrow();
+            ReflectionTestUtils.setField(panier.getLignes().get(0), "vehiculeId", 1L);
+            service.ajouterService(EMAIL, vidange.getReference(), 1, null);
+            assertThatThrownBy(() -> service.ajouterService(EMAIL, vidange.getReference(), 1, null))
+                    .isInstanceOf(be.autoservplus.vente.domain.PrestationUniqueAuPanierException.class);
         }
     }
 }

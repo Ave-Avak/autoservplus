@@ -7,9 +7,14 @@ import be.autoservplus.i18n.LanguesSupportees;
 import org.springframework.context.i18n.LocaleContextHolder;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
+import be.autoservplus.reservation.domain.Vehicule;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Vue du panier destinée au membre propriétaire (F13).
@@ -40,11 +45,23 @@ public record PanierVue(
          * Au moins une pièce : la notice harmonisée sur la garantie légale (VI.45 § 1er,
          * 12°) ne vise que la vente de biens.
          */
-        boolean contientDesPieces) {
+        boolean contientDesPieces,
+        /** Une prestation au moins attend son véhicule : la commande ne se conclut pas. */
+        boolean prestationSansVehicule) {
 
+    /** Panier lu sans le parc du membre : chaque prestation y paraît sans véhicule. */
     public static PanierVue de(Panier panier) {
+        return de(panier, List.of());
+    }
+
+    /**
+     * @param parc véhicules actifs du membre, seuls à pouvoir être désignés sur une ligne
+     */
+    public static PanierVue de(Panier panier, List<Vehicule> parc) {
+        Map<Long, Vehicule> actifs = parc.stream()
+                .collect(Collectors.toMap(Vehicule::getId, Function.identity()));
         return new PanierVue(
-                panier.getLignes().stream().map(LignePanierVue::de).toList(),
+                panier.getLignes().stream().map(ligne -> LignePanierVue.de(ligne, actifs)).toList(),
                 panier.nombreArticles(),
                 FormatageRdv.eurosEcran(panier.totalHtva()),
                 FormatageRdv.eurosEcran(panier.totalTva()),
@@ -57,13 +74,14 @@ public record PanierVue(
                         .filter(ligne -> !ligne.estService())
                         .anyMatch(ligne -> !ligne.getPiece().isActif()),
                 panier.estPanierDeServices(),
-                panier.getLignes().stream().anyMatch(ligne -> !ligne.estService()));
+                panier.getLignes().stream().anyMatch(ligne -> !ligne.estService()),
+                !panier.prestationsSansVehicule(actifs.keySet()).isEmpty());
     }
 
     /** Panier jamais créé : la lecture ne provoque aucune écriture, elle rend du vide. */
     public static PanierVue vide() {
         String zero = FormatageRdv.eurosEcran(BigDecimal.ZERO);
-        return new PanierVue(List.of(), 0, zero, zero, List.of(), zero, true, false, false, false);
+        return new PanierVue(List.of(), 0, zero, zero, List.of(), zero, true, false, false, false, false);
     }
 
     public record LignePanierVue(
@@ -79,9 +97,17 @@ public record PanierVue(
             /** Clé de la mention du choix des pièces, nulle sans choix. */
             String mentionPieces,
             /** Ligne d'une prestation : une unité, sans quantité modifiable. */
-            boolean prestation) {
+            boolean prestation,
+            /** Véhicule désigné, nul tant qu'aucun véhicule actif du membre ne l'est. */
+            UUID vehicule,
+            String vehiculeDesignation) {
 
         public static LignePanierVue de(LignePanier ligne) {
+            return de(ligne, Map.of());
+        }
+
+        static LignePanierVue de(LignePanier ligne, Map<Long, Vehicule> actifs) {
+            Vehicule vehicule = ligne.getVehiculeId() == null ? null : actifs.get(ligne.getVehiculeId());
             return new LignePanierVue(
                     ligne.getId(),
                     fiche(ligne),
@@ -96,7 +122,9 @@ public record PanierVue(
                             ? ligne.getPrestation().isActif()
                             : ligne.getPiece().isActif(),
                     ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
-                    ligne.estService());
+                    ligne.estService(),
+                    vehicule == null ? null : vehicule.getReference(),
+                    vehicule == null ? null : vehicule.designation());
         }
 
         /**

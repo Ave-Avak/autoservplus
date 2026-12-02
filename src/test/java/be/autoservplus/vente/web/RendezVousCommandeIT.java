@@ -18,6 +18,7 @@ import be.autoservplus.retractation.service.RetractationService;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.DelaiRetractation;
+import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
@@ -46,12 +47,14 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -113,13 +116,18 @@ class RendezVousCommandeIT extends SocleIntegration {
     /** Commande d'une prestation, payée jusqu'au webhook confirmé. Rend sa référence. */
     private UUID commandePayee(Prestation prestation, boolean renonciationVi53) throws Exception {
         panierService.ajouterService(MARIE, prestation.getReference(), 1);
-        String redirection = mvc.perform(post("/commande").with(user(MARIE).roles("MEMBRE")).with(csrf())
+        return conclureEtPayer(MARIE, renonciationVi53);
+    }
+
+    /** Conclut le panier du membre et le paie jusqu'au webhook confirmé. Rend la référence. */
+    private UUID conclureEtPayer(String email, boolean renonciationVi53) throws Exception {
+        String redirection = mvc.perform(post("/commande").with(user(email).roles("MEMBRE")).with(csrf())
                         .param("cgv", "true").param("renonciationVi53", String.valueOf(renonciationVi53)))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID reference = UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference)
-                        .with(user(MARIE).roles("MEMBRE")).with(csrf()))
+                        .with(user(email).roles("MEMBRE")).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
                 .andReturn().getResponse().getRedirectedUrl();
@@ -132,9 +140,13 @@ class RendezVousCommandeIT extends SocleIntegration {
 
     /** Premier créneau proposé à partir du premier jour de la commande. */
     private CreneauVue premierCreneau(UUID commande) {
-        var vue = service.aPlanifier(commande, MARIE);
+        return premierCreneau(commande, MARIE, golf);
+    }
+
+    private CreneauVue premierCreneau(UUID commande, String email, UUID vehicule) {
+        var vue = service.aPlanifier(commande, email);
         for (LocalDate jour = vue.premierJour(); !jour.isAfter(vue.dernierJour()); jour = jour.plusDays(1)) {
-            List<CreneauVue> creneaux = service.creneaux(commande, MARIE, jour);
+            List<CreneauVue> creneaux = service.creneaux(commande, email, jour, vehicule);
             if (!creneaux.isEmpty()) {
                 return creneaux.get(0);
             }
@@ -211,7 +223,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         LocalDate permis = DelaiRetractation.dernierJour(conclusion).plusDays(1);
 
         assertThat(service.aPlanifier(commande, MARIE).premierJour()).isAfterOrEqualTo(permis);
-        assertThat(service.creneaux(commande, MARIE, permis.minusDays(1))).isEmpty();
+        assertThat(service.creneaux(commande, MARIE, permis.minusDays(1), golf)).isEmpty();
     }
 
     @Test
@@ -371,5 +383,95 @@ class RendezVousCommandeIT extends SocleIntegration {
         } finally {
             SecurityContextHolder.setContext(precedent);
         }
+    }
+
+    private List<Long> lignesDuPanier(String email) {
+        return jdbc.queryForList("""
+                SELECT lp.id FROM ligne_panier lp
+                JOIN panier p ON p.id = lp.panier_id
+                JOIN utilisateur u ON u.id = p.membre_id
+                WHERE u.email = ? ORDER BY lp.id
+                """, Long.class, email);
+    }
+
+    private Long vehiculeDeLaLigne(Long ligne) {
+        return jdbc.queryForObject("SELECT vehicule_id FROM ligne_panier WHERE id = ?", Long.class, ligne);
+    }
+
+    private void choisirVehicule(String email, Long ligne, UUID vehicule) throws Exception {
+        mvc.perform(post("/panier/lignes/{id}/vehicule", ligne).with(user(email).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", vehicule.toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panier"));
+    }
+
+    @Test
+    @DisplayName("deux véhicules : choisi sur chaque ligne du panier, exigé à la commande, un rendez-vous par véhicule")
+    void unRendezVousParVehicule() throws Exception {
+        String paul = "paul.planif.%d@exemple.be".formatted(COMPTEUR.getAndIncrement());
+        List<UUID> parc = transactions.execute(statut -> {
+            Utilisateur membre = utilisateurs.save(MembresDeTest.membre(paul, "$2a$12$h", "Durand", "Paul"));
+            return List.of(
+                    vehicules.save(new Vehicule(membre, "3-PLA-%03d".formatted(COMPTEUR.getAndIncrement()),
+                            "Renault", "Clio", Motorisation.ESSENCE)).getReference(),
+                    vehicules.save(new Vehicule(membre, "3-PLA-%03d".formatted(COMPTEUR.getAndIncrement()),
+                            "Volkswagen", "Polo", Motorisation.DIESEL)).getReference());
+        });
+        UUID clio = parc.get(0);
+        UUID polo = parc.get(1);
+        Prestation vidange = prestation("Vidange de deux véhicules");
+
+        // Deux véhicules : aucun n'est désigné d'office, et la commande attend le choix.
+        panierService.ajouterService(paul, vidange.getReference(), 1);
+        Long premiere = lignesDuPanier(paul).get(0);
+        assertThat(vehiculeDeLaLigne(premiere)).isNull();
+        mvc.perform(post("/commande").with(user(paul).roles("MEMBRE")).with(csrf())
+                        .param("cgv", "true").param("renonciationVi53", "true").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Choisissez dans votre panier le véhicule")));
+
+        // La même prestation pour l'autre véhicule fait une seconde ligne, jamais le même véhicule deux fois.
+        choisirVehicule(paul, premiere, clio);
+        // MockMvc vide le contexte de sécurité du fil après chaque requête : appel direct sous l'identité du membre.
+        executerEn(paul, "ROLE_MEMBRE", () -> panierService.ajouterService(paul, vidange.getReference(), 1));
+        Long seconde = lignesDuPanier(paul).get(1);
+        choisirVehicule(paul, seconde, clio);
+        assertThat(vehiculeDeLaLigne(seconde)).isNull();
+        choisirVehicule(paul, seconde, polo);
+        assertThat(vehiculeDeLaLigne(seconde)).isNotNull().isNotEqualTo(vehiculeDeLaLigne(premiere));
+        assertThatThrownBy(() -> executerEn(paul, "ROLE_MEMBRE",
+                () -> panierService.ajouterService(paul, vidange.getReference(), 1)))
+                .isInstanceOf(PrestationUniqueAuPanierException.class);
+
+        UUID commande = conclureEtPayer(paul, true);
+        var vue = service.aPlanifier(commande, paul);
+        assertThat(vue.groupes()).extracting(RendezVousCommandeService.GroupeAPlanifier::vehicule)
+                .containsExactly(clio, polo);
+
+        mvc.perform(post("/commandes/{ref}/rendez-vous", commande).with(user(paul).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", clio.toString())
+                        .param("debut", premierCreneau(commande, paul, clio).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/mes-rendez-vous/*"));
+        assertThat(service.aPlanifier(commande, paul).groupes())
+                .extracting(RendezVousCommandeService.GroupeAPlanifier::vehicule).containsExactly(polo);
+
+        // Plus rien pour la Clio : renvoyé au détail de la commande, sans second rendez-vous.
+        mvc.perform(post("/commandes/{ref}/rendez-vous", commande).with(user(paul).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", clio.toString())
+                        .param("debut", premierCreneau(commande, paul, polo).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes/" + commande));
+
+        mvc.perform(post("/commandes/{ref}/rendez-vous", commande).with(user(paul).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", polo.toString())
+                        .param("debut", premierCreneau(commande, paul, polo).valeur()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(rendezVousQuiExecutent(commande)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(DISTINCT r.vehicule_id) FROM rdv r JOIN rdv_service rs ON rs.rdv_id = r.id
+                JOIN ligne_panier lp ON lp.id = rs.ligne_panier_id JOIN commande c ON c.id = lp.commande_id
+                WHERE c.reference = ?
+                """, Integer.class, commande)).isEqualTo(2);
     }
 }

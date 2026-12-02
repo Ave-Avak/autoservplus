@@ -1,5 +1,7 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeDocumentConsentement;
 import be.autoservplus.identite.domain.TypeUtilisateur;
@@ -53,6 +55,7 @@ class RenonciationVi53IT extends SocleIntegration {
     @Autowired private CommandeRepository commandeRepository;
     @Autowired private PrestationRepository prestations;
     @Autowired private UtilisateurRepository utilisateurs;
+    @Autowired private VehiculeRepository vehicules;
     @Autowired private JdbcTemplate jdbc;
 
     private String membre;
@@ -101,6 +104,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("case cochee : colonne a true ET preuve accorde=true")
         void renonciationConsentie() {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
 
             var confirmation = commandes.passerCommande(membre, true, true, "127.0.0.1");
 
@@ -124,6 +128,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("case non cochee : colonne a false ET preuve accorde=false")
         void refusEnregistreAussi() {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
 
             var confirmation = commandes.passerCommande(membre, true, false, "127.0.0.1");
 
@@ -141,6 +146,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("les deux ecritures vont ensemble : jamais d etat sans preuve")
         void atomicite() {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
             commandes.passerCommande(membre, true, true, "127.0.0.1");
 
             long etats = jdbc.queryForObject("""
@@ -195,6 +201,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("presentee sur un recapitulatif de services, et NON pre-cochee")
         void presenteeSurUnPanierDeServices() throws Exception {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
 
             mvc.perform(get("/commande").with(user(membre)))
                     .andExpect(status().isOk())
@@ -244,6 +251,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("prestation avec renonciation : CGV-2026-04 jointes, texte VI.53 coché confirmé")
         void prestationAvecRenonciation() throws Exception {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
             var passee = commandes.passerCommande(membre, true, true, "127.0.0.1");
             var commande = commandeRepository.findByReference(passee.reference()).orElseThrow();
 

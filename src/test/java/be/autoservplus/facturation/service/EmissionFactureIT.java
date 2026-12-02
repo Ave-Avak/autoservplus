@@ -1,5 +1,7 @@
 package be.autoservplus.facturation.service;
 
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
@@ -65,6 +67,7 @@ class EmissionFactureIT extends SocleIntegration {
 
     @Autowired private MockMvc mvc;
     @Autowired private UtilisateurRepository utilisateurs;
+    @Autowired private VehiculeRepository vehicules;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
     @Autowired private PrestationRepository prestations;
@@ -250,6 +253,7 @@ class EmissionFactureIT extends SocleIntegration {
                     "Vidange de test", new BigDecimal("49.00"), 30));
         });
         panierService.ajouterService("marie@exemple.be", vidange.getReference(), 1);
+        VehiculesDeTest.pourLesPrestationsDuPanier("marie@exemple.be", panierService, vehicules, utilisateurs);
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();

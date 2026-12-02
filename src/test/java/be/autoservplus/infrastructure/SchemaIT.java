@@ -655,4 +655,41 @@ class SchemaIT extends SocleIntegration {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ligne_devis WHERE devis_id = ?", Integer.class, devis))
                 .isEqualTo(2);
     }
+
+    private static final String LIGNE_PANIER_VEHICULE = "INSERT INTO ligne_panier (panier_id, service_id, vehicule_id, "
+            + "libelle_fige, quantite, prix_unitaire_htva, taux_tva) VALUES (?, ?, ?, 'Vidange', 1, 49.00, 21.00) "
+            + "RETURNING id";
+
+    /** Panier supprimé logiquement : hors de l'index d'unicité du panier actif du membre. */
+    private long[] panierServiceEtVehicule() {
+        long membre = jdbc.queryForObject("SELECT id FROM utilisateur WHERE email = 'admin@autoservplus.be'", Long.class);
+        long panier = jdbc.queryForObject("INSERT INTO panier (membre_id, deleted_at) VALUES (?, now()) RETURNING id",
+                Long.class, membre);
+        long service = jdbc.queryForObject("SELECT min(id) FROM service", Long.class);
+        long vehicule = jdbc.queryForObject("INSERT INTO vehicule (membre_id, plaque, marque, modele, motorisation) "
+                + "VALUES (?, 'SCH-V84', 'VW', 'Golf', 'DIESEL') RETURNING id", Long.class, membre);
+        return new long[]{panier, service, vehicule};
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("une prestation vise un véhicule une seule fois dans un panier (V84)")
+    void prestationUneFoisParVehicule() {
+        long[] ids = panierServiceEtVehicule();
+        jdbc.queryForObject(LIGNE_PANIER_VEHICULE, Long.class, ids[0], ids[1], ids[2]);
+        assertThatThrownBy(() -> jdbc.queryForObject(LIGNE_PANIER_VEHICULE, Long.class, ids[0], ids[1], ids[2]))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_ligne_panier_prestation_vehicule");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("un véhicule supprimé physiquement libère la ligne qui le visait (V84)")
+    void vehiculeSupprimeLibereLaLigne() {
+        long[] ids = panierServiceEtVehicule();
+        long ligne = jdbc.queryForObject(LIGNE_PANIER_VEHICULE, Long.class, ids[0], ids[1], ids[2]);
+        jdbc.update("DELETE FROM vehicule WHERE id = ?", ids[2]);
+        assertThat(jdbc.queryForObject("SELECT vehicule_id FROM ligne_panier WHERE id = ?", Long.class, ligne))
+                .isNull();
+    }
 }

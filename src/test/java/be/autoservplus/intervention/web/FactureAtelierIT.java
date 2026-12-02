@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.web;
 
+import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -684,6 +685,7 @@ class FactureAtelierIT extends SocleIntegration {
         UUID reference;
         try {
             paniers.ajouterService(membre.getEmail(), prestation("49.00", UnitePrestation.FORFAIT).getReference(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre.getEmail(), paniers, vehicules, utilisateurs);
             reference = commandes.passerCommande(membre.getEmail(), true, false, "127.0.0.1").reference();
         } finally {
             SecurityContextHolder.clearContext();

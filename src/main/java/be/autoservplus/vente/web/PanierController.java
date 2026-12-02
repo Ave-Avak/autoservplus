@@ -108,6 +108,16 @@ public class PanierController {
                 () -> service.modifierQuantite(membre.getUsername(), id, quantite));
     }
 
+    /** Véhicule sur lequel se fera une prestation du panier (V84). */
+    @PostMapping("/lignes/{id}/vehicule")
+    public String choisirVehicule(@AuthenticationPrincipal UserDetails membre,
+                                  @PathVariable Long id,
+                                  @RequestParam UUID vehicule,
+                                  RedirectAttributes redirection) {
+        return executer(redirection, "panier.message.vehicule",
+                () -> service.choisirVehicule(membre.getUsername(), id, vehicule));
+    }
+
     @PostMapping("/lignes/{id}/retirer")
     public String retirer(@AuthenticationPrincipal UserDetails membre,
                           @PathVariable Long id,

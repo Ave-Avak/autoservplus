@@ -95,6 +95,16 @@ public class LignePanier {
     @Column(name = "pieces_client", updatable = false)
     private ChoixPieces choixPieces;
 
+    /**
+     * Véhicule sur lequel la prestation s'exécute (V84), nul pour une pièce et tant que le
+     * membre ne l'a pas désigné. Identifiant et non association : un véhicule retiré du parc
+     * est supprimé logiquement, et initialiser son proxy appliquerait le {@code @SQLRestriction}
+     * de {@code Vehicule} et lèverait {@code EntityNotFoundException}. Le panier ne garde ici
+     * que la désignation, que le service résout parmi les véhicules actifs du membre.
+     */
+    @Column(name = "vehicule_id")
+    private Long vehiculeId;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -160,6 +170,15 @@ public class LignePanier {
         exigerQuantiteValide(supplement);
         exigerQuantiteValide(this.quantite + supplement);
         this.quantite = (short) (this.quantite + supplement);
+    }
+
+    /** Désigne le véhicule de la prestation, contrôlé par {@link Panier#choisirVehicule}. */
+    void affecterVehicule(Long vehicule) {
+        exigerHorsCommande();
+        if (!estService()) {
+            throw new IllegalStateException("Seule une prestation se fait sur un vehicule.");
+        }
+        this.vehiculeId = vehicule;
     }
 
     void changerQuantite(int nouvelleQuantite) {
@@ -257,6 +276,7 @@ public class LignePanier {
     public BigDecimal getPrixUnitaireHtva() { return prixUnitaireHtva; }
     public BigDecimal getTauxTva() { return tauxTva; }
     public Optional<ChoixPieces> getChoixPieces() { return Optional.ofNullable(choixPieces); }
+    public Long getVehiculeId() { return vehiculeId; }
 
     @Override
     public boolean equals(Object autre) {

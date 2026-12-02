@@ -1,5 +1,7 @@
 package be.autoservplus.legal.web;
 
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
@@ -55,6 +57,7 @@ class GarantieLegaleIT extends SocleIntegration {
     @Autowired private CommandeService commandes;
     @Autowired private PrestationRepository prestations;
     @Autowired private UtilisateurRepository utilisateurs;
+    @Autowired private VehiculeRepository vehicules;
     @Autowired private JdbcTemplate jdbc;
 
     private String membre;
@@ -209,6 +212,10 @@ class GarantieLegaleIT extends SocleIntegration {
         @DisplayName("prestations seules : aucun lien, ni au récapitulatif, ni après la commande")
         void prestationsSeules() throws Exception {
             auNomDuMembre(() -> paniers.ajouterService(membre, unePrestation(), 1));
+            auNomDuMembre(() -> {
+                VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
+                return null;
+            });
 
             assertThat(page("/commande", true)).doesNotContain(LIEN);
 

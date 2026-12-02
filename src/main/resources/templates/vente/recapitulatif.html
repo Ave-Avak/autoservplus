@@ -20,6 +20,22 @@
     <div class="alert alert-danger" th:if="${erreurLignes}" role="alert"
          th:text="${erreurLignes}">Erreur</div>
 
+    <!--/* Aucun créneau dans la fenêtre annoncée (Q-v11-20) : la commande n'est pas passée, et
+         les deux sorties sont proposées ici, sans retour au panier pour les chercher. */-->
+    <div class="alert alert-danger" th:if="${erreurCreneau}" role="alert">
+        <p class="mb-1" th:text="${erreurCreneau}">Aucun créneau assez long n'est libre.</p>
+        <ul class="mb-0">
+            <li><a th:href="@{/panier}" th:text="#{commande.recap.aucun-creneau.scinder}">Retirer des prestations de mon panier et les commander en deux fois</a></li>
+            <li><a th:href="@{/mes-messages/nouveau(sujet=#{commande.recap.aucun-creneau.sujet})}"
+                   th:text="#{commande.recap.aucun-creneau.ecrire}">Écrire au garage, qui fixe la date avec vous</a></li>
+        </ul>
+    </div>
+
+    <div class="alert alert-warning" th:if="${panier.prestationSansVehicule()}" role="alert">
+        <p class="mb-1" th:text="#{panier.avertissement.vehicule}">Choisissez pour chaque prestation le véhicule.</p>
+        <p class="mb-0"><a th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a></p>
+    </div>
+
     <!--/* La facture imprime l'adresse du client (AR n°1, art. 5) : sans elle, la commande
          est refusée au serveur, et l'écran le dit avant l'envoi. */-->
     <div class="alert alert-danger" th:if="${adresseIncomplete}" role="alert">
@@ -46,8 +62,12 @@
                 <td>
                     <span class="panier__article" th:text="${l.libelle()}">Plaquettes avant</span>
                     <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
+                    <small class="d-block" th:if="${l.vehiculeDesignation() != null}"
+                           th:text="#{panier.vehicule.pour(${l.vehiculeDesignation()})}">Pour Volkswagen Golf (1-ABC-123)</small>
                     <span class="texte-erreur d-block" th:unless="${l.pieceActive()}"
                           th:text="#{panier.piece-inactive}">N'est plus vendu</span>
+                    <span class="texte-erreur d-block" th:if="${l.prestation() and l.vehicule() == null}"
+                          th:text="#{panier.vehicule.a-choisir}">Choisissez le véhicule avant de commander.</span>
                 </td>
                 <td class="text-end chiffres" th:text="${l.quantite()}">2</td>
                 <td class="text-end chiffres" th:text="${l.prixUnitaireTvac()}">24,19 €</td>

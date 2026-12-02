@@ -5,6 +5,7 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.i18n.LanguesSupportees;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
@@ -24,8 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Rendez-vous des prestations payées en ligne : le membre paie, puis choisit lui-même sa
@@ -36,6 +42,11 @@ import java.util.UUID;
  * qu'aucun rendez-vous en cours ni aucun dossier d'atelier n'exécute
  * ({@code CommandeRepository.lignesAPlanifier}). Un rendez-vous annulé rend donc ses
  * lignes de nouveau à planifier sans rien écrire sur la commande.</p>
+ *
+ * <p>Un rendez-vous porte sur un véhicule : il reprend les lignes désignées pour ce véhicule
+ * au panier (V84), et les lignes sans véhicule encore au parc du membre, celles des commandes
+ * d'avant V84 ou d'un véhicule retiré depuis. Les lignes d'un autre véhicule attendent leur
+ * propre rendez-vous.</p>
  *
  * <p>Sans demande expresse d'exécution pendant le délai de rétractation (CDE, art. VI.46,
  * § 8), le premier jour proposé suit la fin de ce délai : avant, le consommateur qui se
@@ -72,11 +83,20 @@ public class RendezVousCommandeService {
     }
 
     /**
+     * Prestations à planifier d'un même véhicule. Véhicule nul : lignes sans véhicule au parc,
+     * qui suivent celui choisi au rendez-vous.
+     */
+    public record GroupeAPlanifier(UUID vehicule, String vehiculeLibelle, List<String> prestations) {
+    }
+
+    /**
      * Ce que l'écran de planification montre.
      *
      * @param premierJour premier jour proposé, après le délai de rétractation sans demande expresse
+     * @param vehicules   véhicules qu'un rendez-vous peut viser : ceux des groupes, et tout le parc
+     *                    quand une ligne n'a pas de véhicule
      */
-    public record APlanifier(UUID reference, String numero, List<String> prestations,
+    public record APlanifier(UUID reference, String numero, List<GroupeAPlanifier> groupes,
                              String langueContrat, boolean renonciationVi53, LocalDate premierJour,
                              LocalDate dernierJour, List<VehiculeChoisissable> vehicules,
                              /** Jour où le garage s'engage à avoir exécuté, annoncé à la commande. */
@@ -105,32 +125,59 @@ public class RendezVousCommandeService {
 
     @Transactional(readOnly = true)
     public APlanifier aPlanifier(UUID reference, String email) {
-        Commande commande = commandeDuMembre(reference, email);
+        return aPlanifier(commandeDuMembre(reference, email));
+    }
+
+    private APlanifier aPlanifier(Commande commande) {
+        Map<Long, Vehicule> parc = parcDe(commande);
         List<LignePanier> lignes = lignesAPlanifier(commande);
-        return new APlanifier(commande.getReference(), commande.getNumero(),
-                lignes.stream().map(LignePanier::getLibelleFige).toList(),
+        Map<Long, List<LignePanier>> parVehicule = lignes.stream()
+                .filter(l -> parc.containsKey(l.getVehiculeId()))
+                .collect(Collectors.groupingBy(LignePanier::getVehiculeId, LinkedHashMap::new,
+                        Collectors.toList()));
+        List<LignePanier> sansVehicule = lignes.stream()
+                .filter(l -> !parc.containsKey(l.getVehiculeId())).toList();
+        List<GroupeAPlanifier> groupes = new ArrayList<>();
+        parVehicule.forEach((id, duVehicule) -> groupes.add(new GroupeAPlanifier(
+                parc.get(id).getReference(), parc.get(id).designation(), libelles(duVehicule))));
+        if (!sansVehicule.isEmpty()) {
+            groupes.add(new GroupeAPlanifier(null, null, libelles(sansVehicule)));
+        }
+        List<Vehicule> choisissables = sansVehicule.isEmpty()
+                ? parVehicule.keySet().stream().map(parc::get).toList()
+                : List.copyOf(parc.values());
+        return new APlanifier(commande.getReference(), commande.getNumero(), groupes,
                 commande.getLangueDocument().name(), commande.isRenonciationVi53(),
                 premierJour(commande), rdvs.dernierJourReservable(),
-                vehicules.findByMembre(email).stream()
-                        .map(v -> new VehiculeChoisissable(v.getReference(),
-                                "%s %s (%s)".formatted(v.getMarque(), v.getModele(), v.getPlaque())))
+                choisissables.stream()
+                        .map(v -> new VehiculeChoisissable(v.getReference(), v.designation()))
                         .toList(),
                 fenetre(commande).auPlusTard());
     }
 
-    /** Heures de départ un jour donné pour les prestations à planifier, aucune avant le premier jour. */
+    /**
+     * Heures de départ un jour donné pour les prestations du véhicule, aucune avant le premier
+     * jour. Sans véhicule choisi, aucune heure, sauf quand un seul véhicule est possible.
+     */
     @Transactional(readOnly = true)
-    public List<CreneauVue> creneaux(UUID reference, String email, LocalDate jour) {
-        Commande commande = commandeDuMembre(reference, email);
+    public List<CreneauVue> creneaux(UUID reference, String email, LocalDate jour, UUID vehicule) {
+        return creneaux(commandeDuMembre(reference, email), jour, vehicule);
+    }
+
+    private List<CreneauVue> creneaux(Commande commande, LocalDate jour, UUID vehicule) {
         if (jour == null || jour.isBefore(premierJour(commande))) {
             return List.of();
         }
-        return rdvs.creneauxPourDuree(jour, RdvService.dureeMinutes(payees(lignesAPlanifier(commande))));
+        List<LignePanier> lignes = lignesDuVehicule(commande, vehiculeOuSeulPossible(commande, vehicule));
+        if (lignes.isEmpty()) {
+            return List.of();
+        }
+        return rdvs.creneauxPourDuree(jour, RdvService.dureeMinutes(payees(lignes)));
     }
 
     /**
-     * Crée le rendez-vous des prestations encore à planifier. La commande est verrouillée
-     * pendant le choix : deux onglets ne planifient pas deux fois la même ligne.
+     * Crée le rendez-vous des prestations du véhicule encore à planifier. La commande est
+     * verrouillée pendant le choix : deux onglets ne planifient pas deux fois la même ligne.
      *
      * @throws CreneauIndisponibleException jour antérieur au premier jour proposé, créneau
      *                                      fermé ou pris
@@ -138,13 +185,64 @@ public class RendezVousCommandeService {
     @Transactional
     public Rdv planifier(UUID reference, String email, UUID vehicule, Instant debut, String commentaire) {
         Commande commande = commandeDuMembre(reference, email);
+        return rdvs.reserverLignesPayees(email, vehicule, payees(lignesAReserver(commande, vehicule, debut)),
+                debut, commentaire);
+    }
+
+    /** Verrouille la commande et rend les lignes du véhicule, refusées hors de la fenêtre. */
+    private List<LignePanier> lignesAReserver(Commande commande, UUID vehicule, Instant debut) {
         commandes.verrouillerParId(commande.getId());
-        List<LignePanier> lignes = lignesAPlanifier(commande);
+        List<LignePanier> lignes = lignesDuVehicule(commande, vehicule);
+        if (lignes.isEmpty()) {
+            throw new RefusTraduit("commande.rendez-vous.rien-pour-ce-vehicule",
+                    "Aucune prestation de la commande " + commande.getNumero()
+                            + " n'est à planifier pour ce véhicule.");
+        }
         if (fuseau.jour(debut).isBefore(premierJour(commande))) {
             throw new CreneauIndisponibleException(CreneauIndisponibleException.NON_OUVERT,
                     "Jour antérieur au premier jour proposé pour cette commande.");
         }
-        return rdvs.reserverLignesPayees(email, vehicule, payees(lignes), debut, commentaire);
+        return lignes;
+    }
+
+    /**
+     * Lignes à planifier qu'un rendez-vous sur ce véhicule reprend : les siennes, et celles
+     * sans véhicule au parc. Vide pour un véhicule hors du parc du membre ou sans ligne.
+     */
+    private List<LignePanier> lignesDuVehicule(Commande commande, UUID vehicule) {
+        List<LignePanier> lignes = lignesAPlanifier(commande);
+        if (vehicule == null) {
+            return List.of();
+        }
+        Map<Long, Vehicule> parc = parcDe(commande);
+        Long id = parc.values().stream()
+                .filter(v -> v.getReference().equals(vehicule))
+                .map(Vehicule::getId).findFirst().orElse(null);
+        if (id == null) {
+            return List.of();
+        }
+        return lignes.stream()
+                .filter(l -> id.equals(l.getVehiculeId()) || !parc.containsKey(l.getVehiculeId()))
+                .toList();
+    }
+
+    private UUID vehiculeOuSeulPossible(Commande commande, UUID vehicule) {
+        if (vehicule != null) {
+            return vehicule;
+        }
+        APlanifier vue = aPlanifier(commande);
+        return vue.vehicules().size() == 1 ? vue.vehicules().get(0).reference() : null;
+    }
+
+    /** Véhicules actifs du titulaire de la commande, par identifiant, dans l'ordre du parc. */
+    private Map<Long, Vehicule> parcDe(Commande commande) {
+        return vehicules.findByMembre(commande.getMembre().getEmail()).stream()
+                .collect(Collectors.toMap(Vehicule::getId, Function.identity(), (a, b) -> a,
+                        LinkedHashMap::new));
+    }
+
+    private static List<String> libelles(List<LignePanier> lignes) {
+        return lignes.stream().map(LignePanier::getLibelleFige).toList();
     }
 
     /**

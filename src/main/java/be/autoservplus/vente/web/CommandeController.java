@@ -15,6 +15,8 @@ import be.autoservplus.vente.service.PanierVideException;
 import be.autoservplus.vente.service.PieceInactiveException;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
 import be.autoservplus.vente.service.StockInsuffisantException;
+import be.autoservplus.vente.service.VehiculeAChoisirException;
+import be.autoservplus.vente.service.AucunCreneauDansLaFenetreException;
 import be.autoservplus.vente.web.dto.ConfirmationCommandeVue;
 import be.autoservplus.vente.web.dto.PanierVue;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +35,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -111,6 +115,13 @@ public class CommandeController {
         } catch (PieceInactiveException e) {
             return recapAvecErreur(membre, modele, "erreurLignes",
                     msg("commande.erreur.piece-inactive", e.getLibelle()));
+        } catch (VehiculeAChoisirException e) {
+            return recapAvecErreur(membre, modele, "erreurLignes",
+                    msg(e.getCleMessage(), e.getArguments()));
+        } catch (AucunCreneauDansLaFenetreException e) {
+            Locale langue = LocaleContextHolder.getLocale();
+            return recapAvecErreur(membre, modele, "erreurCreneau", msg("commande.erreur.aucun-creneau",
+                    e.getVehicule(), e.getAuPlusTard().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", langue))));
         } catch (PanierVideException e) {
             redirection.addFlashAttribute("erreur", msg("commande.erreur.panier-vide"));
             return "redirect:/panier";

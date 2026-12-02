@@ -98,7 +98,7 @@ class CommandeControllerTest {
     void setUp() {
         org.mockito.Mockito.reset(service, paniers, paiements);
         panierNonVide = new PanierVue(List.of(), 5, "70,01 €", "10,20 €", List.of(), "80,21 €",
-                false, false, false, true);
+                false, false, false, true, false);
     }
 
     @Test

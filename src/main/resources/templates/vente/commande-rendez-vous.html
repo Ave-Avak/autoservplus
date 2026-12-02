@@ -21,9 +21,13 @@
 
     <div class="page-formulaire__intro">
         <p th:text="#{commande.rendez-vous.intro}">Ces prestations sont payées : rien n'est à régler au rendez-vous.</p>
-        <ul>
-            <li th:each="p : ${vue.prestations()}" th:lang="${vue.langueContrat()}" th:text="${p}">Vidange</li>
-        </ul>
+        <th:block th:each="g : ${vue.groupes()}">
+            <p class="mb-1" th:text="${g.vehicule() != null} ? #{commande.rendez-vous.groupe(${g.vehiculeLibelle()})} : #{commande.rendez-vous.groupe-sans-vehicule}">Pour Volkswagen Golf (1-ABC-123)</p>
+            <ul>
+                <li th:each="p : ${g.prestations()}" th:lang="${vue.langueContrat()}" th:text="${p}">Vidange</li>
+            </ul>
+        </th:block>
+        <p th:if="${#lists.size(vue.groupes()) > 1}" th:text="#{commande.rendez-vous.par-vehicule}">Un rendez-vous porte sur un seul véhicule.</p>
         <p th:text="#{commande.rendez-vous.engagement(${#temporals.format(vue.auPlusTard(), 'EEEE d MMMM yyyy')})}">
             Le garage s'engage à exécuter ces prestations au plus tard le lundi 4 janvier 2027.</p>
         <p th:unless="${vue.renonciationVi53()}"
@@ -63,8 +67,8 @@
             <p role="alert" class="texte-erreur" th:if="${erreurHeure}" th:text="${erreurHeure}">Erreur</p>
             <div id="creneaux"
                  th:hx-get="@{/commandes/{ref}/rendez-vous/creneaux(ref=${vue.reference()})}"
-                 hx-trigger="change from:#date"
-                 hx-include="#date"
+                 hx-trigger="change from:#date, change from:#vehicule"
+                 hx-include="#date, #vehicule"
                  hx-target="this"
                  hx-swap="innerHTML"
                  aria-live="polite"

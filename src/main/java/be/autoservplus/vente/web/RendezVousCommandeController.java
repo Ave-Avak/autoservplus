@@ -56,8 +56,9 @@ public class RendezVousCommandeController {
     @GetMapping("/creneaux")
     public String creneaux(@AuthenticationPrincipal UserDetails membre, @PathVariable UUID reference,
                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                           @RequestParam(required = false) UUID vehicule,
                            Model modele) {
-        modele.addAttribute("creneaux", service.creneaux(reference, membre.getUsername(), date));
+        modele.addAttribute("creneaux", service.creneaux(reference, membre.getUsername(), date, vehicule));
         modele.addAttribute("aucunePrestation", false);
         return "reservation/fragments/creneaux :: liste";
     }
@@ -119,7 +120,8 @@ public class RendezVousCommandeController {
             modele.addAttribute("vue", vue);
             modele.addAttribute("formulaire", formulaire);
             modele.addAttribute("creneaux",
-                    service.creneaux(reference, membre.getUsername(), formulaire.getDate()));
+                    service.creneaux(reference, membre.getUsername(), formulaire.getDate(),
+                            formulaire.getVehicule()));
             modele.addAttribute("aucunePrestation", false);
             return "vente/commande-rendez-vous";
         } catch (RefusTraduit refus) {

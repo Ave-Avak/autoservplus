@@ -29,6 +29,8 @@
              commandée. */-->
         <div class="alert alert-warning" th:if="${panier.contientPieceInactive()}" role="alert"
              th:text="#{panier.avertissement.piece-inactive}">Certains articles ne sont plus vendus.</div>
+        <div class="alert alert-warning" th:if="${panier.prestationSansVehicule()}" role="alert"
+             th:text="#{panier.avertissement.vehicule}">Choisissez pour chaque prestation le véhicule.</div>
 
         <!--/* RM-30 : prix taxe comprise par ligne, puis hors TVA, TVA par taux et total
              en pied, sur les valeurs figées à l'ajout. Le catalogue du jour n'a pas voix au
@@ -51,6 +53,31 @@
                         <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
                         <span class="texte-erreur d-block" th:unless="${l.pieceActive()}"
                               th:text="#{panier.piece-inactive}">N'est plus vendu</span>
+                        <!--/* V84 : une prestation se fait sur un véhicule, désigné d'office quand le
+                             membre n'en a qu'un, sinon choisi ici. */-->
+                        <th:block th:if="${l.prestation()}">
+                            <small class="d-block" th:if="${l.vehicule() != null and #lists.size(vehicules) == 1}"
+                                   th:text="#{panier.vehicule.pour(${l.vehiculeDesignation()})}">Pour Volkswagen Golf (1-ABC-123)</small>
+                            <form class="panier__quantite" th:if="${#lists.size(vehicules) > 1 or (l.vehicule() == null and !#lists.isEmpty(vehicules))}"
+                                  th:action="@{/panier/lignes/{id}/vehicule(id=${l.id()})}" method="post">
+                                <label th:for="'vehicule-' + ${l.id()}" class="visually-hidden"
+                                       th:text="#{panier.vehicule.libelle}">Véhicule</label>
+                                <select class="form-select" th:id="'vehicule-' + ${l.id()}" name="vehicule" required>
+                                    <option th:if="${l.vehicule() == null}" value="" th:text="#{rdv.formulaire.choisir}">Choisissez</option>
+                                    <option th:each="v : ${vehicules}" th:value="${v.reference()}"
+                                            th:selected="${v.reference() == l.vehicule()}"
+                                            th:text="${v.designation()}">Volkswagen Golf (1-ABC-123)</option>
+                                </select>
+                                <button type="submit" class="btn btn-link" th:aria-label="#{panier.vehicule.choisir.aria(${l.libelle()})}"
+                                        th:text="#{panier.vehicule.choisir}">Choisir</button>
+                            </form>
+                            <span class="d-block" th:if="${#lists.isEmpty(vehicules)}">
+                                <span th:text="#{panier.vehicule.aucun}">Une prestation se fait sur un véhicule de votre parc.</span>
+                                <a th:href="@{/mes-vehicules/nouveau(retour='/panier')}" th:text="#{devis.panier.ajouter-vehicule}">Ajouter un véhicule</a>
+                            </span>
+                            <span class="texte-erreur d-block" th:if="${l.vehicule() == null}"
+                                  th:text="#{panier.vehicule.a-choisir}">Choisissez le véhicule avant de commander.</span>
+                        </th:block>
                     </td>
                     <td>
                         <span class="chiffres" th:if="${l.prestation()}" th:text="${l.quantite()}">1</span>
