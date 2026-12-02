@@ -39,10 +39,12 @@ class AdressesPubliquesIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("l'API reste énumérée : une autre route /api/v1 renvoie toujours à la connexion")
+    @DisplayName("l'API reste énumérée : une autre route /api/v1 est refusée en 401, sans redirection")
     void apiToujoursEnumeree() throws Exception {
         MockHttpServletResponse reponse = mvc.perform(get("/api/v1/articles-prives")).andReturn().getResponse();
 
-        assertThat(reponse.getRedirectedUrl()).endsWith("/connexion");
+        // 401 depuis la chaîne sans état de l'API. Avec un joker, la route serait permise : 404.
+        assertThat(reponse.getStatus()).isEqualTo(401);
+        assertThat(reponse.getRedirectedUrl()).isNull();
     }
 }

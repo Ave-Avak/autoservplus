@@ -74,7 +74,8 @@ public class ClefApi extends BaseEntity {
     @Column(name = "jeton_creation", nullable = false, updatable = false)
     private UUID jetonCreation;
 
-    @Column(name = "derniere_utilisation")
+    /** Écrite par une mise à jour directe du dépôt, jamais par l'entité : voir ClefApiRepository. */
+    @Column(name = "derniere_utilisation", insertable = false, updatable = false)
     private Instant derniereUtilisation;
 
     protected ClefApi() {
@@ -132,10 +133,6 @@ public class ClefApi extends BaseEntity {
             this.revoqueePar = auteur;
             this.actif = false;
         }
-    }
-
-    public void noterUtilisation(Instant maintenant) {
-        this.derniereUtilisation = Objects.requireNonNull(maintenant, "maintenant");
     }
 
     public Long getId() { return id; }

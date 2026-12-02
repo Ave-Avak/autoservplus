@@ -4,10 +4,13 @@ import be.autoservplus.common.web.FormulairePublic;
 import be.autoservplus.common.web.PageCourante;
 import be.autoservplus.cookies.domain.PreferencesCookies;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.http.HttpEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.WebUtils;
@@ -38,6 +41,9 @@ public class BandeauCookiesAdvice {
 
     @ModelAttribute
     public void exposerEtatDesCookies(HttpServletRequest requete, Model modele) {
+        if (ecritSaReponse(requete)) {
+            return;
+        }
         Optional<PreferencesCookies> choix = choixExprime(requete);
         modele.addAttribute(ATTRIBUT_CHOIX_EXPRIME, choix.isPresent());
         // Aucun choix connu : les finalites optionnelles sont presentees refusees.
@@ -48,6 +54,20 @@ public class BandeauCookiesAdvice {
         if (choix.isEmpty() || porteUnFormulairePublic(requete)) {
             chargerLeJetonCsrf(requete);
         }
+    }
+
+    /**
+     * La méthode retenue écrit sa réponse elle-même, JSON ou fichier, sans gabarit : aucun
+     * bandeau à préparer, et surtout aucun jeton CSRF à charger. Le charger ouvrait une
+     * session à chaque appel sans cookie de préférence, c'est-à-dire à chaque appel d'un
+     * logiciel : une erreur JSON de l'API rendue par {@code /error}, une notification du
+     * prestataire de paiement.
+     */
+    private static boolean ecritSaReponse(HttpServletRequest requete) {
+        return requete.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE) instanceof HandlerMethod methode
+                && (methode.hasMethodAnnotation(ResponseBody.class)
+                || AnnotatedElementUtils.hasAnnotation(methode.getBeanType(), ResponseBody.class)
+                || HttpEntity.class.isAssignableFrom(methode.getMethod().getReturnType()));
     }
 
     /** La méthode de contrôleur retenue pour la requête est marquée {@link FormulairePublic}. */

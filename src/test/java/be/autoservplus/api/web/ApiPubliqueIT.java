@@ -421,7 +421,7 @@ class ApiPubliqueIT extends SocleIntegration {
         @DisplayName("route exacte : rien n'est public sous elle")
         void routeExacte() throws Exception {
             mvc.perform(get("/api/v1/disponibilites/postes"))
-                    .andExpect(status().is3xxRedirection());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -472,13 +472,15 @@ class ApiPubliqueIT extends SocleIntegration {
             // distinguent exactement les deux ecritures possibles :
             //   .requestMatchers(GET, "/api/v1/**")  -> route permise, aucun handler -> 404
             //   .requestMatchers(GET, "/api/v1/prestations/**", "/api/v1/garages/**")
-            //                                        -> route non permise, anonyme  -> 302
+            //                                        -> route non permise, anonyme  -> 401
             // Sans ce test, un retour au joker republierait toute route future sans
-            // que rien ne le signale.
+            // que rien ne le signale. Le refus etait une redirection vers la connexion
+            // tant que /api passait par la chaine du site : la chaine sans etat de
+            // l API repond 401, un logiciel n ayant rien a faire d une page de connexion.
             mvc.perform(get("/api/v1/pieces"))
-                    .andExpect(status().is3xxRedirection());
+                    .andExpect(status().isUnauthorized());
             mvc.perform(get("/api/v1/membres"))
-                    .andExpect(status().is3xxRedirection());
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test

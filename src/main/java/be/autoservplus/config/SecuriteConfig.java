@@ -1,5 +1,12 @@
 package be.autoservplus.config;
 
+import be.autoservplus.api.domain.PorteeClefApi;
+import be.autoservplus.api.securite.AuthentificationClefApi;
+import be.autoservplus.api.securite.FiltreClefApi;
+import be.autoservplus.api.securite.QuotaClefsApi;
+import be.autoservplus.api.securite.ReconnaissanceClefsApi;
+import be.autoservplus.api.securite.ReponsesApi;
+import be.autoservplus.common.debit.PlafondsRequetes;
 import be.autoservplus.identite.service.EncodeurNormalise;
 import be.autoservplus.identite.service.GardeConnexion;
 import be.autoservplus.identite.service.UtilisateurDetailsService;
@@ -12,6 +19,7 @@ import be.autoservplus.identite.web.ParcoursConnexion;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
@@ -27,12 +35,16 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
@@ -151,6 +163,79 @@ public class SecuriteConfig {
         };
     }
 
+    /**
+     * Chaîne de {@code /api/**}, sans état, authentifiée par clé (D1, Q-S-8).
+     *
+     * <p><b>Séparée de la chaîne du site, et prioritaire.</b> Un logiciel qui appelle l'API
+     * n'a ni navigateur, ni session, ni formulaire. Lui appliquer la chaîne du site
+     * donnerait une redirection vers la connexion en guise de refus, une session ouverte à
+     * chaque appel et un jeton CSRF qu'il ne peut pas lire.</p>
+     *
+     * <p><b>Aucune session, ni lue ni écrite.</b> Le contexte de sécurité ne vit que dans
+     * la requête ({@link RequestAttributeSecurityContextRepository}) : le cookie de session
+     * d'un administrateur connecté n'authentifie rien ici, et une écriture qui n'apporte
+     * que lui reçoit 401 ({@code ChaineApiIT}). C'est ce qui permet de se passer de CSRF.
+     * La falsification de requête repose sur un identifiant que le navigateur joint de
+     * lui-même, le cookie. La clé voyage dans l'en-tête {@code Authorization}, qu'aucun
+     * site tiers ne peut faire poser par le navigateur de la victime.</p>
+     *
+     * <p><b>Routes énumérées, refus par défaut.</b> Un joker {@code /api/v1/**} est
+     * fail-open : le prochain endpoint naîtrait public sans que personne l'ait décidé.
+     * L'énumération est fail-closed : ouvrir une route est un geste explicite, vérifiable
+     * en revue, et {@code ApiPubliqueIT.surfaceFermeeParDefaut} verrouille l'écart (401
+     * attendu, 404 avec le joker). Les lectures restent anonymes : elles n'exposent que ce
+     * que le site public montre déjà (BL-8), et {@code /api/v1/disponibilites} (F43) ce que
+     * le formulaire de réservation montrerait à tout membre, route exacte sans rien
+     * dessous. L'écriture du catalogue exige la portée de la clé, par verbe.</p>
+     *
+     * <p>Les refus sont écrits par {@link ReponsesApi}, en JSON, sans {@code sendError} :
+     * le renvoi vers {@code /error} repasserait par la chaîne du site.</p>
+     */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain chaineApi(HttpSecurity http,
+                                         ReconnaissanceClefsApi clefs,
+                                         QuotaClefsApi quota,
+                                         PlafondsRequetes plafonds) throws Exception {
+        http
+                .securityMatcher("/api/**")
+                .authorizeHttpRequests(acces -> acces
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/prestations/**", "/api/v1/articles/**", "/api/v1/garages/**",
+                                "/api/v1/disponibilites")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/articles")
+                        .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.ECRITURE)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/articles/*")
+                        .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.ECRITURE)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/articles/*")
+                        .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.SUPPRESSION)
+                        .anyRequest().denyAll())
+                .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(contexte -> contexte
+                        .securityContextRepository(new RequestAttributeSecurityContextRepository()))
+                // Sans cache de requête : celui par défaut range en session la requête refusée,
+                // pour la rejouer après une connexion qui n'existe pas ici.
+                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                .csrf(csrf -> csrf.disable())
+                .logout(deconnexion -> deconnexion.disable())
+                .addFilterBefore(new FiltreClefApi(clefs, quota, plafonds), AnonymousAuthenticationFilter.class)
+                .exceptionHandling(exceptions -> exceptions
+                        // Anonyme sur une route fermée : 401 sans motif, aucune clé n'a été présentée.
+                        .authenticationEntryPoint((requete, reponse, e) -> ReponsesApi.nonAuthentifie(reponse, null))
+                        .accessDeniedHandler((requete, reponse, e) -> ReponsesApi.horsPortee(reponse)))
+                .headers(entetes -> entetes
+                        // Une réponse de l'API n'est ni une page ni un cadre : rien ne s'y charge.
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'none'; frame-ancestors 'none'"))
+                        .frameOptions(cadre -> cadre.deny())
+                        .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31_536_000)));
+        return http.build();
+    }
+
     @Bean
     public SecurityFilterChain chaineDeFiltres(HttpSecurity http,
                                                EchecAuthentificationHandler echecHandler,
@@ -244,31 +329,8 @@ public class SecuriteConfig {
                         .authenticated()
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
-                        // API publique en LECTURE SEULE (BL-8) et sa documentation.
-                        // Anonyme par construction : elle n'expose que ce qui figure
-                        // déjà sur le site public, à savoir le catalogue des prestations et
-                        // des produits, et l'identité commerciale du garage. Aucun verbe d'écriture n'y
-                        // est déclaré, donc aucune authentification à exiger. La table
-                        // clef_api du socle reste volontairement inexploitée : y
-                        // adosser des jetons supposerait quotas et révocation, hors
-                        // périmètre V1.
-                        //
-                        // Les routes sont ÉNUMÉRÉES, et non couvertes par un joker
-                        // /api/v1/**. Le joker est fail-open : le prochain endpoint,
-                        // quel qu'il soit, naîtrait public sans que personne ne l'ait
-                        // décidé, y compris un endpoint qui exposerait des données de
-                        // membre. L'énumération est fail-closed : ajouter une route
-                        // publique devient un geste explicite, vérifiable en revue.
-                        // ApiPubliqueIT.surfaceFermeeParDefaut verrouille l'écart entre
-                        // les deux écritures (302 attendu, 404 avec le joker).
-                        //
-                        // /api/v1/disponibilites (F43) dit quelles heures sont libres, sans
-                        // poste ni rendez-vous : ce que le formulaire montrerait à tout
-                        // membre. Route exacte, sans « /** » : rien ne naît dessous.
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/prestations/**", "/api/v1/articles/**", "/api/v1/garages/**",
-                                "/api/v1/disponibilites")
-                        .permitAll()
+                        // /api/** n'arrive jamais ici : la chaîne sans état de l'API, d'ordre
+                        // supérieur, le prend en entier (chaineApi).
                         // Abonnement à l'agenda (F38) : un client de calendrier ne
                         // s'authentifie pas, le jeton de 256 bits du chemin en tient lieu.
                         // Le service répond 404 à tout jeton qui ne mène pas à un

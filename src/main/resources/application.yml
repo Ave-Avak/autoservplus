@@ -281,6 +281,13 @@ autoservplus:
         par: ip
         limites:
           - { nombre: 60, periode: 1m }
+      # Clés d'API refusées, par IP : une clé inconnue coûte une lecture en base, et rien
+      # ne justifie d'en présenter trente fausses en une minute. Le quota d'une clé
+      # acceptée est le sien (clef_api.quota_minute, QuotaClefsApi).
+      api-clef-refusee:
+        par: ip
+        limites:
+          - { nombre: 30, periode: 1m }
       # Mollie notifie une fois par changement de statut et rejoue en cas d'échec : le
       # plafond est large et ne vise qu'un appel automatisé qui viendrait d'ailleurs.
       webhook-paiement:
