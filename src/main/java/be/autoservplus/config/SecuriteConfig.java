@@ -68,6 +68,13 @@ public class SecuriteConfig {
     private static final RequestMatcher ENVOI_CONNEXION =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/connexion");
 
+    /**
+     * Seule route ouverte sans connexion et dispensée de CSRF : le prestataire de paiement
+     * n'a ni session ni jeton. Une constante, pour que l'ouverture et la dispense désignent
+     * toujours la même route.
+     */
+    private static final String WEBHOOK_PAIEMENT = "/webhooks/paiement";
+
     /** BCrypt de coût 12 sur la forme NFKC du mot de passe, voir {@link EncodeurNormalise}. */
     @Bean
     public EncodeurNormalise passwordEncoder() {
@@ -270,7 +277,13 @@ public class SecuriteConfig {
                         .requestMatchers("/", "/accueil", "/services/**", "/pieces/**", "/recherche",
                                 "/catalogue", "/accessoires/**", "/entretien/**",
                                 "/sitemap.xml", "/robots.txt",
-                                "/inscription/**", "/connexion", "/mot-de-passe/**",
+                                // Inscription et mot de passe oublié : routes énumérées,
+                                // sans joker, comme l'API. Sous un joker, une route ajoutée
+                                // plus tard sous ces préfixes naîtrait publique sans que
+                                // personne l'ait décidé.
+                                "/inscription", "/inscription/confirmee",
+                                "/inscription/renvoyer-verification", "/inscription/verification",
+                                "/connexion", "/mot-de-passe/oublie", "/mot-de-passe/nouveau",
                                 "/cgv", "/mentions-legales", "/confidentialite", "/garantie-legale",
                                 // Texte gelé d'une version de document (F24). Public
                                 // pour la même raison que les CGV elles-mêmes : exiger
@@ -297,7 +310,7 @@ public class SecuriteConfig {
                                 // toute connexion. Exiger une authentification pour y
                                 // répondre rendrait le refus impossible au visiteur, qui
                                 // est justement celui à qui l'on demande.
-                                "/cookies", "/cookies/**",
+                                "/cookies", "/cookies/preferences",
                                 // Confirmation de suppression de compte (F23) : à
                                 // l'instant où elle s'affiche, la session vient d'être
                                 // invalidée et le compte n'existe plus. Une page
@@ -343,7 +356,9 @@ public class SecuriteConfig {
                         // sans session. L'authenticité ne vient pas d'un jeton mais de
                         // la stratégie sécurité §11 : le payload n'est jamais cru, le
                         // statut est relu auprès du prestataire via la passerelle.
-                        .requestMatchers("/webhooks/**").permitAll()
+                        // Route exacte : une seconde route sous /webhooks ne naîtrait
+                        // ni publique ni dispensée de CSRF par héritage.
+                        .requestMatchers(WEBHOOK_PAIEMENT).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMINISTRATEUR")
                         // Toute adresse non déclarée publique exige la connexion, y
                         // compris une adresse qui n'existe pas. Répondre 404 à un anonyme
@@ -363,7 +378,7 @@ public class SecuriteConfig {
                                 turnstile),
                         UsernamePasswordAuthenticationFilter.class)
 
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/webhooks/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(WEBHOOK_PAIEMENT))
                 .formLogin(formulaire -> formulaire
                         .loginPage("/connexion")
                         .usernameParameter("email")

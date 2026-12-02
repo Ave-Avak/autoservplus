@@ -42,6 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -481,6 +482,22 @@ class ApiPubliqueIT extends SocleIntegration {
                     .andExpect(status().isUnauthorized());
             mvc.perform(get("/api/v1/membres"))
                     .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("les préfixes publics du site sont énumérés eux aussi, sans joker")
+        void prefixesPublicsEnumeres() throws Exception {
+            // Même verrou que pour l'API : sous un joker, ces adresses sans traitement
+            // répondraient 404, route permise. Énumérées, elles renvoient à la connexion.
+            for (String adresse : new String[]{"/inscription/autre", "/mot-de-passe/autre", "/mot-de-passe",
+                    "/cookies/autre"}) {
+                mvc.perform(get(adresse))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrlPattern("**/connexion"));
+            }
+            // Sous /webhooks, seule la notification de paiement est dispensée de CSRF : un
+            // autre POST sans jeton est refusé avant toute recherche de traitement.
+            mvc.perform(post("/webhooks/autre")).andExpect(status().isForbidden());
         }
 
         @Test
