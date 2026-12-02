@@ -1,6 +1,10 @@
 package be.autoservplus.intervention.web;
 
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
+import be.autoservplus.reservation.service.CreneauIndisponibleException;
+import be.autoservplus.vente.service.RendezVousCommandeService;
+import org.springframework.format.annotation.DateTimeFormat;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.intervention.service.dto.CommandeAPlanifierVue;
@@ -16,6 +20,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -40,13 +48,16 @@ public class AdminInterventionDepuisCommandeController {
     private final PlanificationCommandeService planification;
     private final InterventionService interventions;
     private final MessageSource messages;
+    private final RendezVousCommandeService rendezVous;
 
     public AdminInterventionDepuisCommandeController(PlanificationCommandeService planification,
                                                      InterventionService interventions,
-                                                     MessageSource messages) {
+                                                     MessageSource messages,
+                                                     RendezVousCommandeService rendezVous) {
         this.planification = planification;
         this.interventions = interventions;
         this.messages = messages;
+        this.rendezVous = rendezVous;
     }
 
     @GetMapping
@@ -56,12 +67,63 @@ public class AdminInterventionDepuisCommandeController {
         return "admin/commandes-a-planifier";
     }
 
+    /**
+     * Détail de la commande. Le garage y fixe le rendez-vous des prestations encore à
+     * planifier (véhicule, jour, heure libre), ou ouvre un dossier sans rendez-vous. Sans
+     * JavaScript, le choix du véhicule et du jour recharge la page avec ses heures libres.
+     */
     @GetMapping("/{reference}")
-    public String detail(@PathVariable UUID reference, Model modele) {
+    public String detail(@PathVariable UUID reference,
+                         @RequestParam(required = false) UUID vehicule,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                         Model modele) {
         CommandeAPlanifierVue vue = planification.detail(reference);
         modele.addAttribute("titre", msg("admin.planification.detail.titre", vue.numero()));
         modele.addAttribute("commande", vue);
+        try {
+            var plan = rendezVous.aPlanifierParLeGarage(reference);
+            UUID choisi = vehicule != null || plan.vehicules().size() != 1
+                    ? vehicule : plan.vehicules().get(0).reference();
+            LocalDate jour = date != null ? date : plan.premierJour();
+            modele.addAttribute("planificationRdv", plan);
+            modele.addAttribute("vehiculeChoisi", choisi);
+            modele.addAttribute("jour", jour);
+            modele.addAttribute("creneaux", choisi == null ? List.of()
+                    : rendezVous.creneauxParLeGarage(reference, jour, choisi));
+        } catch (RefusTraduit rienAPlanifier) {
+            // Toutes les prestations ont déjà leur rendez-vous ou leur dossier : la section
+            // de planification n'apparaît pas, le reste de la page est inchangé.
+        }
         return "admin/commande-a-planifier";
+    }
+
+    /** Le garage fixe le rendez-vous : confirmé d'emblée, le client prévenu. */
+    @PostMapping("/{reference}/rendez-vous")
+    public String fixerRendezVous(@PathVariable UUID reference,
+                                  @RequestParam UUID vehicule,
+                                  @RequestParam(required = false) String debut,
+                                  @RequestParam(required = false) String date,
+                                  RedirectAttributes redirection) {
+        String retour = "redirect:/admin/commandes-a-planifier/" + reference + "?vehicule=" + vehicule
+                + (date == null ? "" : "&date=" + date);
+        Instant instant;
+        try {
+            instant = Instant.parse(debut == null ? "" : debut);
+        } catch (DateTimeParseException e) {
+            redirection.addFlashAttribute("erreur", msg("rdv.formulaire.heure.liste"));
+            return retour;
+        }
+        try {
+            var rdv = rendezVous.planifierParLeGarage(reference, vehicule, instant);
+            redirection.addFlashAttribute("message", msg("admin.planification.rdv.fixe", rdv.getNumero()));
+            return "redirect:/admin/rendez-vous/" + rdv.getReference();
+        } catch (CreneauIndisponibleException e) {
+            redirection.addFlashAttribute("erreur", msg("rdv.modification.creneau-indisponible"));
+        } catch (RefusTraduit refus) {
+            redirection.addFlashAttribute("erreur", messages.getMessage(refus.getCleMessage(),
+                    refus.getArguments(), refus.getMessage(), LocaleContextHolder.getLocale()));
+        }
+        return retour;
     }
 
     @PostMapping("/{reference}")

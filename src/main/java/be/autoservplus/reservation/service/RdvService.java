@@ -187,6 +187,36 @@ public class RdvService {
         return enregistrerDemande(rdv, p, poste, debut, fin, email);
     }
 
+    /**
+     * Rendez-vous des lignes payées fixé par le garage au back-office. Confirmé d'emblée :
+     * c'est le garage qui choisit le créneau, aucune réponse n'est attendue de lui. Le membre
+     * l'apprend par courriel et dans son espace ({@link AvisRendezVous#planifieParLeGarage}).
+     * Même transaction obligatoire et même verrou de l'appelant que
+     * {@link #reserverLignesPayees}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Rdv planifierLignesPayeesParLeGarage(String email, UUID vehiculeReference,
+                                                List<Rdv.LignePayee> payees, Instant debut) {
+        ParametreAtelier p = parametres.courants();
+        Utilisateur membre = membres.findByEmail(email)
+                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
+        Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
+        PosteAtelier poste = posteLibre(debut, fin);
+        Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
+                payees, null);
+        Instant maintenant = horloge.instant();
+        rdv.confirmer(maintenant);
+        Rdv enregistre = inserer(rdv, poste, debut);
+        log.info("Rendez-vous {} fixe par le garage sur {} de {} a {}",
+                enregistre.getNumero(), poste.getLibelle(), debut, fin);
+        if (enregistre.confirmationTientLieuDeRappel(maintenant, p.delaiRappel())) {
+            rdvs.reserverRappel(enregistre.getId(), maintenant);
+        }
+        avis.planifieParLeGarage(enregistre);
+        return enregistre;
+    }
+
     /** Durée de travail des lignes payées, quantité comprise, comme {@code LigneRdv.dureeMinutes}. */
     public static int dureeMinutes(List<Rdv.LignePayee> payees) {
         return payees.stream().mapToInt(l -> l.prestation().getDureeMinutes() * l.quantite()).sum();

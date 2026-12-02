@@ -29,6 +29,56 @@
         </dd>
     </dl>
 
+    <!--/* Rendez-vous fixé par le garage pour les prestations encore à planifier, un véhicule à
+         la fois, aux mêmes conditions que le membre : pas avant le premier jour de la fenêtre. */-->
+    <section th:if="${planificationRdv != null}" aria-labelledby="titre-rdv">
+        <h2 id="titre-rdv" th:text="#{admin.planification.rdv.titre}">Fixer le rendez-vous</h2>
+        <p th:text="#{admin.planification.rdv.explication(${#temporals.format(planificationRdv.premierJour(), 'EEEE d MMMM yyyy')}, ${#temporals.format(planificationRdv.auPlusTard(), 'EEEE d MMMM yyyy')})}">
+            Le rendez-vous est confirmé dès son enregistrement.</p>
+        <th:block th:each="g : ${planificationRdv.groupes()}">
+            <p th:text="${g.vehicule() != null} ? #{commande.rendez-vous.groupe(${g.vehiculeLibelle()})} : #{admin.planification.rdv.sans-vehicule}">Pour Volkswagen Golf (1-ABC-123)</p>
+            <ul>
+                <li th:each="p : ${g.prestations()}" th:lang="${planificationRdv.langueContrat()}" th:text="${p}">Vidange</li>
+            </ul>
+        </th:block>
+
+        <form th:unless="${planificationRdv.vehicules().isEmpty()}" method="get"
+              th:action="@{/admin/commandes-a-planifier/{ref}(ref=${commande.reference()})}">
+            <p>
+                <label for="rdv-vehicule" th:text="#{admin.planification.vehicule}">Véhicule concerné</label>
+                <select id="rdv-vehicule" name="vehicule" required>
+                    <option th:if="${vehiculeChoisi == null}" value="" th:text="#{rdv.formulaire.choisir}">Choisissez</option>
+                    <option th:each="v : ${planificationRdv.vehicules()}" th:value="${v.reference()}"
+                            th:selected="${v.reference() == vehiculeChoisi}" th:text="${v.libelle()}">Volkswagen Golf</option>
+                </select>
+            </p>
+            <p>
+                <label for="rdv-date" th:text="#{commande.rendez-vous.date}">Date</label>
+                <input type="date" id="rdv-date" name="date" required
+                       th:value="${#temporals.format(jour, 'yyyy-MM-dd')}"
+                       th:min="${#temporals.format(planificationRdv.premierJour(), 'yyyy-MM-dd')}"
+                       th:max="${#temporals.format(planificationRdv.dernierJour(), 'yyyy-MM-dd')}">
+            </p>
+            <p><button type="submit" th:text="#{admin.planification.rdv.voir}">Voir les heures libres</button></p>
+        </form>
+
+        <form th:if="${vehiculeChoisi != null and !#lists.isEmpty(creneaux)}" method="post"
+              th:action="@{/admin/commandes-a-planifier/{ref}/rendez-vous(ref=${commande.reference()})}">
+            <input type="hidden" name="vehicule" th:value="${vehiculeChoisi}">
+            <input type="hidden" name="date" th:value="${#temporals.format(jour, 'yyyy-MM-dd')}">
+            <fieldset>
+                <legend th:text="#{commande.rendez-vous.heure}">Heure</legend>
+                <p th:each="c, etat : ${creneaux}">
+                    <input type="radio" name="debut" th:id="'rdv-heure-' + ${etat.index}" th:value="${c.valeur()}" required>
+                    <label th:for="'rdv-heure-' + ${etat.index}" th:text="${c.libelle()}">09:00</label>
+                </p>
+            </fieldset>
+            <p><button type="submit" class="btn-cta" th:text="#{admin.planification.rdv.valider}">Fixer le rendez-vous et prévenir le client</button></p>
+        </form>
+        <p th:if="${vehiculeChoisi != null and #lists.isEmpty(creneaux)}"
+           th:text="#{admin.planification.rdv.aucune-heure}">Aucune heure libre ce jour pour ces prestations.</p>
+    </section>
+
     <p th:if="${commande.dejaPlanifiee()}"
        th:text="#{admin.planification.deja(${commande.numeroIntervention()})}">
         Un dossier existe déjà : ITV-2026-0011.

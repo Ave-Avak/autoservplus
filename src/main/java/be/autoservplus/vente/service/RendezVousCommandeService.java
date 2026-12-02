@@ -18,6 +18,7 @@ import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -128,6 +129,13 @@ public class RendezVousCommandeService {
         return aPlanifier(commandeDuMembre(reference, email));
     }
 
+    /** Même écran, pour le garage qui fixe lui-même le rendez-vous au back-office. */
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMINISTRATEUR')")
+    public APlanifier aPlanifierParLeGarage(UUID reference) {
+        return aPlanifier(commande(reference));
+    }
+
     private APlanifier aPlanifier(Commande commande) {
         Map<Long, Vehicule> parc = parcDe(commande);
         List<LignePanier> lignes = lignesAPlanifier(commande);
@@ -164,6 +172,12 @@ public class RendezVousCommandeService {
         return creneaux(commandeDuMembre(reference, email), jour, vehicule);
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMINISTRATEUR')")
+    public List<CreneauVue> creneauxParLeGarage(UUID reference, LocalDate jour, UUID vehicule) {
+        return creneaux(commande(reference), jour, vehicule);
+    }
+
     private List<CreneauVue> creneaux(Commande commande, LocalDate jour, UUID vehicule) {
         if (jour == null || jour.isBefore(premierJour(commande))) {
             return List.of();
@@ -187,6 +201,21 @@ public class RendezVousCommandeService {
         Commande commande = commandeDuMembre(reference, email);
         return rdvs.reserverLignesPayees(email, vehicule, payees(lignesAReserver(commande, vehicule, debut)),
                 debut, commentaire);
+    }
+
+    /**
+     * Le garage fixe le rendez-vous des prestations du véhicule, aux mêmes conditions que le
+     * membre : pas avant le premier jour de la fenêtre, sur un créneau libre. Le rendez-vous
+     * est confirmé et le membre prévenu par courriel et dans son espace.
+     *
+     * @throws CreneauIndisponibleException jour antérieur au premier jour, créneau fermé ou pris
+     */
+    @Transactional
+    @PreAuthorize("hasRole('ADMINISTRATEUR')")
+    public Rdv planifierParLeGarage(UUID reference, UUID vehicule, Instant debut) {
+        Commande commande = commande(reference);
+        return rdvs.planifierLignesPayeesParLeGarage(commande.getMembre().getEmail(), vehicule,
+                payees(lignesAReserver(commande, vehicule, debut)), debut);
     }
 
     /** Verrouille la commande et rend les lignes du véhicule, refusées hors de la fenêtre. */
@@ -293,6 +322,11 @@ public class RendezVousCommandeService {
                 .map(l -> new Rdv.LignePayee(l.getPrestation(), l.getQuantite(), l.getPrixUnitaireHtva(),
                         l.getTauxTva(), l.getChoixPieces().orElse(null), l.getId()))
                 .toList();
+    }
+
+    private Commande commande(UUID reference) {
+        return commandes.findByReference(reference)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", reference));
     }
 
     /** Une commande d'un autre membre est introuvable, comme une référence inventée. */

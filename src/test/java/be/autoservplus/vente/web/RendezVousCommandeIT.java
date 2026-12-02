@@ -474,4 +474,38 @@ class RendezVousCommandeIT extends SocleIntegration {
                 WHERE c.reference = ?
                 """, Integer.class, commande)).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("le garage fixe le rendez-vous au back-office : confirmé, le membre notifié, rien avant le premier jour")
+    void planificationParLeGarage() throws Exception {
+        UUID commande = commandePayee(prestation("Distribution fixée par le garage"), false);
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+        assertThat(mvc.perform(get("/admin/commandes-a-planifier/{ref}", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Fixer le rendez-vous").contains("Distribution fixée par le garage");
+
+        LocalDate veille = service.aPlanifier(commande, MARIE).premierJour().minusDays(1);
+        mvc.perform(post("/admin/commandes-a-planifier/{ref}/rendez-vous", commande).with(admin).with(csrf())
+                        .param("vehicule", golf.toString())
+                        .param("debut", veille.atTime(9, 0).atZone(fuseau.zone()).toInstant().toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/admin/commandes-a-planifier/*"));
+        assertThat(rendezVousQuiExecutent(commande)).isZero();
+
+        String redirection = mvc.perform(post("/admin/commandes-a-planifier/{ref}/rendez-vous", commande)
+                        .with(admin).with(csrf())
+                        .param("vehicule", golf.toString()).param("debut", premierCreneau(commande).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/admin/rendez-vous/*"))
+                .andReturn().getResponse().getRedirectedUrl();
+        UUID rdv = UUID.fromString(redirection.replace("/admin/rendez-vous/", ""));
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
+                .isEqualTo("CONFIRME");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id
+                WHERE u.email = ? AND n.type = 'RDV_PLANIFIE' AND n.corps LIKE ?
+                """, Integer.class, MARIE, "%" + jdbc.queryForObject(
+                "SELECT numero FROM rdv WHERE reference = ?", String.class, rdv) + "%")).isEqualTo(1);
+        assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+    }
 }

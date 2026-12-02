@@ -48,6 +48,8 @@ public enum TypeNotification {
     RDV_MODIFIE,
     /** Rendez-vous déplacé par le garage, adressé au membre. */
     RDV_DEPLACE,
+    /** Rendez-vous des prestations payées en ligne fixé par le garage, adressé au membre. */
+    RDV_PLANIFIE,
     /**
      * Commande payée qui attend le garage, adressée à chaque administrateur actif (F14).
      * Distincte de COMMANDE_PAYEE, qui annonce au membre que son paiement est reçu.
