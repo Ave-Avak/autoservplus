@@ -45,9 +45,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * qu'un client envoie. L'identité vient ici de l'en-tête {@code Authorization}, ou d'une
  * vraie session construite comme le fait la connexion.</p>
  *
- * <p>Les routes d'écriture de {@code /api/v1/articles} n'ont pas encore de traitement : une
- * requête que la chaîne laisse passer reçoit 405. C'est ce statut qui distingue ici
- * « autorisée » de 401 et de 403, jusqu'à l'arrivée de l'écriture.</p>
+ * <p>Les requêtes d'écriture portent ici un corps vide : celle que la chaîne laisse passer
+ * arrive au contrôleur, qui la refuse en 400 (corps sans champ) ou en 404 (référence
+ * inconnue). Ces statuts distinguent « autorisée » de 401 et de 403. Le contenu de
+ * l'écriture est tenu par {@code ArticlesEcritureIT}.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,7 +65,7 @@ class ChaineApiIT extends SocleIntegration {
 
     @BeforeEach
     void baseVide() {
-        jdbc.update("TRUNCATE clef_api");
+        jdbc.update("TRUNCATE clef_api CASCADE");
     }
 
     private String clef(PorteeClefApi... portees) {
@@ -130,8 +131,8 @@ class ChaineApiIT extends SocleIntegration {
     void porteeEcriture() throws Exception {
         String clef = clef(PorteeClefApi.ECRITURE);
 
-        mvc.perform(avec(clef, post(ARTICLES))).andExpect(status().isMethodNotAllowed());
-        mvc.perform(avec(clef, put(UN_ARTICLE))).andExpect(status().isMethodNotAllowed());
+        mvc.perform(avec(clef, post(ARTICLES))).andExpect(status().isBadRequest());
+        mvc.perform(avec(clef, put(UN_ARTICLE))).andExpect(status().isBadRequest());
         mvc.perform(avec(clef, delete(UN_ARTICLE)))
                 .andExpect(status().isForbidden())
                 .andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\""))
@@ -144,7 +145,7 @@ class ChaineApiIT extends SocleIntegration {
     void porteeSuppression() throws Exception {
         String clef = clef(PorteeClefApi.SUPPRESSION);
 
-        mvc.perform(avec(clef, delete(UN_ARTICLE))).andExpect(status().isMethodNotAllowed());
+        mvc.perform(avec(clef, delete(UN_ARTICLE))).andExpect(status().isNotFound());
         mvc.perform(avec(clef, post(ARTICLES))).andExpect(status().isForbidden());
         mvc.perform(avec(clef, put(UN_ARTICLE))).andExpect(status().isForbidden());
     }
@@ -161,9 +162,9 @@ class ChaineApiIT extends SocleIntegration {
         clefs.revoquer(jdbc.queryForObject("SELECT reference FROM clef_api", UUID.class), "gerant.api@exemple.be");
         mvc.perform(avec(revoquee, post(ARTICLES))).andExpect(status().isUnauthorized()).andExpect(refus);
 
-        jdbc.update("TRUNCATE clef_api");
+        jdbc.update("TRUNCATE clef_api CASCADE");
         String expiree = clef(PorteeClefApi.ECRITURE);
-        mvc.perform(avec(expiree, post(ARTICLES))).andExpect(status().isMethodNotAllowed());
+        mvc.perform(avec(expiree, post(ARTICLES))).andExpect(status().isBadRequest());
         jdbc.update("UPDATE clef_api SET date_expiration = now() - interval '1 second'");
         mvc.perform(avec(expiree, post(ARTICLES))).andExpect(status().isUnauthorized()).andExpect(refus);
     }

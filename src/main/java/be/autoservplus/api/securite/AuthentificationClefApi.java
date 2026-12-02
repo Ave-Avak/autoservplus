@@ -1,5 +1,6 @@
 package be.autoservplus.api.securite;
 
+import be.autoservplus.common.audit.AuteurLogiciel;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -39,6 +40,6 @@ public class AuthentificationClefApi extends AbstractAuthenticationToken {
     /** Nom inscrit dans les colonnes d'audit par une écriture de l'API : le début de la clé. */
     @Override
     public String getName() {
-        return "clef-api:" + clef.prefixe();
+        return AuteurLogiciel.nom(clef.prefixe());
     }
 }

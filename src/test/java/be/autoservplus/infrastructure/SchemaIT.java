@@ -774,4 +774,18 @@ class SchemaIT extends SocleIntegration {
         assertThatThrownBy(() -> jdbc.update("DELETE FROM clef_api WHERE clef_hachee = ?", "a".repeat(64)))
                 .hasMessageContaining("elle se révoque");
     }
+
+    @Test
+    @Transactional
+    @DisplayName("une clé d'idempotence ne sert qu'une fois par clé d'API (V87)")
+    void idempotenceUneFoisParClef() {
+        jdbc.update(CLEF_API, "b".repeat(64), true, false, true, null);
+        String insertion = "INSERT INTO idempotence_api (clef_reference, cle, empreinte_requete, reference_ressource) "
+                + "SELECT reference, CAST(? AS uuid), ?, gen_random_uuid() FROM clef_api WHERE clef_hachee = ?";
+        String cle = "5b0c8a52-3a0e-4f52-8a55-0c4b7f3f9a10";
+        jdbc.update(insertion, cle, "c".repeat(64), "b".repeat(64));
+        assertThatThrownBy(() -> jdbc.update(insertion, cle, "d".repeat(64), "b".repeat(64)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_idempotence_api");
+    }
 }

@@ -564,6 +564,8 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("evenement_securite_compte", 0L);
         lignes.put("facture", 1L);
         lignes.put("historique_modification_catalogue", 0L);
+        // Une ligne par création de l'API sous clé d'idempotence : la graine n'en fait aucune.
+        lignes.put("idempotence_api", 0L);
         lignes.put("historique_modification_commande", 0L);
         lignes.put("historique_modification_compte", 0L);
         lignes.put("historique_piece_incluse", 0L);

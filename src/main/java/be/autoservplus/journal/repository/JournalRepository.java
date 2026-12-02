@@ -31,6 +31,10 @@ public class JournalRepository {
     /**
      * Entrees du journal, de la plus recente a la plus ancienne.
      *
+     * <p>La dernière colonne, {@code clef}, porte le début de la clé d'API qui a écrit,
+     * quand l'auteur est un logiciel et non un compte : la clé signe ses écritures dans
+     * {@code created_by} ({@code AuteurLogiciel}).</p>
+     *
      * <p>Les trois filtres sont facultatifs et se combinent. {@code acteur} est
      * rapproche du nom et du prenom, jamais de l adresse de courriel : le garage
      * cherche « Dupont », et exposer un filtre par adresse ferait du journal un moyen
@@ -62,7 +66,8 @@ public class JournalRepository {
                            h.champ_modifie AS champ,
                            h.valeur_avant AS avant,
                            h.valeur_apres AS apres,
-                           NULL AS motif
+                           NULL AS motif,
+                           CASE WHEN h.created_by LIKE 'clef-api:%' THEN substring(h.created_by FROM 10) END AS clef
                     FROM historique_modification_catalogue h
                     LEFT JOIN utilisateur u ON u.id = h.auteur_id
                     WHERE (CAST(:depuis AS timestamptz) IS NULL OR h.horodatage >= CAST(:depuis AS timestamptz))
@@ -70,6 +75,27 @@ public class JournalRepository {
                       AND (CAST(:acteur AS text) IS NULL
                            OR u.nom ILIKE CAST(:motif AS text)
                            OR u.prenom ILIKE CAST(:motif AS text))
+                    """);
+            // Un produit créé par l'API n'a aucune modification à l'historique : sa création se
+            // lit sur la pièce, signée par la clé dans created_by (AuteurLogiciel). Une
+            // création du back-office n'entre pas au journal, comme avant. Sans auteur
+            // nommé, l'entrée sort d'une recherche par nom.
+            morceaux.add("""
+                    SELECT p.created_at AS horodatage,
+                           'CATALOGUE' AS type,
+                           NULL AS prenom, NULL AS nom,
+                           'PIECE' AS cible,
+                           'creation' AS champ,
+                           NULL AS avant,
+                           p.reference_fabricant AS apres,
+                           NULL AS motif,
+                           substring(p.created_by FROM 10) AS clef
+                    FROM piece p
+                    WHERE p.created_by LIKE 'clef-api:%'
+                      AND (CAST(:depuis AS timestamptz) IS NULL OR p.created_at >= CAST(:depuis AS timestamptz))
+                      AND (CAST(:jusqua AS timestamptz) IS NULL OR p.created_at < CAST(:jusqua AS timestamptz))
+                      AND CAST(:acteur AS text) IS NULL
+                      AND CAST(:motif AS text) IS NULL
                     """);
         }
         if (intervention) {
@@ -81,7 +107,8 @@ public class JournalRepository {
                            NULL AS champ,
                            h.statut_avant AS avant,
                            h.statut_apres AS apres,
-                           h.motif AS motif
+                           h.motif AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM historique_statut_intervention h
                     JOIN intervention i ON i.id = h.intervention_id
                     LEFT JOIN utilisateur u ON u.id = h.auteur_id
@@ -105,7 +132,8 @@ public class JournalRepository {
                            NULL AS champ,
                            CAST(p.montant AS text) AS avant,
                            p.reference_remboursement AS apres,
-                           NULL AS motif
+                           NULL AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM paiement p
                     JOIN commande c ON c.id = p.commande_id
                     LEFT JOIN utilisateur u ON u.email = p.rembourse_par
@@ -129,7 +157,8 @@ public class JournalRepository {
                            'ENREGISTRE' AS champ,
                            CAST(e.montant AS text) AS avant,
                            e.moyen AS apres,
-                           NULL AS motif
+                           NULL AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM encaissement e
                     JOIN facture f ON f.id = e.facture_id
                     LEFT JOIN utilisateur u ON u.email = e.created_by
@@ -147,7 +176,8 @@ public class JournalRepository {
                            'ANNULE' AS champ,
                            CAST(e.montant AS text) AS avant,
                            e.moyen AS apres,
-                           e.motif_annulation AS motif
+                           e.motif_annulation AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM encaissement e
                     JOIN facture f ON f.id = e.facture_id
                     LEFT JOIN utilisateur u ON u.email = e.annule_par
@@ -170,7 +200,8 @@ public class JournalRepository {
                            h.evenement AS champ,
                            CAST(h.quantite_avant AS text) AS avant,
                            CAST(h.quantite_apres AS text) AS apres,
-                           p.libelle AS motif
+                           p.libelle AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM historique_piece_incluse h
                     JOIN intervention i ON i.id = h.intervention_id
                     JOIN piece p ON p.id = h.piece_id
@@ -196,7 +227,8 @@ public class JournalRepository {
                            concat_ws(',', CASE WHEN c.portee_ecriture THEN 'ecriture' END,
                                           CASE WHEN c.portee_suppression THEN 'suppression' END) AS avant,
                            NULL AS apres,
-                           c.libelle AS motif
+                           c.libelle AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM clef_api c
                     LEFT JOIN utilisateur u ON u.email = c.created_by
                     WHERE (CAST(:depuis AS timestamptz) IS NULL OR c.created_at >= CAST(:depuis AS timestamptz))
@@ -214,7 +246,8 @@ public class JournalRepository {
                            concat_ws(',', CASE WHEN c.portee_ecriture THEN 'ecriture' END,
                                           CASE WHEN c.portee_suppression THEN 'suppression' END) AS avant,
                            NULL AS apres,
-                           c.libelle AS motif
+                           c.libelle AS motif,
+                           CAST(NULL AS text) AS clef
                     FROM clef_api c
                     LEFT JOIN utilisateur u ON u.email = c.revoquee_par
                     WHERE c.revoquee_le IS NOT NULL

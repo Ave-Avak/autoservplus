@@ -1,5 +1,6 @@
 package be.autoservplus.catalogue.service.dto;
 
+import be.autoservplus.common.audit.AuteurLogiciel;
 import be.autoservplus.catalogue.domain.HistoriqueModificationCatalogue;
 import be.autoservplus.identite.domain.Utilisateur;
 
@@ -23,7 +24,8 @@ public record ModificationCatalogueVue(
         String valeurAvant,
         String valeurApres,
         Instant horodatage,
-        String auteur) {
+        String auteur,
+        String clef) {
 
     public static ModificationCatalogueVue de(HistoriqueModificationCatalogue historique) {
         Utilisateur auteur = historique.getAuteur();
@@ -32,6 +34,7 @@ public record ModificationCatalogueVue(
                 historique.getValeurAvant(),
                 historique.getValeurApres(),
                 historique.getHorodatage(),
-                auteur == null ? null : "%s %s".formatted(auteur.getPrenom(), auteur.getNom()));
+                auteur == null ? null : "%s %s".formatted(auteur.getPrenom(), auteur.getNom()),
+                AuteurLogiciel.clef(historique.getCreatedBy()).orElse(null));
     }
 }

@@ -115,6 +115,7 @@ public class HistoriqueModificationCatalogue {
     public String getValeurApres() { return valeurApres; }
     public Instant getHorodatage() { return horodatage; }
     public Utilisateur getAuteur() { return auteur; }
+    public String getCreatedBy() { return createdBy; }
 
     @Override
     public boolean equals(Object autre) {

@@ -58,7 +58,7 @@ class AdminClesApiIT extends SocleIntegration {
     void baseVide() {
         // TRUNCATE et non DELETE : une clé ne se supprime pas (V86), le déclencheur de ligne
         // le refuse. La base est dédiée à la classe.
-        jdbc.update("TRUNCATE clef_api");
+        jdbc.update("TRUNCATE clef_api CASCADE");
         if (utilisateurs.findByEmail(GERANT).isEmpty()) {
             utilisateurs.save(new Utilisateur(GERANT, "{noop}x", "Peeters", "Jan", TypeUtilisateur.ADMINISTRATEUR));
             utilisateurs.save(new Utilisateur(ASSOCIE, "{noop}x", "Janssens", "An", TypeUtilisateur.ADMINISTRATEUR));

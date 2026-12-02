@@ -85,13 +85,23 @@ public class JournalService {
         String avant = (String) ligne[6];
         String apres = (String) ligne[7];
         String motif = (String) ligne[8];
+        String clef = (String) ligne[9];
 
         return new EntreeJournal(
                 LocalDateTime.ofInstant(horodatage, zone),
                 type,
-                prenom == null ? null : "%s %s".formatted(prenom, nom),
+                acteur(prenom, nom, clef),
                 cible,
                 detail(type, champ, avant, apres, motif));
+    }
+
+    /** Un compte par son nom, une clé d'API par son début, sinon rien : compte supprimé ou système. */
+    private String acteur(String prenom, String nom, String clef) {
+        if (prenom != null) {
+            return "%s %s".formatted(prenom, nom);
+        }
+        return clef == null ? null
+                : messages.getMessage("admin.journal.acteur-clef", new Object[]{clef}, LocaleContextHolder.getLocale());
     }
 
     /**

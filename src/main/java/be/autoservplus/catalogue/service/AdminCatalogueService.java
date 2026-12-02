@@ -78,6 +78,14 @@ import java.util.stream.Collectors;
 @PreAuthorize("hasRole('ADMINISTRATEUR')")
 public class AdminCatalogueService {
 
+    /**
+     * Garde des écritures de pièces ouvertes à l'API : la garde de classe, ou une clé d'API
+     * qui porte l'écriture. Une clé n'a aucun rôle, seulement ses portées, donc tout le
+     * reste du service lui reste fermé par la garde de classe.
+     */
+    private static final String ADMINISTRATEUR_OU_CLEF_D_ECRITURE =
+            "hasRole('ADMINISTRATEUR') or hasAuthority('PORTEE_ECRITURE')";
+
     private final CategorieRepository categories;
     private final PrestationRepository prestations;
     private final PieceRepository pieces;
@@ -208,6 +216,7 @@ public class AdminCatalogueService {
      * @throws RegleMetierException      si la categorie est du mauvais type
      */
     @Transactional
+    @PreAuthorize(ADMINISTRATEUR_OU_CLEF_D_ECRITURE)
     public Piece creerPiece(DonneesPiece donnees) {
         // Unicite de la reference fabricant : invariant technique, sans code RM.
         if (pieces.existsByReferenceFabricant(donnees.referenceFabricant())) {
@@ -284,6 +293,7 @@ public class AdminCatalogueService {
      * @throws RegleMetierException si la categorie visee est du mauvais type
      */
     @Transactional
+    @PreAuthorize(ADMINISTRATEUR_OU_CLEF_D_ECRITURE)
     public Piece modifierPiece(UUID reference, DonneesPiece donnees) {
         Piece piece = chargerPiece(reference);
         Map<String, String> avant = etatDe(piece);
@@ -605,6 +615,21 @@ public class AdminCatalogueService {
     @Transactional
     public void activerPiece(UUID reference) {
         chargerPiece(reference).activer();
+    }
+
+    /**
+     * Retire une pièce de la vente par l'API, sous RM-28 : désactivée, elle reste lisible des
+     * historiques et le gérant peut la réactiver. Le retrait s'écrit à l'historique du
+     * catalogue, le logiciel qui l'a demandé n'ayant pas d'écran où le constater. Sans effet
+     * ni trace sur une pièce déjà retirée.
+     */
+    @Transactional
+    @PreAuthorize("hasRole('ADMINISTRATEUR') or hasAuthority('PORTEE_SUPPRESSION')")
+    public void retirerPiece(UUID reference) {
+        Piece piece = chargerPiece(reference);
+        Map<String, String> avant = etatDe(piece);
+        piece.desactiver();
+        historiser(TypeEntiteCatalogue.PIECE, piece.getId(), avant, etatDe(piece));
     }
 
     // --- stock -------------------------------------------------------------------------

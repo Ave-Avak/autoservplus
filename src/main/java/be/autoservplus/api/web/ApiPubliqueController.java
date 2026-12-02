@@ -243,7 +243,8 @@ public class ApiPubliqueController {
         return PrestationPublique.de(vue, liens);
     }
 
-    private ArticlePublic article(ArticleVue vue) {
+    /** Visible du contrôleur d'écriture : une écriture rend l'article tel que la lecture le sert. */
+    ArticlePublic article(ArticleVue vue) {
         Map<String, Lien> liens = new LinkedHashMap<>();
         liens.put("self", Lien.versApi(api("/articles/{reference}", vue.reference())));
         liens.put("collection", Lien.versApi(api("/articles")));
