@@ -69,9 +69,11 @@ import java.util.Locale;
  * seul de s'appliquer. Aucun visiteur légitime n'est bloqué, et rien n'est contourné, parce
  * que remplir cette carte exige d'épuiser d'abord des budgets d'IP : avec vingt demandes par
  * IP et par fenêtre, cent mille adresses distinctes demandent cinq mille réseaux sources
- * dans le même quart d'heure. Carte des IP pleine : la demande est refusée. Plus rien ne
- * plafonnerait derrière elle, et la remplir demande cent mille réseaux /64 dans le quart
- * d'heure. Les deux cartes sont séparées, saturer l'une n'évince aucune entrée de l'autre.
+ * dans le même quart d'heure. Carte des IP pleine : les IP qu'elle ne connaît pas
+ * partagent un seul seau, au plafond d'une IP. Tout laisser passer lèverait le dernier
+ * plafond, tout refuser bloquerait chaque nouveau visiteur, et la remplir demande cent mille
+ * réseaux /64 dans le quart d'heure. La saturation est signalée au journal. Les deux cartes
+ * sont séparées, saturer l'une n'évince aucune entrée de l'autre.
  * Le plafond de clés est un garde-fou contre la pathologie, pas la défense principale.</p>
  *
  * <h2>Comptage</h2>
@@ -102,6 +104,7 @@ public class LimiteurDemandesCourriel {
 
     private final SeauxParCle parAdresse;
     private final SeauxParCle parIp;
+    private final SeauxParCle debordement;
 
     @Autowired
     public LimiteurDemandesCourriel(
@@ -117,6 +120,7 @@ public class LimiteurDemandesCourriel {
         Duration fenetre = Duration.ofMinutes(fenetreMinutes);
         this.parAdresse = new SeauxParCle(List.of(new Limite(maxParAdresse, fenetre)), entreesMax, horloge);
         this.parIp = new SeauxParCle(List.of(new Limite(maxParIp, fenetre)), entreesMax, horloge);
+        this.debordement = new SeauxParCle(List.of(new Limite(maxParIp, fenetre)), 1, horloge);
     }
 
     /**
@@ -131,8 +135,8 @@ public class LimiteurDemandesCourriel {
      *                ({@code server.forward-headers-strategy: native})
      */
     public boolean autoriser(String adresse, String ip) {
-        boolean adresseSousPlafond = consommer(parAdresse, empreinte(adresse), true);
-        boolean ipSousPlafond = consommer(parIp, GardeConnexion.cleIp(ip), false);
+        boolean adresseSousPlafond = consommerAdresse(empreinte(adresse));
+        boolean ipSousPlafond = consommerIp(ip);
         if (!adresseSousPlafond || !ipSousPlafond) {
             // Ni l adresse ni son empreinte : une trace d exploitation n a pas besoin
             // de porter une donnee personnelle pour etre utile.
@@ -152,7 +156,7 @@ public class LimiteurDemandesCourriel {
      * balayage d adresses depuis une meme source reste borne par le plafond d IP.</p>
      */
     public boolean autoriserParIp(String ip) {
-        boolean sousPlafond = consommer(parIp, GardeConnexion.cleIp(ip), false);
+        boolean sousPlafond = consommerIp(ip);
         if (!sousPlafond) {
             JOURNAL.info("Inscription refusee, plafond d inscriptions par IP atteint.");
         }
@@ -166,20 +170,30 @@ public class LimiteurDemandesCourriel {
      * l'oracle que ce limiteur doit fermer.
      */
     public boolean autoriserAdresse(String adresse) {
-        boolean sousPlafond = consommer(parAdresse, empreinte(adresse), true);
+        boolean sousPlafond = consommerAdresse(empreinte(adresse));
         if (!sousPlafond) {
             JOURNAL.info("Avis au titulaire refusé, plafond de l'adresse atteint.");
         }
         return sousPlafond;
     }
 
+    /** Voir « Saturation de la carte » : la carte des adresses pleine laisse l'IP décider. */
+    private boolean consommerAdresse(String empreinte) {
+        Decision decision = parAdresse.consommer(empreinte);
+        return decision.acceptee() || decision.saturee();
+    }
+
     /**
-     * Voir « Saturation de la carte » : la carte des adresses pleine laisse l'IP décider,
-     * la carte des IP pleine refuse, faute d'un autre plafond derrière elle.
+     * Voir « Saturation de la carte » : la carte des IP pleine renvoie les IP qu'elle ne
+     * connaît pas vers un seau commun, au plafond d'une seule IP.
      */
-    private static boolean consommer(SeauxParCle compteurs, String cle, boolean passeSiSaturee) {
-        Decision decision = compteurs.consommer(cle);
-        return decision.acceptee() || (decision.saturee() && passeSiSaturee);
+    private boolean consommerIp(String ip) {
+        Decision decision = parIp.consommer(GardeConnexion.cleIp(ip));
+        if (!decision.saturee()) {
+            return decision.acceptee();
+        }
+        JOURNAL.warn("Carte des IP pleine : demande comptée sur le seau de débordement.");
+        return debordement.consommer("debordement").acceptee();
     }
 
     /**

@@ -125,12 +125,16 @@ class LimiteurDemandesCourrielTest {
     }
 
     @Test
-    @DisplayName("carte des IP pleine : la demande est refusée (AUD-70)")
+    @DisplayName("carte des IP pleine : les IP inconnues partagent un seau au plafond d'une IP (AUD-70)")
     void carteDesIpPleine() {
-        LimiteurDemandesCourriel petit = new LimiteurDemandesCourriel(horloge, 5, 20, 15, 2);
+        LimiteurDemandesCourriel petit = new LimiteurDemandesCourriel(horloge, 5, 3, 15, 2);
         assertThat(petit.autoriserParIp("203.0.113.1")).isTrue();
         assertThat(petit.autoriserParIp("203.0.113.2")).isTrue();
-        assertThat(petit.autoriserParIp("203.0.113.3")).isFalse();
+        for (int i = 3; i < 6; i++) {
+            assertThat(petit.autoriserParIp("203.0.113." + i)).isTrue();
+        }
+        assertThat(petit.autoriserParIp("203.0.113.9")).isFalse();
+        assertThat(petit.autoriserParIp("203.0.113.1")).as("une IP connue garde son budget").isTrue();
     }
 
     @Test
