@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.cles-api.deja-creee.titre} + ' | AutoServ+'">Clé déjà créée | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <h1 th:text="#{admin.cles-api.deja-creee.titre}">Clé déjà créée</h1>
+
+    <div class="message message-erreur" role="alert">
+        <p th:text="#{admin.cles-api.deja-creee.message}">Ce formulaire a déjà créé une clé. Aucune autre clé n'a été créée, et la clé ne peut plus être affichée.</p>
+    </div>
+    <p th:text="#{admin.cles-api.deja-creee.suite}">Si vous ne l'avez pas copiée, révoquez-la dans la liste et créez-en une nouvelle.</p>
+
+    <p class="actions-page">
+        <a class="btn-cta" th:href="@{/admin/cles-api}" th:text="#{admin.cles-api.retour}">Retour aux clés d'API</a>
+    </p>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

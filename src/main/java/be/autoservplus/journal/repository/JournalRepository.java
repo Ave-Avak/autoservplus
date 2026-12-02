@@ -42,7 +42,8 @@ public class JournalRepository {
      * facultatif sans avoir a construire une variante de requete par combinaison.</p>
      *
      * @param type   {@code CATALOGUE}, {@code INTERVENTION}, {@code REMBOURSEMENT},
-     *               {@code ENCAISSEMENT}, {@code PIECE_INCLUSE}, ou {@code null} pour tout
+     *               {@code ENCAISSEMENT}, {@code PIECE_INCLUSE}, {@code CLEF_API}, ou
+     *               {@code null} pour tout
      * @param limite plafond de lignes rendues
      */
     public List<Object[]> rechercher(String type, String acteur, Instant depuis, Instant jusqua,
@@ -176,6 +177,49 @@ public class JournalRepository {
                     LEFT JOIN utilisateur u ON u.id = h.auteur_id
                     WHERE (CAST(:depuis AS timestamptz) IS NULL OR h.horodatage >= CAST(:depuis AS timestamptz))
                       AND (CAST(:jusqua AS timestamptz) IS NULL OR h.horodatage < CAST(:jusqua AS timestamptz))
+                      AND (CAST(:acteur AS text) IS NULL
+                           OR u.nom ILIKE CAST(:motif AS text)
+                           OR u.prenom ILIKE CAST(:motif AS text))
+                    """);
+        }
+        if (tousTypes || EntreeJournal.TYPE_CLEF_API.equals(type)) {
+            // Une clé d'API donne deux entrées, comme un encaissement : sa création, puis sa
+            // révocation s'il y en a une. Le début de la clé est la cible, « champ » distingue
+            // les deux, les portées voyagent dans « avant », le libellé dans « motif ».
+            // L'empreinte n'est pas lue : rien de la clé ne passe par le journal.
+            morceaux.add("""
+                    SELECT c.created_at AS horodatage,
+                           'CLEF_API' AS type,
+                           u.prenom AS prenom, u.nom AS nom,
+                           c.prefixe || '...' AS cible,
+                           'CREEE' AS champ,
+                           concat_ws(',', CASE WHEN c.portee_ecriture THEN 'ecriture' END,
+                                          CASE WHEN c.portee_suppression THEN 'suppression' END) AS avant,
+                           NULL AS apres,
+                           c.libelle AS motif
+                    FROM clef_api c
+                    LEFT JOIN utilisateur u ON u.email = c.created_by
+                    WHERE (CAST(:depuis AS timestamptz) IS NULL OR c.created_at >= CAST(:depuis AS timestamptz))
+                      AND (CAST(:jusqua AS timestamptz) IS NULL OR c.created_at < CAST(:jusqua AS timestamptz))
+                      AND (CAST(:acteur AS text) IS NULL
+                           OR u.nom ILIKE CAST(:motif AS text)
+                           OR u.prenom ILIKE CAST(:motif AS text))
+                    """);
+            morceaux.add("""
+                    SELECT c.revoquee_le AS horodatage,
+                           'CLEF_API' AS type,
+                           u.prenom AS prenom, u.nom AS nom,
+                           c.prefixe || '...' AS cible,
+                           'REVOQUEE' AS champ,
+                           concat_ws(',', CASE WHEN c.portee_ecriture THEN 'ecriture' END,
+                                          CASE WHEN c.portee_suppression THEN 'suppression' END) AS avant,
+                           NULL AS apres,
+                           c.libelle AS motif
+                    FROM clef_api c
+                    LEFT JOIN utilisateur u ON u.email = c.revoquee_par
+                    WHERE c.revoquee_le IS NOT NULL
+                      AND (CAST(:depuis AS timestamptz) IS NULL OR c.revoquee_le >= CAST(:depuis AS timestamptz))
+                      AND (CAST(:jusqua AS timestamptz) IS NULL OR c.revoquee_le < CAST(:jusqua AS timestamptz))
                       AND (CAST(:acteur AS text) IS NULL
                            OR u.nom ILIKE CAST(:motif AS text)
                            OR u.prenom ILIKE CAST(:motif AS text))

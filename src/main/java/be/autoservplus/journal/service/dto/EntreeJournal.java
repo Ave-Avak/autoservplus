@@ -51,6 +51,14 @@ public record EntreeJournal(
      */
     public static final String TYPE_PIECE_INCLUSE = "PIECE_INCLUSE";
 
+    /**
+     * Type des créations et des révocations de clés d'API, lues sur la ligne de la clé,
+     * immuable depuis V86 : création par {@code created_at} et {@code created_by},
+     * révocation par {@code revoquee_le} et {@code revoquee_par}. L'entrée montre le début
+     * de la clé et ses portées, jamais la clé, que la base ne connaît pas.
+     */
+    public static final String TYPE_CLEF_API = "CLEF_API";
+
     public boolean acteurConnu() {
         return acteur != null && !acteur.isBlank();
     }

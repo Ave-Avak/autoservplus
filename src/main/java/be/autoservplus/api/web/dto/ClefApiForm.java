@@ -4,6 +4,8 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 public class ClefApiForm {
 
     @NotBlank(message = "{admin.cles-api.validation.libelle}")
@@ -13,6 +15,9 @@ public class ClefApiForm {
     private boolean ecriture;
 
     private boolean suppression;
+
+    /** Jeton tiré à l'affichage du formulaire : un second envoi du même formulaire est refusé. */
+    private UUID jeton;
 
     /** Une clé sans portée n'ouvrirait rien : la base la refuserait (V85). */
     @AssertTrue(message = "{admin.cles-api.validation.portee}")
@@ -26,4 +31,6 @@ public class ClefApiForm {
     public void setEcriture(boolean ecriture) { this.ecriture = ecriture; }
     public boolean isSuppression() { return suppression; }
     public void setSuppression(boolean suppression) { this.suppression = suppression; }
+    public UUID getJeton() { return jeton; }
+    public void setJeton(UUID jeton) { this.jeton = jeton; }
 }

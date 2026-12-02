@@ -1,12 +1,16 @@
 package be.autoservplus.api.web;
 
 import be.autoservplus.api.domain.PorteeClefApi;
+import be.autoservplus.api.service.ClefDejaCreeeException;
 import be.autoservplus.api.service.ClefsApiService;
 import be.autoservplus.api.service.dto.ClefCreee;
 import be.autoservplus.api.web.dto.ClefApiForm;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -27,14 +31,15 @@ import java.util.UUID;
  *
  * <p>La clé créée est rendue dans la réponse même du POST, sans redirection. Un attribut
  * de redirection passerait par la session HTTP, et la clé y resterait jusqu'à la requête
- * suivante. Contrepartie assumée : recharger la page propose de renvoyer le formulaire,
- * ce qui créerait une seconde clé, visible et révocable dans la liste.</p>
+ * suivante. Recharger cette page renvoie le formulaire : son jeton à usage unique fait
+ * refuser le second envoi, qui ne crée rien et ne réaffiche pas la clé.</p>
  */
 @Controller
 @RequestMapping("/admin/cles-api")
 public class AdminClesApiController {
 
     private static final String LISTE = "redirect:/admin/cles-api";
+    private static final String NOUVELLE = "redirect:/admin/cles-api/nouvelle";
     private static final String FORMULAIRE = "admin/cle-api-nouvelle";
 
     private final ClefsApiService service;
@@ -55,6 +60,7 @@ public class AdminClesApiController {
     public String afficherCreation(Model modele) {
         ClefApiForm formulaire = new ClefApiForm();
         formulaire.setEcriture(true);
+        formulaire.setJeton(UUID.randomUUID());
         modele.addAttribute("formulaire", formulaire);
         return FORMULAIRE;
     }
@@ -62,13 +68,23 @@ public class AdminClesApiController {
     @PostMapping
     public String creer(@Valid @ModelAttribute("formulaire") ClefApiForm formulaire,
                         BindingResult erreurs,
-                        Model modele) {
+                        Model modele,
+                        HttpServletResponse reponse) {
+        if (formulaire.getJeton() == null) {
+            // Envoi sans jeton lisible : il ne vient pas du formulaire affiché. On le rend, neuf.
+            return NOUVELLE;
+        }
         if (erreurs.hasErrors()) {
             return FORMULAIRE;
         }
-        ClefCreee creee = service.creer(formulaire.getLibelle(), portees(formulaire));
-        modele.addAttribute("creee", creee);
-        return "admin/cle-api-creee";
+        try {
+            ClefCreee creee = service.creer(formulaire.getLibelle(), portees(formulaire), formulaire.getJeton());
+            modele.addAttribute("creee", creee);
+            return "admin/cle-api-creee";
+        } catch (ClefDejaCreeeException e) {
+            reponse.setStatus(HttpServletResponse.SC_CONFLICT);
+            return "admin/cle-api-deja-creee";
+        }
     }
 
     @GetMapping("/{reference}/revoquer")
@@ -78,8 +94,10 @@ public class AdminClesApiController {
     }
 
     @PostMapping("/{reference}/revoquer")
-    public String revoquer(@PathVariable UUID reference, RedirectAttributes redirection) {
-        String libelle = service.revoquer(reference).libelle();
+    public String revoquer(@PathVariable UUID reference,
+                           @AuthenticationPrincipal UserDetails admin,
+                           RedirectAttributes redirection) {
+        String libelle = service.revoquer(reference, admin.getUsername()).libelle();
         redirection.addFlashAttribute("message", msg("admin.cles-api.message.revoquee", libelle));
         return LISTE;
     }

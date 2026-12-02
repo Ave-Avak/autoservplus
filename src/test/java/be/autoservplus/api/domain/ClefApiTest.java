@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -15,7 +16,7 @@ class ClefApiTest {
     private static final Instant MAINTENANT = Instant.parse("2026-12-02T10:00:00Z");
 
     private static ClefApi clef(Set<PorteeClefApi> portees, Instant expiration) {
-        return new ClefApi("Logiciel de stock", "a".repeat(64), "asp_AbCd1234", 60, portees, expiration);
+        return new ClefApi("Logiciel de stock", "a".repeat(64), "asp_AbCd1234", 60, portees, expiration, UUID.randomUUID());
     }
 
     @Test
@@ -34,9 +35,9 @@ class ClefApiTest {
     void creationRefusee() {
         assertThatThrownBy(() -> clef(Set.of(), null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ClefApi(" ", "a".repeat(64), "asp_AbCd1234", 60,
-                Set.of(PorteeClefApi.ECRITURE), null)).isInstanceOf(IllegalArgumentException.class);
+                Set.of(PorteeClefApi.ECRITURE), null, UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ClefApi("Stock", "a".repeat(64), "asp_AbCd1234", 0,
-                Set.of(PorteeClefApi.ECRITURE), null)).isInstanceOf(IllegalArgumentException.class);
+                Set.of(PorteeClefApi.ECRITURE), null, UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -49,15 +50,16 @@ class ClefApiTest {
     }
 
     @Test
-    @DisplayName("révoquer deux fois garde la première date")
+    @DisplayName("révoquer deux fois garde la première date et le premier auteur")
     void revocation() {
         ClefApi clef = clef(Set.of(PorteeClefApi.ECRITURE, PorteeClefApi.SUPPRESSION), null);
 
-        clef.revoquer(MAINTENANT);
-        clef.revoquer(MAINTENANT.plusSeconds(60));
+        clef.revoquer(MAINTENANT, "gerant@exemple.be");
+        clef.revoquer(MAINTENANT.plusSeconds(60), "autre@exemple.be");
 
         assertThat(clef.estUtilisable(MAINTENANT)).isFalse();
         assertThat(clef.isActif()).isFalse();
         assertThat(clef.getRevoqueeLe()).isEqualTo(MAINTENANT);
+        assertThat(clef.getRevoqueePar()).isEqualTo("gerant@exemple.be");
     }
 }

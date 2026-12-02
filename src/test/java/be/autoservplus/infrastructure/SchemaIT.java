@@ -695,8 +695,11 @@ class SchemaIT extends SocleIntegration {
                 .isNull();
     }
 
+    /** Le jeton de création n'a plus de valeur par défaut depuis V86, l'auteur suit la date de révocation. */
     private static final String CLEF_API = "INSERT INTO clef_api (libelle, clef_hachee, prefixe, portee_ecriture, "
-            + "portee_suppression, actif, revoquee_le) VALUES ('Stock', ?, 'asp_AbCd1234', ?, ?, ?, ?)";
+            + "portee_suppression, actif, revoquee_le, revoquee_par, jeton_creation) "
+            + "SELECT 'Stock', ?, 'asp_AbCd1234', ?, ?, ?, r.le, CASE WHEN r.le IS NOT NULL THEN 'gerant@exemple.be' END, "
+            + "gen_random_uuid() FROM (SELECT CAST(? AS timestamptz) AS le) r";
 
     @Test
     @Transactional
@@ -727,5 +730,48 @@ class SchemaIT extends SocleIntegration {
         assertThatThrownBy(() -> jdbc.update(CLEF_API, "5".repeat(64), true, false, false, null))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_clef_api_revocation");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("une révocation porte son auteur (V86)")
+    void clefApiRevocationSansAuteur() {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO clef_api (libelle, clef_hachee, prefixe, portee_ecriture, "
+                + "actif, revoquee_le, jeton_creation) VALUES ('Stock', ?, 'asp_AbCd1234', TRUE, FALSE, now(), "
+                + "gen_random_uuid())", "6".repeat(64)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_clef_api_revoquee_par");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("un jeton de création ne donne qu'une clé (V86)")
+    void clefApiJetonUnique() {
+        String insertion = "INSERT INTO clef_api (libelle, clef_hachee, prefixe, portee_ecriture, jeton_creation) "
+                + "VALUES ('Stock', ?, 'asp_AbCd1234', TRUE, CAST(? AS uuid))";
+        String jeton = "0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01";
+        jdbc.update(insertion, "7".repeat(64), jeton);
+        assertThatThrownBy(() -> jdbc.update(insertion, "8".repeat(64), jeton))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_clef_api_jeton_creation");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("une clé d'API créée ne change plus (V86)")
+    void clefApiImmuable() {
+        jdbc.update(CLEF_API, "9".repeat(64), true, false, true, null);
+        assertThatThrownBy(() -> jdbc.update("UPDATE clef_api SET portee_suppression = TRUE WHERE clef_hachee = ?",
+                "9".repeat(64)))
+                .hasMessageContaining("immuable");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("une clé d'API ne se supprime pas (V86)")
+    void clefApiSansSuppression() {
+        jdbc.update(CLEF_API, "a".repeat(64), true, false, true, null);
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM clef_api WHERE clef_hachee = ?", "a".repeat(64)))
+                .hasMessageContaining("elle se révoque");
     }
 }

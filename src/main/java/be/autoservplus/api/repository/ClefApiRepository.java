@@ -11,6 +11,8 @@ public interface ClefApiRepository extends JpaRepository<ClefApi, Long> {
 
     Optional<ClefApi> findByReference(UUID reference);
 
+    boolean existsByJetonCreation(UUID jetonCreation);
+
     /** Clés encore actives d'abord, puis les révoquées, chacune des plus récentes aux plus anciennes. */
     List<ClefApi> findAllByOrderByActifDescCreatedAtDesc();
 }

@@ -16,8 +16,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * Journal d audit du garage (BL-7), en <b>consultation seule</b>.
@@ -145,6 +147,12 @@ public class JournalService {
         if (EntreeJournal.TYPE_PIECE_INCLUSE.equals(type)) {
             String evenement = messages.getMessage("admin.journal.piece-incluse." + champ, null, langue);
             return messages.getMessage("admin.journal.piece-incluse", new Object[]{evenement, motif, transition}, langue);
+        }
+        if (EntreeJournal.TYPE_CLEF_API.equals(type)) {
+            String portees = Arrays.stream(avant.split(","))
+                    .map(portee -> messages.getMessage("admin.cles-api.portee." + portee, null, langue))
+                    .collect(Collectors.joining(", "));
+            return messages.getMessage("admin.journal.clef-api." + champ, new Object[]{motif, portees}, langue);
         }
         if (EntreeJournal.TYPE_CATALOGUE.equals(type)) {
             return "%s : %s".formatted(champ, transition);

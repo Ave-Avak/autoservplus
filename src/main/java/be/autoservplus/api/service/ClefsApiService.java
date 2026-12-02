@@ -7,6 +7,7 @@ import be.autoservplus.api.service.dto.ClefApiVue;
 import be.autoservplus.api.service.dto.ClefCreee;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.temps.FuseauGarage;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,13 +55,33 @@ public class ClefsApiService {
         this.fuseau = fuseau;
     }
 
-    public ClefCreee creer(String libelle, Set<PorteeClefApi> portees) {
+    /**
+     * Crée la clé du formulaire qui porte ce jeton, une seule fois.
+     *
+     * <p>Recharger la page de la clé créée renvoie le même formulaire. Le second envoi est
+     * refusé : il créerait une seconde clé que personne n'a demandée. La lecture préalable
+     * donne le refus dans le cas courant, la contrainte d'unicité le garantit quand deux
+     * envois arrivent ensemble.</p>
+     *
+     * @throws ClefDejaCreeeException si ce formulaire a déjà donné une clé
+     */
+    public ClefCreee creer(String libelle, Set<PorteeClefApi> portees, UUID jeton) {
+        if (clefs.existsByJetonCreation(jeton)) {
+            throw new ClefDejaCreeeException();
+        }
         byte[] octets = new byte[OCTETS_ALEATOIRES];
         aleatoire.nextBytes(octets);
         String enClair = FORMAT + Base64.getUrlEncoder().withoutPadding().encodeToString(octets);
-        ClefApi clef = clefs.save(new ClefApi(libelle, empreinte(enClair),
-                enClair.substring(0, LONGUEUR_PREFIXE), QUOTA_MINUTE, portees, null));
-        return new ClefCreee(vue(clef), enClair);
+        try {
+            ClefApi clef = clefs.saveAndFlush(new ClefApi(libelle, empreinte(enClair),
+                    enClair.substring(0, LONGUEUR_PREFIXE), QUOTA_MINUTE, portees, null, jeton));
+            return new ClefCreee(vue(clef), enClair);
+        } catch (DataIntegrityViolationException e) {
+            if (e.getMessage() != null && e.getMessage().contains("uq_clef_api_jeton_creation")) {
+                throw new ClefDejaCreeeException();
+            }
+            throw e;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -73,10 +94,15 @@ public class ClefsApiService {
         return vue(trouver(reference));
     }
 
-    /** Révoquer une clé déjà révoquée ne change rien : la première date reste. */
-    public ClefApiVue revoquer(UUID reference) {
+    /**
+     * Révoquer une clé déjà révoquée ne change rien : la première date et le premier auteur
+     * restent.
+     *
+     * @param auteur adresse de l'administrateur connecté
+     */
+    public ClefApiVue revoquer(UUID reference, String auteur) {
         ClefApi clef = trouver(reference);
-        clef.revoquer(Instant.now(horloge));
+        clef.revoquer(Instant.now(horloge), auteur);
         return vue(clef);
     }
 

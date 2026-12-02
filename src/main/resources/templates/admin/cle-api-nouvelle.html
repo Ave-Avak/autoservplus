@@ -19,6 +19,8 @@
     <h1 th:text="#{admin.cles-api.creer.titre}">Nouvelle clé d'API</h1>
 
     <form class="formulaire" method="post" th:object="${formulaire}" novalidate th:action="@{/admin/cles-api}">
+        <!--/* Jeton à usage unique : recharger la page de la clé créée ne crée pas une seconde clé. */-->
+        <input type="hidden" th:field="*{jeton}">
 
         <div class="champ">
             <label for="libelle" th:text="#{admin.cles-api.champ.libelle}">Libellé</label>
