@@ -339,6 +339,25 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(content().string(containsString(numero)));
     }
 
+    @Test
+    @DisplayName("récapitulatif d'une prestation : à partir du lendemain de la rétractation, au plus tard après le délai d'engagement")
+    void recapitulatifADeuxBornes() throws Exception {
+        panierService.ajouterService(MARIE, prestation("Freins annoncés").getReference(), 1);
+        LocalDate aujourdhui = fuseau.jour(java.time.Instant.now());
+        java.time.format.DateTimeFormatter format =
+                java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
+        int engagement = jdbc.queryForObject("SELECT delai_engagement_jours FROM parametre_atelier", Integer.class);
+
+        String page = mvc.perform(get("/commande").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("Exécution des prestations")
+                .contains(DelaiRetractation.dernierJour(aujourdhui).plusDays(1).format(format))
+                .contains(aujourdhui.plusDays(engagement).format(format));
+        mvc.perform(post("/panier/vider").with(user(MARIE).roles("MEMBRE")).with(csrf()));
+    }
+
     /** Action de service sous une identité posée à la main, dans sa transaction. */
     private <T> T executerEn(String email, String role, java.util.function.Supplier<T> action) {
         SecurityContext precedent = SecurityContextHolder.getContext();

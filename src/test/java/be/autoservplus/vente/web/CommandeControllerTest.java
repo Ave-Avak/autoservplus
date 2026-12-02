@@ -71,6 +71,7 @@ class CommandeControllerTest {
     @MockitoBean private PanierService paniers;
     @MockitoBean private PaiementService paiements;
     @MockitoBean private VersionsDocumentsService versionsDocuments;
+    @MockitoBean private be.autoservplus.vente.service.FenetreExecution fenetres;
 
     @TestConfiguration
     static class SecuriteTest {

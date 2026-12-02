@@ -71,6 +71,16 @@
         </table>
     </div>
 
+    <!--/* Date d'exécution annoncée avant l'engagement (CDE, art. VI.45, § 1er, 7°) : la
+         date se choisit après le paiement, dans la fenêtre dite ici. */-->
+    <section th:if="${fenetreSansDemande != null}" aria-labelledby="titre-execution">
+        <h2 class="titre-section" id="titre-execution" th:text="#{commande.recap.execution.titre}">Exécution</h2>
+        <p th:text="#{commande.recap.execution.fenetre(${#temporals.format(fenetreSansDemande.aPartirDu(), 'EEEE d MMMM yyyy')}, ${#temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy')})}">
+            Vous choisirez votre rendez-vous après le paiement, à partir du mardi 22 décembre 2026. Le garage s'engage à exécuter ces prestations au plus tard le lundi 4 janvier 2027.</p>
+        <p th:text="#{commande.recap.execution.avec-demande(${#temporals.format(fenetreAvecDemande.aPartirDu(), 'EEEE d MMMM yyyy')})}">
+            Si vous demandez l'exécution pendant le délai de rétractation, le premier rendez-vous possible est le jeudi 3 décembre 2026.</p>
+    </section>
+
     <!--/* F24 : acceptation des CGV exigée avant la commande, revalidée côté serveur.
          Le bouton porte la mention imposée par l'art. VI.45 CDE (clé commande.bouton) :
          « Commande avec obligation de paiement ». */-->

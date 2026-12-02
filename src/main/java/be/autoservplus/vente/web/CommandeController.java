@@ -6,6 +6,7 @@ import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.service.AdresseIncompleteException;
 import be.autoservplus.vente.service.CgvNonAccepteesException;
 import be.autoservplus.vente.service.CommandeService;
+import be.autoservplus.vente.service.FenetreExecution;
 import be.autoservplus.vente.service.DepartPaiement;
 import be.autoservplus.vente.service.PaiementImpossibleException;
 import be.autoservplus.vente.service.PaiementService;
@@ -60,10 +61,13 @@ public class CommandeController {
     private final PaiementService paiements;
     private final MessageSource messages;
     private final VersionsDocumentsService versionsDocuments;
+    private final FenetreExecution fenetres;
 
     public CommandeController(CommandeService service, PanierService paniers,
                               PaiementService paiements, MessageSource messages,
-                              VersionsDocumentsService versionsDocuments) {
+                              VersionsDocumentsService versionsDocuments,
+                              FenetreExecution fenetres) {
+        this.fenetres = fenetres;
         this.service = service;
         this.versionsDocuments = versionsDocuments;
         this.paniers = paniers;
@@ -84,6 +88,7 @@ public class CommandeController {
         modele.addAttribute("panier", panier);
         modele.addAttribute("adresseIncomplete", !service.adresseComplete(membre.getUsername()));
         ajouterVersionCgv(modele);
+        ajouterFenetre(modele, panier);
         return "vente/recapitulatif";
     }
 
@@ -223,7 +228,9 @@ public class CommandeController {
     private String recapAvecErreur(UserDetails membre, Model modele,
                                    String attribut, String message) {
         modele.addAttribute("titre", msg("commande.recap.titre"));
-        modele.addAttribute("panier", paniers.panierDuMembre(membre.getUsername()));
+        PanierVue panier = paniers.panierDuMembre(membre.getUsername());
+        modele.addAttribute("panier", panier);
+        ajouterFenetre(modele, panier);
         modele.addAttribute(attribut, message);
         ajouterVersionCgv(modele);
         return "vente/recapitulatif";
@@ -235,6 +242,18 @@ public class CommandeController {
      */
     private void ajouterVersionCgv(Model modele) {
         modele.addAttribute("versionCgv", versionsDocuments.versionCourante(TypeDocumentVersionne.CGV));
+    }
+
+    /**
+     * Les deux bornes d'exécution d'un panier de prestations (CDE, art. VI.45, § 1er, 7°) :
+     * l'une avec la demande d'exécution pendant le délai de rétractation, l'autre sans, la
+     * case se cochant sur la même page.
+     */
+    private void ajouterFenetre(Model modele, PanierVue panier) {
+        if (panier.contientService()) {
+            modele.addAttribute("fenetreSansDemande", fenetres.siConclueAujourdhui(false));
+            modele.addAttribute("fenetreAvecDemande", fenetres.siConclueAujourdhui(true));
+        }
     }
 
     private String msg(String cle, Object... arguments) {

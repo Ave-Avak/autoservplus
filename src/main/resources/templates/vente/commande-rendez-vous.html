@@ -24,6 +24,8 @@
         <ul>
             <li th:each="p : ${vue.prestations()}" th:lang="${vue.langueContrat()}" th:text="${p}">Vidange</li>
         </ul>
+        <p th:text="#{commande.rendez-vous.engagement(${#temporals.format(vue.auPlusTard(), 'EEEE d MMMM yyyy')})}">
+            Le garage s'engage à exécuter ces prestations au plus tard le lundi 4 janvier 2027.</p>
         <p th:unless="${vue.renonciationVi53()}"
            th:text="#{commande.rendez-vous.apres-retractation(${#temporals.format(vue.premierJour(), 'EEEE d MMMM yyyy')})}">
             Vous n'avez pas demandé l'exécution pendant le délai de rétractation : le premier rendez-vous possible est le lundi 21 décembre 2026.</p>

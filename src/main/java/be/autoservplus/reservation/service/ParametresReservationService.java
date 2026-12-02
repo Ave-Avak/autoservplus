@@ -30,7 +30,8 @@ public class ParametresReservationService {
     public ParametresReservation courants() {
         ParametreAtelier p = parametres.courants();
         return new ParametresReservation(p.isConfirmationAutomatique(), p.getDelaiReponseHeures(),
-                p.getDelaiMinimalHeures(), p.getDelaiAnnulationHeures(), p.getDelaiRappelHeures());
+                p.getDelaiMinimalHeures(), p.getDelaiAnnulationHeures(), p.getDelaiRappelHeures(),
+                p.getDelaiEngagementJours());
     }
 
     /** Lève {@link IllegalArgumentException} sur une valeur hors bornes, sans rien écrire. */
@@ -39,6 +40,7 @@ public class ParametresReservationService {
         ParametreAtelier p = parametres.courants();
         p.modifierReservation(nouveaux.confirmationAutomatique(), nouveaux.delaiReponseHeures(),
                 nouveaux.delaiMinimalHeures(), nouveaux.delaiAnnulationHeures(), nouveaux.delaiRappelHeures());
+        p.modifierDelaiEngagement(nouveaux.delaiEngagementJours());
         parametres.save(p);
     }
 }

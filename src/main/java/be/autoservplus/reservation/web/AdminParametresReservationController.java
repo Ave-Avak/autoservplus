@@ -39,6 +39,7 @@ public class AdminParametresReservationController {
         formulaire.setDelaiMinimalHeures(p.delaiMinimalHeures());
         formulaire.setDelaiAnnulationHeures(p.delaiAnnulationHeures());
         formulaire.setDelaiRappelHeures(p.delaiRappelHeures());
+        formulaire.setDelaiEngagementJours(p.delaiEngagementJours());
         modele.addAttribute("formulaire", formulaire);
         return VUE;
     }
@@ -53,7 +54,8 @@ public class AdminParametresReservationController {
         try {
             service.modifier(new ParametresReservation(formulaire.isConfirmationAutomatique(),
                     formulaire.getDelaiReponseHeures(), formulaire.getDelaiMinimalHeures(),
-                    formulaire.getDelaiAnnulationHeures(), formulaire.getDelaiRappelHeures()));
+                    formulaire.getDelaiAnnulationHeures(), formulaire.getDelaiRappelHeures(),
+                    formulaire.getDelaiEngagementJours()));
         } catch (IllegalArgumentException e) {
             // Bornes de l'entité, atteintes seulement si elles divergent du formulaire.
             erreurs.reject("admin.parametres.validation.refus");

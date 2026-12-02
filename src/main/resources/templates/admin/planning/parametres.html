@@ -69,6 +69,14 @@
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('delaiRappelHeures')}" th:errors="*{delaiRappelHeures}"></p>
         </div>
 
+        <div class="champ">
+            <label for="delaiEngagementJours" th:text="#{admin.parametres.delai-engagement}">Délai d'engagement sur une prestation payée en ligne (jours)</label>
+            <input type="number" id="delaiEngagementJours" th:field="*{delaiEngagementJours}" min="15" max="365" step="1"
+                   required aria-describedby="aide-engagement">
+            <p id="aide-engagement" class="texte-info" th:text="#{admin.parametres.delai-engagement.aide}">Aide</p>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('delaiEngagementJours')}" th:errors="*{delaiEngagementJours}"></p>
+        </div>
+
         <p class="actions-page">
             <button type="submit" class="btn-cta" th:text="#{admin.planning.enregistrer}">Enregistrer</button>
         </p>

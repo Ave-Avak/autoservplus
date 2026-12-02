@@ -12,7 +12,6 @@ import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.vente.domain.Commande;
-import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
@@ -52,10 +51,13 @@ public class RendezVousCommandeService {
     private final FuseauGarage fuseau;
     private final MessageSource messages;
     private final ApplicationEventPublisher evenements;
+    private final FenetreExecution fenetres;
 
     public RendezVousCommandeService(CommandeRepository commandes, VehiculeRepository vehicules,
                                      RdvService rdvs, RdvRepository rendezVous, FuseauGarage fuseau,
-                                     MessageSource messages, ApplicationEventPublisher evenements) {
+                                     MessageSource messages, ApplicationEventPublisher evenements,
+                                     FenetreExecution fenetres) {
+        this.fenetres = fenetres;
         this.commandes = commandes;
         this.vehicules = vehicules;
         this.rdvs = rdvs;
@@ -76,7 +78,9 @@ public class RendezVousCommandeService {
      */
     public record APlanifier(UUID reference, String numero, List<String> prestations,
                              String langueContrat, boolean renonciationVi53, LocalDate premierJour,
-                             LocalDate dernierJour, List<VehiculeChoisissable> vehicules) {
+                             LocalDate dernierJour, List<VehiculeChoisissable> vehicules,
+                             /** Jour où le garage s'engage à avoir exécuté, annoncé à la commande. */
+                             LocalDate auPlusTard) {
     }
 
     /** Rendez-vous qui exécute des prestations de la commande, pour le détail de la commande. */
@@ -110,7 +114,8 @@ public class RendezVousCommandeService {
                 vehicules.findByMembre(email).stream()
                         .map(v -> new VehiculeChoisissable(v.getReference(),
                                 "%s %s (%s)".formatted(v.getMarque(), v.getModele(), v.getPlaque())))
-                        .toList());
+                        .toList(),
+                fenetre(commande).auPlusTard());
     }
 
     /** Heures de départ un jour donné pour les prestations à planifier, aucune avant le premier jour. */
@@ -167,18 +172,12 @@ public class RendezVousCommandeService {
         return annules;
     }
 
-    /**
-     * Le lendemain de la fin du délai de rétractation sans demande expresse, sinon le
-     * premier jour ouvert à la réservation, le plus tardif des deux.
-     */
+    private FenetreExecution.Fenetre fenetre(Commande commande) {
+        return fenetres.pour(fuseau.jour(commande.getDateCommande()), commande.isRenonciationVi53());
+    }
+
     LocalDate premierJour(Commande commande) {
-        LocalDate reservable = rdvs.premierJourReservable();
-        if (commande.isRenonciationVi53()) {
-            return reservable;
-        }
-        LocalDate apresLeDelai = DelaiRetractation.dernierJour(fuseau.jour(commande.getDateCommande()))
-                .plusDays(1);
-        return apresLeDelai.isAfter(reservable) ? apresLeDelai : reservable;
+        return fenetre(commande).aPartirDu();
     }
 
     private List<LignePanier> lignesAPlanifier(Commande commande) {

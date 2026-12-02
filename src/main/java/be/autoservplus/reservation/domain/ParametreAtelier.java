@@ -57,6 +57,13 @@ public class ParametreAtelier {
     @Column(name = "delai_rappel_heures", nullable = false)
     private short delaiRappelHeures = 24;
 
+    /**
+     * Jours, comptés depuis la conclusion d'une commande de prestations, au terme desquels le
+     * garage s'engage à les avoir exécutées (V83) : seconde borne du récapitulatif.
+     */
+    @Column(name = "delai_engagement_jours", nullable = false)
+    private short delaiEngagementJours = 30;
+
     @Column(name = "delai_reponse_heures", nullable = false)
     private short delaiReponseHeures = 24;
 
@@ -80,6 +87,9 @@ public class ParametreAtelier {
         exiger(tamponMinutes >= 0 && tamponMinutes <= 120, "Le tampon doit etre compris entre 0 et 120 minutes.");
         exiger(delaiMinimalHeures >= 0 && delaiMinimalHeures <= 168, "Le delai minimal doit etre compris entre 0 et 168 heures.");
         exiger(horizonJours >= 1 && horizonJours <= 365, "L horizon doit etre compris entre 1 et 365 jours.");
+        // La fenêtre d'exécution annoncée au client doit rester réservable en entier.
+        exiger(horizonJours >= delaiEngagementJours,
+                "L'horizon ne peut pas être plus court que le délai d'engagement.");
         exiger(delaiAnnulationHeures >= 0 && delaiAnnulationHeures <= 168, "Le delai d annulation doit etre compris entre 0 et 168 heures.");
         exiger(maxRdvEnAttenteParMembre >= 1 && maxRdvEnAttenteParMembre <= 20, "Le maximum de rendez-vous en attente doit etre compris entre 1 et 20.");
 
@@ -132,6 +142,25 @@ public class ParametreAtelier {
                 "Le délai de réponse doit être compris entre 2 et 168 heures.");
         this.delaiReponseHeures = (short) delaiReponseHeures;
     }
+
+    /**
+     * Délai d'engagement, de {@link #DELAI_ENGAGEMENT_MINIMAL} jours à l'horizon de
+     * réservation : au-delà, aucun rendez-vous ne pourrait être pris dans la fenêtre annoncée.
+     */
+    public void modifierDelaiEngagement(int jours) {
+        exiger(jours >= DELAI_ENGAGEMENT_MINIMAL && jours <= horizonJours,
+                "Le délai d'engagement doit être compris entre " + DELAI_ENGAGEMENT_MINIMAL
+                        + " jours et l'horizon de réservation.");
+        this.delaiEngagementJours = (short) jours;
+    }
+
+    /**
+     * Sans demande d'exécution pendant le délai de rétractation de quatorze jours, le premier
+     * jour possible est le quinzième : la fenêtre doit au moins le contenir.
+     */
+    public static final int DELAI_ENGAGEMENT_MINIMAL = 15;
+
+    public short getDelaiEngagementJours() { return delaiEngagementJours; }
 
     private static void exiger(boolean condition, String message) {
         if (!condition) throw new IllegalArgumentException(message);

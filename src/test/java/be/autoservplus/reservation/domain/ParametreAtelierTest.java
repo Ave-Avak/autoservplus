@@ -127,4 +127,19 @@ class ParametreAtelierTest {
         assertThat(p.isConfirmationAutomatique()).isFalse();
         assertThat(p.delaiReponse()).isEqualTo(Duration.ofHours(48));
     }
+
+    @Test
+    @DisplayName("délai d'engagement : de quinze jours à l'horizon de réservation")
+    void delaiEngagement() {
+        ParametreAtelier p = new ParametreAtelier();
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 30);
+
+        p.modifierDelaiEngagement(15);
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 15);
+
+        assertThatThrownBy(() -> p.modifierDelaiEngagement(14)).hasMessageContaining("engagement");
+        assertThatThrownBy(() -> p.modifierDelaiEngagement(p.getHorizonJours() + 1))
+                .hasMessageContaining("engagement");
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 15);
+    }
 }
