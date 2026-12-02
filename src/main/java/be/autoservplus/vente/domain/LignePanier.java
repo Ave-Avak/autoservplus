@@ -165,6 +165,9 @@ public class LignePanier {
     void changerQuantite(int nouvelleQuantite) {
         exigerHorsCommande();
         exigerQuantiteValide(nouvelleQuantite);
+        if (estService() && nouvelleQuantite != 1) {
+            throw PrestationUniqueAuPanierException.quantite();
+        }
         this.quantite = (short) nouvelleQuantite;
     }
 

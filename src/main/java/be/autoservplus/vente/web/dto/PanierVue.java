@@ -77,7 +77,9 @@ public record PanierVue(
             String totalTvac,
             boolean pieceActive,
             /** Clé de la mention du choix des pièces, nulle sans choix. */
-            String mentionPieces) {
+            String mentionPieces,
+            /** Ligne d'une prestation : une unité, sans quantité modifiable. */
+            boolean prestation) {
 
         public static LignePanierVue de(LignePanier ligne) {
             return new LignePanierVue(
@@ -93,7 +95,8 @@ public record PanierVue(
                     ligne.estService()
                             ? ligne.getPrestation().isActif()
                             : ligne.getPiece().isActif(),
-                    ChoixPieces.cleMentionDe(ligne.getChoixPieces()));
+                    ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
+                    ligne.estService());
         }
 
         /**

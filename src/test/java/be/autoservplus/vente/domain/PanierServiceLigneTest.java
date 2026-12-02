@@ -70,22 +70,33 @@ class PanierServiceLigneTest {
         }
 
         @Test
-        @DisplayName("un second ajout fusionne la ligne et conserve les valeurs figees")
-        void fusionDuDoublon() {
-            panier.ajouterService(vidange, 1);
+        @DisplayName("un second ajout est refusé, la ligne garde une unité et ses valeurs figées")
+        void secondAjoutRefuse() {
+            LignePanier ligne = panier.ajouterService(vidange, 1);
             vidange.modifierPrix(new BigDecimal("60.00"));
 
-            LignePanier ligne = panier.ajouterService(vidange, 2);
+            assertThatThrownBy(() -> panier.ajouterService(vidange, 1))
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
 
-            assertThat(panier.getLignes()).hasSize(1);
-            assertThat(ligne.getQuantite()).isEqualTo((short) 3);
+            assertThat(panier.getLignes()).containsExactly(ligne);
+            assertThat(ligne.getQuantite()).isEqualTo((short) 1);
             assertThat(ligne.getPrixUnitaireHtva()).isEqualByComparingTo("45.00");
+        }
+
+        @Test
+        @DisplayName("une prestation se commande à l'unité")
+        void quantiteUnique() {
+            assertThatThrownBy(() -> panier.ajouterService(vidange, 2))
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
+            assertThat(panier.getLignes()).isEmpty();
         }
 
         @Test
         @DisplayName("les totaux somment les lignes de service comme celles de piece")
         void totaux() {
-            panier.ajouterService(vidange, 2);
+            panier.ajouterService(vidange, 1);
+            panier.ajouterService(new Prestation(vidange.getCategorie(), "ENT-099", "Contrôle",
+                    new BigDecimal("45.00"), 30), 1);
 
             assertThat(panier.totalHtva()).isEqualByComparingTo("90.00");
             assertThat(panier.totalTvac()).isEqualByComparingTo("108.90");

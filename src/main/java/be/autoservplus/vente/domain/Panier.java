@@ -104,12 +104,12 @@ public class Panier extends BaseEntity {
     }
 
     /**
-     * Ajoute une prestation au panier, ou incrémente la ligne du même couple prestation et
-     * choix des pièces (F12), selon le même patron que {@link #ajouterPiece} : valeurs figées
-     * à la première entrée. Le même forfait pris une fois pièces fournies et une fois en pose
-     * seule donne deux lignes : le choix est figé sur la ligne avec son prix, et un membre qui
-     * change d'avis retire la ligne puis ajoute l'autre.
+     * Ajoute une prestation au panier (F12), une unité, une seule fois : voir
+     * {@link PrestationUniqueAuPanierException}. Le choix des pièces est figé sur la ligne avec
+     * son prix, et un membre qui change d'avis retire la ligne puis ajoute l'autre.
      *
+     * @throws PrestationUniqueAuPanierException quantité autre qu'une unité, ou prestation déjà
+     *                                           au panier, quel que soit son choix des pièces
      * @param choix choix des pièces, {@code null} quand la prestation n'en propose pas
      * @throws PanierDeNatureMixteException si le panier contient déjà des pièces
      * @throws PrestationALHeureRefuseeException prestation à l'heure (Q-H-36) : le devis F15,
@@ -122,10 +122,11 @@ public class Panier extends BaseEntity {
             throw new PrestationALHeureRefuseeException(prestation.getLibelle());
         }
         exigerNatureCompatible(true);
-        LignePanier existante = lignePour(prestation, choix).orElse(null);
-        if (existante != null) {
-            existante.augmenterQuantite(quantite);
-            return existante;
+        if (quantite != 1) {
+            throw PrestationUniqueAuPanierException.quantite();
+        }
+        if (quantitePour(prestation) > 0) {
+            throw PrestationUniqueAuPanierException.dejaAuPanier(prestation.getLibelle());
         }
         LignePanier ligne = new LignePanier(this, prestation, quantite, choix);
         this.lignes.add(ligne);
@@ -227,15 +228,6 @@ public class Panier extends BaseEntity {
         return lignes.stream()
                 .filter(l -> !l.estService())
                 .filter(l -> l.getPiece().getReference().equals(piece.getReference()))
-                .findFirst();
-    }
-
-    /** Même recherche par référence pour une prestation (F12), sur le couple prestation et choix. */
-    private Optional<LignePanier> lignePour(Prestation prestation, ChoixPieces choix) {
-        return lignes.stream()
-                .filter(LignePanier::estService)
-                .filter(l -> l.getPrestation().getReference().equals(prestation.getReference()))
-                .filter(l -> l.getChoixPieces().equals(Optional.ofNullable(choix)))
                 .findFirst();
     }
 

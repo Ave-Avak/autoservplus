@@ -304,17 +304,16 @@ class PanierServiceTest {
         }
 
         @Test
-        @DisplayName("ligne de prestation : quantité modifiée sans contrôle de stock")
+        @DisplayName("ligne de prestation : une unité, toute autre quantité est refusée sans contrôle de stock")
         void ligneDePrestation() {
             Panier panier = panierExistant();
-            avecEcriture();
             Prestation vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
                     "ENT-001", "Vidange", new BigDecimal("80.00"), 60);
             ReflectionTestUtils.setField(panier.ajouterService(vidange, 1), "id", 2L);
 
-            PanierVue vue = service.modifierQuantite(EMAIL, 2L, 3);
-
-            assertThat(vue.lignes().get(0).quantite()).isEqualTo((short) 3);
+            assertThatThrownBy(() -> service.modifierQuantite(EMAIL, 2L, 3))
+                    .isInstanceOf(be.autoservplus.vente.domain.PrestationUniqueAuPanierException.class);
+            assertThat(panier.getLignes().get(0).getQuantite()).isEqualTo((short) 1);
             verifyNoInteractions(pieces);
         }
 
@@ -325,7 +324,7 @@ class PanierServiceTest {
             avecEcriture();
             Prestation vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
                     "ENT-001", "Vidange", new BigDecimal("80.00"), 60);
-            ReflectionTestUtils.setField(panier.ajouterService(vidange, 2), "id", 2L);
+            ReflectionTestUtils.setField(panier.ajouterService(vidange, 1), "id", 2L);
             vidange.desactiver();
 
             assertThatThrownBy(() -> service.modifierQuantite(EMAIL, 2L, 3))

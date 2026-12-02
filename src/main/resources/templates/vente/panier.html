@@ -53,7 +53,9 @@
                               th:text="#{panier.piece-inactive}">N'est plus vendu</span>
                     </td>
                     <td>
-                        <form class="panier__quantite" th:action="@{/panier/lignes/{id}/quantite(id=${l.id()})}" method="post">
+                        <span class="chiffres" th:if="${l.prestation()}" th:text="${l.quantite()}">1</span>
+                        <form class="panier__quantite" th:unless="${l.prestation()}"
+                              th:action="@{/panier/lignes/{id}/quantite(id=${l.id()})}" method="post">
                             <label th:for="'quantite-' + ${l.id()}" class="visually-hidden"
                                    th:text="#{panier.colonne.quantite}">Quantité</label>
                             <input class="form-control" type="number" th:id="'quantite-' + ${l.id()}" name="quantite"

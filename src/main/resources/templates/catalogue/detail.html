@@ -167,11 +167,9 @@
                                           legende=#{choix-pieces.legende}, article=${article}, choisi=null,
                                           erreur=${erreurChoixPieces})}"></fieldset>
                         </th:block>
-                        <div class="carte-action__quantite">
-                            <label class="form-label" for="quantite-service" th:text="#{panier.ajout.quantite}">Quantité</label>
-                            <input class="form-control" type="number" id="quantite-service" name="quantite" value="1"
-                                   min="1" max="32767" required>
-                        </div>
+                        <!--/* Une prestation se commande à l'unité : elle se fait sur un véhicule, au
+                             rendez-vous choisi après le paiement. */-->
+                        <input type="hidden" name="quantite" value="1">
                         <button type="submit" class="btn btn-outline-primary" aria-describedby="aide-panier"
                                 th:text="#{panier.ajout.service}">Ajouter au panier</button>
                         <p class="carte-action__mention" id="aide-panier" th:text="#{catalogue.fiche.panier.aide}">

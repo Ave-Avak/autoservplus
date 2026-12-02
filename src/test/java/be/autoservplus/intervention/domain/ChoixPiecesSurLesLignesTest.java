@@ -146,18 +146,17 @@ class ChoixPiecesSurLesLignesTest {
     class AuPanier {
 
         @Test
-        @DisplayName("une ligne par couple prestation et choix, fusion sur le même couple")
-        void uneLigneParCouple() {
+        @DisplayName("une ligne par prestation, quel que soit le choix : le second ajout est refusé")
+        void uneLigneParPrestation() {
             Panier panier = new Panier(marie);
 
-            panier.ajouterService(vidange, 1, ChoixPieces.FOURNIES_PAR_GARAGE);
-            panier.ajouterService(vidange, 2, ChoixPieces.APPORTEES_PAR_CLIENT);
-            LignePanier fusionnee = panier.ajouterService(vidange, 1, ChoixPieces.APPORTEES_PAR_CLIENT);
+            LignePanier ligne = panier.ajouterService(vidange, 1, ChoixPieces.APPORTEES_PAR_CLIENT);
 
-            assertThat(panier.getLignes()).hasSize(2);
-            assertThat(fusionnee.getQuantite()).isEqualTo((short) 3);
-            assertThat(fusionnee.getPrixUnitaireHtva()).isEqualByComparingTo("39.00");
-            assertThat(panier.quantitePour(vidange)).isEqualTo(4);
+            assertThatThrownBy(() -> panier.ajouterService(vidange, 1, ChoixPieces.FOURNIES_PAR_GARAGE))
+                    .isInstanceOf(be.autoservplus.vente.domain.PrestationUniqueAuPanierException.class);
+            assertThat(panier.getLignes()).containsExactly(ligne);
+            assertThat(ligne.getPrixUnitaireHtva()).isEqualByComparingTo("39.00");
+            assertThat(panier.quantitePour(vidange)).isEqualTo(1);
         }
 
         @Test
