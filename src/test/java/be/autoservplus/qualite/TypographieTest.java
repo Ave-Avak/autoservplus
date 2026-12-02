@@ -81,7 +81,8 @@ class TypographieTest {
     private static final int DERNIERE_MIGRATION_FIGEE = 42;
     private static final Set<String> GRAINES_FIGEES = Set.of("V900", "V901");
 
-    private static final Pattern MIGRATION = Pattern.compile("src/main/resources/db/migration/V(\\d+)__.*");
+    private static final Pattern MIGRATION =
+            Pattern.compile("src/main/resources/db/migration/V(\\d+)((?:_\\d+)*)__.*");
     private static final Pattern GRAINE = Pattern.compile("src/main/resources/db/demo/(V\\d+)__.*");
     private static final Pattern ENTITE = Pattern.compile("&#?\\w+;");
 
@@ -165,7 +166,9 @@ class TypographieTest {
     private static boolean estFige(String nom) {
         Matcher migration = MIGRATION.matcher(nom);
         if (migration.matches()) {
-            return Integer.parseInt(migration.group(1)) <= DERNIERE_MIGRATION_FIGEE;
+            // Une sous-version (V42_1) est postérieure à la règle, même sous le numéro 42.
+            return migration.group(2).isEmpty()
+                    && Integer.parseInt(migration.group(1)) <= DERNIERE_MIGRATION_FIGEE;
         }
         Matcher graine = GRAINE.matcher(nom);
         return graine.matches() && GRAINES_FIGEES.contains(graine.group(1));

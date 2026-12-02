@@ -523,14 +523,19 @@ class GraineDemonstrationIT extends SocleIntegration {
                 .orElseThrow(() -> new AssertionError("clé TOTP absente du README"));
     }
 
+    /**
+     * Versions des fichiers d'un dossier, écrites comme Flyway les inscrit à l'historique :
+     * V84_1 devient « 84.1 ». Les sous-versions servent aux migrations écrites avant Volume,
+     * qui doivent rester sous V90 (ORDRE du plan de v1.1.0).
+     */
     private static Set<String> versionsDu(String dossier) throws IOException {
         Set<String> versions = new TreeSet<>();
-        Pattern nom = Pattern.compile("^V(\\d+)__.+\\.sql$");
+        Pattern nom = Pattern.compile("^V(\\d+(?:_\\d+)*)__.+\\.sql$");
         for (Resource fichier : new PathMatchingResourcePatternResolver()
                 .getResources("classpath:" + dossier + "/V*.sql")) {
             Matcher version = nom.matcher(fichier.getFilename());
             assertThat(version.matches()).as("nom de migration %s", fichier.getFilename()).isTrue();
-            versions.add(version.group(1));
+            versions.add(version.group(1).replace('_', '.'));
         }
         return versions;
     }

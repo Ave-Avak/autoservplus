@@ -75,10 +75,15 @@ wait "$APPLICATION" 2>/dev/null || true
 "${BASE[@]}" "UPDATE utilisateur SET mfa_secret_chiffre = NULL, mfa_cle_version = NULL,
               mfa_active_le = NULL, mfa_dernier_pas = NULL"
 
-# 4. Mentions datees de l en-tete, lues dans la base qui vient d etre produite.
-SCHEMA=$("${BASE[@]}" "SELECT max(version::int) FROM flyway_schema_history
-                       WHERE version::int < 900")
-GRAINE=$("${BASE[@]}" "SELECT max(version::int) FROM flyway_schema_history")
+# 4. Mentions datees de l en-tete. Une version peut porter une sous-version (V84_1,
+#    inscrite 84.1) : elle se compare partie par partie, jamais comme un entier ni comme
+#    un decimal (89.10 vient apres 89.9). Le schema se lit dans db/migration et non par un
+#    seuil de numero : apres Volume, schema et graine partagent la suite V991 et plus.
+SCHEMA=$(ls src/main/resources/db/migration \
+    | sed -nE 's/^V([0-9]+(_[0-9]+)*)__.*\.sql$/\1/p' | tr _ . | sort -V | tail -n 1)
+GRAINE=$("${BASE[@]}" "SELECT version FROM flyway_schema_history
+                       WHERE success AND version IS NOT NULL
+                       ORDER BY string_to_array(version, '.')::int[] DESC LIMIT 1")
 TABLES=$("${BASE[@]}" "SELECT count(*) FROM information_schema.tables
                        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
                          AND table_name <> 'flyway_schema_history'")
@@ -87,12 +92,12 @@ TABLES=$("${BASE[@]}" "SELECT count(*) FROM information_schema.tables
 # dernieres lignes retenues sont la ligne vide et le « -- » qui le precedent.
 sed -n '1,/^-- PostgreSQL database dump$/p' "$DUMP" | head -n -3 \
     | sed -E \
-        -e "s/migrations de schema V1 a V[0-9]+ ont ete/migrations de schema V1 a V$SCHEMA ont ete/" \
+        -e "s/migrations de schema V1 a V[0-9.]+ ont ete/migrations de schema V1 a V$SCHEMA ont ete/" \
         -e "s/graine de demonstration (?V900[^,]*,/graine de demonstration (V900 a V$GRAINE),/" \
         -e "s/^-- [0-9]+ tables metier/-- $TABLES tables metier/" \
-        -e "s/has a version \([0-9]+\)/has a version ($GRAINE)/" \
-        -e "s/migration \([0-9]+\) !/migration ($SCHEMA) !/" \
-        -e "s/une autre que [0-9]+,/une autre que $GRAINE,/" \
+        -e "s/has a version \([0-9.]+\)/has a version ($GRAINE)/" \
+        -e "s/migration \([0-9.]+\) !/migration ($SCHEMA) !/" \
+        -e "s/une autre que [0-9.]+,/une autre que $GRAINE,/" \
     | sed '/^-- ATTENTION : ce dump a ete produit AVANT/,/au gel du code\.$/d' \
     > "$TRAVAIL/entete.sql"
 
