@@ -128,8 +128,11 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
     @DisplayName("graine de démonstration : pièces accentuées et traduites, libellés figés de la graine corrigés")
     void graineDeDemonstration() throws IOException {
         DriverManagerDataSource source = baseNeuve();
+        // Jusqu'à V907 seulement : le cas reproduit la base telle que V905 et V906 l'ont trouvée.
+        // Les graines suivantes ajoutent le catalogue de démonstration et renomment le pneu (V908),
+        // puis douze avis de la graine (V915), et ne sont pas l'objet de ce cas.
         Flyway.configure().dataSource(source)
-                .locations("classpath:db/migration", "classpath:db/demo").load().migrate();
+                .locations("classpath:db/migration", "classpath:db/demo").target("907").load().migrate();
         JdbcTemplate base = new JdbcTemplate(source);
 
         assertThat(colonne(base, "SELECT libelle FROM piece ORDER BY reference_fabricant"))
@@ -162,8 +165,11 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
     @DisplayName("graine de démonstration : textes libres accentués par V906, textes repris depuis laissés tels quels")
     void graineDeDemonstration_textesLibres() throws IOException {
         DriverManagerDataSource source = baseNeuve();
+        // Jusqu'à V907 seulement : le cas reproduit la base telle que V905 et V906 l'ont trouvée.
+        // Les graines suivantes ajoutent le catalogue de démonstration et renomment le pneu (V908),
+        // puis douze avis de la graine (V915), et ne sont pas l'objet de ce cas.
         Flyway.configure().dataSource(source)
-                .locations("classpath:db/migration", "classpath:db/demo").load().migrate();
+                .locations("classpath:db/migration", "classpath:db/demo").target("907").load().migrate();
         JdbcTemplate base = new JdbcTemplate(source);
 
         assertThat(textesLibresSansAccents(base)).isEmpty();
@@ -186,6 +192,26 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
 
         assertThat(textesLibresSansAccents(base)).as("seul le message qui n'est plus de la graine garde son texte")
                 .containsExactly("Bonjour, les plaquettes sont-elles vraiment a remplacer maintenant ?");
+    }
+
+    @Test
+    @DisplayName("graine complète : chaque pièce et chaque prestation de la démonstration traduites et accentuées")
+    void graineComplete_catalogueTraduit() {
+        DriverManagerDataSource source = baseNeuve();
+        Flyway.configure().dataSource(source)
+                .locations("classpath:db/migration", "classpath:db/demo").load().migrate();
+        JdbcTemplate base = new JdbcTemplate(source);
+
+        assertThat(colonne(base, "SELECT reference_fabricant FROM piece WHERE libelle_nl IS NULL OR libelle_en IS NULL "
+                + "OR description_nl IS NULL OR description_en IS NULL")).as("pièces sans traduction").isEmpty();
+        assertThat(colonne(base, "SELECT libelle FROM piece WHERE libelle ~ ? OR description ~ ?",
+                SANS_ACCENTS, SANS_ACCENTS)).as("pièces sans accents").isEmpty();
+        assertThat(colonne(base, "SELECT code FROM service WHERE libelle_nl IS NULL OR libelle_en IS NULL"))
+                .as("prestations sans traduction").isEmpty();
+        assertThat(colonne(base, "SELECT libelle FROM service WHERE libelle ~ ?", SANS_ACCENTS))
+                .as("prestations sans accents").isEmpty();
+        assertThat(colonne(base, "SELECT libelle FROM piece WHERE reference_fabricant = 'PN-2055516'"))
+                .containsExactly("Pneu 205/55 R16 quatre saisons");
     }
 
     /** Textes libres de la graine encore écrits sans accents ou sans apostrophe. */
