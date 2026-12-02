@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -691,5 +693,39 @@ class SchemaIT extends SocleIntegration {
         jdbc.update("DELETE FROM vehicule WHERE id = ?", ids[2]);
         assertThat(jdbc.queryForObject("SELECT vehicule_id FROM ligne_panier WHERE id = ?", Long.class, ligne))
                 .isNull();
+    }
+
+    private static final String CLEF_API = "INSERT INTO clef_api (libelle, clef_hachee, prefixe, portee_ecriture, "
+            + "portee_suppression, actif, revoquee_le) VALUES ('Stock', ?, 'asp_AbCd1234', ?, ?, ?, ?)";
+
+    @Test
+    @Transactional
+    @DisplayName("une clé d'API porte au moins une portée (V85)")
+    void clefApiSansPortee() {
+        jdbc.update(CLEF_API, "1".repeat(64), true, false, true, null);
+        assertThatThrownBy(() -> jdbc.update(CLEF_API, "2".repeat(64), false, false, true, null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_clef_api_portee");
+    }
+
+    private static final Timestamp REVOQUEE_LE = Timestamp.from(Instant.parse("2026-12-02T10:00:00Z"));
+
+    @Test
+    @Transactional
+    @DisplayName("une clé d'API révoquée n'est plus active (V85)")
+    void clefApiRevoqueeInactive() {
+        jdbc.update(CLEF_API, "3".repeat(64), true, true, false, REVOQUEE_LE);
+        assertThatThrownBy(() -> jdbc.update(CLEF_API, "4".repeat(64), true, false, true, REVOQUEE_LE))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_clef_api_revocation");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("une clé d'API inactive porte sa date de révocation (V85)")
+    void clefApiInactiveRevoquee() {
+        assertThatThrownBy(() -> jdbc.update(CLEF_API, "5".repeat(64), true, false, false, null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_clef_api_revocation");
     }
 }
