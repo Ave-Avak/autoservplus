@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.cles-api.creee.titre} + ' | AutoServ+'">Clé d'API créée | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <h1 th:text="#{admin.cles-api.creee.titre}">Clé d'API créée</h1>
+    <p><strong th:text="${creee.clef().libelle()}">Logiciel de stock</strong></p>
+
+    <div class="message message-succes" role="status">
+        <p th:text="#{admin.cles-api.creee.une-fois}">Copiez la clé maintenant. Elle ne sera plus jamais affichée.</p>
+    </div>
+
+    <p>
+        <label for="clef-en-clair" th:text="#{admin.cles-api.creee.clef}">Clé</label>
+        <input type="text" id="clef-en-clair" readonly autocomplete="off" spellcheck="false"
+               th:value="${creee.clefEnClair()}" size="50">
+    </p>
+    <p class="texte-info" th:text="#{admin.cles-api.creee.usage}">Le logiciel l'envoie dans l'en-tête Authorization: Bearer.</p>
+
+    <p class="actions-page">
+        <a class="btn-cta" th:href="@{/admin/cles-api}" th:text="#{admin.cles-api.creee.terminer}">J'ai copié la clé</a>
+    </p>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

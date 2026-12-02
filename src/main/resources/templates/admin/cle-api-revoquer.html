@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.cles-api.revoquer.titre} + ' | AutoServ+'">Révoquer une clé d'API | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <p><a th:href="@{/admin/cles-api}" th:text="#{admin.cles-api.retour}">Retour aux clés d'API</a></p>
+
+    <h1 th:text="#{admin.cles-api.revoquer.titre}">Révoquer une clé d'API</h1>
+    <p><strong th:text="${clef.libelle()}">Logiciel de stock</strong> <code th:text="${clef.prefixe()} + '...'">asp_AbCd1234...</code></p>
+
+    <div th:if="${clef.revoqueeLe() == null}">
+        <p th:text="#{admin.cles-api.revoquer.question}">Le logiciel qui l'utilise ne pourra plus modifier le catalogue. La révocation est définitive.</p>
+        <form method="post" th:action="@{/admin/cles-api/{ref}/revoquer(ref=${clef.reference()})}">
+            <p class="actions-page">
+                <button type="submit" class="btn-cta" th:text="#{admin.cles-api.revoquer.confirmer}">Révoquer la clé</button>
+                <a th:href="@{/admin/cles-api}" th:text="#{admin.cles-api.annuler}">Annuler</a>
+            </p>
+        </form>
+    </div>
+    <p th:unless="${clef.revoqueeLe() == null}"
+       th:text="#{admin.cles-api.revoquer.deja(${#temporals.format(clef.revoqueeLe(), 'd MMMM yyyy HH:mm')})}">Clé déjà révoquée.</p>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

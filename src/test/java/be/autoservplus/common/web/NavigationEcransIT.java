@@ -284,6 +284,9 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/admin/factures/{reference}/pdf", "/admin/factures/" + REF + "/pdf", Acces.BACK_OFFICE, false, 404),
             new Route("/admin/avoirs/{reference}/pdf", "/admin/avoirs/" + REF + "/pdf", Acces.BACK_OFFICE, false, 404),
             ecran("/admin/journal", Acces.BACK_OFFICE),
+            ecran("/admin/cles-api", Acces.BACK_OFFICE),
+            ecran("/admin/cles-api/nouvelle", Acces.BACK_OFFICE),
+            variable("/admin/cles-api/{reference}/revoquer", Acces.BACK_OFFICE),
             ecran("/admin/comptes/administrateurs", Acces.SUPER),
             ecran("/admin/comptes/administrateurs/nouveau", Acces.SUPER));
 
@@ -346,6 +349,7 @@ class NavigationEcransIT extends SocleIntegration {
         ATTEINTS_DEPUIS.put("/admin/avoirs", new Atteinte("/admin/factures", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/paiements-a-rembourser",
                 new Atteinte("/admin/commandes", Role.ADMINISTRATEUR));
+        ATTEINTS_DEPUIS.put("/admin/cles-api/nouvelle", new Atteinte("/admin/cles-api", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/comptes/administrateurs/nouveau",
                 new Atteinte("/admin/comptes/administrateurs", Role.SUPER_ADMINISTRATEUR));
     }

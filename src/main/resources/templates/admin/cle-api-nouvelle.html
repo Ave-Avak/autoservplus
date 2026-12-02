@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.cles-api.creer.titre} + ' | AutoServ+'">Nouvelle clé d'API | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <p><a th:href="@{/admin/cles-api}" th:text="#{admin.cles-api.retour}">Retour aux clés d'API</a></p>
+
+    <h1 th:text="#{admin.cles-api.creer.titre}">Nouvelle clé d'API</h1>
+
+    <form class="formulaire" method="post" th:object="${formulaire}" novalidate th:action="@{/admin/cles-api}">
+
+        <div class="champ">
+            <label for="libelle" th:text="#{admin.cles-api.champ.libelle}">Libellé</label>
+            <input type="text" id="libelle" th:field="*{libelle}" maxlength="120" required aria-describedby="aide-libelle">
+            <p id="aide-libelle" class="texte-info" th:text="#{admin.cles-api.champ.libelle-aide}">Le logiciel qui utilisera la clé.</p>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('libelle')}" th:errors="*{libelle}"></p>
+        </div>
+
+        <fieldset class="champ">
+            <legend th:text="#{admin.cles-api.champ.portees}">La clé autorise</legend>
+            <label for="ecriture">
+                <input type="checkbox" id="ecriture" th:field="*{ecriture}">
+                <span th:text="#{admin.cles-api.portee.ecriture}">Ajout et modification</span>
+            </label>
+            <label for="suppression">
+                <input type="checkbox" id="suppression" th:field="*{suppression}">
+                <span th:text="#{admin.cles-api.portee.suppression}">Suppression</span>
+            </label>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('auMoinsUnePortee')}" th:errors="*{auMoinsUnePortee}"></p>
+        </fieldset>
+
+        <p class="actions-page">
+            <button type="submit" class="btn-cta" th:text="#{admin.cles-api.creer.valider}">Créer la clé</button>
+            <a th:href="@{/admin/cles-api}" th:text="#{admin.cles-api.annuler}">Annuler</a>
+        </p>
+    </form>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

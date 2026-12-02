@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.cles-api.titre} + ' | AutoServ+'">Clés d'API | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <h1 id="titre-admin-cles-api" th:text="#{admin.cles-api.titre}">Clés d'API</h1>
+    <p class="texte-info" th:text="#{admin.cles-api.intro}">Une clé permet à un logiciel de modifier le catalogue par l'API.</p>
+
+    <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
+
+    <p class="actions-page">
+        <a class="btn-cta" th:href="@{/admin/cles-api/nouvelle}" th:text="#{admin.cles-api.nouvelle}">Nouvelle clé</a>
+    </p>
+
+    <p th:if="${clefs.isEmpty()}" class="message" th:text="#{admin.cles-api.vide}">Aucune clé.</p>
+
+    <div class="defilement" th:unless="${clefs.isEmpty()}" tabindex="0" role="region" aria-labelledby="titre-admin-cles-api">
+        <table class="tableau">
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{admin.cles-api.colonne.libelle}">Libellé</th>
+                <th scope="col" th:text="#{admin.cles-api.colonne.prefixe}">Début de la clé</th>
+                <th scope="col" th:text="#{admin.cles-api.colonne.portees}">Autorise</th>
+                <th scope="col" th:text="#{admin.cles-api.colonne.creee}">Créée</th>
+                <th scope="col" th:text="#{admin.cles-api.colonne.utilisation}">Dernière utilisation</th>
+                <th scope="col" th:text="#{admin.cles-api.colonne.statut}">Statut</th>
+                <th scope="col"><span class="visuellement-cache" th:text="#{admin.cles-api.colonne.actions}">Actions</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${clefs}">
+                <td th:text="${c.libelle()}">Logiciel de stock</td>
+                <td><code th:text="${c.prefixe()} + '...'">asp_AbCd1234...</code></td>
+                <td>
+                    <span th:if="${c.ecriture()}" th:text="#{admin.cles-api.portee.ecriture}">Ajout et modification</span><br th:if="${c.ecriture() and c.suppression()}">
+                    <span th:if="${c.suppression()}" th:text="#{admin.cles-api.portee.suppression}">Suppression</span>
+                </td>
+                <td th:text="${#temporals.format(c.creeeLe(), 'd MMMM yyyy HH:mm')}">2 décembre 2026 10:00</td>
+                <td th:text="${c.derniereUtilisation() != null} ? ${#temporals.format(c.derniereUtilisation(), 'd MMMM yyyy HH:mm')} : #{admin.cles-api.jamais}">Jamais</td>
+                <td>
+                    <span th:if="${c.utilisable()}" class="badge badge-confirme" th:text="#{admin.cles-api.statut.active}">Active</span>
+                    <span th:unless="${c.utilisable()}" class="badge badge-annule"
+                          th:text="${c.revoqueeLe() != null} ? #{admin.cles-api.statut.revoquee(${#temporals.format(c.revoqueeLe(), 'd MMMM yyyy')})} : #{admin.cles-api.statut.expiree}">Révoquée</span>
+                </td>
+                <td>
+                    <a th:if="${c.revoqueeLe() == null}" th:href="@{/admin/cles-api/{ref}/revoquer(ref=${c.reference()})}"
+                       th:aria-label="#{admin.cles-api.action.revoquer.aria(${c.libelle()})}"
+                       th:text="#{admin.cles-api.action.revoquer}">Révoquer</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

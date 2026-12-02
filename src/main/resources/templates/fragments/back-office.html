@@ -112,6 +112,8 @@
                                    th:attr="aria-current=${#strings.startsWith(c, '/admin/comptes/administrateurs')} ? 'page' : null">Comptes du back-office</a></li>
                             <li><a th:href="@{/admin/journal}" th:text="#{admin.nav.journal}"
                                    th:attr="aria-current=${#strings.startsWith(c, '/admin/journal')} ? 'page' : null">Journal</a></li>
+                            <li><a th:href="@{/admin/cles-api}" th:text="#{admin.nav.cles-api}"
+                                   th:attr="aria-current=${#strings.startsWith(c, '/admin/cles-api')} ? 'page' : null">Clés d'API</a></li>
                         </ul>
                     </li>
                 </ul>

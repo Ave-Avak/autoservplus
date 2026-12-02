@@ -242,6 +242,9 @@ public class TableFilAriane {
         fixe("/admin/factures", "admin.ventes.factures.titre", BACK_OFFICE);
         fixe("/admin/avoirs", "admin.ventes.avoirs.titre", BACK_OFFICE);
         fixe("/admin/journal", "admin.journal.titre", BACK_OFFICE);
+        fixe("/admin/cles-api", "admin.cles-api.titre", BACK_OFFICE);
+        fixe("/admin/cles-api/nouvelle", "admin.cles-api.creer.titre", "/admin/cles-api");
+        fixe("/admin/cles-api/{reference}/revoquer", "admin.cles-api.revoquer.titre", "/admin/cles-api");
     }
 
     Optional<Entree> entree(String patron) {
