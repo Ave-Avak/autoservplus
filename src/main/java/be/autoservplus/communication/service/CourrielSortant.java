@@ -463,6 +463,14 @@ public class CourrielSortant implements ServiceCourriel {
     }
 
     @Override
+    public void envoyerCommandeAnnuleeParLeGarage(DetailsRetractationCourriel details) {
+        Locale langue = langue(details.langue());
+        partir("commande-annulee-garage", details.adresseEmail(), details.prenom(), details.prenom(), langue,
+                corps("commande-annulee-garage", langue, details.numeroCommande(), details.montantTvac(),
+                        details.numeroAvoir(), details.motifRefus()), null);
+    }
+
+    @Override
     public void envoyerAvisPaiementApresAnnulation(Utilisateur destinataire, String numeroCommande,
                                                    String montantTvac) {
         auCompte("paiement-apres-annulation", destinataire, null, numeroCommande, montantTvac);

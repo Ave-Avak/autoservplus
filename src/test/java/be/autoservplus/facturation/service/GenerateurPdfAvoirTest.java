@@ -117,6 +117,24 @@ class GenerateurPdfAvoirTest {
                 .doesNotContain("RPM");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.CsvSource({
+            "fr, Annulation de la commande par le garage",
+            "nl, Annulering van de bestelling door de garage",
+            "en, Cancellation of the order by the garage"})
+    @DisplayName("commande annulée par le garage : le motif de la note de crédit est traduit dans les trois langues")
+    void annulationParLeGarage(String langue, String libelle) throws Exception {
+        DocumentAvoir modele = avoir();
+        DocumentAvoir annulation = new DocumentAvoir(modele.numero(), modele.dateEmission(),
+                "2026-0042", modele.dateFactureOrigine(), "CMD-2026-0107",
+                "ANNULATION_GARAGE", modele.client(), modele.lignes(), modele.ventilation(), modele.totalHtva(),
+                modele.totalTva(), modele.totalTvac(), Locale.forLanguageTag(langue));
+
+        String texte = texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(annulation));
+
+        assertThat(texte).contains(libelle).contains("CMD-2026-0107").doesNotContain("avoir.motif.");
+    }
+
     @Test
     @DisplayName("note de crédit d'atelier : intervention, motif traduit, précision telle que saisie, remboursement à l'atelier")
     void noteDeCreditDAtelier() throws Exception {

@@ -73,6 +73,10 @@ public class DemandeAnnulation extends BaseEntity {
     @JoinColumn(name = "commande_id", nullable = false, updatable = false)
     private Commande commande;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origine", nullable = false, length = 10, updatable = false)
+    private OrigineAnnulation origine = OrigineAnnulation.MEMBRE;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 20)
@@ -123,6 +127,24 @@ public class DemandeAnnulation extends BaseEntity {
         this.commande = Objects.requireNonNull(commande, "commande");
         this.dateDemande = Objects.requireNonNull(dateDemande, "dateDemande");
         this.motifMembre = normaliser(motifMembre);
+    }
+
+    /**
+     * Annulation décidée par le garage : aucune demande du membre ne la précède, elle naît
+     * validée, avec sa note de crédit. Le motif est obligatoire : c'est le garage qui défait
+     * le contrat, et le client lit ce motif dans le courriel qui l'en informe.
+     */
+    public static DemandeAnnulation parLeGarage(Commande commande, String motif, Avoir avoir,
+                                                Utilisateur administrateur, Instant maintenant) {
+        String motifNettoye = normaliser(motif);
+        if (motifNettoye == null) {
+            throw new IllegalArgumentException("Une annulation par le garage doit être motivée.");
+        }
+        DemandeAnnulation annulation = new DemandeAnnulation(commande, null, maintenant);
+        annulation.origine = OrigineAnnulation.GARAGE;
+        annulation.motifDecision = motifNettoye;
+        annulation.valider(avoir, administrateur, maintenant);
+        return annulation;
     }
 
     // --- transitions -----------------------------------------------------------------
@@ -197,6 +219,7 @@ public class DemandeAnnulation extends BaseEntity {
         }
     }
 
+    public OrigineAnnulation getOrigine() { return origine; }
     public Long getId() { return id; }
     public UUID getReference() { return reference; }
     public Commande getCommande() { return commande; }

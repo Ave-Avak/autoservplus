@@ -61,6 +61,9 @@ public class Avoir {
     /** Motif légal d'un avoir de rétractation (CDE art. VI.47). Valeur stable, non traduite. */
     public static final String MOTIF_RETRACTATION = "RETRACTATION_F30";
 
+    /** Commande payée annulée par le garage : libellé de la note de crédit sous {@code avoir.motif.*}. */
+    public static final String MOTIF_ANNULATION_GARAGE = "ANNULATION_GARAGE";
+
     /** Annulation d'une facture d'atelier par l'administrateur (Q-H-14, Q-H-50). Valeur stable. */
     public static final String MOTIF_ANNULATION_ATELIER = "ANNULATION_ATELIER";
 

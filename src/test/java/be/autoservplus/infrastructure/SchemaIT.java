@@ -788,4 +788,27 @@ class SchemaIT extends SocleIntegration {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("uq_idempotence_api");
     }
+
+    @Test
+    @Transactional
+    @DisplayName("une annulation par le garage naît validée et motivée (V88)")
+    void annulationParLeGarageMotivee() {
+        // La contrainte de la ligne est contrôlée avant la clé étrangère : aucune commande à semer.
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO demande_annulation (commande_id, origine, statut) VALUES (0, 'GARAGE', 'EN_ATTENTE')"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_demande_annulation_garage");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("l'origine d'une annulation est le membre ou le garage (V88)")
+    void origineDUneAnnulation() {
+        // Ligne valide pour les autres contraintes, que PostgreSQL contrôle par ordre de nom.
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO demande_annulation (commande_id, origine, statut, motif_decision, decide_par, "
+                        + "decide_le, avoir_id) VALUES (0, 'ATELIER', 'VALIDEE', 'Motif', 0, now(), 0)"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_demande_annulation_origine");
+    }
 }

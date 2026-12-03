@@ -21,12 +21,18 @@ import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.DisponibiliteService;
 import be.autoservplus.reservation.service.RdvService;
+import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.service.dto.CreneauDisponible;
+import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.Navigateur;
 import be.autoservplus.support.SocleIntegration;
+import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.CommandeService;
+import be.autoservplus.vente.service.PaiementService;
 import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.PrestatairePaiementFictif;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import com.deque.html.axecore.playwright.AxeBuilder;
 import com.deque.html.axecore.results.CheckedNode;
 import com.deque.html.axecore.results.Rule;
@@ -49,6 +55,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.MessageSource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -60,10 +69,12 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -81,7 +92,7 @@ import static org.assertj.core.api.Assertions.within;
  * <p>Les autres tests lisent le texte d'une page. Aucun ne la met en page, n'exécute ses
  * scripts ni n'applique sa politique de sécurité du contenu : un en-tête qui déborde, un
  * {@code onsubmit} bloqué sans erreur visible ou un menu qui ne se replie plus laissaient
- * la build verte, et seule une recette à la main les montrait. Quatre volets :</p>
+ * la build verte, et seule une recette à la main les montrait. Cinq volets :</p>
  * <ol>
  *   <li>Connexion au clavier, une fois par rôle, second facteur compris. La session
  *       obtenue sert ensuite aux autres volets.</li>
@@ -94,6 +105,8 @@ import static org.assertj.core.api.Assertions.within;
  *   <li>Clavier : lien d'évitement, menu repliable, touche Échap.</li>
  *   <li>Scripts : les créneaux chargés par HTMX, la confirmation d'une action
  *       destructive.</li>
+ *   <li>Absence à un rendez-vous payé et annulation d'une commande par le garage : la
+ *       variante affichée sur la commande, puis le parcours du garage à 320 px.</li>
  * </ol>
  *
  * <p>Les largeurs sont 320, 768 et 1280 px. 320 px est la largeur du critère WCAG 2.1
@@ -149,6 +162,12 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     @Autowired private PanierService panierService;
     @Autowired private DevisService devisService;
     @Autowired private CommandeService commandeService;
+    @Autowired private PaiementService paiements;
+    @Autowired private PrestatairePaiementFictif prestataireFictif;
+    @Autowired private RendezVousCommandeService rendezVousCommandes;
+    @Autowired private ApplicationEventPublisher evenements;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private MessageSource messages;
 
     private Navigateur navigateur;
     private final Map<Role, Utilisateur> comptes = new EnumMap<>(Role.class);
@@ -160,6 +179,15 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     private Prestation prestation;
     private LocalDate jourLibre;
     private Vehicule voitureARetirer;
+
+    /** Véhicule des commandes payées, à part : ses rendez-vous manqués ne touchent pas les autres volets. */
+    private Vehicule voitureDesCommandesPayees;
+    private UUID commandeUneAbsence;
+    private UUID commandeDeuxAbsences;
+    /** Deux absences aussi, mais une remise l'a entamée : elle ne s'annule plus en entier. */
+    private UUID commandeEntamee;
+    /** Payée, un rendez-vous pris, aucune absence : celle que le garage annule dans le navigateur. */
+    private UUID commandeAAnnuler;
 
     @BeforeAll
     void semerEtLancer() {
@@ -292,12 +320,20 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
 
     /** Les défauts d'un écran, hors journal de la console, que l'appelant relève lui-même. */
     private List<String> controler(Page page, String ecran, int largeur, Role role, boolean accessibilite) {
-        List<String> constats = new ArrayList<>();
         Response reponse = page.navigate(ecran);
         if (reponse == null || reponse.status() != 200) {
-            constats.add("statut " + (reponse == null ? "absent" : reponse.status()));
-            return constats;
+            return List.of("statut " + (reponse == null ? "absent" : reponse.status()));
         }
+        return controlerLaPageAffichee(page, ecran, largeur, role, accessibilite);
+    }
+
+    /**
+     * Les mêmes contrôles sur la page telle qu'elle est affichée, sans y naviguer : la réponse à
+     * l'envoi d'un formulaire ne se retrouve pas par son adresse.
+     */
+    private List<String> controlerLaPageAffichee(Page page, String ecran, int largeur, Role role,
+                                                 boolean accessibilite) {
+        List<String> constats = new ArrayList<>();
         String deborde = debordement(page);
         if (deborde != null) {
             constats.add(deborde);
@@ -782,6 +818,142 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    // --- 5. absences à un rendez-vous payé, annulation par le garage --------------------
+
+    /**
+     * Le balayage mesure ces trois pages sans lire leur contenu. Ce test dit laquelle des
+     * variantes chacune affiche, pour que la mesure porte sur l'état voulu : une absence laisse
+     * le choix de la date et rappelle la rétractation, deux absences le retirent, et le
+     * remboursement n'est évoqué que si la commande peut encore être annulée en entier.
+     */
+    @ParameterizedTest(name = "à {0} px")
+    @ValueSource(ints = {ETROIT, LARGE})
+    @DisplayName("rendez-vous manqués d'une prestation payée : chaque commande affiche la variante de son état")
+    void absencesSurLaCommande(int largeur) {
+        String vehicule = voitureDesCommandesPayees.designation();
+        // Le début de la phrase, avant la date qu'elle porte.
+        String rappelDeLaRetractation = texte("commande.planification.retractation", "|").split("\\|")[0].strip();
+        navigateur.parcourir("absences-commande-" + largeur, largeur, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+
+            Locator choisir = ouvrirLaCommande(page, commandeUneAbsence);
+            PlaywrightAssertions.assertThat(page.getByText(texte("commande.planification.absence.une", vehicule)))
+                    .isVisible();
+            PlaywrightAssertions.assertThat(choisir).isVisible();
+            PlaywrightAssertions.assertThat(page.getByText(rappelDeLaRetractation)).isVisible();
+            assertThat(debordement(page)).as("une absence, à " + largeur + " px").isNull();
+
+            choisir = ouvrirLaCommande(page, commandeDeuxAbsences);
+            PlaywrightAssertions.assertThat(page.getByText(texte("commande.planification.absence.deux", vehicule)))
+                    .isVisible();
+            PlaywrightAssertions.assertThat(choisir).hasCount(0);
+            assertThat(debordement(page)).as("deux absences, à " + largeur + " px").isNull();
+
+            choisir = ouvrirLaCommande(page, commandeEntamee);
+            PlaywrightAssertions.assertThat(page.getByText(
+                    texte("commande.planification.absence.deux-sans-remboursement", vehicule))).isVisible();
+            PlaywrightAssertions.assertThat(choisir).hasCount(0);
+            PlaywrightAssertions.assertThat(page.getByText(rappelDeLaRetractation)).hasCount(0);
+            assertThat(debordement(page)).as("deux absences sur une commande entamée, à " + largeur + " px")
+                    .isNull();
+        });
+    }
+
+    /** Ouvre le détail d'une commande du membre et rend le lien « Choisir mon rendez-vous ». */
+    private static Locator ouvrirLaCommande(Page page, UUID commande) {
+        Response reponse = page.navigate("/commandes/" + commande);
+        assertThat(reponse.status()).isEqualTo(200);
+        return page.locator("a[href$='/commandes/" + commande + "/rendez-vous']");
+    }
+
+    /**
+     * Le parcours du garage à 320 px, de bout en bout : le refus d'une commande entamée, la
+     * page de confirmation, le motif exigé, le remboursement refusé par le prestataire, puis la
+     * commande remboursée, côté garage et côté membre. Chaque état est mesuré là où il s'affiche, le message d'une redirection
+     * disparaissant à la visite suivante.
+     */
+    @Test
+    @DisplayName("annulation par le garage à 320 px : refus d'une commande entamée, motif exigé, refus du prestataire, commande remboursée")
+    void annulationParLeGarage() {
+        String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class,
+                commandeAAnnuler);
+        navigateur.parcourir("annulation-garage", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            List<String> erreurs = new ArrayList<>();
+            page.onPageError(erreur -> erreurs.add(erreur));
+            page.onConsoleMessage(message -> {
+                if ("error".equals(message.type())) {
+                    erreurs.add(message.text());
+                }
+            });
+
+            // Commande entamée : la page de confirmation ne s'ouvre pas, le détail dit pourquoi.
+            page.navigate("/admin/commandes/" + commandeEntamee + "/annuler");
+            assertThat(page.url()).endsWith("/admin/commandes/" + commandeEntamee);
+            PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))
+                    .hasText(texte("admin.commande.annulation.refus.entamee"));
+            assertThat(debordement(page)).as("refus de l'annulation").isNull();
+
+            // Commande intacte : le lien du détail mène à la confirmation.
+            page.navigate("/admin/commandes/" + commandeAAnnuler);
+            Locator lien = page.locator("#contenu a[href$='/admin/commandes/" + commandeAAnnuler + "/annuler']");
+            lien.click();
+            page.waitForURL("**/admin/commandes/" + commandeAAnnuler + "/annuler");
+            PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(numero);
+            PlaywrightAssertions.assertThat(page.locator("#aide-motif"))
+                    .hasText(texte("admin.commande.annulation.champ.motif-aide"));
+
+            // Sans motif, rien n'est annulé : la page revient avec l'erreur sous le champ.
+            Locator envoyer = page.locator("#contenu form button[type=submit]");
+            envoyer.click();
+            PlaywrightAssertions.assertThat(page.locator("#contenu .texte-erreur[role=alert]"))
+                    .hasText(texte("admin.commande.annulation.validation.motif"));
+            assertThat(debordement(page)).as("confirmation avec l'erreur du motif").isNull();
+            assertThat(statutDe(commandeAAnnuler)).isEqualTo("PAYEE");
+
+            // Remboursement refusé par le prestataire : la page revient avec le message et le motif
+            // saisi, rien n'est annulé.
+            String motif = "Pont élévateur hors service jusqu'à la fin du mois";
+            String chezLePrestataire = jdbc.queryForObject("""
+                    SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id
+                    WHERE c.reference = ?
+                    """, String.class, commandeAAnnuler);
+            prestataireFictif.programmerPanne(chezLePrestataire, true);
+            page.locator("#motif").fill(motif);
+            envoyer.click();
+            PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))
+                    .hasText(texte("admin.commande.annulation.erreur.prestataire"));
+            PlaywrightAssertions.assertThat(page.locator("#motif")).hasValue(motif);
+            assertThat(controlerLaPageAffichee(page, "/admin/commandes/{commande}/annuler après le refus du prestataire",
+                    ETROIT, Role.ADMINISTRATEUR, true))
+                    .as("confirmation après le refus du prestataire").isEmpty();
+            assertThat(statutDe(commandeAAnnuler)).isEqualTo("PAYEE");
+
+            // Le prestataire de nouveau joignable, le motif resté dans le champ suffit.
+            prestataireFictif.programmerPanne(chezLePrestataire, false);
+            envoyer.click();
+            page.waitForURL(adresse -> adresse.endsWith("/admin/commandes/" + commandeAAnnuler));
+            PlaywrightAssertions.assertThat(page.locator("#contenu .message-succes")).containsText(numero);
+            PlaywrightAssertions.assertThat(lien).hasCount(0);
+            assertThat(debordement(page)).as("détail après l'annulation").isNull();
+            assertThat(statutDe(commandeAAnnuler)).isEqualTo("REMBOURSEE");
+            assertThat(erreurs).as("erreurs de script ou de politique de sécurité").isEmpty();
+
+            assertThat(controler(page, "/admin/commandes/" + commandeAAnnuler, ETROIT, Role.ADMINISTRATEUR, true))
+                    .as("détail de la commande annulée, au back-office").isEmpty();
+        });
+        navigateur.parcourir("annulation-garage-membre", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            assertThat(controler(page, "/commandes/" + commandeAAnnuler, ETROIT, Role.MEMBRE, true))
+                    .as("commande annulée par le garage, vue par le membre").isEmpty();
+            PlaywrightAssertions.assertThat(ouvrirLaCommande(page, commandeAAnnuler)).hasCount(0);
+        });
+    }
+
+    private String statutDe(UUID commande) {
+        return jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande);
+    }
+
     // --- outillage ---------------------------------------------------------------------
 
     /**
@@ -816,7 +988,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
      * De quoi ouvrir des écrans à variable : une pièce, deux véhicules, un rendez-vous et
      * une commande. Puis un panier rempli et un devis, pour que le panier montre le choix du
      * véhicule et que la liste des devis ait une ligne. Les prestations, les postes et les
-     * plages viennent des migrations.
+     * plages viennent des migrations. Les commandes payées du cinquième volet sont semées
+     * avant, par {@link #semerLesCommandesPayees}, le panier devant être vide pour chacune.
      */
     private void semerLesDonnees(Utilisateur membre) {
         Piece piece = transactions.execute(statut -> {
@@ -847,6 +1020,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 membre.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_MEMBRE"))));
         try {
+            semerLesCommandesPayees(membre);
             panierService.ajouterPiece(membre.getEmail(), piece.getReference(), 2);
             commande = commandeService.passerCommande(membre.getEmail(), true, false, null).reference();
             panierService.ajouterPiece(membre.getEmail(), piece.getReference(), 1);
@@ -860,11 +1034,19 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         duMembre.addAll(List.of(
                 "/commandes/" + commande,
                 "/commande/" + commande + "/confirmation",
+                "/commandes/" + commandeUneAbsence,
+                "/commandes/" + commandeDeuxAbsences,
+                "/commandes/" + commandeEntamee,
                 "/mes-rendez-vous/" + rdv.getReference(),
                 "/mes-rendez-vous/" + rdv.getReference() + "/modifier",
                 "/mes-vehicules/" + voiture.getReference() + "/modifier"));
+        // La confirmation de l'annulation s'ouvre sur une commande payée intacte. Sur la commande
+        // entamée, la même adresse renvoie au détail avec le refus : c'est cette page qui est mesurée.
         List<String> duBackOffice = List.of(
                 "/admin/commandes/" + commande,
+                "/admin/commandes/" + commandeDeuxAbsences,
+                "/admin/commandes/" + commandeDeuxAbsences + "/annuler",
+                "/admin/commandes/" + commandeEntamee + "/annuler",
                 "/admin/rendez-vous/" + rdv.getReference(),
                 "/admin/rendez-vous/" + rdv.getReference() + "/modifier",
                 "/admin/comptes/" + membre.getReference());
@@ -872,6 +1054,81 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         ecransSemes.put(Role.MEMBRE, duMembre);
         ecransSemes.put(Role.ADMINISTRATEUR, duBackOffice);
         ecransSemes.put(Role.SUPER_ADMINISTRATEUR, duBackOffice);
+    }
+
+    /**
+     * Quatre commandes d'une prestation payée, pour les écrans de l'absence à un rendez-vous
+     * payé et de l'annulation par le garage. Le membre a plusieurs véhicules : celui de ces
+     * commandes ne sert qu'à elles. La prestation est créée ici, à durée connue, pour que
+     * ses créneaux ne dépendent pas du catalogue des migrations.
+     */
+    private void semerLesCommandesPayees(Utilisateur membre) {
+        voitureDesCommandesPayees = vehicules.save(
+                new Vehicule(membre, "1-NAV-003", "Peugeot", "208", Motorisation.ESSENCE));
+        Prestation payee = transactions.execute(statut -> {
+            Categorie atelier = categories.save(new Categorie("IT-NAV-ATE", "Entretien du navigateur",
+                    TypeCategorie.SERVICE));
+            return prestations.save(new Prestation(atelier, "IT-NAV-P1", "Vidange du navigateur",
+                    new BigDecimal("49.00"), 30));
+        });
+        commandeUneAbsence = commandePayee(membre, payee, 1, false);
+        commandeDeuxAbsences = commandePayee(membre, payee, 2, false);
+        commandeEntamee = commandePayee(membre, payee, 2, true);
+        commandeAAnnuler = commandePayee(membre, payee, 0, false);
+        planifier(commandeAAnnuler, membre.getEmail());
+    }
+
+    /**
+     * Une commande payée jusqu'à la notification du prestataire, puis autant de rendez-vous
+     * manqués que demandé. Les services sont appelés dans l'ordre d'un vrai parcours : la page
+     * ouverte ensuite lit l'état que le membre et le garage auraient laissé.
+     *
+     * @param entamee une pièce remise, qui ferme l'annulation en entier et la rétractation
+     */
+    private UUID commandePayee(Utilisateur membre, Prestation payee, int absences, boolean entamee) {
+        String email = membre.getEmail();
+        Long ligne = panierService.ajouterService(email, payee.getReference(), 1).lignes().get(0).id();
+        // Plusieurs véhicules au parc : la commande exige le choix sur la ligne.
+        panierService.choisirVehicule(email, ligne, voitureDesCommandesPayees.getReference());
+        UUID commande = commandeService.passerCommande(email, true, true, null).reference();
+
+        String pageDePaiement = paiements.initierPaiement(commande, email).urlRedirection();
+        String chezLePrestataire = pageDePaiement.substring(pageDePaiement.lastIndexOf('/') + 1);
+        prestataireFictif.programmerStatut(chezLePrestataire, StatutPaiement.REUSSI);
+        paiements.traiterNotification(chezLePrestataire);
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .as("commande payée avant d'être planifiée").isEqualTo("PAYEE");
+
+        if (entamee) {
+            jdbc.update("UPDATE commande SET date_remise = CURRENT_DATE WHERE reference = ?", commande);
+        }
+        for (int absence = 0; absence < absences; absence++) {
+            UUID rdv = planifier(commande, email);
+            // En SQL : le domaine ne marque absent qu'un rendez-vous dont l'heure est passée, et
+            // celui-ci est à venir. L'événement est celui que publie le marquage au back-office.
+            assertThat(jdbc.update("UPDATE rdv SET statut = 'ABSENT' WHERE reference = ?", rdv)).isEqualTo(1);
+            transactions.executeWithoutResult(statut -> evenements.publishEvent(new RdvStatutModifieEvent(rdv)));
+        }
+        return commande;
+    }
+
+    /** Le premier créneau proposé au membre pour la commande, réservé. Rend la référence du rendez-vous. */
+    private UUID planifier(UUID commande, String email) {
+        UUID vehicule = voitureDesCommandesPayees.getReference();
+        var vue = rendezVousCommandes.aPlanifier(commande, email);
+        for (LocalDate jour = vue.premierJour(); !jour.isAfter(vue.dernierJour()); jour = jour.plusDays(1)) {
+            List<CreneauVue> creneaux = rendezVousCommandes.creneaux(commande, email, jour, vehicule);
+            if (!creneaux.isEmpty()) {
+                return rendezVousCommandes.planifier(commande, email, vehicule,
+                        Instant.parse(creneaux.get(0).valeur()), null).getReference();
+            }
+        }
+        throw new AssertionError("Aucun créneau proposé pour la commande " + commande);
+    }
+
+    /** Le texte d'une clé, en français comme le navigateur des tests. */
+    private String texte(String cle, Object... arguments) {
+        return messages.getMessage(cle, arguments, Locale.FRENCH);
     }
 
     /**

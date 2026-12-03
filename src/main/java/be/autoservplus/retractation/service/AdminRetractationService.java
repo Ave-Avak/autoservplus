@@ -1,5 +1,10 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
+import java.util.function.Function;
+import be.autoservplus.vente.domain.StatutCommande;
+import be.autoservplus.vente.domain.MotifAnnulationCommande;
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
@@ -170,6 +175,95 @@ public class AdminRetractationService {
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Commande", demande.getCommande().getReference()));
 
+        return contrePasserEtRembourser(commande, Avoir.MOTIF_RETRACTATION, avoir -> {
+            commande.rembourser(maintenant);
+            demande.valider(avoir, administrateur, maintenant);
+            // Une prestation rétractée ne s'exécute plus : ses rendez-vous à venir tombent avec
+            // la décision, et un refus du prestataire plus bas les rétablit.
+            rendezVous.annulerPourRetractation(commande, maintenant);
+            return demande;
+        });
+    }
+
+    /** Ce que l'écran d'annulation par le garage montre avant de confirmer. */
+    public record AnnulationProposee(UUID reference, String numero, java.math.BigDecimal montantTvac,
+                                     String devise) {
+    }
+
+    /**
+     * La commande que le garage s'apprête à annuler, si elle peut l'être.
+     *
+     * @throws RefusTraduit commande non payée, entamée, ou demande de rétractation en attente
+     */
+    public AnnulationProposee annulationProposee(UUID referenceCommande) {
+        Commande commande = commandeAnnulable(referenceCommande);
+        return new AnnulationProposee(commande.getReference(), commande.getNumero(), commande.getMontantTvac(),
+                paiementEncaisse(commande).getDevise());
+    }
+
+    /**
+     * Le garage annule une commande payée et la rembourse en entier : note de crédit,
+     * remboursement, rendez-vous à venir annulés, courriel au client avec le motif. Même
+     * traitement que la rétractation acceptée, sans demande du membre.
+     *
+     * <p>Refusée pour une commande entamée (pièce remise, prestation exécutée ou dossier
+     * ouvert) : le remboursement serait partiel, et une facture n'a qu'une note de crédit.
+     * Le garage fixe alors lui-même le rendez-vous de ce qui reste.</p>
+     *
+     * @throws RefusTraduit             commande non payée, entamée, ou demande de rétractation
+     *                                  en attente
+     * @throws IllegalArgumentException motif absent
+     */
+    @Transactional
+    public DemandeAnnulation annulerParLeGarage(UUID referenceCommande, String motif, String emailAdministrateur) {
+        Utilisateur administrateur = administrateur(emailAdministrateur);
+        Instant maintenant = horloge.instant();
+        // Verrou d'abord, contrôle ensuite, sur une commande que cette transaction n'a pas encore
+        // lue : de deux envois simultanés, le second attend, lit la commande déjà remboursée et
+        // reçoit le refus « non payée » au lieu d'aller jusqu'à la note de crédit.
+        Long id = commandes.idParReference(referenceCommande)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
+        Commande commande = commandes.verrouillerParId(id)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
+        exigerAnnulable(commande);
+        return contrePasserEtRembourser(commande, Avoir.MOTIF_ANNULATION_GARAGE, avoir -> {
+            commande.rembourser(maintenant, MotifAnnulationCommande.EXCEPTION_ADMIN);
+            DemandeAnnulation annulation =
+                    DemandeAnnulation.parLeGarage(commande, motif, avoir, administrateur, maintenant);
+            rendezVous.annulerPourAnnulationParLeGarage(commande, maintenant);
+            return annulation;
+        });
+    }
+
+    private Commande commandeAnnulable(UUID referenceCommande) {
+        Commande commande = commandes.findByReference(referenceCommande)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
+        exigerAnnulable(commande);
+        return commande;
+    }
+
+    private void exigerAnnulable(Commande commande) {
+        if (commande.getStatut() != StatutCommande.PAYEE) {
+            throw new RefusTraduit("admin.commande.annulation.refus.non-payee",
+                    "Seule une commande payée s'annule et se rembourse.");
+        }
+        if (demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE)) {
+            throw new RefusTraduit("admin.commande.annulation.refus.retractation-en-attente",
+                    "Une demande de rétractation attend une décision pour cette commande.");
+        }
+        if (rendezVous.entamee(commande)) {
+            throw new RefusTraduit("admin.commande.annulation.refus.entamee",
+                    "Commande en partie exécutée ou remise : elle ne s'annule pas en entier.");
+        }
+    }
+
+    /**
+     * Traitement commun à la rétractation acceptée et à l'annulation par le garage : note de
+     * crédit, décision, puis remboursement chez le prestataire en dernier. {@code decision}
+     * reçoit la note de crédit, pose les changements d'état et rend la demande à enregistrer.
+     */
+    private DemandeAnnulation contrePasserEtRembourser(Commande commande, String motifAvoir,
+                                                       Function<Avoir, DemandeAnnulation> decision) {
         Facture facture = factures.findByCommande(commande)
                 .orElseThrow(() -> new RegleMetierException(
                         "RM-23", ("La commande %s n a pas de facture : rien a contre-passer. "
@@ -180,13 +274,8 @@ public class AdminRetractationService {
         // Avoir d abord : il consomme un numero de la suite legale, et c est
         // l operation la plus susceptible d echouer sur une garde (idempotence,
         // coherence des montants). Mieux vaut echouer avant d avoir rendu l argent.
-        Avoir avoir = avoirs.contrePasser(facture, Avoir.MOTIF_RETRACTATION);
-
-        commande.rembourser(maintenant);
-        demande.valider(avoir, administrateur, maintenant);
-        // Une prestation rétractée ne s'exécute plus : ses rendez-vous à venir tombent avec
-        // la décision, et un refus du prestataire plus bas les rétablit.
-        rendezVous.annulerPourRetractation(commande, maintenant);
+        Avoir avoir = avoirs.contrePasser(facture, motifAvoir);
+        DemandeAnnulation demande = decision.apply(avoir);
         try {
             commandes.saveAndFlush(commande);
             demandes.saveAndFlush(demande);
@@ -203,7 +292,7 @@ public class AdminRetractationService {
         paiement.rembourser(remboursement.referenceRemboursement());
         paiements.saveAndFlush(paiement);
 
-        log.info("Retractation {} validee : commande {} remboursee ({} EUR), avoir {}, refund {}.",
+        log.info("Annulation {} validee : commande {} remboursee ({} EUR), avoir {}, refund {}.",
                 demande.getReference(), commande.getNumero(), paiement.getMontant(),
                 avoir.getNumero(), remboursement.referenceRemboursement());
         evenements.publishEvent(new DecisionRetractationEvent(demande.getReference()));

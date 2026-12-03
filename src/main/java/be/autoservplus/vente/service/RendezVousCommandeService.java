@@ -420,7 +420,23 @@ public class RendezVousCommandeService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int annulerPourRetractation(Commande commande, Instant maintenant) {
-        String motif = messages.getMessage("rdv.motif.retractation", new Object[]{commande.getNumero()},
+        return annulerLesRendezVousAVenir(commande, maintenant, "rdv.motif.retractation");
+    }
+
+    /** Même annulation des rendez-vous à venir, quand c'est le garage qui annule la commande. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int annulerPourAnnulationParLeGarage(Commande commande, Instant maintenant) {
+        return annulerLesRendezVousAVenir(commande, maintenant, "rdv.motif.annulation-garage");
+    }
+
+    /** La commande est-elle entamée, donc impossible à annuler en entier ? */
+    @Transactional(readOnly = true)
+    public boolean entamee(Commande commande) {
+        return commandes.enPartieExecuteeOuRemise(commande.getId());
+    }
+
+    private int annulerLesRendezVousAVenir(Commande commande, Instant maintenant, String cleMotif) {
+        String motif = messages.getMessage(cleMotif, new Object[]{commande.getNumero()},
                 LanguesSupportees.duCompte(commande.getMembre().getLangue()));
         int annules = 0;
         for (Rdv rdv : commandes.rendezVousQuiExecutent(commande)) {

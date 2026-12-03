@@ -220,6 +220,13 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             """, nativeQuery = true)
     List<Object[]> absencesParVehicule(@Param("commandeId") Long commandeId);
 
+    /**
+     * Identifiant d'une commande sans la charger : qui veut la verrouiller ne doit pas l'avoir
+     * déjà lue, sinon il garde l'état d'avant le verrou.
+     */
+    @Query("SELECT c.id FROM Commande c WHERE c.reference = :reference")
+    Optional<Long> idParReference(@Param("reference") UUID reference);
+
     /** Commande dont ce rendez-vous manqué exécutait au moins une ligne payée, s'il y en a une. */
     @Query(value = """
             SELECT DISTINCT lp.commande_id

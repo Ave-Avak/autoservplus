@@ -1,5 +1,6 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.retractation.domain.OrigineAnnulation;
 import be.autoservplus.communication.service.DetailsRetractationCourriel;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.i18n.LanguesSupportees;
@@ -65,7 +66,7 @@ public class NotificationRetractationListener {
             }
             Utilisateur membre = demande.getCommande().getMembre();
             boolean acceptee = demande.getStatut() == StatutDemandeAnnulation.VALIDEE;
-            courriel.envoyerDecisionRetractation(new DetailsRetractationCourriel(
+            DetailsRetractationCourriel details = new DetailsRetractationCourriel(
                     membre.getEmail(),
                     membre.getPrenom(),
                     membre.getLangue(),
@@ -74,7 +75,14 @@ public class NotificationRetractationListener {
                             LanguesSupportees.duCompte(membre.getLangue())) : null,
                     acceptee,
                     acceptee ? demande.getAvoir().getNumero() : null,
-                    demande.getMotifDecision()));
+                    demande.getMotifDecision());
+            // Une annulation décidée par le garage ne répond à aucune demande du membre : le
+            // courriel l'en informe et lui donne le motif, au lieu d'accepter une demande.
+            if (demande.getOrigine() == OrigineAnnulation.GARAGE) {
+                courriel.envoyerCommandeAnnuleeParLeGarage(details);
+            } else {
+                courriel.envoyerDecisionRetractation(details);
+            }
         } catch (RuntimeException e) {
             log.warn("Notification de la decision de retractation {} impossible : {}",
                     evenement.referenceDemande(), e.getMessage());

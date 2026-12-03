@@ -94,6 +94,12 @@ public interface ServiceCourriel {
      */
     void envoyerAbsencePrestationPayee(Utilisateur destinataire, DetailsAbsenceCourriel absence);
 
+    /**
+     * Le garage a annulé une commande payée et l'a remboursée : montant, note de crédit et
+     * motif écrit par le garage. {@code motifRefus} des détails porte ce motif.
+     */
+    void envoyerCommandeAnnuleeParLeGarage(DetailsRetractationCourriel details);
+
     /** Confirmation au membre de l'annulation qu'il vient de faire. */
     void envoyerAnnulationParLeMembre(Utilisateur destinataire, DetailsRdvCourriel rdv);
 

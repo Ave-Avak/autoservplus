@@ -111,6 +111,9 @@ class CourrielSortantTest {
                 Map.entry("rdv-rappel", l -> courriel.envoyerRappelRdv(marie, rdv)),
                 Map.entry("rdv-annule-membre", l -> courriel.envoyerAnnulationParLeMembre(marie, rdv)),
                 Map.entry("rdv-expire", l -> courriel.envoyerExpirationRdv(marie, rdv)),
+                Map.entry("commande-annulee-garage", l -> courriel.envoyerCommandeAnnuleeParLeGarage(
+                        new DetailsRetractationCourriel("marie@exemple.be", "Marie", l, "CMD-2026-0007", "59,29 €",
+                                true, "NC-2026-0001", "Pont élévateur hors service"))),
                 Map.entry("absence-payee", l -> courriel.envoyerAbsencePrestationPayee(marie,
                         absence(true, true, DIMANCHE.toLocalDate().plusDays(10)))),
                 Map.entry("absence-payee-2", l -> courriel.envoyerAbsencePrestationPayee(marie,
@@ -173,7 +176,7 @@ class CourrielSortantTest {
     void tousLesTypes(Langue langue) {
         marie.setLangue(langue);
         Map<String, Consumer<Langue>> envois = tousLesEnvois();
-        assertThat(envois).hasSize(39);
+        assertThat(envois).hasSize(40);
 
         envois.forEach((type, envoi) -> {
             partis.clear();
@@ -207,7 +210,7 @@ class CourrielSortantTest {
                 "verrouillage-connexion", "tentative-inscription");
         assertThat(partis).extracting(Courriel::type)
                 .doesNotContainAnyElementsOf(CourrielSortant.HORS_DE_LA_REQUETE)
-                .hasSize(34);
+                .hasSize(35);
     }
 
     @Test

@@ -6,6 +6,8 @@ import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.common.temps.FuseauGarage;
+import be.autoservplus.communication.service.Courriel;
+import be.autoservplus.communication.service.TransportCourriel;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -27,6 +29,7 @@ import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +40,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -52,11 +56,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -91,6 +98,8 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private AdminRdvService adminRdv;
     @Autowired private AdminRetractationService adminRetractations;
     @Autowired private org.springframework.context.ApplicationEventPublisher evenements;
+    /** Espionné, pas remplacé : les courriels partent comme ailleurs, le test compte ceux du client. */
+    @MockitoSpyBean private TransportCourriel transport;
 
     private UUID golf;
 
@@ -472,6 +481,180 @@ class RendezVousCommandeIT extends SocleIntegration {
             assertThat(absence.remboursementPossible()).isFalse();
             assertThat(absence.retractationJusquAu()).isNull();
         });
+    }
+
+    @Test
+    @DisplayName("le garage annule une commande payée : remboursée, note de crédit, rendez-vous annulé, compte de nouveau supprimable")
+    void annulationDeLaCommandeParLeGarage() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange annulée par le garage"), true);
+        UUID rdv = planifier(commande);
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+
+        // La page prévient que le motif part chez le client, et l'exige.
+        assertThat(mvc.perform(get("/admin/commandes/{ref}/annuler", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Le motif est envoyé au client tel que vous");
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf()).param("motif", " ")
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Indiquez le motif")));
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                        .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/commandes/" + commande));
+
+        assertThat(jdbc.queryForMap("SELECT statut, motif_annulation FROM commande WHERE reference = ?", commande))
+                .containsEntry("statut", "REMBOURSEE").containsEntry("motif_annulation", "EXCEPTION_ADMIN");
+        assertThat(jdbc.queryForMap("""
+                SELECT d.origine, d.statut, d.motif_decision, a.motif FROM demande_annulation d
+                JOIN commande c ON c.id = d.commande_id JOIN avoir a ON a.id = d.avoir_id
+                WHERE c.reference = ?
+                """, commande))
+                .containsEntry("origine", "GARAGE").containsEntry("statut", "VALIDEE")
+                .containsEntry("motif_decision", "Pont élévateur hors service")
+                .containsEntry("motif", "ANNULATION_GARAGE");
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
+                .isEqualTo("ANNULE");
+        // Remboursée, la prestation ne retient plus le compte.
+        mvc.perform(get("/supprimer-mon-compte").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/commandes/" + commande))));
+        // Un second envoi, après le premier, n'a plus rien à annuler : toujours une seule note
+        // de crédit et un seul remboursement.
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                        .param("motif", "Encore").locale(Locale.FRENCH))
+                .andExpect(flash().attribute("erreur", "Seule une commande payée peut être annulée et remboursée."));
+        assertThat(annulationsDe(commande)).containsExactly(1, 1, 1);
+    }
+
+    /** Notes de crédit, annulations enregistrées et paiements remboursés de la commande. */
+    private List<Integer> annulationsDe(UUID commande) {
+        return List.of(
+                jdbc.queryForObject("""
+                        SELECT count(*) FROM avoir a JOIN facture f ON f.id = a.facture_id
+                        JOIN commande c ON c.id = f.commande_id WHERE c.reference = ?
+                        """, Integer.class, commande),
+                jdbc.queryForObject("""
+                        SELECT count(*) FROM demande_annulation d JOIN commande c ON c.id = d.commande_id
+                        WHERE c.reference = ?
+                        """, Integer.class, commande),
+                jdbc.queryForObject("""
+                        SELECT count(*) FROM paiement p JOIN commande c ON c.id = p.commande_id
+                        WHERE c.reference = ? AND p.reference_remboursement IS NOT NULL
+                        """, Integer.class, commande));
+    }
+
+    @Test
+    @DisplayName("deux annulations simultanées de la même commande : une seule aboutit, un seul remboursement, une seule note de crédit")
+    void annulationsSimultanees() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange annulée deux fois"), true);
+        var depart = new java.util.concurrent.CountDownLatch(1);
+        var executeur = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<String> envoi = () -> {
+                depart.await();
+                try {
+                    executerEn("admin@autoservplus.be", "ROLE_ADMINISTRATEUR", () -> adminRetractations
+                            .annulerParLeGarage(commande, "Pont élévateur hors service", "admin@autoservplus.be"));
+                    return "faite";
+                } catch (RuntimeException e) {
+                    return e.getClass().getSimpleName();
+                }
+            };
+            var premier = executeur.submit(envoi);
+            var second = executeur.submit(envoi);
+            depart.countDown();
+
+            assertThat(List.of(premier.get(), second.get())).containsExactlyInAnyOrder("faite", "RefusTraduit");
+        } finally {
+            executeur.shutdownNow();
+        }
+        assertThat(annulationsDe(commande)).containsExactly(1, 1, 1);
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+    }
+
+    @Test
+    @DisplayName("commande entamée : l'annulation par le garage est refusée, le refus dit qu'il peut fixer le rendez-vous")
+    void annulationRefuseeSiEntamee() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange d'une commande remise"), true);
+        jdbc.update("UPDATE commande SET date_remise = CURRENT_DATE WHERE reference = ?", commande);
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+
+        for (var requete : List.of(get("/admin/commandes/{ref}/annuler", commande),
+                post("/admin/commandes/{ref}/annuler", commande).with(csrf()).param("motif", "Erreur"))) {
+            mvc.perform(requete.with(admin).locale(Locale.FRENCH))
+                    .andExpect(redirectedUrl("/admin/commandes/" + commande))
+                    .andExpect(flash().attribute("erreur", containsString(
+                            "Vous pouvez fixer vous-même le rendez-vous des prestations restantes.")));
+        }
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM demande_annulation d JOIN commande c ON c.id = d.commande_id WHERE c.reference = ?
+                """, Integer.class, commande)).isZero();
+    }
+
+    @Test
+    @DisplayName("remboursement refusé par le prestataire : rien n'est annulé, le garage garde son motif et recommence")
+    void remboursementRefuseParLePrestataire() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange au remboursement refusé"), true);
+        UUID rdv = planifier(commande);
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+        String statutDuRdv = jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv);
+        List<String> courrielsAvant = courrielsA(MARIE);
+        Integer notificationsAvant = notificationsDe(MARIE);
+
+        prestataireFictif.programmerPanne(chezLePrestataire, true);
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                        .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("message-erreur")))
+                .andExpect(content().string(containsString("été annulé ni remboursé, réessayez dans un instant.")))
+                .andExpect(content().string(containsString(">Pont élévateur hors service</textarea>")));
+
+        // Le remboursement est le dernier appel de la transaction : son refus défait tout le reste.
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+        assertThat(annulationsDe(commande)).containsExactly(0, 0, 0);
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
+                .isEqualTo(statutDuRdv);
+        assertThat(courrielsA(MARIE)).isEqualTo(courrielsAvant);
+        assertThat(notificationsDe(MARIE)).isEqualTo(notificationsAvant);
+
+        // Le prestataire de nouveau joignable, le même envoi aboutit.
+        prestataireFictif.programmerPanne(chezLePrestataire, false);
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                        .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/commandes/" + commande))
+                .andExpect(flash().attributeExists("message"));
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+        assertThat(annulationsDe(commande)).containsExactly(1, 1, 1);
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
+                .isEqualTo("ANNULE");
+        List<String> courrielsApres = courrielsA(MARIE);
+        assertThat(courrielsApres.subList(courrielsAvant.size(), courrielsApres.size()))
+                .containsExactly("commande-annulee-garage");
+    }
+
+    /** Types des courriels remis au transport pour cette adresse, dans l'ordre des envois. */
+    private List<String> courrielsA(String adresse) {
+        ArgumentCaptor<Courriel> remis = ArgumentCaptor.forClass(Courriel.class);
+        verify(transport, atLeast(0)).transmettre(remis.capture());
+        return remis.getAllValues().stream().filter(courriel -> adresse.equals(courriel.adresse()))
+                .map(Courriel::type).toList();
+    }
+
+    private Integer notificationsDe(String email) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id WHERE u.email = ?
+                """, Integer.class, email);
     }
 
     @Test

@@ -277,6 +277,7 @@ class NavigationEcransIT extends SocleIntegration {
             variable("/admin/comptes/{reference}/modification", Acces.BACK_OFFICE),
             ecran("/admin/commandes", Acces.BACK_OFFICE),
             variable("/admin/commandes/{reference}", Acces.BACK_OFFICE),
+            variable("/admin/commandes/{reference}/annuler", Acces.BACK_OFFICE),
             ecran("/admin/paiements-a-rembourser", Acces.BACK_OFFICE),
             variable("/admin/paiements-a-rembourser/{reference}", Acces.BACK_OFFICE),
             ecran("/admin/factures", Acces.BACK_OFFICE),

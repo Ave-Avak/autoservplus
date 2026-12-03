@@ -229,8 +229,13 @@ public class Commande extends BaseEntity {
      * illisible six mois plus tard. V24 l'avait explicitement prévu.</p>
      */
     public void rembourser(Instant maintenant) {
+        rembourser(maintenant, MotifAnnulationCommande.RETRACTATION_F30);
+    }
+
+    /** Remboursement pour un autre motif que la rétractation : l'annulation décidée par le garage. */
+    public void rembourser(Instant maintenant, MotifAnnulationCommande motif) {
         transitionVers(StatutCommande.REMBOURSEE);
-        this.motifAnnulation = MotifAnnulationCommande.RETRACTATION_F30;
+        this.motifAnnulation = Objects.requireNonNull(motif, "motif");
         this.dateAnnulation = Objects.requireNonNull(maintenant, "maintenant");
     }
 

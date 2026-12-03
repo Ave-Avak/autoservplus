@@ -234,6 +234,7 @@ public class TableFilAriane {
         fixe("/admin/comptes/administrateurs/nouveau", "admin.administrateurs.nouveau.titre",
                 "/admin/comptes/administrateurs");
         fixe("/admin/commandes", "admin.ventes.commandes.titre", BACK_OFFICE);
+        fixe("/admin/commandes/{reference}/annuler", "admin.commande.annulation.titre", "/admin/commandes");
         dynamique("/admin/commandes/{reference}", "admin.ventes.detail.titre", "/admin/commandes",
                 attribut("commande", CommandeAdminDetail.class, CommandeAdminDetail::numero));
         fixe("/admin/paiements-a-rembourser", "admin.paiements-tardifs.titre", "/admin/commandes");
