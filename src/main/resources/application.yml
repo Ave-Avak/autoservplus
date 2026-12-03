@@ -366,6 +366,24 @@ autoservplus:
       cle-site: ${TURNSTILE_CLE_SITE:}
       cle-secrete: ${TURNSTILE_CLE_SECRETE:}
 
+# Documentation de l'API aux adresses annoncées par le cahier des charges. Le contrat ne
+# décrit que /api/v1 : le webhook de paiement et les écrans n'y figurent pas. La clé saisie
+# dans Swagger UI n'est pas gardée d'une visite à l'autre.
+springdoc:
+  paths-to-match: /api/v1/**
+  api-docs:
+    path: /api/v1/openapi.json
+    version: openapi_3_1
+  swagger-ui:
+    path: /api/v1/docs
+    persist-authorization: false
+    # Aucun appel au validateur en ligne de swagger.io : la page ne charge rien hors du site.
+    validator-url: none
+    # Sans la barre du haut. Son logo porte la seule balise <style> en ligne de Swagger UI,
+    # que la politique de contenu de la page refuse. La barre n'apporte que ce logo et un
+    # champ pour charger un autre contrat, sans usage ici. La politique reste sans exception.
+    layout: BaseLayout
+
 logging:
   level:
     be.autoservplus: INFO

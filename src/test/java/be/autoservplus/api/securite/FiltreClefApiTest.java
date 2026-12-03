@@ -144,7 +144,9 @@ class FiltreClefApiTest {
         assertThat(suite).isFalse();
         assertThat(reponse.getStatus()).isEqualTo(401);
         assertThat(reponse.getHeader("WWW-Authenticate")).isEqualTo("Bearer error=\"invalid_token\"");
-        assertThat(reponse.getContentAsString()).isEqualTo("{\"status\":401,\"error\":\"Unauthorized\"}");
+        assertThat(reponse.getContentType()).startsWith("application/problem+json");
+        assertThat(reponse.getContentAsString()).startsWith(
+                "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"");
         verify(plafonds).consommer(FiltreClefApi.SURFACE_REFUS, "ip:203.0.113.7");
         verifyNoInteractions(quota);
     }

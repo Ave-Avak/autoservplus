@@ -9,10 +9,12 @@ import be.autoservplus.api.web.dto.ArticlePublic;
 import be.autoservplus.catalogue.service.DoublonCatalogueException;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.config.OpenApiConfig;
 import be.autoservplus.i18n.LanguesSupportees;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -59,6 +61,10 @@ import java.util.UUID;
 @RequestMapping("/api/v1/articles")
 @Tag(name = "Écriture du catalogue",
         description = "Création, remplacement et retrait des produits, avec une clé d'API.")
+@SecurityRequirement(name = OpenApiConfig.CLEF_API)
+@ApiResponse(responseCode = "401", description = "Clé d'API absente, inconnue, révoquée ou expirée")
+@ApiResponse(responseCode = "403", description = "La clé ne porte pas l'autorisation de cette opération")
+@ApiResponse(responseCode = "429", description = "Quota de la clé atteint, délai dans Retry-After")
 public class ApiArticlesEcritureController {
 
     static final String CLE_IDEMPOTENCE = "Idempotency-Key";

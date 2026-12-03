@@ -100,7 +100,8 @@ class ChaineApiIT extends SocleIntegration {
             mvc.perform(appel(ecriture))
                     .andExpect(status().isUnauthorized())
                     .andExpect(header().string("WWW-Authenticate", "Bearer"))
-                    .andExpect(content().json("{\"status\":401,\"error\":\"Unauthorized\"}"))
+                    .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                    .andExpect(content().json("{\"status\":401,\"title\":\"Unauthorized\"}"))
                     .andExpect(sansSession());
         }
     }
@@ -136,7 +137,8 @@ class ChaineApiIT extends SocleIntegration {
         mvc.perform(avec(clef, delete(UN_ARTICLE)))
                 .andExpect(status().isForbidden())
                 .andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\""))
-                .andExpect(content().json("{\"status\":403,\"error\":\"Forbidden\"}"))
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                    .andExpect(content().json("{\"status\":403,\"title\":\"Forbidden\"}"))
                 .andExpect(sansSession());
     }
 
@@ -196,7 +198,8 @@ class ChaineApiIT extends SocleIntegration {
         mvc.perform(avec(clef, get("/api/v1/garages"))).andExpect(status().isOk());
         MvcResult refus = mvc.perform(avec(clef, get("/api/v1/garages")))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(content().json("{\"status\":429,\"error\":\"Too Many Requests\"}"))
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                    .andExpect(content().json("{\"status\":429,\"title\":\"Too Many Requests\"}"))
                 .andReturn();
 
         assertThat(Long.parseLong(refus.getResponse().getHeader("Retry-After"))).isBetween(1L, 60L);

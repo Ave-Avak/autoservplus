@@ -43,9 +43,13 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.util.Optional;
@@ -74,6 +78,16 @@ public class SecuriteConfig {
      * toujours la même route.
      */
     private static final String WEBHOOK_PAIEMENT = "/webhooks/paiement";
+
+    /** Adresses de la documentation de l'API, ouvertes en lecture (springdoc, application.yml). */
+    private static final String[] DOCUMENTATION_API = {
+            "/api/v1/docs", "/api/v1/openapi.json", "/api/v1/openapi.yaml", "/api/v1/openapi.json/swagger-config",
+            "/api/v1/swagger-ui/**"};
+
+    /** Les deux adresses qui servent du HTML, du JavaScript et des styles : la page et ses fichiers. */
+    private static final RequestMatcher PAGES_DE_DOCUMENTATION = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/docs"),
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/swagger-ui/**"));
 
     /** BCrypt de coût 12 sur la forme NFKC du mot de passe, voir {@link EncodeurNormalise}. */
     @Bean
@@ -211,6 +225,13 @@ public class SecuriteConfig {
                                 "/api/v1/prestations/**", "/api/v1/articles/**", "/api/v1/garages/**",
                                 "/api/v1/disponibilites")
                         .permitAll()
+                        // Documentation : le contrat en JSON et en YAML, la configuration que Swagger UI demande,
+                        // la page, et ses fichiers. Ce dernier préfixe est le seul joker de la
+                        // chaîne. Il ne couvre que les fichiers statiques du paquet de Swagger UI :
+                        // aucun contrôleur n'y répond, ce que DocumentationApiIT vérifie sur la
+                        // table des routes.
+                        .requestMatchers(HttpMethod.GET, DOCUMENTATION_API)
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/articles")
                         .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.ECRITURE)
                         .requestMatchers(HttpMethod.PUT, "/api/v1/articles/*")
@@ -233,8 +254,18 @@ public class SecuriteConfig {
                         .accessDeniedHandler((requete, reponse, e) -> ReponsesApi.horsPortee(reponse)))
                 .headers(entetes -> entetes
                         // Une réponse de l'API n'est ni une page ni un cadre : rien ne s'y charge.
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'none'; frame-ancestors 'none'"))
+                        // La page de documentation, elle, charge ses scripts, ses styles et le
+                        // contrat depuis le site même, et rien d'ailleurs : ni hôte tiers, ni
+                        // script ou style en ligne.
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(PAGES_DE_DOCUMENTATION,
+                                new StaticHeadersWriter("Content-Security-Policy",
+                                        "default-src 'none'; script-src 'self'; style-src 'self'; "
+                                                + "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+                                                + "frame-ancestors 'none'; base-uri 'self'")))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                new NegatedRequestMatcher(PAGES_DE_DOCUMENTATION),
+                                new StaticHeadersWriter("Content-Security-Policy",
+                                        "default-src 'none'; frame-ancestors 'none'")))
                         .frameOptions(cadre -> cadre.deny())
                         .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .httpStrictTransportSecurity(hsts -> hsts
@@ -350,8 +381,6 @@ public class SecuriteConfig {
                         // abonnement actif d'un compte actif, et ne garde que l'empreinte
                         // du jeton (V81). Lecture seule, un seul segment sous /agenda.
                         .requestMatchers(HttpMethod.GET, "/agenda/*.ics").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
-                        .permitAll()
                         // Webhook du prestataire de paiement : appel serveur à serveur,
                         // sans session. L'authenticité ne vient pas d'un jeton mais de
                         // la stratégie sécurité §11 : le payload n'est jamais cru, le

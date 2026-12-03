@@ -234,7 +234,7 @@ class ApiPubliqueIT extends SocleIntegration {
         @Test
         @DisplayName("la documentation OpenAPI décrit l'en-tête de la demande et ceux de la réponse")
         void documentation() throws Exception {
-            mvc.perform(get("/v3/api-docs/public"))
+            mvc.perform(get("/api/v1/openapi.json"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.paths./api/v1/prestations.get.parameters[*].name", hasItem("Accept-Language")))
                     .andExpect(jsonPath("$.paths./api/v1/prestations.get.responses.200.headers.Content-Language").exists())
@@ -350,7 +350,7 @@ class ApiPubliqueIT extends SocleIntegration {
         @Test
         @DisplayName("documentée dans OpenAPI")
         void documentation() throws Exception {
-            mvc.perform(get("/v3/api-docs/public"))
+            mvc.perform(get("/api/v1/openapi.json"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.paths./api/v1/articles").exists());
         }
@@ -450,7 +450,7 @@ class ApiPubliqueIT extends SocleIntegration {
         @Test
         @DisplayName("la documentation OpenAPI ne decrit que /api/v1")
         void documentationBornee() throws Exception {
-            mvc.perform(get("/v3/api-docs/public"))
+            mvc.perform(get("/api/v1/openapi.json"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.paths./api/v1/prestations").exists())
                     .andExpect(jsonPath("$.paths./api/v1/garages").exists())

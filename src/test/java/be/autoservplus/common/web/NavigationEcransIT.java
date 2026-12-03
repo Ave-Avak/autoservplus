@@ -296,7 +296,7 @@ class NavigationEcransIT extends SocleIntegration {
      * exhaustif. Leur comportement est tenu ailleurs ({@code ApiPubliqueIT},
      * {@code PagesErreurIT}).
      */
-    private static final Set<String> HORS_ECRANS_PREFIXES = Set.of("/api/", "/v3/api-docs", "/swagger-ui", "/error");
+    private static final Set<String> HORS_ECRANS_PREFIXES = Set.of("/api/", "/error");
 
     /**
      * Ecrans sans variable atteints depuis une autre page que la page d arrivee : la
