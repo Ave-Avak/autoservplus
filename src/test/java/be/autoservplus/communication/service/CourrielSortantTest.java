@@ -56,7 +56,38 @@ class CourrielSortantTest {
                 TypeUtilisateur.MEMBRE);
     }
 
-    /** Les trente-trois envois du contrat, pour un destinataire de la langue donnée. */
+    private static DetailsAbsenceCourriel absence(boolean choixEnLigne, boolean remboursementPossible,
+                                                  java.time.LocalDate retractationJusquAu) {
+        return new DetailsAbsenceCourriel("RDV-2026-0001", DIMANCHE, "Volkswagen Golf (1-ABC-123)", "CMD-2026-0007",
+                java.util.UUID.fromString("0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01"), choixEnLigne, remboursementPossible,
+                retractationJusquAu);
+    }
+
+    @Test
+    @DisplayName("absence à un rendez-vous payé : véhicule nommé, remboursement et rétractation dits seulement quand ils tiennent")
+    void absencePrestationPayee() {
+        courriel.envoyerAbsencePrestationPayee(marie, absence(true, true, DIMANCHE.toLocalDate().plusDays(10)));
+        courriel.envoyerAbsencePrestationPayee(marie, absence(true, true, null));
+        courriel.envoyerAbsencePrestationPayee(marie, absence(false, true, null));
+        courriel.envoyerAbsencePrestationPayee(marie, absence(false, false, null));
+
+        assertThat(partis).extracting(Courriel::type).containsExactly("absence-payee", "absence-payee",
+                "absence-payee-2", "absence-payee-2-sans-remboursement");
+        assertThat(partis).allSatisfy(parti -> assertThat(parti.corps())
+                .contains("Volkswagen Golf (1-ABC-123)", "CMD-2026-0007", "RDV-2026-0001",
+                        "http://localhost:8080/mes-messages/nouveau")
+                .doesNotContain("vous contactera", "{"));
+        // Première absence : la commande pour choisir la date, la rétractation pendant son délai seulement.
+        assertThat(partis.get(0).corps())
+                .contains("http://localhost:8080/commandes/0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01")
+                .contains("Vous pouvez aussi vous rétracter de cette commande jusqu'au 23 septembre 2026 inclus");
+        assertThat(partis.get(1).corps()).doesNotContain("rétracter");
+        // Deuxième absence : le remboursement n'est dit que si la commande peut être annulée en entier.
+        assertThat(partis.get(2).corps()).contains("pour fixer le rendez-vous ou être remboursé");
+        assertThat(partis.get(3).corps()).contains("pour fixer le rendez-vous :").doesNotContain("rembours");
+    }
+
+    /** Les trente-six envois du contrat, pour un destinataire de la langue donnée. */
     private Map<String, Consumer<Langue>> tousLesEnvois() {
         DetailsRdvCourriel rdv = new DetailsRdvCourriel("RDV-2026-0001", DIMANCHE);
         DetailsRdvCourriel deplace = new DetailsRdvCourriel("RDV-2026-0001", DIMANCHE.plusDays(2));
@@ -80,6 +111,12 @@ class CourrielSortantTest {
                 Map.entry("rdv-rappel", l -> courriel.envoyerRappelRdv(marie, rdv)),
                 Map.entry("rdv-annule-membre", l -> courriel.envoyerAnnulationParLeMembre(marie, rdv)),
                 Map.entry("rdv-expire", l -> courriel.envoyerExpirationRdv(marie, rdv)),
+                Map.entry("absence-payee", l -> courriel.envoyerAbsencePrestationPayee(marie,
+                        absence(true, true, DIMANCHE.toLocalDate().plusDays(10)))),
+                Map.entry("absence-payee-2", l -> courriel.envoyerAbsencePrestationPayee(marie,
+                        absence(false, true, null))),
+                Map.entry("absence-payee-2-sans-remboursement", l -> courriel.envoyerAbsencePrestationPayee(marie,
+                        absence(false, false, null))),
                 Map.entry("rdv-modifie", l -> courriel.envoyerModificationRdvConfirmee(marie, rdv, deplace, agenda)),
                 Map.entry("rdv-modifie-en-attente", l -> courriel.envoyerModificationRdvEnAttente(
                         marie, rdv, deplace, DIMANCHE.plusDays(1).withHour(12))),
@@ -136,7 +173,7 @@ class CourrielSortantTest {
     void tousLesTypes(Langue langue) {
         marie.setLangue(langue);
         Map<String, Consumer<Langue>> envois = tousLesEnvois();
-        assertThat(envois).hasSize(36);
+        assertThat(envois).hasSize(39);
 
         envois.forEach((type, envoi) -> {
             partis.clear();
@@ -170,7 +207,7 @@ class CourrielSortantTest {
                 "verrouillage-connexion", "tentative-inscription");
         assertThat(partis).extracting(Courriel::type)
                 .doesNotContainAnyElementsOf(CourrielSortant.HORS_DE_LA_REQUETE)
-                .hasSize(31);
+                .hasSize(34);
     }
 
     @Test

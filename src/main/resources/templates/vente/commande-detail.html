@@ -70,9 +70,24 @@
         <h2 class="titre-section" id="titre-planification" th:text="#{commande.planification.titre}">Rendez-vous</h2>
         <p th:if="${planification.aPlanifier()}" th:text="#{commande.planification.a-planifier}">
             Les prestations payées de cette commande attendent leur rendez-vous.</p>
-        <p th:if="${planification.aPlanifier()}">
+        <p th:if="${planification.aPlanifier() and planification.choixEnLigne()}">
             <a class="btn btn-action" th:href="@{/commandes/{ref}/rendez-vous(ref=${commande.reference()})}"
                th:text="#{commande.planification.choisir}">Choisir mon rendez-vous</a></p>
+        <!--/* Rendez-vous manqué d'une prestation payée : ce que le membre peut faire, véhicule par
+             véhicule. Le remboursement n'est évoqué que si la commande peut encore être annulée
+             en entier, la rétractation que pendant son délai et pour une commande non entamée. */-->
+        <div th:each="a : ${planification.absences()}" class="message" role="status">
+            <p th:if="${a.choixEnLigne()}"
+               th:text="#{commande.planification.absence.une(${a.vehicule()})}">Absence notée, nouvelle date à choisir.</p>
+            <p th:if="${!a.choixEnLigne() and planification.remboursementPossible()}"
+               th:text="#{commande.planification.absence.deux(${a.vehicule()})}">Deux rendez-vous manqués, contactez le garage.</p>
+            <p th:if="${!a.choixEnLigne() and !planification.remboursementPossible()}"
+               th:text="#{commande.planification.absence.deux-sans-remboursement(${a.vehicule()})}">Deux rendez-vous manqués, contactez le garage.</p>
+            <p><a th:href="@{/mes-messages/nouveau}"
+                  th:text="#{commande.planification.absence.contact}">Écrire au garage</a></p>
+        </div>
+        <p th:if="${planification.retractationJusquAu() != null}"
+           th:text="#{commande.planification.retractation(${#temporals.format(planification.retractationJusquAu(), 'd MMMM yyyy')})}">Vous pouvez aussi vous rétracter.</p>
         <ul th:unless="${planification.rendezVous().isEmpty()}">
             <li th:each="r : ${planification.rendezVous()}">
                 <a th:href="@{/mes-rendez-vous/{ref}(ref=${r.reference()})}"

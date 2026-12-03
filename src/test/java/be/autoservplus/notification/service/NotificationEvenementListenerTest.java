@@ -62,6 +62,7 @@ class NotificationEvenementListenerTest {
     @Mock private CommandeRepository commandes;
     @Mock private InterventionRepository interventions;
     @Mock private DemandeAnnulationRepository demandes;
+    @Mock private be.autoservplus.vente.service.RendezVousCommandeService rendezVousCommande;
 
     private NotificationEvenementListener listener;
     private Utilisateur marie;
@@ -69,7 +70,7 @@ class NotificationEvenementListenerTest {
     @BeforeEach
     void setUp() {
         listener = new NotificationEvenementListener(notifications, rdvs, commandes,
-                interventions, demandes);
+                interventions, demandes, rendezVousCommande);
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);
     }

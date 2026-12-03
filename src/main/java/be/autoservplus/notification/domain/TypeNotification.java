@@ -28,6 +28,15 @@ public enum TypeNotification {
     RDV_ANNULE,
     RDV_HONORE,
     RDV_ABSENT,
+    /** Rendez-vous manqué d'une prestation payée en ligne : elle redevient à planifier. */
+    ABSENCE_A_REPLANIFIER,
+    /** Deuxième absence sur le véhicule : le garage fixe le rendez-vous, ou rembourse. */
+    ABSENCE_DATE_AVEC_LE_GARAGE,
+    /**
+     * Deuxième absence, commande entamée : le garage fixe le rendez-vous, sans remboursement entier.
+     * Le nom tient dans les 40 caractères de la colonne {@code notification.type}.
+     */
+    ABSENCE_DATE_SANS_REMBOURSEMENT,
     COMMANDE_PAYEE,
     INTERVENTION_TERMINEE,
     /** Travaux supplémentaires soumis à l'accord du titulaire de l'intervention (RM-15). */

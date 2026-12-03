@@ -13,6 +13,7 @@ import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.CommandeExpireeEvent;
 import be.autoservplus.vente.service.PaiementApresAnnulationEvent;
 import org.slf4j.Logger;
@@ -52,12 +53,15 @@ public class NotificationEvenementListener {
     private final CommandeRepository commandes;
     private final InterventionRepository interventions;
     private final DemandeAnnulationRepository demandes;
+    private final RendezVousCommandeService rendezVousCommande;
 
     public NotificationEvenementListener(NotificationService notifications,
                                          RdvRepository rdvs,
                                          CommandeRepository commandes,
                                          InterventionRepository interventions,
-                                         DemandeAnnulationRepository demandes) {
+                                         DemandeAnnulationRepository demandes,
+                                         RendezVousCommandeService rendezVousCommande) {
+        this.rendezVousCommande = rendezVousCommande;
         this.notifications = notifications;
         this.rdvs = rdvs;
         this.commandes = commandes;
@@ -79,6 +83,24 @@ public class NotificationEvenementListener {
             // propre geste n apprend rien.
             if (type == null) {
                 return false;
+            }
+            if (rdv.getStatut() == StatutRdv.ABSENT) {
+                // Une prestation payée en ligne n'est pas perdue avec le rendez-vous manqué :
+                // la notification dit au membre ce qu'il peut faire, et nomme son véhicule.
+                var payee = rendezVousCommande.absencePayee(rdv.getReference());
+                if (payee.isPresent()) {
+                    var absence = payee.get();
+                    if (absence.choixEnLigne()) {
+                        notifications.deposer(rdv.getMembre(), TypeNotification.ABSENCE_A_REPLANIFIER,
+                                rdv.getNumero() + ", " + absence.vehicule());
+                    } else {
+                        notifications.deposer(rdv.getMembre(), absence.remboursementPossible()
+                                        ? TypeNotification.ABSENCE_DATE_AVEC_LE_GARAGE
+                                        : TypeNotification.ABSENCE_DATE_SANS_REMBOURSEMENT,
+                                absence.numeroCommande() + ", " + absence.vehicule());
+                    }
+                    return true;
+                }
             }
             notifications.deposer(rdv.getMembre(), type, rdv.getNumero());
             return true;

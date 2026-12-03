@@ -12,6 +12,7 @@ import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.AdminRdvService;
+import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.retractation.service.AdminRetractationService;
 import be.autoservplus.retractation.service.RetractationService;
@@ -43,6 +44,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -88,6 +90,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private RetractationService retractations;
     @Autowired private AdminRdvService adminRdv;
     @Autowired private AdminRetractationService adminRetractations;
+    @Autowired private org.springframework.context.ApplicationEventPublisher evenements;
 
     private UUID golf;
 
@@ -345,6 +348,16 @@ class RendezVousCommandeIT extends SocleIntegration {
      */
     private void marquerAbsent(UUID rdv) {
         assertThat(jdbc.update("UPDATE rdv SET statut = 'ABSENT' WHERE reference = ?", rdv)).isEqualTo(1);
+        // L'événement que publie le marquage au back-office : notification et courriel en partent.
+        transactions.executeWithoutResult(statut -> evenements.publishEvent(new RdvStatutModifieEvent(rdv)));
+    }
+
+    /** Type et argument de la dernière notification du membre. */
+    private Map<String, Object> derniereNotification(String email) {
+        return jdbc.queryForMap("""
+                SELECT n.type, n.corps FROM notification n JOIN utilisateur u ON u.id = n.membre_id
+                WHERE u.email = ? ORDER BY n.id DESC LIMIT 1
+                """, email);
     }
 
     private UUID planifier(UUID commande, String email, UUID vehicule) throws Exception {
@@ -364,7 +377,14 @@ class RendezVousCommandeIT extends SocleIntegration {
         UUID commande = commandePayee(prestation("Vidange manquée une fois"), true);
         marquerAbsent(planifier(commande));
 
-        assertThat(detail(commande)).contains("Choisir mon rendez-vous");
+        // La page dit l'absence, nomme le véhicule, laisse choisir une date et rappelle la
+        // rétractation : le délai court et rien de la commande n'est exécuté ni remis.
+        assertThat(detail(commande)).contains("Choisir mon rendez-vous")
+                .contains("Le garage a noté votre absence à un rendez-vous pour Volkswagen Golf")
+                .contains("Vous pouvez aussi vous rétracter de cette commande")
+                .contains("/mes-messages/nouveau");
+        assertThat(derniereNotification(MARIE)).containsEntry("type", "ABSENCE_A_REPLANIFIER")
+                .extractingByKey("corps").asString().contains("RDV-", "Volkswagen Golf");
         assertThat(service.aPlanifier(commande, MARIE).groupes()).singleElement().satisfies(groupe -> {
             assertThat(groupe.absences()).isEqualTo(1);
             assertThat(groupe.choixEnLigne()).isTrue();
@@ -388,6 +408,13 @@ class RendezVousCommandeIT extends SocleIntegration {
         String creneau = premierCreneau(commande).valeur();
         marquerAbsent(planifier(commande));
 
+        // Rien n'est exécuté ni remis : le garage peut encore annuler et rembourser, les textes le disent.
+        String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class, commande);
+        assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous")
+                .contains("Deux rendez-vous ont été manqués pour Volkswagen Golf")
+                .contains("remboursera la commande");
+        assertThat(derniereNotification(MARIE)).containsEntry("type", "ABSENCE_DATE_AVEC_LE_GARAGE")
+                .extractingByKey("corps").asString().contains(numero, "Volkswagen Golf");
         var vue = service.aPlanifier(commande, MARIE);
         assertThat(vue.groupes()).singleElement().satisfies(groupe -> {
             assertThat(groupe.absences()).isEqualTo(2);
@@ -417,6 +444,34 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/admin/rendez-vous/*"));
         assertThat(rendezVousQuiExecutent(commande)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("deuxième absence sur une commande entamée : ni remboursement ni rétractation dans les textes")
+    void deuxiemeAbsenceSansRemboursement() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange d'une commande entamée"), true);
+        marquerAbsent(planifier(commande));
+        // Une pièce de la commande a été remise : elle ne s'annule plus en entier.
+        jdbc.update("UPDATE commande SET date_remise = CURRENT_DATE WHERE reference = ?", commande);
+        assertThat(detail(commande)).contains("Le garage a noté votre absence à un rendez-vous")
+                .doesNotContain("Vous pouvez aussi vous rétracter");
+
+        marquerAbsent(planifier(commande));
+
+        assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous")
+                .contains("qui fixera le rendez-vous avec vous")
+                .doesNotContain("remboursera", "Vous pouvez aussi vous rétracter");
+        assertThat(derniereNotification(MARIE))
+                .containsEntry("type", "ABSENCE_DATE_SANS_REMBOURSEMENT");
+        assertThat(service.absencePayee(jdbc.queryForObject("""
+                SELECT r.reference FROM rdv r JOIN rdv_service rs ON rs.rdv_id = r.id
+                JOIN ligne_panier lp ON lp.id = rs.ligne_panier_id JOIN commande c ON c.id = lp.commande_id
+                WHERE c.reference = ? ORDER BY r.id DESC LIMIT 1
+                """, UUID.class, commande))).get().satisfies(absence -> {
+            assertThat(absence.absences()).isEqualTo(2);
+            assertThat(absence.remboursementPossible()).isFalse();
+            assertThat(absence.retractationJusquAu()).isNull();
+        });
     }
 
     @Test

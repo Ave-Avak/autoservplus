@@ -87,6 +87,13 @@ public interface ServiceCourriel {
     /** Rappel au membre avant un rendez-vous confirmé. */
     void envoyerRappelRdv(Utilisateur destinataire, DetailsRdvCourriel rdv);
 
+    /**
+     * Le garage a noté l'absence du membre à un rendez-vous qui exécutait une prestation payée
+     * en ligne. Trois rédactions : nouvelle date à choisir, puis, à la deuxième absence sur le
+     * véhicule, date à fixer avec le garage, avec ou sans mention du remboursement.
+     */
+    void envoyerAbsencePrestationPayee(Utilisateur destinataire, DetailsAbsenceCourriel absence);
+
     /** Confirmation au membre de l'annulation qu'il vient de faire. */
     void envoyerAnnulationParLeMembre(Utilisateur destinataire, DetailsRdvCourriel rdv);
 

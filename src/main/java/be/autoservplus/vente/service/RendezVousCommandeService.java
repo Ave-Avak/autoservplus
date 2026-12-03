@@ -12,7 +12,9 @@ import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.web.dto.CreneauVue;
+import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.vente.domain.Commande;
+import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,6 +33,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -64,12 +68,14 @@ public class RendezVousCommandeService {
     private final MessageSource messages;
     private final ApplicationEventPublisher evenements;
     private final FenetreExecution fenetres;
+    private final Clock horloge;
 
     public RendezVousCommandeService(CommandeRepository commandes, VehiculeRepository vehicules,
                                      RdvService rdvs, RdvRepository rendezVous, FuseauGarage fuseau,
                                      MessageSource messages, ApplicationEventPublisher evenements,
-                                     FenetreExecution fenetres) {
+                                     FenetreExecution fenetres, Clock horloge) {
         this.fenetres = fenetres;
+        this.horloge = horloge;
         this.commandes = commandes;
         this.vehicules = vehicules;
         this.rdvs = rdvs;
@@ -123,8 +129,42 @@ public class RendezVousCommandeService {
     public record RendezVousLie(UUID reference, String numero, LocalDateTime debut, String statut) {
     }
 
-    /** Ce que le détail de la commande dit de la planification. */
-    public record EtatPlanification(boolean aPlanifier, List<RendezVousLie> rendezVous) {
+    /** Véhicule de la commande qui compte au moins un rendez-vous manqué et reste à planifier. */
+    public record AbsencesDuVehicule(String vehicule, int absences) {
+
+        public boolean choixEnLigne() {
+            return absences < ABSENCES_AVANT_FIN_DU_CHOIX_EN_LIGNE;
+        }
+    }
+
+    /**
+     * Ce que le détail de la commande dit de la planification.
+     *
+     * @param absences              véhicules à planifier après un rendez-vous manqué
+     * @param choixEnLigne          faux quand plus aucun véhicule à planifier ne laisse le membre
+     *                              choisir sa date
+     * @param remboursementPossible la commande peut encore être annulée en entier par le garage
+     * @param retractationJusquAu   dernier jour du délai de rétractation, ou {@code null} hors
+     *                              délai ou pour une commande entamée
+     */
+    public record EtatPlanification(boolean aPlanifier, List<RendezVousLie> rendezVous,
+                                    List<AbsencesDuVehicule> absences, boolean choixEnLigne,
+                                    boolean remboursementPossible, LocalDate retractationJusquAu) {
+    }
+
+    /**
+     * Situation d'un rendez-vous manqué qui exécutait une prestation payée en ligne : ce que la
+     * notification et le courriel doivent dire au membre.
+     *
+     * @param absences rendez-vous manqués sur ce véhicule pour cette commande, celui-ci compris
+     */
+    public record AbsencePayee(Utilisateur membre, UUID commande, String numeroCommande, String numeroRdv,
+                               Instant debut, String vehicule, int absences, boolean remboursementPossible,
+                               LocalDate retractationJusquAu) {
+
+        public boolean choixEnLigne() {
+            return absences < ABSENCES_AVANT_FIN_DU_CHOIX_EN_LIGNE;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -132,11 +172,58 @@ public class RendezVousCommandeService {
         Commande commande = commandeDuMembre(reference, email);
         boolean aPlanifier = commande.getStatut() == StatutCommande.PAYEE
                 && !commandes.lignesAPlanifier(commande.getId()).isEmpty();
+        // Les absences se lisent avant les rendez-vous : voir CommandeRepository.absencesParVehicule.
+        List<AbsencesDuVehicule> absences = !aPlanifier ? List.of() : aPlanifier(commande).groupes().stream()
+                .filter(groupe -> groupe.absences() > 0)
+                .map(groupe -> new AbsencesDuVehicule(groupe.vehiculeLibelle(), groupe.absences()))
+                .toList();
+        boolean choixEnLigne = !aPlanifier
+                || aPlanifier(commande).groupes().stream().anyMatch(GroupeAPlanifier::choixEnLigne);
+        boolean remboursementPossible = remboursementPossible(commande);
+        LocalDate retractation = absences.isEmpty() ? null : retractationJusquAu(commande);
         List<RendezVousLie> lies = commandes.rendezVousQuiExecutent(commande).stream()
                 .map(rdv -> new RendezVousLie(rdv.getReference(), rdv.getNumero(),
                         LocalDateTime.ofInstant(rdv.getDebut(), fuseau.zone()), rdv.getStatut().name()))
                 .toList();
-        return new EtatPlanification(aPlanifier, lies);
+        return new EtatPlanification(aPlanifier, lies, absences, choixEnLigne, remboursementPossible, retractation);
+    }
+
+    /**
+     * Le rendez-vous manqué exécutait-il une prestation payée en ligne ? Si oui, ce qu'il faut
+     * en dire au membre : son véhicule, le rang de l'absence, si un remboursement entier reste
+     * possible et si le délai de rétractation court encore.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AbsencePayee> absencePayee(UUID referenceRdv) {
+        List<Long> liee = commandes.commandeDuRendezVousManque(referenceRdv);
+        if (liee.isEmpty()) {
+            return Optional.empty();
+        }
+        Commande commande = commandes.findById(liee.get(0)).orElseThrow();
+        Map<Long, Integer> absences = absencesParVehicule(commande);
+        Rdv rdv = rendezVous.findByReference(referenceRdv).orElseThrow();
+        return Optional.of(new AbsencePayee(commande.getMembre(), commande.getReference(), commande.getNumero(),
+                rdv.getNumero(), rdv.getDebut(), rdv.getVehicule().designation(),
+                absences.getOrDefault(rdv.getVehicule().getId(), 1), remboursementPossible(commande),
+                retractationJusquAu(commande)));
+    }
+
+    /** Le garage peut-il encore annuler la commande en entier et la rembourser ? */
+    private boolean remboursementPossible(Commande commande) {
+        return commande.getStatut() == StatutCommande.PAYEE && !commandes.enPartieExecuteeOuRemise(commande.getId());
+    }
+
+    /**
+     * Dernier jour où le membre peut encore se rétracter de toute la commande, ou {@code null}.
+     * Rien n'est rappelé pour une commande entamée : la rétractation d'une prestation exécutée
+     * ou d'une pièce remise suit d'autres règles, qu'une phrase ne résume pas.
+     */
+    private LocalDate retractationJusquAu(Commande commande) {
+        if (!remboursementPossible(commande)) {
+            return null;
+        }
+        LocalDate dernierJour = DelaiRetractation.dernierJour(fuseau.jour(commande.getDateCommande()));
+        return fuseau.jour(horloge.instant()).isAfter(dernierJour) ? null : dernierJour;
     }
 
     @Transactional(readOnly = true)

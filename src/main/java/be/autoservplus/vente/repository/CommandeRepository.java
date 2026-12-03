@@ -204,8 +204,9 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
      * Rendez-vous manqués de la commande, comptés par véhicule : une ligne par véhicule, son
      * identifiant puis le nombre. Un comptage et non les rendez-vous eux-mêmes : lus avant le
      * calcul des créneaux, ils entreraient dans le contexte de persistance avec leur poste en
-     * mandataire, et {@code DisponibiliteService}, qui compare les postes par égalité d'objets,
-     * ne les compterait plus parmi les occupants.
+     * mandataire, que {@code PosteAtelier.equals} ne reconnaît pas (il lit l'identifiant de
+     * l'autre objet par son champ, nul sur un mandataire). {@code DisponibiliteService} ne les
+     * compterait plus parmi les occupants.
      */
     @Query(value = """
             SELECT r.vehicule_id, count(DISTINCT r.id)
@@ -218,6 +219,38 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             GROUP BY r.vehicule_id
             """, nativeQuery = true)
     List<Object[]> absencesParVehicule(@Param("commandeId") Long commandeId);
+
+    /** Commande dont ce rendez-vous manqué exécutait au moins une ligne payée, s'il y en a une. */
+    @Query(value = """
+            SELECT DISTINCT lp.commande_id
+            FROM rdv r
+            JOIN rdv_service rs ON rs.rdv_id = r.id
+            JOIN ligne_panier lp ON lp.id = rs.ligne_panier_id
+            WHERE r.reference = :rdv AND r.statut = 'ABSENT' AND r.deleted_at IS NULL
+            """, nativeQuery = true)
+    List<Long> commandeDuRendezVousManque(@Param("rdv") UUID rdv);
+
+    /**
+     * La commande est-elle entamée : une pièce remise, un dossier d'atelier ouvert sur elle ou
+     * sur une de ses lignes, ou un rendez-vous honoré pour une de ses lignes ? Une commande
+     * entamée ne s'annule plus en entier, et son remboursement serait partiel, ce que la
+     * version ne fait pas : une facture n'a qu'une note de crédit.
+     */
+    @Query(value = """
+            SELECT c.date_remise IS NOT NULL
+                OR EXISTS (SELECT 1 FROM intervention i
+                           WHERE i.commande_id = c.id AND i.deleted_at IS NULL AND i.statut <> 'ANNULEE')
+                OR EXISTS (SELECT 1 FROM ligne_panier lp
+                           JOIN ligne_intervention li ON li.ligne_panier_id = lp.id
+                           JOIN intervention i ON i.id = li.intervention_id
+                           WHERE lp.commande_id = c.id AND i.deleted_at IS NULL AND i.statut <> 'ANNULEE')
+                OR EXISTS (SELECT 1 FROM ligne_panier lp
+                           JOIN rdv_service rs ON rs.ligne_panier_id = lp.id
+                           JOIN rdv r ON r.id = rs.rdv_id
+                           WHERE lp.commande_id = c.id AND r.deleted_at IS NULL AND r.statut = 'HONORE')
+            FROM commande c WHERE c.id = :commandeId
+            """, nativeQuery = true)
+    boolean enPartieExecuteeOuRemise(@Param("commandeId") Long commandeId);
 
     /** Rendez-vous qui exécutent au moins une ligne de la commande, du plus ancien au plus récent. */
     @Query("""

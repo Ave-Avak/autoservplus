@@ -247,6 +247,23 @@ public class CourrielSortant implements ServiceCourriel {
     }
 
     @Override
+    public void envoyerAbsencePrestationPayee(Utilisateur destinataire, DetailsAbsenceCourriel absence) {
+        Locale langue = langue(destinataire.getLangue());
+        String type = absence.choixEnLigne() ? "absence-payee"
+                : absence.remboursementPossible() ? "absence-payee-2" : "absence-payee-2-sans-remboursement";
+        String corps = corps(type, langue, absence.numeroRdv(),
+                jour(absence.debut(), langue, "EEEE d MMMM yyyy"), absence.vehicule(), absence.numeroCommande(),
+                liens.vers("/commandes/" + absence.referenceCommande()), liens.vers("/mes-messages/nouveau"));
+        if (absence.retractationJusquAu() != null) {
+            corps += "\n\n" + messages.getMessage("courriel.absence-payee.retractation", new Object[]{
+                    jour(absence.retractationJusquAu().atStartOfDay(absence.debut().getZone()), langue,
+                            "d MMMM yyyy")}, langue);
+        }
+        partir(type, destinataire.getEmail(), destinataire.nomComplet(), destinataire.getPrenom(), langue,
+                corps, null);
+    }
+
+    @Override
     public void envoyerAnnulationParLeMembre(Utilisateur destinataire, DetailsRdvCourriel rdv) {
         Locale langue = langue(destinataire.getLangue());
         auCompte("rdv-annule-membre", destinataire, null, rdv.numero(),
