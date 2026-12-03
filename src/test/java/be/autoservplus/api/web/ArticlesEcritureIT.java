@@ -232,7 +232,7 @@ class ArticlesEcritureIT extends SocleIntegration {
                 JOIN piece p ON p.id = h.entite_id AND h.type_entite = 'PIECE'
                 WHERE p.reference = ? AND h.created_by = ? ORDER BY h.champ_modifie
                 """, String.class, reference, "clef-api:" + debutDeLaClef))
-                .containsExactly("libelle", "prixHtva");
+                .containsExactly("creation", "libelle", "prixHtva");
         assertThat(jdbc.queryForObject("SELECT updated_by FROM piece WHERE reference = ?", String.class, reference))
                 .isEqualTo("clef-api:" + debutDeLaClef);
 

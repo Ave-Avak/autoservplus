@@ -58,11 +58,14 @@ public class JournalRepository {
 
         List<String> morceaux = new ArrayList<>();
         if (catalogue) {
+            // La cible est la référence du fabricant de la pièce ou le code de la prestation :
+            // « actif : true, puis false » ne dit rien sans l'article. Le type de l'entité reste
+            // le repli pour un article supprimé définitivement depuis.
             morceaux.add("""
                     SELECT h.horodatage AS horodatage,
                            'CATALOGUE' AS type,
                            u.prenom AS prenom, u.nom AS nom,
-                           h.type_entite AS cible,
+                           COALESCE(pi.reference_fabricant, se.code, h.type_entite) AS cible,
                            h.champ_modifie AS champ,
                            h.valeur_avant AS avant,
                            h.valeur_apres AS apres,
@@ -70,32 +73,13 @@ public class JournalRepository {
                            CASE WHEN h.created_by LIKE 'clef-api:%' THEN substring(h.created_by FROM 10) END AS clef
                     FROM historique_modification_catalogue h
                     LEFT JOIN utilisateur u ON u.id = h.auteur_id
+                    LEFT JOIN piece pi ON h.type_entite = 'PIECE' AND pi.id = h.entite_id
+                    LEFT JOIN service se ON h.type_entite = 'PRESTATION' AND se.id = h.entite_id
                     WHERE (CAST(:depuis AS timestamptz) IS NULL OR h.horodatage >= CAST(:depuis AS timestamptz))
                       AND (CAST(:jusqua AS timestamptz) IS NULL OR h.horodatage < CAST(:jusqua AS timestamptz))
                       AND (CAST(:acteur AS text) IS NULL
                            OR u.nom ILIKE CAST(:motif AS text)
                            OR u.prenom ILIKE CAST(:motif AS text))
-                    """);
-            // Un produit créé par l'API n'a aucune modification à l'historique : sa création se
-            // lit sur la pièce, signée par la clé dans created_by (AuteurLogiciel). Une
-            // création du back-office n'entre pas au journal, comme avant. Sans auteur
-            // nommé, l'entrée sort d'une recherche par nom.
-            morceaux.add("""
-                    SELECT p.created_at AS horodatage,
-                           'CATALOGUE' AS type,
-                           NULL AS prenom, NULL AS nom,
-                           'PIECE' AS cible,
-                           'creation' AS champ,
-                           NULL AS avant,
-                           p.reference_fabricant AS apres,
-                           NULL AS motif,
-                           substring(p.created_by FROM 10) AS clef
-                    FROM piece p
-                    WHERE p.created_by LIKE 'clef-api:%'
-                      AND (CAST(:depuis AS timestamptz) IS NULL OR p.created_at >= CAST(:depuis AS timestamptz))
-                      AND (CAST(:jusqua AS timestamptz) IS NULL OR p.created_at < CAST(:jusqua AS timestamptz))
-                      AND CAST(:acteur AS text) IS NULL
-                      AND CAST(:motif AS text) IS NULL
                     """);
         }
         if (intervention) {

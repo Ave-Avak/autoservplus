@@ -231,7 +231,7 @@ class ImportCatalogueIT extends SocleIntegration {
                     SELECT champ_modifie || ' : ' || COALESCE(valeur_avant, 'aucune') || ' / ' || valeur_apres
                     FROM historique_modification_catalogue WHERE entite_id = ? AND type_entite = 'PRESTATION'
                     ORDER BY champ_modifie""", String.class, id))
-                    .containsExactly("libelleEn : aucune / Oil change",
+                    .containsExactly("creation : aucune / " + code, "libelleEn : aucune / Oil change",
                             "libelleNl : Olie verversen / Olie vervangen");
         }
 

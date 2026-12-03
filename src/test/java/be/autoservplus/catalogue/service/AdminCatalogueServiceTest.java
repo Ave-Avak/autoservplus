@@ -96,6 +96,12 @@ class AdminCatalogueServiceTest {
                 auteurCourant, stockage, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
     }
 
+    /** Comme la base : l'entité enregistrée reçoit son identifiant, que la ligne d'historique exige. */
+    private static <T> T enregistre(T entite) {
+        ReflectionTestUtils.setField(entite, "id", 11L);
+        return entite;
+    }
+
     /** Les lignes d historique ecrites par l appel qui vient de se produire, dans l ordre. */
     private List<HistoriqueModificationCatalogue> lignesHistorisees() {
         ArgumentCaptor<HistoriqueModificationCatalogue> capture =
@@ -154,10 +160,15 @@ class AdminCatalogueServiceTest {
             when(prestations.existsByCode("VID")).thenReturn(false);
             when(prestations.existsByLibelleIgnoreCase("Vidange")).thenReturn(false);
             when(categories.findByCode("ENTRETIEN")).thenReturn(Optional.of(entretien));
-            when(prestations.save(any(Prestation.class))).thenAnswer(i -> i.getArgument(0));
+            when(prestations.save(any(Prestation.class))).thenAnswer(i -> enregistre(i.getArgument(0)));
 
             Prestation resultat = service.creerPrestation(donneesVidange());
 
+            assertThat(lignesHistorisees()).singleElement().satisfies(ligne -> {
+                assertThat(ligne.getTypeEntite()).isEqualTo(TypeEntiteCatalogue.PRESTATION);
+                assertThat(ligne.getChampModifie()).isEqualTo("creation");
+                assertThat(ligne.getValeurApres()).isEqualTo("VID");
+            });
             assertThat(resultat.getCode()).isEqualTo("VID");
             assertThat(resultat.getCategorie()).isEqualTo(entretien);
             assertThat(resultat.getDescription()).isEqualTo("Huile et filtre");
@@ -173,7 +184,7 @@ class AdminCatalogueServiceTest {
             when(prestations.existsByCode("VID")).thenReturn(false);
             when(prestations.existsByLibelleIgnoreCase("Vidange")).thenReturn(false);
             when(categories.findByCode("ENTRETIEN")).thenReturn(Optional.of(entretien));
-            when(prestations.save(any(Prestation.class))).thenAnswer(i -> i.getArgument(0));
+            when(prestations.save(any(Prestation.class))).thenAnswer(i -> enregistre(i.getArgument(0)));
 
             Prestation resultat = service.creerPrestation(new DonneesPrestation(
                     "ENTRETIEN", "VID", "Vidange", null,
@@ -376,10 +387,19 @@ class AdminCatalogueServiceTest {
         void creeUnePiece() {
             when(pieces.existsByReferenceFabricant("F-001")).thenReturn(false);
             when(categories.findByCode("P_FILTRES")).thenReturn(Optional.of(filtres));
-            when(pieces.save(any(Piece.class))).thenAnswer(i -> i.getArgument(0));
+            when(pieces.save(any(Piece.class))).thenAnswer(i -> enregistre(i.getArgument(0)));
 
             Piece resultat = service.creerPiece(donneesFiltre());
 
+            // La création entre à l'historique : qui a mis l'article au catalogue, et quand.
+            assertThat(lignesHistorisees()).singleElement().satisfies(ligne -> {
+                assertThat(ligne.getTypeEntite()).isEqualTo(TypeEntiteCatalogue.PIECE);
+                assertThat(ligne.getEntiteId()).isEqualTo(11L);
+                assertThat(ligne.getChampModifie()).isEqualTo("creation");
+                assertThat(ligne.getValeurAvant()).isNull();
+                assertThat(ligne.getValeurApres()).isEqualTo("F-001");
+                assertThat(ligne.getHorodatage()).isEqualTo(MAINTENANT);
+            });
             assertThat(resultat.getReferenceFabricant()).isEqualTo("F-001");
             assertThat(resultat.getMarque()).isEqualTo("Bosch");
             assertThat(resultat.getQuantiteStock()).isEqualTo(8);
@@ -690,6 +710,7 @@ class AdminCatalogueServiceTest {
         private Prestation vidangePersistee() {
             Prestation prestation = new Prestation(entretien, "VID", "Vidange",
                     new BigDecimal("75.00"), 60);
+            ReflectionTestUtils.setField(prestation, "id", 7L);
             when(prestations.findByReference(prestation.getReference()))
                     .thenReturn(Optional.of(prestation));
             return prestation;
@@ -773,15 +794,34 @@ class AdminCatalogueServiceTest {
         }
 
         @Test
+        @DisplayName("la bascule actif ou inactif entre à l'historique, une ligne par changement réel")
+        void basculeHistorisee() {
+            Prestation prestation = vidangePersistee();
+
+            service.desactiverPrestation(prestation.getReference());
+            service.desactiverPrestation(prestation.getReference());
+            service.activerPrestation(prestation.getReference());
+
+            assertThat(lignesHistorisees())
+                    .extracting(HistoriqueModificationCatalogue::getChampModifie,
+                            HistoriqueModificationCatalogue::getValeurAvant,
+                            HistoriqueModificationCatalogue::getValeurApres)
+                    .containsExactly(tuple("actif", "true", "false"), tuple("actif", "false", "true"));
+        }
+
+        @Test
         @DisplayName("reactive un element desactive")
         void reactive() {
             Piece piece = new Piece(filtres, "F-001", "Filtre a huile", new BigDecimal("12.50"));
             piece.desactiver();
+            ReflectionTestUtils.setField(piece, "id", 9L);
             when(pieces.findByReference(piece.getReference())).thenReturn(Optional.of(piece));
 
             service.activerPiece(piece.getReference());
 
             assertThat(piece.isActif()).isTrue();
+            assertThat(lignesHistorisees()).singleElement()
+                    .satisfies(ligne -> assertThat(ligne.getValeurApres()).isEqualTo("true"));
         }
 
         @Test

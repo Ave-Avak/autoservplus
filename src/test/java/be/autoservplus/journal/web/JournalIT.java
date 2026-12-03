@@ -1,12 +1,20 @@
 package be.autoservplus.journal.web;
 
+import be.autoservplus.catalogue.domain.Piece;
+import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.service.AdminCatalogueService;
+import be.autoservplus.catalogue.service.dto.DonneesPiece;
+import be.autoservplus.catalogue.service.dto.DonneesPrestation;
 import be.autoservplus.journal.service.JournalService;
 import be.autoservplus.journal.service.dto.EntreeJournal;
 import be.autoservplus.support.SocleIntegration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,8 +23,11 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -168,6 +179,78 @@ class JournalIT extends SocleIntegration {
             assertThat(entrees)
                     .as("la ligne inseree doit traverser le mapping, pas seulement la requete")
                     .isNotEmpty();
+        }
+    }
+
+    /**
+     * Le journal disait qui avait changé un prix, pas qui avait créé l'article ni qui l'avait
+     * retiré de la vente : ces gestes n'écrivaient aucune ligne. Ils passent ici par le
+     * service du back-office, sous un vrai compte, et se lisent au journal avec leur auteur
+     * et l'article visé.
+     */
+    @Nested
+    @DisplayName("Gestes du back-office sur le catalogue")
+    class GestesDuBackOffice {
+
+        @Autowired private JdbcTemplate jdbc;
+        @Autowired private AdminCatalogueService catalogue;
+
+        @BeforeEach
+        void enFrancais() {
+            LocaleContextHolder.setLocale(Locale.FRENCH);
+        }
+
+        @AfterEach
+        void langueParDefaut() {
+            LocaleContextHolder.resetLocaleContext();
+        }
+
+        private List<EntreeJournal> entreesDe(String cible) {
+            return journal.rechercher(EntreeJournal.TYPE_CATALOGUE, null, null, null).stream()
+                    .filter(entree -> cible.equals(entree.cible()))
+                    .toList();
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("création, modification et bascule d'une pièce : trois gestes, signés, avec la pièce en cible")
+        void piece() {
+            String admin = jdbc.queryForObject(
+                    "SELECT prenom || ' ' || nom FROM utilisateur WHERE email = 'admin@autoservplus.be'", String.class);
+            String categorie = jdbc.queryForObject(
+                    "SELECT code FROM categorie WHERE type = 'PIECE' ORDER BY id LIMIT 1", String.class);
+            String code = "IT-JRN-" + UUID.randomUUID().toString().substring(0, 8);
+
+            Piece piece = catalogue.creerPiece(new DonneesPiece(categorie, code, "Filtre du journal", "Bosch", null,
+                    new BigDecimal("12.50"), new BigDecimal("21.00"), 3, 1, true));
+            catalogue.modifierPiece(piece.getReference(), new DonneesPiece(categorie, code, "Filtre du journal",
+                    "Bosch", null, new BigDecimal("14.00"), new BigDecimal("21.00"), 3, 1, true));
+            catalogue.desactiverPiece(piece.getReference());
+            catalogue.activerPiece(piece.getReference());
+
+            assertThat(entreesDe(code))
+                    .allSatisfy(entree -> assertThat(entree.acteur()).isEqualTo(admin))
+                    .extracting(EntreeJournal::detail)
+                    .containsExactlyInAnyOrder("creation : (vide), puis " + code, "prixHtva : 12.50, puis 14.00",
+                            "actif : true, puis false", "actif : false, puis true");
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("création et retrait de la vente d'une prestation")
+        void prestation() {
+            String categorie = jdbc.queryForObject(
+                    "SELECT code FROM categorie WHERE type = 'SERVICE' ORDER BY id LIMIT 1", String.class);
+            String code = "IT-JRN-" + UUID.randomUUID().toString().substring(0, 8);
+
+            Prestation prestation = catalogue.creerPrestation(new DonneesPrestation(categorie, code,
+                    "Contrôle du journal " + code, null, new BigDecimal("30.00"), new BigDecimal("21.00"), 30, true));
+            catalogue.desactiverPrestation(prestation.getReference());
+
+            assertThat(entreesDe(code))
+                    .allSatisfy(entree -> assertThat(entree.acteurConnu()).isTrue())
+                    .extracting(EntreeJournal::detail)
+                    .containsExactlyInAnyOrder("creation : (vide), puis " + code, "actif : true, puis false");
         }
     }
 }

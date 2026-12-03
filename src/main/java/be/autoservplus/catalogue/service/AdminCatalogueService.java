@@ -70,7 +70,8 @@ import java.util.stream.Collectors;
  * <p>A2/A5 exigent aussi que les modifications soient <b>historisees (qui, quand,
  * quoi)</b> : chaque champ metier reellement modifie ecrit une ligne de
  * {@code historique_modification_catalogue}, dans la meme transaction que la
- * modification. Ce journal trace l evolution du <b>catalogue</b> et rien d autre :
+ * modification. La création d'un article et sa bascule actif ou inactif y entrent aussi,
+ * que le geste vienne du back-office, de l'import ou de l'API. Ce journal trace l evolution du <b>catalogue</b> et rien d autre :
  * il ne dit rien des documents deja emis, qui par construction n ont pas bouge.</p>
  */
 @Service
@@ -83,6 +84,9 @@ public class AdminCatalogueService {
      * qui porte l'écriture. Une clé n'a aucun rôle, seulement ses portées, donc tout le
      * reste du service lui reste fermé par la garde de classe.
      */
+    /** Champ de la ligne d'historique qui trace la création d'un article. */
+    static final String CHAMP_CREATION = "creation";
+
     private static final String ADMINISTRATEUR_OU_CLEF_D_ECRITURE =
             "hasRole('ADMINISTRATEUR') or hasAuthority('PORTEE_ECRITURE')";
 
@@ -206,7 +210,9 @@ public class AdminCatalogueService {
         if (!donnees.actif()) {
             prestation.desactiver();
         }
-        return prestations.save(prestation);
+        Prestation creee = prestations.save(prestation);
+        historiserCreation(TypeEntiteCatalogue.PRESTATION, creee.getId(), creee.getCode());
+        return creee;
     }
 
     /**
@@ -238,7 +244,9 @@ public class AdminCatalogueService {
         if (!donnees.actif()) {
             piece.desactiver();
         }
-        return pieces.save(piece);
+        Piece creee = pieces.save(piece);
+        historiserCreation(TypeEntiteCatalogue.PIECE, creee.getId(), creee.getReferenceFabricant());
+        return creee;
     }
 
     // --- modification (A2, A5) ---------------------------------------------------------
@@ -595,40 +603,61 @@ public class AdminCatalogueService {
         });
     }
 
-    /** Desactivation RM-28 : disparait du catalogue public, reste lisible des historiques. */
+    /**
+     * Desactivation RM-28 : disparait du catalogue public, reste lisible des historiques.
+     * La bascule s'écrit à l'historique du catalogue comme toute modification : retirer un
+     * article de la vente est une décision de gestion, et le journal d'audit doit dire qui
+     * l'a prise. Sans effet ni trace si l'article est déjà dans l'état demandé.
+     */
     @Transactional
     public void desactiverPrestation(UUID reference) {
-        chargerPrestation(reference).desactiver();
+        basculer(chargerPrestation(reference), false);
     }
 
     @Transactional
     public void activerPrestation(UUID reference) {
-        chargerPrestation(reference).activer();
+        basculer(chargerPrestation(reference), true);
     }
 
-    /** Desactivation RM-28 : disparait du catalogue public, reste lisible des historiques. */
+    /** Desactivation RM-28, tracée comme celle d'une prestation. */
     @Transactional
     public void desactiverPiece(UUID reference) {
-        chargerPiece(reference).desactiver();
+        basculer(chargerPiece(reference), false);
     }
 
     @Transactional
     public void activerPiece(UUID reference) {
-        chargerPiece(reference).activer();
+        basculer(chargerPiece(reference), true);
     }
 
     /**
-     * Retire une pièce de la vente par l'API, sous RM-28 : désactivée, elle reste lisible des
-     * historiques et le gérant peut la réactiver. Le retrait s'écrit à l'historique du
-     * catalogue, le logiciel qui l'a demandé n'ayant pas d'écran où le constater. Sans effet
-     * ni trace sur une pièce déjà retirée.
+     * Retire une pièce de la vente par l'API : la désactivation de RM-28, ouverte à une clé
+     * d'API qui porte la suppression. Elle reste lisible des historiques et le gérant peut
+     * la réactiver.
      */
     @Transactional
     @PreAuthorize("hasRole('ADMINISTRATEUR') or hasAuthority('PORTEE_SUPPRESSION')")
     public void retirerPiece(UUID reference) {
-        Piece piece = chargerPiece(reference);
+        basculer(chargerPiece(reference), false);
+    }
+
+    private void basculer(Prestation prestation, boolean actif) {
+        Map<String, String> avant = etatDe(prestation);
+        if (actif) {
+            prestation.activer();
+        } else {
+            prestation.desactiver();
+        }
+        historiser(TypeEntiteCatalogue.PRESTATION, prestation.getId(), avant, etatDe(prestation));
+    }
+
+    private void basculer(Piece piece, boolean actif) {
         Map<String, String> avant = etatDe(piece);
-        piece.desactiver();
+        if (actif) {
+            piece.activer();
+        } else {
+            piece.desactiver();
+        }
         historiser(TypeEntiteCatalogue.PIECE, piece.getId(), avant, etatDe(piece));
     }
 
@@ -662,6 +691,17 @@ public class AdminCatalogueService {
      * le lot : les lignes d une meme modification partagent leur horodatage, ce qui les
      * rend reconnaissables comme un seul geste d administration.</p>
      */
+    /**
+     * Trace la création d'un article : une ligne, sous le champ {@code creation}, qui porte
+     * son code ou sa référence de fabricant. Sans elle, le journal d'audit disait qui avait
+     * changé un prix mais pas qui avait mis l'article au catalogue. Ses valeurs initiales ne
+     * sont pas recopiées : elles se lisent sur l'article, puis sur les lignes suivantes.
+     */
+    private void historiserCreation(TypeEntiteCatalogue type, Long entiteId, String identifiant) {
+        historiques.save(new HistoriqueModificationCatalogue(type, entiteId, CHAMP_CREATION, null, identifiant,
+                horloge.instant(), auteurCourant.resoudre()));
+    }
+
     private void historiser(TypeEntiteCatalogue type, Long entiteId,
                             Map<String, String> avant, Map<String, String> apres) {
         Instant maintenant = horloge.instant();
