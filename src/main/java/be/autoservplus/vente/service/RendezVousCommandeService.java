@@ -79,6 +79,14 @@ public class RendezVousCommandeService {
         this.evenements = evenements;
     }
 
+    /**
+     * Nombre de rendez-vous manqués sur un véhicule de la commande à partir duquel le membre
+     * ne choisit plus sa date en ligne. Le garage, lui, fixe encore le rendez-vous, ou annule
+     * la commande et la rembourse. Compté par véhicule et non par commande : une commande de
+     * deux véhicules fait deux rendez-vous, et une absence sur chacun n'est pas une récidive.
+     */
+    public static final int ABSENCES_AVANT_FIN_DU_CHOIX_EN_LIGNE = 2;
+
     /** Véhicule du membre, proposé au choix. */
     public record VehiculeChoisissable(UUID reference, String libelle) {
     }
@@ -87,7 +95,14 @@ public class RendezVousCommandeService {
      * Prestations à planifier d'un même véhicule. Véhicule nul : lignes sans véhicule au parc,
      * qui suivent celui choisi au rendez-vous.
      */
-    public record GroupeAPlanifier(UUID vehicule, String vehiculeLibelle, List<String> prestations) {
+    public record GroupeAPlanifier(UUID vehicule, String vehiculeLibelle, List<String> prestations,
+                                   /** Rendez-vous manqués sur ce véhicule pour cette commande. */
+                                   int absences) {
+
+        /** Faux à partir de la deuxième absence : le membre ne choisit plus la date lui-même. */
+        public boolean choixEnLigne() {
+            return absences < ABSENCES_AVANT_FIN_DU_CHOIX_EN_LIGNE;
+        }
     }
 
     /**
@@ -145,11 +160,15 @@ public class RendezVousCommandeService {
                         Collectors.toList()));
         List<LignePanier> sansVehicule = lignes.stream()
                 .filter(l -> !parc.containsKey(l.getVehiculeId())).toList();
+        Map<Long, Integer> absences = absencesParVehicule(commande);
         List<GroupeAPlanifier> groupes = new ArrayList<>();
         parVehicule.forEach((id, duVehicule) -> groupes.add(new GroupeAPlanifier(
-                parc.get(id).getReference(), parc.get(id).designation(), libelles(duVehicule))));
+                parc.get(id).getReference(), parc.get(id).designation(), libelles(duVehicule),
+                absences.getOrDefault(id, 0))));
         if (!sansVehicule.isEmpty()) {
-            groupes.add(new GroupeAPlanifier(null, null, libelles(sansVehicule)));
+            // Sans véhicule au parc, la ligne suit celui du rendez-vous : ses absences se
+            // comptent sur le véhicule choisi, au moment de planifier.
+            groupes.add(new GroupeAPlanifier(null, null, libelles(sansVehicule), 0));
         }
         List<Vehicule> choisissables = sansVehicule.isEmpty()
                 ? parVehicule.keySet().stream().map(parc::get).toList()
@@ -169,7 +188,12 @@ public class RendezVousCommandeService {
      */
     @Transactional(readOnly = true)
     public List<CreneauVue> creneaux(UUID reference, String email, LocalDate jour, UUID vehicule) {
-        return creneaux(commandeDuMembre(reference, email), jour, vehicule);
+        Commande commande = commandeDuMembre(reference, email);
+        UUID vise = vehiculeOuSeulPossible(commande, vehicule);
+        if (vise != null && !choixEnLigne(commande, vise)) {
+            return List.of();
+        }
+        return creneaux(commande, jour, vehicule);
     }
 
     @Transactional(readOnly = true)
@@ -199,8 +223,13 @@ public class RendezVousCommandeService {
     @Transactional
     public Rdv planifier(UUID reference, String email, UUID vehicule, Instant debut, String commentaire) {
         Commande commande = commandeDuMembre(reference, email);
-        return rdvs.reserverLignesPayees(email, vehicule, payees(lignesAReserver(commande, vehicule, debut)),
-                debut, commentaire);
+        List<LignePanier> lignes = lignesAReserver(commande, vehicule, debut);
+        if (!choixEnLigne(commande, vehicule)) {
+            throw new RefusTraduit("commande.rendez-vous.absences",
+                    "Deux rendez-vous ont été manqués pour ce véhicule sur la commande " + commande.getNumero()
+                            + " : la date ne se choisit plus en ligne.");
+        }
+        return rdvs.reserverLignesPayees(email, vehicule, payees(lignes), debut, commentaire);
     }
 
     /**
@@ -216,6 +245,25 @@ public class RendezVousCommandeService {
         Commande commande = commande(reference);
         return rdvs.planifierLignesPayeesParLeGarage(commande.getMembre().getEmail(), vehicule,
                 payees(lignesAReserver(commande, vehicule, debut)), debut);
+    }
+
+    /**
+     * Rendez-vous manqués de la commande, par véhicule. Déduit des rendez-vous qui exécutent
+     * ses lignes, comme ce qui reste à planifier : aucun compteur à tenir en base, et une
+     * absence corrigée cesse de compter d'elle-même.
+     */
+    private Map<Long, Integer> absencesParVehicule(Commande commande) {
+        return commandes.absencesParVehicule(commande.getId()).stream()
+                .collect(Collectors.toMap(ligne -> ((Number) ligne[0]).longValue(),
+                        ligne -> ((Number) ligne[1]).intValue()));
+    }
+
+    /** Le membre choisit-il encore lui-même la date pour ce véhicule ? */
+    private boolean choixEnLigne(Commande commande, UUID vehicule) {
+        Map<Long, Integer> absences = absencesParVehicule(commande);
+        return parcDe(commande).values().stream()
+                .filter(v -> v.getReference().equals(vehicule))
+                .noneMatch(v -> absences.getOrDefault(v.getId(), 0) >= ABSENCES_AVANT_FIN_DU_CHOIX_EN_LIGNE);
     }
 
     /** Verrouille la commande et rend les lignes du véhicule, refusées hors de la fenêtre. */

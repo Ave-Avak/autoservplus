@@ -47,6 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -336,6 +337,126 @@ class RendezVousCommandeIT extends SocleIntegration {
                 () -> adminRdv.annulerParLeGarage(rdv, "Pont en panne"));
 
         assertThat(detail(commande)).contains("Choisir mon rendez-vous");
+    }
+
+    /**
+     * Pose le statut « absent » comme le fait le garage au back-office. En SQL : le domaine ne
+     * marque absent qu'un rendez-vous dont l'heure est passée, et ceux de ces tests sont à venir.
+     */
+    private void marquerAbsent(UUID rdv) {
+        assertThat(jdbc.update("UPDATE rdv SET statut = 'ABSENT' WHERE reference = ?", rdv)).isEqualTo(1);
+    }
+
+    private UUID planifier(UUID commande, String email, UUID vehicule) throws Exception {
+        String redirection = mvc.perform(post("/commandes/{ref}/rendez-vous", commande)
+                        .with(user(email).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", vehicule.toString())
+                        .param("debut", premierCreneau(commande, email, vehicule).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/mes-rendez-vous/*"))
+                .andReturn().getResponse().getRedirectedUrl();
+        return UUID.fromString(redirection.replace("/mes-rendez-vous/", ""));
+    }
+
+    @Test
+    @DisplayName("rendez-vous manqué : la prestation payée redevient à planifier, le compte reste non supprimable")
+    void absenceRendAPlanifier() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange manquée une fois"), true);
+        marquerAbsent(planifier(commande));
+
+        assertThat(detail(commande)).contains("Choisir mon rendez-vous");
+        assertThat(service.aPlanifier(commande, MARIE).groupes()).singleElement().satisfies(groupe -> {
+            assertThat(groupe.absences()).isEqualTo(1);
+            assertThat(groupe.choixEnLigne()).isTrue();
+        });
+        // L'absence n'a rien exécuté ni rien remboursé : la garde de la suppression tient.
+        mvc.perform(get("/supprimer-mon-compte").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/commandes/" + commande)));
+
+        UUID second = planifier(commande);
+        assertThat(rendezVousQuiExecutent(commande)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, second))
+                .isIn("EN_ATTENTE", "CONFIRME");
+        assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+    }
+
+    @Test
+    @DisplayName("deuxième absence sur le véhicule : plus de date en ligne pour le membre, le garage fixe encore le rendez-vous")
+    void deuxiemeAbsenceFinDuChoixEnLigne() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange manquée deux fois"), true);
+        marquerAbsent(planifier(commande));
+        String creneau = premierCreneau(commande).valeur();
+        marquerAbsent(planifier(commande));
+
+        var vue = service.aPlanifier(commande, MARIE);
+        assertThat(vue.groupes()).singleElement().satisfies(groupe -> {
+            assertThat(groupe.absences()).isEqualTo(2);
+            assertThat(groupe.choixEnLigne()).isFalse();
+        });
+        for (LocalDate jour = vue.premierJour(); !jour.isAfter(vue.premierJour().plusDays(14)); jour = jour.plusDays(1)) {
+            assertThat(service.creneaux(commande, MARIE, jour, golf)).as("créneaux du %s", jour).isEmpty();
+        }
+        // Une date envoyée à la main est refusée : aucun troisième rendez-vous.
+        mvc.perform(post("/commandes/{ref}/rendez-vous", commande).with(user(MARIE).roles("MEMBRE")).with(csrf())
+                        .param("vehicule", golf.toString()).param("debut", creneau))
+                .andExpect(status().is3xxRedirection());
+        assertThat(rendezVousQuiExecutent(commande)).isEqualTo(2);
+
+        // Le garage, lui, fixe encore le rendez-vous.
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+        List<CreneauVue> duGarage = List.of();
+        for (LocalDate jour = vue.premierJour(); duGarage.isEmpty() && !jour.isAfter(vue.dernierJour());
+             jour = jour.plusDays(1)) {
+            LocalDate essai = jour;
+            duGarage = executerEn("admin@autoservplus.be", "ROLE_ADMINISTRATEUR",
+                    () -> service.creneauxParLeGarage(commande, essai, golf));
+        }
+        assertThat(duGarage).as("créneaux proposés au garage").isNotEmpty();
+        mvc.perform(post("/admin/commandes-a-planifier/{ref}/rendez-vous", commande).with(admin).with(csrf())
+                        .param("vehicule", golf.toString()).param("debut", duGarage.get(0).valeur()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/admin/rendez-vous/*"));
+        assertThat(rendezVousQuiExecutent(commande)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("deux véhicules, une absence chacun : le choix en ligne reste ouvert, il se ferme par véhicule")
+    void absencesCompteesParVehicule() throws Exception {
+        String paul = "paul.absent.%d@exemple.be".formatted(COMPTEUR.getAndIncrement());
+        List<UUID> parc = transactions.execute(statut -> {
+            Utilisateur membre = utilisateurs.save(MembresDeTest.membre(paul, "$2a$12$h", "Durand", "Paul"));
+            return List.of(
+                    vehicules.save(new Vehicule(membre, "4-PLA-%03d".formatted(COMPTEUR.getAndIncrement()),
+                            "Renault", "Clio", Motorisation.ESSENCE)).getReference(),
+                    vehicules.save(new Vehicule(membre, "4-PLA-%03d".formatted(COMPTEUR.getAndIncrement()),
+                            "Volkswagen", "Polo", Motorisation.DIESEL)).getReference());
+        });
+        UUID clio = parc.get(0);
+        UUID polo = parc.get(1);
+        Prestation vidange = prestation("Vidange de deux véhicules manquée");
+        panierService.ajouterService(paul, vidange.getReference(), 1);
+        choisirVehicule(paul, lignesDuPanier(paul).get(0), clio);
+        executerEn(paul, "ROLE_MEMBRE", () -> panierService.ajouterService(paul, vidange.getReference(), 1));
+        choisirVehicule(paul, lignesDuPanier(paul).get(1), polo);
+        UUID commande = conclureEtPayer(paul, true);
+
+        marquerAbsent(planifier(commande, paul, clio));
+        marquerAbsent(planifier(commande, paul, polo));
+
+        // Deux absences sur la commande, une par véhicule : rien n'est fermé.
+        assertThat(service.aPlanifier(commande, paul).groupes())
+                .extracting(RendezVousCommandeService.GroupeAPlanifier::vehicule,
+                        RendezVousCommandeService.GroupeAPlanifier::absences,
+                        RendezVousCommandeService.GroupeAPlanifier::choixEnLigne)
+                .containsExactly(tuple(clio, 1, true), tuple(polo, 1, true));
+
+        marquerAbsent(planifier(commande, paul, clio));
+
+        assertThat(service.aPlanifier(commande, paul).groupes())
+                .extracting(RendezVousCommandeService.GroupeAPlanifier::vehicule,
+                        RendezVousCommandeService.GroupeAPlanifier::choixEnLigne)
+                .containsExactly(tuple(clio, false), tuple(polo, true));
+        planifier(commande, paul, polo);
     }
 
     @Test

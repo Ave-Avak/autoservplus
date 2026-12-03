@@ -171,9 +171,13 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
 
     /**
      * Lignes de service de la commande qu'aucun rendez-vous en cours ni aucun dossier
-     * d'atelier n'exécute (V82). Un rendez-vous refusé, annulé ou expiré ne compte plus,
-     * un rendez-vous honoré ou manqué compte encore. Un dossier né de la commande au
+     * d'atelier n'exécute (V82). Un rendez-vous refusé, annulé, expiré ou manqué ne compte
+     * plus, un rendez-vous honoré compte encore. Un dossier né de la commande au
      * back-office exécute toutes ses lignes, sauf s'il est annulé.
+     *
+     * <p>Un rendez-vous manqué rend la ligne : l'absence n'éteint pas le contrat, la
+     * prestation payée reste due par le garage. La retenir sur le rendez-vous manqué la
+     * laissait sans issue, ni exécutée ni replanifiable.</p>
      *
      * <p>En SQL : le statut du rendez-vous et la ligne exécutée vivent dans deux modules,
      * et la vente ne lit pas les entités de l'atelier.</p>
@@ -186,7 +190,7 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
                     SELECT 1 FROM rdv_service rs JOIN rdv r ON r.id = rs.rdv_id
                     WHERE rs.ligne_panier_id = lp.id
                       AND r.deleted_at IS NULL
-                      AND r.statut IN ('EN_ATTENTE', 'CONFIRME', 'HONORE', 'ABSENT'))
+                      AND r.statut IN ('EN_ATTENTE', 'CONFIRME', 'HONORE'))
               AND NOT EXISTS (
                     SELECT 1 FROM intervention i
                     WHERE i.commande_id = lp.commande_id
@@ -195,6 +199,25 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             ORDER BY lp.id
             """, nativeQuery = true)
     List<LignePanier> lignesAPlanifier(@Param("commandeId") Long commandeId);
+
+    /**
+     * Rendez-vous manqués de la commande, comptés par véhicule : une ligne par véhicule, son
+     * identifiant puis le nombre. Un comptage et non les rendez-vous eux-mêmes : lus avant le
+     * calcul des créneaux, ils entreraient dans le contexte de persistance avec leur poste en
+     * mandataire, et {@code DisponibiliteService}, qui compare les postes par égalité d'objets,
+     * ne les compterait plus parmi les occupants.
+     */
+    @Query(value = """
+            SELECT r.vehicule_id, count(DISTINCT r.id)
+            FROM rdv r
+            JOIN rdv_service rs ON rs.rdv_id = r.id
+            JOIN ligne_panier lp ON lp.id = rs.ligne_panier_id
+            WHERE lp.commande_id = :commandeId
+              AND r.deleted_at IS NULL
+              AND r.statut = 'ABSENT'
+            GROUP BY r.vehicule_id
+            """, nativeQuery = true)
+    List<Object[]> absencesParVehicule(@Param("commandeId") Long commandeId);
 
     /** Rendez-vous qui exécutent au moins une ligne de la commande, du plus ancien au plus récent. */
     @Query("""
