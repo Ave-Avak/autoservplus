@@ -90,13 +90,25 @@ public class PosteAtelier extends BaseEntity {
     public void setOrdre(short ordre) { this.ordre = ordre; }
     public boolean isActif() { return actif; }
 
+    /**
+     * Égalité sur l'identifiant, lu chez l'autre par son accesseur. L'autre objet peut être un
+     * mandataire Hibernate, dont les champs restent nuls, son état vivant dans le poste qu'il
+     * représente : lu par le champ, un poste chargé paresseusement n'était égal à aucun autre,
+     * pas même à lui-même, et son rendez-vous ne comptait plus parmi les occupants d'un créneau.
+     * {@code instanceof} suffit pour le type, le mandataire étant une sous-classe du poste.
+     */
     @Override
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof PosteAtelier poste)) return false;
-        return id != null && id.equals(poste.id);
+        return id != null && id.equals(poste.getId());
     }
 
+    /**
+     * Constant. L'identifiant naît à l'enregistrement, et un poste rangé dans un ensemble avant
+     * d'être enregistré doit s'y retrouver après : aucune valeur tirée de l'identifiant ne le
+     * permet. Le mandataire et son poste donnent ainsi la même valeur.
+     */
     @Override
     public int hashCode() {
         return PosteAtelier.class.hashCode();
