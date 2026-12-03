@@ -236,7 +236,8 @@ public class DemandeAnnulation extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof DemandeAnnulation demande)) return false;
-        return id != null && id.equals(demande.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(demande.getId());
     }
 
     @Override

@@ -228,7 +228,8 @@ public class Avoir {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Avoir avoir)) return false;
-        return id != null && id.equals(avoir.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(avoir.getId());
     }
 
     @Override

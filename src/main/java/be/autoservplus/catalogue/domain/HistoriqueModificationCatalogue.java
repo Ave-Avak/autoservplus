@@ -121,7 +121,8 @@ public class HistoriqueModificationCatalogue {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof HistoriqueModificationCatalogue historique)) return false;
-        return id != null && id.equals(historique.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(historique.getId());
     }
 
     @Override

@@ -178,7 +178,8 @@ public class Encaissement {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Encaissement e)) return false;
-        return reference != null && reference.equals(e.reference);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return reference != null && reference.equals(e.getReference());
     }
 
     @Override

@@ -103,7 +103,8 @@ public class Indisponibilite extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Indisponibilite indispo)) return false;
-        return id != null && id.equals(indispo.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(indispo.getId());
     }
 
     @Override

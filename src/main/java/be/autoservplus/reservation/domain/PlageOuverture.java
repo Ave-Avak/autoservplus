@@ -98,7 +98,8 @@ public class PlageOuverture extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof PlageOuverture plage)) return false;
-        return id != null && id.equals(plage.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(plage.getId());
     }
 
     @Override

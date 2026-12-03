@@ -90,7 +90,8 @@ public class ComposantPrestation {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof ComposantPrestation composant)) return false;
-        return id != null && id.equals(composant.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(composant.getId());
     }
 
     @Override

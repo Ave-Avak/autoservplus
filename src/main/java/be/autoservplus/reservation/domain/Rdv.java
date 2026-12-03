@@ -546,7 +546,8 @@ public class Rdv extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Rdv rdv)) return false;
-        return id != null && id.equals(rdv.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(rdv.getId());
     }
 
     @Override

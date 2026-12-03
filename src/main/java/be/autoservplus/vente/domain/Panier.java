@@ -343,7 +343,8 @@ public class Panier extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Panier panier)) return false;
-        return id != null && id.equals(panier.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(panier.getId());
     }
 
     @Override

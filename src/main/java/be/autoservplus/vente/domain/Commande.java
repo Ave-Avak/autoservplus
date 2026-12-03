@@ -304,7 +304,8 @@ public class Commande extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Commande commande)) return false;
-        return id != null && id.equals(commande.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(commande.getId());
     }
 
     @Override

@@ -282,7 +282,8 @@ public class LignePanier {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof LignePanier ligne)) return false;
-        return id != null && id.equals(ligne.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(ligne.getId());
     }
 
     @Override

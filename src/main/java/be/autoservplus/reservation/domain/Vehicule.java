@@ -205,7 +205,8 @@ public class Vehicule extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Vehicule vehicule)) return false;
-        return id != null && id.equals(vehicule.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(vehicule.getId());
     }
 
     @Override

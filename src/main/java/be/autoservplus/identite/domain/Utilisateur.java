@@ -913,7 +913,8 @@ public class Utilisateur extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Utilisateur utilisateur)) return false;
-        return id != null && id.equals(utilisateur.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(utilisateur.getId());
     }
 
     @Override

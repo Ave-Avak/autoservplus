@@ -96,7 +96,8 @@ public class PieceIncluse {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof PieceIncluse incluse)) return false;
-        return id != null && id.equals(incluse.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(incluse.getId());
     }
 
     @Override
