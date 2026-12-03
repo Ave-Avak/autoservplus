@@ -29,10 +29,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -114,6 +116,11 @@ class EmissionFactureIT extends SocleIntegration {
 
     /** Paie la commande jusqu au webhook confirme : c est le commit qui declenche tout. */
     private void payer(UUID referenceCommande) throws Exception {
+        notifier(regler(referenceCommande));
+    }
+
+    /** Ouvre le paiement et le règle chez le prestataire, sans notification. Rend sa référence. */
+    private String regler(UUID referenceCommande) throws Exception {
         String redirection = mvc.perform(
                         post("/commande/{ref}/payer", referenceCommande).with(csrf()))
                 .andExpect(status().is3xxRedirection())
@@ -121,7 +128,7 @@ class EmissionFactureIT extends SocleIntegration {
                 .andReturn().getResponse().getRedirectedUrl();
         String referencePrestataire = redirection.substring(redirection.lastIndexOf('/') + 1);
         prestataireFictif.programmerStatut(referencePrestataire, StatutPaiement.REUSSI);
-        notifier(referencePrestataire);
+        return referencePrestataire;
     }
 
     private void notifier(String referencePrestataire) throws Exception {
@@ -186,6 +193,49 @@ class EmissionFactureIT extends SocleIntegration {
                 .as("Une commande, au plus une facture")
                 .isEqualTo(1);
         assertThat(factureDe(referenceCommande).getNumero()).isEqualTo(numeroInitial);
+    }
+
+    @Test
+    @DisplayName("prestataire en panne pendant la notification : 503 sans détail, rien d'écrit, puis le rejeu traite une seule fois")
+    void panneDuPrestatairePendantLaNotification() throws Exception {
+        Piece piece = piece("10.00", "21.00");
+        UUID referenceCommande = commander(piece, 2);
+        String referencePrestataire = regler(referenceCommande);
+        Map<String, Object> avant = etatDe(referenceCommande, piece);
+
+        prestataireFictif.programmerPanne(referencePrestataire, true);
+        MockHttpServletResponse reponse = mvc.perform(post("/webhooks/paiement").with(anonymous())
+                        .param("id", referencePrestataire))
+                .andExpect(status().isServiceUnavailable())
+                .andReturn().getResponse();
+
+        // Ni corps ni message : rien du prestataire ne sort dans la réponse.
+        assertThat(reponse.getContentAsString()).isEmpty();
+        assertThat(reponse.getErrorMessage()).isNull();
+        // Le statut est relu avant toute écriture : la panne ne laisse rien derrière elle.
+        assertThat(etatDe(referenceCommande, piece)).isEqualTo(avant)
+                .containsEntry("commande", "EN_ATTENTE_PAIEMENT").containsEntry("factures", 0L);
+
+        // La panne levée, le prestataire rejoue la même notification, deux fois ici.
+        prestataireFictif.programmerPanne(referencePrestataire, false);
+        notifier(referencePrestataire);
+        notifier(referencePrestataire);
+
+        assertThat(etatDe(referenceCommande, piece))
+                .containsEntry("commande", "PAYEE").containsEntry("paiement", "REUSSI")
+                .containsEntry("factures", 1L).containsEntry("stock", 48);
+    }
+
+    /** Ce qu'une notification traitée change : la commande, le paiement, la facture et le stock. */
+    private Map<String, Object> etatDe(UUID referenceCommande, Piece piece) {
+        return jdbc.queryForMap("""
+                SELECT c.statut AS commande, c.date_paiement, c.updated_at AS commande_modifiee,
+                       p.statut AS paiement, p.updated_at AS paiement_modifie,
+                       (SELECT count(*) FROM facture f WHERE f.commande_id = c.id) AS factures,
+                       (SELECT quantite_stock FROM piece WHERE id = ?) AS stock
+                FROM commande c JOIN paiement p ON p.commande_id = c.id
+                WHERE c.reference = ?
+                """, piece.getId(), referenceCommande);
     }
 
     @Test

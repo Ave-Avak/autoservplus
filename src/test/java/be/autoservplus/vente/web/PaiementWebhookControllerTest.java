@@ -19,10 +19,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -59,19 +59,26 @@ class PaiementWebhookControllerTest {
     }
 
     @Test
-    @DisplayName("prestataire injoignable : l erreur REMONTE, pour que le prestataire rejoue")
-    void panneDuPrestataireNonAbsorbee() throws Exception {
+    @DisplayName("prestataire injoignable : 503 sans détail, jamais 200, pour que le prestataire rejoue")
+    void panneDuPrestataireNonAbsorbee(CapturedOutput journal) throws Exception {
         // Asymetrie deliberee avec les ecrans, qui traduisent cette meme exception en
         // message lisible. Ici le correspondant est une machine : un 200 signifierait
         // « c est traite » et le prestataire ne rappellerait jamais, laissant la
         // commande en attente apres un encaissement reel. Le traitement etant
         // idempotent, le rejeu provoque par l erreur est sans risque.
-        doThrow(new PrestataireIndisponibleException("prestataire injoignable"))
+        doThrow(new PrestataireIndisponibleException("refus detaille du prestataire"))
                 .when(service).traiterNotification("tr_panne");
 
-        assertThatThrownBy(() -> mvc.perform(
-                post("/webhooks/paiement").param("id", "tr_panne")))
-                .hasRootCauseInstanceOf(PrestataireIndisponibleException.class);
+        MockHttpServletResponse reponse = mvc.perform(post("/webhooks/paiement").param("id", "tr_panne"))
+                .andExpect(status().isServiceUnavailable())
+                .andReturn().getResponse();
+
+        // Le message de l'exception peut porter des éléments du prestataire : il va au
+        // journal, et la réponse n'en reçoit rien.
+        assertThat(reponse.getContentAsString()).isEmpty();
+        assertThat(reponse.getErrorMessage()).isNull();
+        assertThat(journal).contains(
+                "Prestataire de paiement injoignable sur /webhooks/paiement : refus detaille du prestataire");
     }
 
     @Test
@@ -94,16 +101,15 @@ class PaiementWebhookControllerTest {
 
     @Test
     @DisplayName("prestataire injoignable : aucune ligne n annonce un statut non relu")
-    void pasDeTraceQuandLeStatutNAPuEtreRelu(CapturedOutput journal) {
-        // Le 500 provoque un rejeu. Ecrire « statut relu = ... » alors que la
+    void pasDeTraceQuandLeStatutNAPuEtreRelu(CapturedOutput journal) throws Exception {
+        // Le 503 provoque un rejeu. Ecrire « statut relu = ... » alors que la
         // relecture a echoue rendrait la trace mensongere au moment exact ou
         // l exploitant s y fie.
         doThrow(new PrestataireIndisponibleException("injoignable"))
                 .when(service).traiterNotification("tr_muet");
 
-        assertThatThrownBy(() -> mvc.perform(
-                post("/webhooks/paiement").param("id", "tr_muet")))
-                .hasRootCauseInstanceOf(PrestataireIndisponibleException.class);
+        mvc.perform(post("/webhooks/paiement").param("id", "tr_muet"))
+                .andExpect(status().isServiceUnavailable());
 
         assertThat(journal).doesNotContain("Notification du prestataire pour le paiement tr_muet");
     }

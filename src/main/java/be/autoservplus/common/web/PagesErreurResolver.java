@@ -14,8 +14,9 @@ import java.util.Map;
  * Page d erreur du conteneur ({@code /error}) : le gabarit {@code erreur.html} du projet,
  * pour tout statut, a la place de la page Whitelabel de Spring Boot.
  *
- * <p>403, 404, 409, 422, 429 et 500 ont leur titre et leur message. Le 422 d'un refus métier
- * affiche le message de ce refus quand il en porte un. Tout autre statut (400, 405...)
+ * <p>403, 404, 409, 422, 429, 500 et 503 ont leur titre et leur message. Le 422 d'un refus
+ * métier affiche le message de ce refus quand il en porte un. Le 503 est celui du prestataire
+ * de paiement injoignable ({@code PannePrestataireAdvice}). Tout autre statut (400, 405...)
  * recoit un message generique. Le meme gabarit sert deja les erreurs rattrapees par
  * {@code GestionnaireErreursGlobal} : une seule page, un seul retour vers la page
  * d arrivee du role.</p>
@@ -52,6 +53,7 @@ public class PagesErreurResolver implements ErrorViewResolver {
             case UNPROCESSABLE_ENTITY -> "erreur.422";
             case TOO_MANY_REQUESTS -> "erreur.429";
             case INTERNAL_SERVER_ERROR -> "erreur.500";
+            case SERVICE_UNAVAILABLE -> "erreur.503";
             default -> "erreur.generique";
         };
         String message = requete.getAttribute(ATTRIBUT_REFUS) instanceof RefusAffiche refus

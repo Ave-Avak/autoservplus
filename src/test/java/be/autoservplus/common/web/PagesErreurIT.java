@@ -1,12 +1,22 @@
 package be.autoservplus.common.web;
 
+import be.autoservplus.catalogue.domain.Categorie;
+import be.autoservplus.catalogue.domain.Piece;
+import be.autoservplus.catalogue.domain.TypeCategorie;
+import be.autoservplus.catalogue.repository.CategorieRepository;
+import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.identite.domain.StatutUtilisateur;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.mfa.ChiffrementSecretMfa;
 import be.autoservplus.identite.mfa.Totp;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
+import be.autoservplus.vente.service.CommandeService;
+import be.autoservplus.vente.service.PaiementService;
+import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -15,11 +25,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -28,6 +43,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -64,6 +80,13 @@ class PagesErreurIT extends SocleIntegration {
     @Autowired private ChiffrementSecretMfa chiffrement;
     @Autowired private Clock horloge;
     @Autowired private WebApplicationContext contexte;
+    @Autowired private CategorieRepository categories;
+    @Autowired private PieceRepository pieces;
+    @Autowired private PanierService panierService;
+    @Autowired private CommandeService commandeService;
+    @Autowired private PaiementService paiements;
+    @Autowired private PrestatairePaiementFictif prestataire;
+    @Autowired private TransactionTemplate transactions;
 
     /** Un navigateur : cookies conserves, redirections non suivies. */
     private final class Navigateur {
@@ -223,9 +246,67 @@ class PagesErreurIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("503 : prestataire de paiement injoignable, page traduite")
+        void prestataireInjoignable() throws Exception {
+            assertThat(rendre(503))
+                    .contains("<h1 class=\"page-formulaire__titre\">Paiement momentanément indisponible</h1>")
+                    .doesNotContain(WHITELABEL, "Exception", "/quelque-part");
+        }
+
+        @Test
         @DisplayName("tout autre statut (405) : page de repli du projet")
         void repli() throws Exception {
             assertThat(rendre(405)).contains("<h1 class=\"page-formulaire__titre\">Demande impossible</h1>").doesNotContain(WHITELABEL);
+        }
+    }
+
+    @Nested
+    @DisplayName("503 du webhook de paiement")
+    class WebhookPendantUnePanne {
+
+        /** Un paiement ouvert chez le prestataire fictif, par les services. Rend sa référence. */
+        private String paiementOuvert() {
+            String email = "erreurs-webhook-" + COMPTEUR.getAndIncrement() + "@exemple.be";
+            Piece piece = transactions.execute(statut -> {
+                utilisateurs.save(MembresDeTest.membre(email, "$2a$12$h", "Dupont", "Marie"));
+                Categorie categorie = categories.findByCode("IT-ERR-CAT").orElseGet(() -> categories.save(
+                        new Categorie("IT-ERR-CAT", "Pièces du test des erreurs", TypeCategorie.PIECE)));
+                Piece nouvelle = new Piece(categorie, "IT-ERR-" + COMPTEUR.getAndIncrement(),
+                        "Filtre du test des erreurs", new BigDecimal("10.00"));
+                nouvelle.setQuantiteStock(5);
+                return pieces.save(nouvelle);
+            });
+            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                    email, null, List.of(new SimpleGrantedAuthority("ROLE_MEMBRE"))));
+            try {
+                panierService.ajouterPiece(email, piece.getReference(), 1);
+                UUID commande = commandeService.passerCommande(email, true, false, null).reference();
+                String page = paiements.initierPaiement(commande, email).urlRedirection();
+                return page.substring(page.lastIndexOf('/') + 1);
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        }
+
+        @Test
+        @DisplayName("prestataire en panne : le correspondant reçoit 503, sans le message de la panne ni page du site")
+        void reponseSansDetail() throws Exception {
+            String chezLePrestataire = paiementOuvert();
+            prestataire.programmerPanne(chezLePrestataire, true);
+            try {
+                // Comme le prestataire : ni session, ni jeton, ni en-tête Accept.
+                HttpResponse<String> reponse = HttpClient.newHttpClient().send(
+                        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/webhooks/paiement"))
+                                .header("Content-Type", "application/x-www-form-urlencoded")
+                                .POST(HttpRequest.BodyPublishers.ofString("id=" + chezLePrestataire)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+
+                assertThat(reponse.statusCode()).isEqualTo(503);
+                assertThat(reponse.body()).contains("\"status\":503")
+                        .doesNotContain("Panne", chezLePrestataire, "Exception", "trace", WHITELABEL);
+            } finally {
+                prestataire.programmerPanne(chezLePrestataire, false);
+            }
         }
     }
 }

@@ -22,17 +22,21 @@ import java.util.regex.Pattern;
  * C'est assumé par la stratégie sécurité §11 : le payload n'est JAMAIS cru,
  * l'identifiant sert uniquement à retrouver le paiement et le statut authentique
  * est relu auprès du prestataire par le service. Réponse 200 vide. Référence
- * inconnue : 404. Erreur interne : 500 et le prestataire rejouera. Le
- * traitement est idempotent, un rejeu est sans double effet.</p>
+ * inconnue : 404. Prestataire injoignable : 503, toute autre erreur interne : 500, et
+ * le prestataire rejouera dans les deux cas. Le traitement est idempotent, un rejeu
+ * est sans double effet.</p>
  *
- * <p><b>Ce contrôleur n'attrape PAS la panne du prestataire, et c'est voulu.</b>
+ * <p><b>Ce contrôleur n'absorbe PAS la panne du prestataire, et c'est voulu.</b>
  * Partout ailleurs, une {@code PrestataireIndisponibleException} est traduite en
  * message lisible pour ne jamais rompre un parcours humain. Ici, le correspondant
  * est une machine : un 200 rendu alors que le statut n'a pas pu être relu signifie
  * « c'est traité » et le prestataire ne rappellera jamais. La commande resterait
- * en attente après un encaissement réel. Le 500 est au contraire le seul moyen de
- * demander un rejeu, et le traitement étant idempotent, ce rejeu est sans risque.
- * Un test verrouille cette asymétrie, qui se lit sinon comme un oubli.</p>
+ * en attente après un encaissement réel. L'exception remonte donc jusqu'à
+ * {@code PannePrestataireAdvice}, qui répond 503 sans rien dire du prestataire. Mollie
+ * rappelle tant qu'il ne reçoit pas 200, jusqu'à dix fois sur 26 heures (guide des
+ * webhooks de docs.mollie.com, relu le 2026-12-03) : le 503 demande le rejeu comme le
+ * faisait le 500, et le traitement étant idempotent, ce rejeu est sans risque. Un test
+ * verrouille cette asymétrie, qui se lit sinon comme un oubli.</p>
  *
  * <p>Premier {@code @RestController} du projet : un webhook rend un statut HTTP,
  * pas une vue Thymeleaf.</p>
@@ -77,7 +81,7 @@ public class PaiementWebhookController {
         // ni membre. C'est la seule donnée par laquelle cette ligne se rapproche de
         // celle du retour du membre, et elle n'identifie personne.
         // La ligne n'est atteinte que si la relecture a abouti : une panne du
-        // prestataire remonte en 500 pour provoquer un rejeu, et journaliser un
+        // prestataire remonte en 503 pour provoquer un rejeu, et journaliser un
         // « statut relu » que l'on n'a pas pu relire serait faux.
         JOURNAL.info("Notification du prestataire pour le paiement {} : statut relu = {}, {}.",
                 id, issue.statutRelu(), issue.effet().libelle());
