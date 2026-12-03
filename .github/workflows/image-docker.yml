@@ -25,7 +25,25 @@ jobs:
       - name: Recuperation du code
         uses: actions/checkout@v5
 
+      # Buildx, pour le cache des couches. Le constructeur par défaut du runner ne sait pas
+      # l'exporter.
+      - name: Preparation de Buildx
+        uses: docker/setup-buildx-action@v4
+
       # Aucune poussée vers un registre, comme sur main : ce qui est vérifié est que le
       # Dockerfile aboutisse encore, wrapper Maven et dépendances compris.
+      #
+      # Les couches sont gardées dans le cache de GitHub Actions d'une exécution à l'autre.
+      # Le Dockerfile copie le wrapper et le pom.xml avant les sources : la couche qui
+      # télécharge Maven et les dépendances ne se rejoue donc que si l'un d'eux change. Sans
+      # ce cache, chaque poussée retéléchargeait tout, et une coupure passagère du réseau
+      # (« wget: Failed to fetch ») faisait échouer un build dont rien n'avait changé.
+      # mode=max garde aussi les couches de l'étape de build, que l'image finale ne porte pas.
       - name: Construction de l'image
-        run: docker build -t autoservplus:branche .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: autoservplus:branche
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
