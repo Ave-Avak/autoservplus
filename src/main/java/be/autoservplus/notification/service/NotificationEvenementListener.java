@@ -19,10 +19,11 @@ import be.autoservplus.vente.service.PaiementApresAnnulationEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -34,11 +35,11 @@ import java.util.function.Supplier;
  * un fait acquis : un rollback doit l emporter avec lui, sans quoi le membre verrait
  * « commande payee » pour un encaissement annule.</p>
  *
- * <p><b>Toute exception est avalee apres journal.</b> Le patron est celui de
- * {@code NotificationPaiementListener} : la transaction metier est deja committee et
- * ne peut plus etre defaite, faire remonter l echec ne rendrait service a personne. Une
- * notification manquante est un desagrement. Une transition de rendez-vous perdue est
- * un incident. Le courriel, lui, part par son propre chemin et n est pas affecte.</p>
+ * <p><b>Toute exception est absorbée après une ligne ERROR au journal.</b> La transaction
+ * métier est déjà validée et ne peut plus être défaite, faire remonter l'échec ne rendrait
+ * service à personne : une notification manquante est un désagrément, une transition de
+ * rendez-vous perdue serait un incident. Le courriel part par son propre chemin et n'est pas
+ * affecté. Le dépôt s'exécute dans sa propre transaction, ouverte par {@code deposer}.</p>
  *
  * <p><b>Journalisation sans donnee personnelle</b> : seules les references techniques
  * et les numeros metier sont traces, jamais l adresse ni le nom du membre.</p>
@@ -54,13 +55,17 @@ public class NotificationEvenementListener {
     private final InterventionRepository interventions;
     private final DemandeAnnulationRepository demandes;
     private final RendezVousCommandeService rendezVousCommande;
+    private final TransactionTemplate transactionDuDepot;
 
     public NotificationEvenementListener(NotificationService notifications,
                                          RdvRepository rdvs,
                                          CommandeRepository commandes,
                                          InterventionRepository interventions,
                                          DemandeAnnulationRepository demandes,
-                                         RendezVousCommandeService rendezVousCommande) {
+                                         RendezVousCommandeService rendezVousCommande,
+                                         PlatformTransactionManager transactions) {
+        this.transactionDuDepot = new TransactionTemplate(transactions);
+        this.transactionDuDepot.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.rendezVousCommande = rendezVousCommande;
         this.notifications = notifications;
         this.rdvs = rdvs;
@@ -70,7 +75,6 @@ public class NotificationEvenementListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surStatutRdv(RdvStatutModifieEvent evenement) {
         deposer("rendez-vous", evenement.referenceRdv(), () -> {
             var rdv = rdvs.findByReference(evenement.referenceRdv()).orElse(null);
@@ -113,7 +117,6 @@ public class NotificationEvenementListener {
      * notification : les créneaux sont dans le courriel et sur le détail.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surDeplacementRdv(RdvDeplaceEvent evenement) {
         deposer("rendez-vous", evenement.referenceRdv(), () -> {
             var rdv = rdvs.findByReference(evenement.referenceRdv()).orElse(null);
@@ -126,7 +129,6 @@ public class NotificationEvenementListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surCommandePayee(CommandePayeeEvent evenement) {
         deposer("commande", evenement.referenceCommande(), () -> {
             var commande = commandes.findByReference(evenement.referenceCommande()).orElse(null);
@@ -153,7 +155,6 @@ public class NotificationEvenementListener {
 
     /** Commande annulée faute de paiement : le membre est prévenu dans son espace. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surCommandeExpiree(CommandeExpireeEvent evenement) {
         deposer("commande", evenement.referenceCommande(), () -> {
             var commande = commandes.findByReference(evenement.referenceCommande()).orElse(null);
@@ -168,7 +169,6 @@ public class NotificationEvenementListener {
 
     /** Paiement reçu sur une commande annulée : chaque administrateur actif est prévenu. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surPaiementApresAnnulation(PaiementApresAnnulationEvent evenement) {
         deposer("paiement a rembourser", evenement.referenceCommande(), () -> {
             var commande = commandes.findByReference(evenement.referenceCommande()).orElse(null);
@@ -190,7 +190,6 @@ public class NotificationEvenementListener {
      * entrée directe au garage. Second canal à côté du courriel.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surDepassementSoumis(DepassementSoumisEvent evenement) {
         deposer("depassement", evenement.referenceIntervention(), () -> {
             var intervention = interventions.findByReference(evenement.referenceIntervention())
@@ -209,7 +208,6 @@ public class NotificationEvenementListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surInterventionTerminee(InterventionTermineeEvent evenement) {
         deposer("intervention", evenement.referenceIntervention(), () -> {
             var intervention = interventions.findByReference(evenement.referenceIntervention())
@@ -237,7 +235,6 @@ public class NotificationEvenementListener {
      * est redige librement par l administrateur et reste sur l ecran authentifie.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void surDecisionRetractation(DecisionRetractationEvent evenement) {
         deposer("retractation", evenement.referenceDemande(), () -> {
             var demande = demandes.findByReference(evenement.referenceDemande()).orElse(null);
@@ -272,18 +269,29 @@ public class NotificationEvenementListener {
     }
 
     /**
-     * Enveloppe commune : journalise l absence de cible et absorbe toute exception. Le
-     * {@link Supplier} rend {@code false} quand il n y avait rien a notifier, ce qui se
-     * distingue d un echec.
+     * Enveloppe commune : dépose dans une transaction neuve et absorbe tout échec après une
+     * ligne ERROR. Le {@link Supplier} rend {@code false} quand il n'y avait rien à notifier,
+     * ce qui se distingue d'un échec.
+     *
+     * <p>La transaction est ouverte ici, pas par une annotation sur chaque écouteur. Avec
+     * l'annotation, un refus de la base était attrapé plus bas, en WARN et sans trace, puis la
+     * validation d'une transaction marquée pour annulation échouait après ce bloc : Spring en
+     * gardait une ligne ERROR qui ne nommait ni l'objet ni sa référence. Ouverte ici, la
+     * transaction échoue dans le {@code try}, validation comprise.</p>
+     *
+     * <p>ERROR et non WARN : une notification refusée est un défaut du code ou du schéma, une
+     * colonne trop courte par exemple, pas un aléa. La ligne porte la trace et, par le motif
+     * du journal, l'identifiant de la requête qui a fait l'action. Rien n'est relancé :
+     * l'action du client ou du garage est faite.</p>
      */
     private void deposer(String objet, UUID reference, Supplier<Boolean> depot) {
         try {
-            if (Boolean.FALSE.equals(depot.get())) {
+            if (Boolean.FALSE.equals(transactionDuDepot.execute(statut -> depot.get()))) {
                 log.debug("Aucune notification a deposer pour {} {}.", objet, reference);
             }
         } catch (RuntimeException e) {
-            log.warn("Notification in-app impossible pour {} {} : {}",
-                    objet, reference, e.getMessage());
+            log.error("Notification non enregistrée pour {} {} : l'action qui l'a déclenchée reste faite.",
+                    objet, reference, e);
         }
     }
 }

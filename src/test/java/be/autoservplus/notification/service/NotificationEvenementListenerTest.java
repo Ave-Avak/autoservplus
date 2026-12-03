@@ -63,6 +63,7 @@ class NotificationEvenementListenerTest {
     @Mock private InterventionRepository interventions;
     @Mock private DemandeAnnulationRepository demandes;
     @Mock private be.autoservplus.vente.service.RendezVousCommandeService rendezVousCommande;
+    @Mock private org.springframework.transaction.PlatformTransactionManager transactions;
 
     private NotificationEvenementListener listener;
     private Utilisateur marie;
@@ -70,7 +71,7 @@ class NotificationEvenementListenerTest {
     @BeforeEach
     void setUp() {
         listener = new NotificationEvenementListener(notifications, rdvs, commandes,
-                interventions, demandes, rendezVousCommande);
+                interventions, demandes, rendezVousCommande, transactions);
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);
     }
@@ -132,6 +133,21 @@ class NotificationEvenementListenerTest {
             when(rdvs.findByReference(REFERENCE)).thenReturn(Optional.of(rdv));
             doThrow(new IllegalStateException("base indisponible"))
                     .when(notifications).deposer(any(), any(), anyString());
+
+            assertThatCode(() -> listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE)))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("un refus à la validation de la transaction du dépôt est absorbé lui aussi")
+        void refusALaValidation() {
+            Rdv rdv = mock(Rdv.class);
+            when(rdv.getStatut()).thenReturn(StatutRdv.CONFIRME);
+            when(rdv.getMembre()).thenReturn(marie);
+            when(rdv.getNumero()).thenReturn("RDV-2026-0008");
+            when(rdvs.findByReference(REFERENCE)).thenReturn(Optional.of(rdv));
+            doThrow(new org.springframework.transaction.UnexpectedRollbackException("validation refusée"))
+                    .when(transactions).commit(any());
 
             assertThatCode(() -> listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE)))
                     .doesNotThrowAnyException();
