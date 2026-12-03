@@ -3,9 +3,11 @@ package be.autoservplus.support;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Tracing;
+import com.microsoft.playwright.options.ViewportSize;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -27,11 +29,25 @@ import java.util.function.Consumer;
  * trace Playwright dans {@code target/navigateur}, que l'intégration continue joint à ses
  * rapports. La trace s'ouvre par {@code npx playwright show-trace} ou sur
  * trace.playwright.dev.</p>
+ *
+ * <p>Un passage vert ne laisse aucune image, sauf demande : la propriété système
+ * {@value #PROPRIETE_CAPTURES} nomme un dossier où {@link #garder} écrit les écrans qu'un
+ * test désigne.</p>
  */
 public final class Navigateur implements AutoCloseable {
 
     /** Dossier des captures, des traces et du rapport d'accessibilité. */
     public static final Path SORTIE = Path.of("target", "navigateur");
+
+    /**
+     * Propriété système qui nomme le dossier des captures gardées quand le test passe.
+     * Absente par défaut : la build n'écrit pas d'images que personne ne lit. Elle sert à
+     * regarder à l'œil un état qu'aucun environnement en ligne ne laisse atteindre à la
+     * main, un rendez-vous manqué par exemple, qui exige un rendez-vous déjà terminé.
+     */
+    public static final String PROPRIETE_CAPTURES = "navigateur.captures";
+
+    private static final String BANDEAU_DES_COOKIES = ".bandeau-cookies";
 
     private static final int HAUTEUR = 900;
 
@@ -104,6 +120,47 @@ public final class Navigateur implements AutoCloseable {
                     .setFullPage(true));
         } catch (RuntimeException e) {
             // Une capture manquée ne doit pas masquer l'échec qu'elle illustre.
+        }
+    }
+
+    /**
+     * Garde une capture de la page entière sous le nom {@code écran-largeur.png}, dans le
+     * dossier de {@link #PROPRIETE_CAPTURES}. Sans cette propriété, ne fait rien.
+     *
+     * <p>Sans largeur donnée, la page est prise telle qu'elle est. Avec, la fenêtre est
+     * redimensionnée pour chaque capture puis remise à sa taille. La page n'est pas
+     * rechargée : le message d'une redirection, qui disparaît à la visite suivante, reste
+     * sur l'image.</p>
+     *
+     * <p>Le bandeau des cookies est masqué le temps de la prise. Fixé au bas de la fenêtre,
+     * il se pose au milieu d'une page prise en entier, où aucun visiteur ne le voit, et il
+     * y couvre le contenu à regarder.</p>
+     *
+     * <p>Contrairement à {@link #capturer}, une capture demandée qui échoue fait échouer le
+     * test : elle est le but du lancement, pas l'illustration d'un autre échec.</p>
+     */
+    public static void garder(Page page, String ecran, int... largeurs) {
+        String dossier = System.getProperty(PROPRIETE_CAPTURES);
+        if (dossier == null || dossier.isBlank()) {
+            return;
+        }
+        ViewportSize fenetre = page.viewportSize();
+        int[] voulues = largeurs.length == 0 ? new int[]{fenetre.width} : largeurs;
+        Locator bandeau = page.locator(BANDEAU_DES_COOKIES);
+        bandeau.evaluateAll("bandeaux => bandeaux.forEach(b => b.style.setProperty('display', 'none', 'important'))");
+        try {
+            Path cible = Files.createDirectories(Path.of(dossier));
+            for (int largeur : voulues) {
+                page.setViewportSize(largeur, fenetre.height);
+                page.screenshot(new Page.ScreenshotOptions()
+                        .setPath(cible.resolve(nomDeFichier(ecran) + "-" + largeur + ".png"))
+                        .setFullPage(true));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            bandeau.evaluateAll("bandeaux => bandeaux.forEach(b => b.style.removeProperty('display'))");
+            page.setViewportSize(fenetre.width, fenetre.height);
         }
     }
 

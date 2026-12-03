@@ -842,12 +842,14 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             PlaywrightAssertions.assertThat(choisir).isVisible();
             PlaywrightAssertions.assertThat(page.getByText(rappelDeLaRetractation)).isVisible();
             assertThat(debordement(page)).as("une absence, à " + largeur + " px").isNull();
+            Navigateur.garder(page, "commande-une-absence");
 
             choisir = ouvrirLaCommande(page, commandeDeuxAbsences);
             PlaywrightAssertions.assertThat(page.getByText(texte("commande.planification.absence.deux", vehicule)))
                     .isVisible();
             PlaywrightAssertions.assertThat(choisir).hasCount(0);
             assertThat(debordement(page)).as("deux absences, à " + largeur + " px").isNull();
+            Navigateur.garder(page, "commande-deux-absences");
 
             choisir = ouvrirLaCommande(page, commandeEntamee);
             PlaywrightAssertions.assertThat(page.getByText(
@@ -856,6 +858,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             PlaywrightAssertions.assertThat(page.getByText(rappelDeLaRetractation)).hasCount(0);
             assertThat(debordement(page)).as("deux absences sur une commande entamée, à " + largeur + " px")
                     .isNull();
+            Navigateur.garder(page, "commande-deux-absences-entamee");
         });
     }
 
@@ -893,15 +896,18 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))
                     .hasText(texte("admin.commande.annulation.refus.entamee"));
             assertThat(debordement(page)).as("refus de l'annulation").isNull();
+            Navigateur.garder(page, "annulation-refus-commande-entamee", ETROIT, LARGE);
 
             // Commande intacte : le lien du détail mène à la confirmation.
             page.navigate("/admin/commandes/" + commandeAAnnuler);
             Locator lien = page.locator("#contenu a[href$='/admin/commandes/" + commandeAAnnuler + "/annuler']");
+            Navigateur.garder(page, "annulation-detail-avant", ETROIT, LARGE);
             lien.click();
             page.waitForURL("**/admin/commandes/" + commandeAAnnuler + "/annuler");
             PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(numero);
             PlaywrightAssertions.assertThat(page.locator("#aide-motif"))
                     .hasText(texte("admin.commande.annulation.champ.motif-aide"));
+            Navigateur.garder(page, "annulation-confirmation", ETROIT, LARGE);
 
             // Sans motif, rien n'est annulé : la page revient avec l'erreur sous le champ.
             Locator envoyer = page.locator("#contenu form button[type=submit]");
@@ -909,6 +915,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             PlaywrightAssertions.assertThat(page.locator("#contenu .texte-erreur[role=alert]"))
                     .hasText(texte("admin.commande.annulation.validation.motif"));
             assertThat(debordement(page)).as("confirmation avec l'erreur du motif").isNull();
+            Navigateur.garder(page, "annulation-motif-exige", ETROIT, LARGE);
             assertThat(statutDe(commandeAAnnuler)).isEqualTo("PAYEE");
 
             // Remboursement refusé par le prestataire : la page revient avec le message et le motif
@@ -928,6 +935,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     ETROIT, Role.ADMINISTRATEUR, true))
                     .as("confirmation après le refus du prestataire").isEmpty();
             assertThat(statutDe(commandeAAnnuler)).isEqualTo("PAYEE");
+            Navigateur.garder(page, "annulation-refus-prestataire", ETROIT, LARGE);
 
             // Le prestataire de nouveau joignable, le motif resté dans le champ suffit.
             prestataireFictif.programmerPanne(chezLePrestataire, false);
@@ -938,6 +946,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(debordement(page)).as("détail après l'annulation").isNull();
             assertThat(statutDe(commandeAAnnuler)).isEqualTo("REMBOURSEE");
             assertThat(erreurs).as("erreurs de script ou de politique de sécurité").isEmpty();
+            // Avant le contrôle qui suit : il recharge la page, et le message de succès n'y est plus.
+            Navigateur.garder(page, "annulation-commande-remboursee-garage", ETROIT, LARGE);
 
             assertThat(controler(page, "/admin/commandes/" + commandeAAnnuler, ETROIT, Role.ADMINISTRATEUR, true))
                     .as("détail de la commande annulée, au back-office").isEmpty();
@@ -947,6 +957,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(controler(page, "/commandes/" + commandeAAnnuler, ETROIT, Role.MEMBRE, true))
                     .as("commande annulée par le garage, vue par le membre").isEmpty();
             PlaywrightAssertions.assertThat(ouvrirLaCommande(page, commandeAAnnuler)).hasCount(0);
+            Navigateur.garder(page, "annulation-commande-remboursee-membre", ETROIT, LARGE);
         });
     }
 
