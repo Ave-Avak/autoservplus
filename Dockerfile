@@ -11,6 +11,13 @@
 # ---------------------------------------------------------------------------------
 FROM eclipse-temurin:21-jdk AS build
 
+# unzip n'est pas dans l'image Temurin. Sans lui, le wrapper Maven se rabat sur l'archive
+# .tar.gz de la distribution, alors que distributionSha256Sum (maven-wrapper.properties)
+# est l'empreinte du .zip : la vérification échoue et le build s'arrête sur « Failed to
+# validate Maven distribution SHA-256 ». L'outil est installé plutôt que l'empreinte
+# changée ou retirée : la vérification reste celle du poste et de la CI, où unzip existe.
+RUN apt-get update     && apt-get install -y --no-install-recommends unzip     && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /build
 
 # Le wrapper et le descriptif de projet sont copies AVANT les sources, et resolus
