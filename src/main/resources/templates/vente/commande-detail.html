@@ -65,17 +65,26 @@
         Votre paiement, reçu après l'annulation de cette commande, a été remboursé.
     </p>
 
+    <!--/* Annulation décidée par le garage : le statut « Remboursée » ne dit ni qui a défait le
+           contrat ni pourquoi. Le motif est celui que le garage a écrit, déjà donné au membre
+           par courriel, et il n'est pas traduit. */-->
+    <div class="alert alert-info" role="status" th:if="${retractation != null and retractation.annuleeParLeGarage()}">
+        <p th:text="#{commande.detail.annulation-garage(${#temporals.format(retractation.annuleeParLeGarageLe(), 'd MMMM yyyy')}, ${retractation.motifDuGarage()})}">
+            Le garage a annulé cette commande le 3 décembre 2026. Motif : pont élévateur hors service</p>
+        <p class="mb-0" th:text="#{commande.detail.annulation-garage.remboursement(${commande.totalTvac()})}">
+            Le remboursement de 59,29 € a été demandé sur le moyen de paiement utilisé.</p>
+    </div>
+
     <section th:if="${planification.aPlanifier() or !planification.rendezVous().isEmpty()}"
              aria-labelledby="titre-planification">
         <h2 class="titre-section" id="titre-planification" th:text="#{commande.planification.titre}">Rendez-vous</h2>
         <p th:if="${planification.aPlanifier()}" th:text="#{commande.planification.a-planifier}">
             Les prestations payées de cette commande attendent leur rendez-vous.</p>
-        <p th:if="${planification.aPlanifier() and planification.choixEnLigne()}">
-            <a class="btn btn-action" th:href="@{/commandes/{ref}/rendez-vous(ref=${commande.reference()})}"
-               th:text="#{commande.planification.choisir}">Choisir mon rendez-vous</a></p>
         <!--/* Rendez-vous manqué d'une prestation payée : ce que le membre peut faire, véhicule par
              véhicule. Le remboursement n'est évoqué que si la commande peut encore être annulée
-             en entier, la rétractation que pendant son délai et pour une commande non entamée. */-->
+             en entier, la rétractation que pendant son délai et pour une commande non entamée.
+             Avant le bouton : après une absence, c'est ce message qui dit s'il reste une date à
+             choisir en ligne, et l'invitation générale se tait pour ne pas le contredire. */-->
         <div th:each="a : ${planification.absences()}" class="message" role="status">
             <p th:if="${a.choixEnLigne()}"
                th:text="#{commande.planification.absence.une(${a.vehicule()})}">Absence notée, nouvelle date à choisir.</p>
@@ -86,6 +95,11 @@
             <p><a th:href="@{/mes-messages/nouveau}"
                   th:text="#{commande.planification.absence.contact}">Écrire au garage</a></p>
         </div>
+        <p th:if="${planification.aPlanifier() and planification.choixEnLigne() and planification.absences().isEmpty()}"
+           th:text="#{commande.planification.a-planifier.invitation}">Choisissez la date qui vous convient.</p>
+        <p th:if="${planification.aPlanifier() and planification.choixEnLigne()}">
+            <a class="btn btn-action" th:href="@{/commandes/{ref}/rendez-vous(ref=${commande.reference()})}"
+               th:text="#{commande.planification.choisir}">Choisir mon rendez-vous</a></p>
         <p th:if="${planification.retractationJusquAu() != null}"
            th:text="#{commande.planification.retractation(${#temporals.format(planification.retractationJusquAu(), 'd MMMM yyyy')})}">Vous pouvez aussi vous rétracter.</p>
         <ul th:unless="${planification.rendezVous().isEmpty()}">

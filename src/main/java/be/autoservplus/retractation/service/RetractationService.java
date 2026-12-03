@@ -8,6 +8,7 @@ import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
+import be.autoservplus.retractation.domain.OrigineAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.reservation.service.support.FormatageRdv;
@@ -194,9 +195,18 @@ public class RetractationService {
     private RetractationVue vuePour(Commande commande, DemandeAnnulation derniereDemande,
                                     Instant maintenant) {
         boolean demandable = refusEventuel(commande, maintenant) == null;
-        return derniereDemande == null
-                ? RetractationVue.sansDemande(commande.getReference(), demandable)
-                : RetractationVue.avecDemande(derniereDemande, demandable);
+        if (derniereDemande == null) {
+            return RetractationVue.sansDemande(commande.getReference(), demandable);
+        }
+        return RetractationVue.avecDemande(derniereDemande, demandable, jourDeLAnnulationParLeGarage(derniereDemande));
+    }
+
+    /** Jour, au garage, d'une annulation décidée par le garage, {@code null} pour toute autre demande. */
+    private LocalDate jourDeLAnnulationParLeGarage(DemandeAnnulation demande) {
+        if (demande.getOrigine() != OrigineAnnulation.GARAGE || demande.getDecideLe() == null) {
+            return null;
+        }
+        return LocalDate.ofInstant(demande.getDecideLe(), parametres.courants().zone());
     }
 
     /** Historique des demandes d une commande du membre (la plus recente d abord). */

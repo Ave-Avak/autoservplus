@@ -168,8 +168,12 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     private String detail(UUID commande) throws Exception {
+        return detailEn(commande, Locale.FRENCH);
+    }
+
+    private String detailEn(UUID commande, Locale langue) throws Exception {
         return mvc.perform(get("/commandes/{ref}", commande).with(user(MARIE).roles("MEMBRE"))
-                        .locale(Locale.FRENCH))
+                        .locale(langue))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
     }
@@ -188,6 +192,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     void payerPuisPlanifier() throws Exception {
         UUID commande = commandePayee(prestation("Vidange planifiée"), true);
         assertThat(detail(commande)).contains("Choisir mon rendez-vous")
+                .contains("Choisissez la date qui vous convient")
                 .contains("/commandes/" + commande + "/rendez-vous");
 
         CreneauVue creneau = premierCreneau(commande);
@@ -388,10 +393,15 @@ class RendezVousCommandeIT extends SocleIntegration {
 
         // La page dit l'absence, nomme le véhicule, laisse choisir une date et rappelle la
         // rétractation : le délai court et rien de la commande n'est exécuté ni remis.
-        assertThat(detail(commande)).contains("Choisir mon rendez-vous")
+        String apresUneAbsence = detail(commande);
+        assertThat(apresUneAbsence).contains("Choisir mon rendez-vous")
                 .contains("Le garage a noté votre absence à un rendez-vous pour Volkswagen Golf")
                 .contains("Vous pouvez aussi vous rétracter de cette commande")
                 .contains("/mes-messages/nouveau");
+        // Le message de l'absence se lit avant le bouton, et il invite seul à choisir une date.
+        assertThat(apresUneAbsence.indexOf("Le garage a noté votre absence"))
+                .isLessThan(apresUneAbsence.indexOf("Choisir mon rendez-vous"));
+        assertThat(apresUneAbsence).doesNotContain("Choisissez la date qui vous convient");
         assertThat(derniereNotification(MARIE)).containsEntry("type", "ABSENCE_A_REPLANIFIER")
                 .extractingByKey("corps").asString().contains("RDV-", "Volkswagen Golf");
         assertThat(service.aPlanifier(commande, MARIE).groupes()).singleElement().satisfies(groupe -> {
@@ -419,7 +429,10 @@ class RendezVousCommandeIT extends SocleIntegration {
 
         // Rien n'est exécuté ni remis : le garage peut encore annuler et rembourser, les textes le disent.
         String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class, commande);
+        // Le choix en ligne est fermé : plus de bouton, et plus d'invitation à choisir une date.
         assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous")
+                .doesNotContain("Choisissez la date qui vous convient")
+                .contains("Les prestations payées de cette commande attendent leur rendez-vous.")
                 .contains("Deux rendez-vous ont été manqués pour Volkswagen Golf")
                 .contains("remboursera la commande");
         assertThat(derniereNotification(MARIE)).containsEntry("type", "ABSENCE_DATE_AVEC_LE_GARAGE")
@@ -518,6 +531,25 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .containsEntry("motif", "ANNULATION_GARAGE");
         assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
                 .isEqualTo("ANNULE");
+        // La page du membre dit qui a annulé, quand et pourquoi, dans sa langue. Le motif reste
+        // tel que le garage l'a écrit.
+        String jour = fuseau.jour(jdbc.queryForObject("""
+                SELECT d.decide_le FROM demande_annulation d JOIN commande c ON c.id = d.commande_id
+                WHERE c.reference = ?
+                """, java.sql.Timestamp.class, commande).toInstant())
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH));
+        assertThat(detail(commande))
+                .contains("Le garage a annulé cette commande le " + jour + ". Motif : Pont élévateur hors service")
+                .contains("a été demandé sur le moyen de paiement utilisé");
+        assertThat(detailEn(commande, Locale.forLanguageTag("nl")))
+                .contains("De garage heeft deze bestelling op ")
+                .contains("geannuleerd. Reden: Pont élévateur hors service")
+                .contains("is aangevraagd via het betaalmiddel dat u gebruikte");
+        assertThat(detailEn(commande, Locale.ENGLISH))
+                .contains("The garage cancelled this order on ")
+                .contains("Reason: Pont élévateur hors service")
+                .contains("has been requested to the payment method you used")
+                .contains("your bank&#39;s usual processing time");
         // Remboursée, la prestation ne retient plus le compte.
         mvc.perform(get("/supprimer-mon-compte").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/commandes/" + commande))));
