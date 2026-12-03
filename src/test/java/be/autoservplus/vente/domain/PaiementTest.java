@@ -127,6 +127,16 @@ class PaiementTest {
                     .isInstanceOf(IllegalStateException.class);
             assertThat(paiement.getReferenceMollie()).isEqualTo("tr_fictif_0001");
         }
+
+        @Test
+        @DisplayName("la page de paiement se garde une seule fois")
+        void pageDePaiementUnique() {
+            paiement.garderPageDePaiement("https://pay.example/select-method/0001");
+
+            assertThatThrownBy(() -> paiement.garderPageDePaiement("https://pay.example/autre"))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(paiement.getUrlPaiement()).isEqualTo("https://pay.example/select-method/0001");
+        }
     }
 
     @Nested

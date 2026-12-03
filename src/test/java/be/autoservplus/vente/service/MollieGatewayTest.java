@@ -275,6 +275,43 @@ class MollieGatewayTest {
         }
 
         @Test
+        @DisplayName("après un essai manqué, le paiement reste ouvert sans page, avec son expiration")
+        void ouvertSansPageApresUnEssaiManque() {
+            // Réponse relevée en mode test après un refus 3-D Secure sur un paiement à deux
+            // moyens : ni lien de paiement, ni annulation possible.
+            serveur.expect(requestTo(API + "/payments/tr_reel1?testmode=true"))
+                    .andRespond(withSuccess("""
+                            {"id":"tr_reel1","status":"open","method":"creditcard","isCancelable":false,
+                             "expiresAt":"2026-12-03T23:22:17+00:00",
+                             "amount":{"currency":"EUR","value":"80.21"},
+                             "details":{"failureReason":"authentication_failed"},
+                             "_links":{"self":{"href":"https://api.mollie.com/v2/payments/tr_reel1"}}}
+                            """, MediaType.APPLICATION_JSON));
+
+            EtatPaiement etat = passerelleAvecJetonOrganisation().lireEtat("tr_reel1");
+
+            assertThat(etat.statut()).isEqualTo(StatutPaiement.INITIE);
+            assertThat(etat.urlPaiement()).isNull();
+            assertThat(etat.annulable()).isFalse();
+            assertThat(etat.expireLe()).isEqualTo(java.time.Instant.parse("2026-12-03T23:22:17Z"));
+        }
+
+        @Test
+        @DisplayName("une expiration illisible vaut une expiration absente, le statut reste lu")
+        void expirationIllisible() {
+            serveur.expect(requestTo(API + "/payments/tr_reel1?testmode=true"))
+                    .andRespond(withSuccess("""
+                            {"id":"tr_reel1","status":"open","expiresAt":"bientot",
+                             "amount":{"currency":"EUR","value":"80.21"}}
+                            """, MediaType.APPLICATION_JSON));
+
+            EtatPaiement etat = passerelleAvecJetonOrganisation().lireEtat("tr_reel1");
+
+            assertThat(etat.statut()).isEqualTo(StatutPaiement.INITIE);
+            assertThat(etat.expireLe()).isNull();
+        }
+
+        @Test
         @DisplayName("un paiement en traitement ne rend aucune page : rien a reprendre")
         void aucunePageEnTraitement() {
             serveur.expect(requestTo(API + "/payments/tr_reel1?testmode=true"))

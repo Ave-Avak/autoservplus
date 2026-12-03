@@ -811,4 +811,17 @@ class SchemaIT extends SocleIntegration {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_demande_annulation_origine");
     }
+
+    @Test
+    @DisplayName("la page de paiement d'une tentative est facultative et sans longueur imposée (V89)")
+    void pageDePaiementDeLaTentative() {
+        // Facultative : les tentatives d'avant V89 n'en ont pas. Sans longueur : celle de
+        // l'adresse appartient au prestataire.
+        assertThat(jdbc.queryForMap(
+                "SELECT data_type, is_nullable, character_maximum_length FROM information_schema.columns "
+                        + "WHERE table_name = 'paiement' AND column_name = 'url_paiement'"))
+                .containsEntry("data_type", "text")
+                .containsEntry("is_nullable", "YES")
+                .containsEntry("character_maximum_length", null);
+    }
 }

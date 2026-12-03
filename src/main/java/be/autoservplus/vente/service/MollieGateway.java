@@ -14,6 +14,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -213,15 +216,33 @@ public class MollieGateway implements PrestatairePaiement {
             throw new PrestataireIndisponibleException(
                     "Reponse de relecture sans statut pour " + referencePrestataire + ".");
         }
-        // Mollie ne rend la page de paiement que pour un paiement « open » : c'est elle
-        // que la reprise d'une tentative ouverte renvoie au membre.
+        // Mollie ne rend la page de paiement que pour un paiement « open », et plus du tout
+        // après un premier essai manqué, alors que le paiement reste ouvert (rejeu en mode
+        // test du 4 décembre 2026). La reprise se rabat alors sur l'adresse gardée à la
+        // création.
         return etat(reponse);
     }
 
     private EtatPaiement etat(PaiementMollie reponse) {
         // isCancelable est omis d'un paiement clos : absent vaut non.
         return new EtatPaiement(projeter(reponse.status()), reponse.method(),
-                reponse.urlDePaiement(), Boolean.TRUE.equals(reponse.annulable()));
+                reponse.urlDePaiement(), Boolean.TRUE.equals(reponse.annulable()),
+                instant(reponse.expiresAt()));
+    }
+
+    /**
+     * L'expiration ne sert qu'à renseigner le membre : une date illisible vaut une date
+     * absente, et ne fait pas échouer la relecture d'un statut par ailleurs lisible.
+     */
+    private static Instant instant(String dateIso) {
+        if (dateIso == null || dateIso.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(dateIso).toInstant();
+        } catch (DateTimeParseException illisible) {
+            return null;
+        }
     }
 
     // --- annulation -------------------------------------------------------------------
@@ -378,6 +399,7 @@ public class MollieGateway implements PrestatairePaiement {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PaiementMollie(String id, String status, String method, MontantMollie amount,
                           @JsonProperty("isCancelable") Boolean annulable,
+                          String expiresAt,
                           @JsonProperty("_links") LiensMollie links) {
 
         /** URL de la page de paiement, absente des paiements déjà aboutis. */

@@ -162,6 +162,9 @@ class PaiementServiceTest {
             Paiement paiement = captor.getValue();
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.INITIE);
             assertThat(paiement.getReferenceMollie()).isEqualTo("tr_fictif_0001");
+            // La page de la création est gardée : c'est elle qui reprend une tentative que
+            // le prestataire laisse ouverte sans plus en rendre l'adresse.
+            assertThat(paiement.getUrlPaiement()).isEqualTo("/paiement-fictif/tr_fictif_0001");
             assertThat(paiement.getMontant()).isEqualByComparingTo("80.21");
             assertThat(paiement.getDateInitiation()).isEqualTo(MAINTENANT);
 
@@ -283,15 +286,82 @@ class PaiementServiceTest {
         }
 
         @Test
-        @DisplayName("tentative ouverte sans page de paiement : traitee comme en cours")
-        void tentativeOuverteSansPage() {
+        @DisplayName("essai manqué chez le prestataire, tentative restée ouverte sans page rendue : "
+                + "le membre retrouve la page gardée à la création")
+        void tentativeOuverteReprisePageGardee() {
+            Paiement ouverte = paiementInitie();
+            ouverte.garderPageDePaiement("https://pay.example/select-method/0001");
+            commandeAPayer(ouverte);
+            // Ce que le prestataire rend après un essai de carte refusé : ouvert, moyen
+            // connu, plus de page, non annulable, expiration inchangée.
+            when(prestataire.lireEtat("tr_fictif_0001")).thenReturn(new EtatPaiement(
+                    StatutPaiement.INITIE, "creditcard", null, false, MAINTENANT.plusSeconds(600)));
+
+            DepartPaiement depart = service.initierPaiement(commande.getReference(), EMAIL);
+
+            assertThat(depart).isEqualTo(DepartPaiement.vers("https://pay.example/select-method/0001"));
+            assertThat(ouverte.getStatut()).isEqualTo(StatutPaiement.INITIE);
+            verify(prestataire, never()).creerPaiement(any());
+            verify(prestataire, never()).annuler(any());
+        }
+
+        @Test
+        @DisplayName("la page rendue par la relecture passe avant la page gardée")
+        void pageRendueAvantPageGardee() {
+            Paiement ouverte = paiementInitie();
+            ouverte.garderPageDePaiement("https://pay.example/select-method/0001");
+            commandeAPayer(ouverte);
+            when(prestataire.lireEtat("tr_fictif_0001")).thenReturn(new EtatPaiement(
+                    StatutPaiement.INITIE, null, "https://pay.example/tr_fictif_0001"));
+
+            DepartPaiement depart = service.initierPaiement(commande.getReference(), EMAIL);
+
+            assertThat(depart).isEqualTo(DepartPaiement.vers("https://pay.example/tr_fictif_0001"));
+        }
+
+        @Test
+        @DisplayName("tentative ouverte sans aucune page, fermée avant l'échéance : refus avec l'heure, "
+                + "aucune seconde tentative")
+        void tentativeOuverteSansPageAvantEcheance() {
+            Paiement ouverte = paiementInitie();
+            commandeAPayer(ouverte);
+            Instant expiration = MAINTENANT.plusSeconds(15 * 60);
+            when(prestataire.lireEtat("tr_fictif_0001")).thenReturn(new EtatPaiement(
+                    StatutPaiement.INITIE, "creditcard", null, false, expiration));
+
+            DepartPaiement depart = service.initierPaiement(commande.getReference(), EMAIL);
+
+            assertThat(depart).isEqualTo(DepartPaiement.tentativeOuverte(expiration, true));
+            verify(prestataire, never()).creerPaiement(any());
+        }
+
+        @Test
+        @DisplayName("tentative ouverte sans aucune page, fermée après l'échéance RM-21 : la commande "
+                + "sera annulée avant, le refus le dit")
+        void tentativeOuverteSansPageApresEcheance() {
+            Paiement ouverte = paiementInitie();
+            commandeAPayer(ouverte);
+            // Commande passée à MAINTENANT, échéance trente minutes plus tard.
+            Instant expiration = MAINTENANT.plus(ExpirationCommandesJob.DELAI_PAIEMENT).plusSeconds(60);
+            when(prestataire.lireEtat("tr_fictif_0001")).thenReturn(new EtatPaiement(
+                    StatutPaiement.INITIE, "bancontact", null, false, expiration));
+
+            DepartPaiement depart = service.initierPaiement(commande.getReference(), EMAIL);
+
+            assertThat(depart).isEqualTo(DepartPaiement.tentativeOuverte(expiration, false));
+            verify(prestataire, never()).creerPaiement(any());
+        }
+
+        @Test
+        @DisplayName("tentative ouverte sans aucune page ni expiration annoncée : refus sans heure")
+        void tentativeOuverteSansPageNiExpiration() {
             Paiement ouverte = paiementInitie();
             commandeAPayer(ouverte);
             statutAuthentique(StatutPaiement.INITIE);
 
             DepartPaiement depart = service.initierPaiement(commande.getReference(), EMAIL);
 
-            assertThat(depart.issue()).isEqualTo(DepartPaiement.Issue.EN_COURS);
+            assertThat(depart).isEqualTo(DepartPaiement.tentativeOuverte(null, false));
             verify(prestataire, never()).creerPaiement(any());
         }
 

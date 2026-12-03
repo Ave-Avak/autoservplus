@@ -72,6 +72,7 @@ class CommandeControllerTest {
     @MockitoBean private PaiementService paiements;
     @MockitoBean private VersionsDocumentsService versionsDocuments;
     @MockitoBean private be.autoservplus.vente.service.FenetreExecution fenetres;
+    @MockitoBean private be.autoservplus.common.temps.FuseauGarage fuseau;
 
     @TestConfiguration
     static class SecuriteTest {
@@ -291,24 +292,53 @@ class CommandeControllerTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-            "DEJA_PAYEE, succes, commande.retour.paye",
-            "EN_COURS, erreur, commande.paiement.en-cours",
-            "TENTATIVE_CONCURRENTE, erreur, commande.paiement.tentative-concurrente"
+            "DEJA_PAYEE, succes, commande.retour.paye, false",
+            "EN_COURS, erreur, commande.paiement.en-cours, true",
+            "TENTATIVE_OUVERTE, erreur, commande.paiement.tentative-ouverte, true",
+            "TENTATIVE_CONCURRENTE, erreur, commande.paiement.tentative-concurrente, true"
     })
     @WithMockUser(username = "marie@exemple.be")
-    @DisplayName("POST /payer sans page de paiement : retour a la commande avec le message de l'issue")
-    void payerSansPageDePaiement(DepartPaiement.Issue issue, String attribut, String cle)
+    @DisplayName("POST /payer sans page de paiement : retour a la commande avec le message de l'issue, "
+            + "et sans bouton de paiement après un refus")
+    void payerSansPageDePaiement(DepartPaiement.Issue issue, String attribut, String cle, boolean refus)
             throws Exception {
         doReturn(DepartPaiement.sans(issue))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
-        mvc.perform(post("/commande/{ref}/payer", REF).with(csrf()))
+        // En français quelle que soit la langue de la machine : le texte est contrôlé.
+        var resultat = mvc.perform(post("/commande/{ref}/payer", REF).with(csrf())
+                        .locale(java.util.Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
                 // Le message est resolu, jamais la cle brute a l'ecran.
                 .andExpect(flash().attribute(attribut, org.hamcrest.Matchers.allOf(
                         org.hamcrest.Matchers.notNullValue(),
-                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(cle)))));
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(cle)),
+                        // Le refus ne dit plus de ne pas payer à côté d'un bouton pour payer.
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("seconde fois")))));
+        if (refus) {
+            resultat.andExpect(flash().attribute("paiementRefuse", true));
+        } else {
+            resultat.andExpect(flash().attribute("paiementRefuse", org.hamcrest.Matchers.nullValue()));
+        }
+    }
+
+    @ParameterizedTest(name = "fermée avant l échéance : {0}")
+    @CsvSource({"true, relancer le paiement", "false, sera annulée"})
+    @WithMockUser(username = "marie@exemple.be")
+    @DisplayName("POST /payer, tentative restée ouverte : le refus donne l'heure du garage et ce qui suit")
+    void payerTentativeOuverteAvecHeure(boolean avantEcheance, String suite) throws Exception {
+        java.time.Instant expiration = java.time.Instant.parse("2026-12-03T23:22:17Z");
+        doReturn(java.time.LocalDateTime.of(2026, 12, 4, 0, 22, 17)).when(fuseau).heureLocale(expiration);
+        doReturn(DepartPaiement.tentativeOuverte(expiration, avantEcheance))
+                .when(paiements).initierPaiement(REF, "marie@exemple.be");
+
+        mvc.perform(post("/commande/{ref}/payer", REF).with(csrf()).locale(java.util.Locale.FRENCH))
+                .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
+                .andExpect(flash().attribute("erreur", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("00:22"),
+                        org.hamcrest.Matchers.containsString(suite))))
+                .andExpect(flash().attribute("paiementRefuse", true));
     }
 
     @Test

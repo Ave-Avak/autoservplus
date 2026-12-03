@@ -47,6 +47,12 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
      */
     private final Set<String> nonAnnulables = ConcurrentHashMap.newKeySet();
 
+    /**
+     * Paiements ouverts dont la relecture ne rend plus la page, comme le prestataire réel
+     * après un premier essai manqué : le paiement reste ouvert, sans adresse où retourner.
+     */
+    private final Set<String> sansPage = ConcurrentHashMap.newKeySet();
+
     /** Paiements dont tout appel échoue, comme pendant une panne du prestataire. */
     private final Set<String> enPanne = ConcurrentHashMap.newKeySet();
 
@@ -91,7 +97,8 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
             return EtatPaiement.de(StatutPaiement.EXPIRE);
         }
         boolean ouvert = statut == StatutPaiement.INITIE;
-        String page = ouvert ? "/paiement-fictif/" + referencePrestataire : null;
+        String page = ouvert && !sansPage.contains(referencePrestataire)
+                ? "/paiement-fictif/" + referencePrestataire : null;
         return new EtatPaiement(statut, null, page,
                 ouvert && !nonAnnulables.contains(referencePrestataire));
     }
@@ -170,6 +177,15 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
             nonAnnulables.remove(referencePrestataire);
         } else {
             nonAnnulables.add(referencePrestataire);
+        }
+    }
+
+    /** Fait rendre ou non sa page de paiement à la relecture d'un paiement ouvert. */
+    public void programmerPageRendue(String referencePrestataire, boolean rendue) {
+        if (rendue) {
+            sansPage.remove(referencePrestataire);
+        } else {
+            sansPage.add(referencePrestataire);
         }
     }
 

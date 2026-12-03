@@ -72,8 +72,10 @@
       du retour de paiement : proposer « Procéder au paiement » a un membre qui vient de
       payer serait une seconde tentative. Le POST part vers la passerelle : page simulee
       si aucun prestataire n'est configure, Mollie sinon (frontiere MollieGateway).
+      Il ne s'affiche pas non plus à côté d'un refus de payer : le refus vient de la
+      relecture chez le prestataire, que l'état local de la commande ne connaît pas.
     */-->
-    <form th:if="${commande.peutEtrePayee()}"
+    <form th:if="${commande.peutEtrePayee() and paiementRefuse == null}"
           th:action="@{/commande/{ref}/payer(ref=${commande.reference()})}" method="post">
         <p class="actions-formulaire">
             <button type="submit" class="btn btn-action btn-lg" th:if="${commande.aPayer()}"
@@ -87,7 +89,7 @@
         </p>
     </form>
 
-    <p class="actions-formulaire" th:unless="${commande.peutEtrePayee()}">
+    <p class="actions-formulaire" th:unless="${commande.peutEtrePayee() and paiementRefuse == null}">
         <a class="btn btn-action btn-lg" th:href="@{/commandes}" th:text="#{commandes.nav}">Mes commandes</a>
         <a th:href="@{/pieces}" th:text="#{panier.continuer}">Continuer mes achats</a>
     </p>

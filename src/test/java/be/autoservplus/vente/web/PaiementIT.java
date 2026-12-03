@@ -27,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -35,7 +36,10 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,6 +65,7 @@ class PaiementIT extends SocleIntegration {
     @Autowired private PaiementRepository paiements;
     @Autowired private PrestatairePaiementFictif prestataireFictif;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private jakarta.persistence.EntityManager entites;
 
     private Piece plaquettes;
     private Piece ampoule;
@@ -167,5 +172,66 @@ class PaiementIT extends SocleIntegration {
         mvc.perform(post("/webhooks/paiement").with(anonymous())
                         .param("id", "tr_forge_inconnu"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("essai manqué, tentative restée ouverte sans page rendue : le membre retrouve la page "
+            + "gardée à la création, aucune seconde tentative")
+    void repriseParLaPageGardee() throws Exception {
+        UUID referenceCommande = commander();
+        String referencePrestataire = initierPaiement(referenceCommande);
+        // Ce que fait le prestataire réel après un essai de carte refusé : le paiement
+        // reste ouvert, la relecture n'en rend plus la page.
+        prestataireFictif.programmerPageRendue(referencePrestataire, false);
+
+        mvc.perform(post("/commande/{ref}/payer", referenceCommande).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/paiement-fictif/" + referencePrestataire));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM paiement p JOIN commande c ON c.id = p.commande_id "
+                + "WHERE c.reference = ?", Integer.class, referenceCommande)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT url_paiement FROM paiement WHERE reference_mollie = ?",
+                String.class, referencePrestataire)).isEqualTo("/paiement-fictif/" + referencePrestataire);
+    }
+
+    @Test
+    @DisplayName("tentative ouverte sans page rendue ni page gardée : refus dit au membre, page sans bouton "
+            + "de paiement, aucune seconde tentative")
+    void tentativeOuverteSansAucunePage() throws Exception {
+        UUID referenceCommande = commander();
+        String referencePrestataire = initierPaiement(referenceCommande);
+        prestataireFictif.programmerPageRendue(referencePrestataire, false);
+        // Tentative créée avant que la page soit gardée. Le contexte de persistance est
+        // vidé : il porte encore la tentative avec sa page.
+        entites.flush();
+        jdbc.update("UPDATE paiement SET url_paiement = NULL WHERE reference_mollie = ?", referencePrestataire);
+        entites.clear();
+
+        // En français quelle que soit la langue de la machine : le texte du refus est lu.
+        MvcResult refus = mvc.perform(post("/commande/{ref}/payer", referenceCommande).with(csrf())
+                        .locale(java.util.Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commande/" + referenceCommande + "/confirmation"))
+                .andExpect(flash().attribute("paiementRefuse", true))
+                .andReturn();
+
+        // La page qui suit dit le refus et ne propose plus de payer.
+        String page = mvc.perform(get("/commande/{ref}/confirmation", referenceCommande)
+                        .locale(java.util.Locale.FRENCH)
+                        .flashAttrs(refus.getFlashMap()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page)
+                .contains("reste ouverte chez le prestataire")
+                .doesNotContain("seconde fois")
+                .doesNotContain("/commande/" + referenceCommande + "/payer");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM paiement p JOIN commande c ON c.id = p.commande_id "
+                + "WHERE c.reference = ?", Integer.class, referenceCommande)).isEqualTo(1);
+
+        // Sans le refus, la même page propose toujours de payer : la tentative locale
+        // est restée ouverte.
+        assertThat(mvc.perform(get("/commande/{ref}/confirmation", referenceCommande))
+                .andReturn().getResponse().getContentAsString())
+                .contains("/commande/" + referenceCommande + "/payer");
     }
 }

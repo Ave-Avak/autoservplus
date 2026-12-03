@@ -46,6 +46,14 @@ public class Paiement {
     private String referenceMollie;
 
     /**
+     * Page de paiement rendue par le prestataire à la création (V89). Après un essai
+     * manqué, il garde le paiement ouvert mais ne rend plus cette adresse à la relecture :
+     * c'est elle qui ramène alors le membre au choix du moyen.
+     */
+    @Column(name = "url_paiement", columnDefinition = "text")
+    private String urlPaiement;
+
+    /**
      * Identifiant du Refund chez le prestataire (V27), contrepartie de
      * {@link #referenceMollie}. Seul point de rapprochement avec l'extrait du
      * prestataire si le membre conteste n'avoir jamais été remboursé.
@@ -157,6 +165,18 @@ public class Paiement {
                     "La reference prestataire est deja posee : " + this.referenceMollie);
         }
         this.referenceMollie = Objects.requireNonNull(referencePrestataire, "referencePrestataire");
+    }
+
+    /**
+     * Garde la page de paiement de la tentative, posée UNE fois à l'initiation avec la
+     * référence du prestataire. Elle ne vaut que pour ce paiement : la réécrire enverrait
+     * le membre payer autre chose que sa tentative.
+     */
+    public void garderPageDePaiement(String urlPaiement) {
+        if (this.urlPaiement != null) {
+            throw new IllegalStateException("La page de paiement est déjà posée.");
+        }
+        this.urlPaiement = Objects.requireNonNull(urlPaiement, "urlPaiement");
     }
 
     // --- transitions -----------------------------------------------------------------
@@ -284,6 +304,7 @@ public class Paiement {
     public UUID getReference() { return reference; }
     public Commande getCommande() { return commande; }
     public String getReferenceMollie() { return referenceMollie; }
+    public String getUrlPaiement() { return urlPaiement; }
     public String getReferenceRemboursement() { return referenceRemboursement; }
     public String getCleIdempotence() { return cleIdempotence; }
     public BigDecimal getMontant() { return montant; }

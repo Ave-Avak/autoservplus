@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.vente.domain.SituationPaiement;
@@ -66,12 +67,16 @@ public class CommandeController {
     private final MessageSource messages;
     private final VersionsDocumentsService versionsDocuments;
     private final FenetreExecution fenetres;
+    private final FuseauGarage fuseau;
+
+    private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm");
 
     public CommandeController(CommandeService service, PanierService paniers,
                               PaiementService paiements, MessageSource messages,
                               VersionsDocumentsService versionsDocuments,
-                              FenetreExecution fenetres) {
+                              FenetreExecution fenetres, FuseauGarage fuseau) {
         this.fenetres = fenetres;
+        this.fuseau = fuseau;
         this.service = service;
         this.versionsDocuments = versionsDocuments;
         this.paniers = paniers;
@@ -136,6 +141,10 @@ public class CommandeController {
      * vient de la passerelle : factice hors production, Mollie en production. Sans
      * page de paiement, le membre revient à sa commande avec ce que la relecture de
      * la tentative ouverte a constaté.
+     *
+     * <p>Un refus s'affiche sans le bouton de paiement. Le message vient de la relecture
+     * chez le prestataire, le bouton de l'état local de la commande : affichés ensemble,
+     * ils disaient au membre de ne pas payer à côté d'une invitation à payer.</p>
      */
     @PostMapping("/{reference}/payer")
     public String payer(@AuthenticationPrincipal UserDetails membre,
@@ -148,8 +157,9 @@ public class CommandeController {
                     return "redirect:" + depart.urlRedirection();
                 }
                 case DEJA_PAYEE -> redirection.addFlashAttribute("succes", msg("commande.retour.paye"));
-                case EN_COURS -> redirection.addFlashAttribute("erreur", msg("commande.paiement.en-cours"));
-                case TENTATIVE_CONCURRENTE -> redirection.addFlashAttribute("erreur",
+                case EN_COURS -> refuser(redirection, msg("commande.paiement.en-cours"));
+                case TENTATIVE_OUVERTE -> refuser(redirection, messageTentativeOuverte(depart));
+                case TENTATIVE_CONCURRENTE -> refuser(redirection,
                         msg("commande.paiement.tentative-concurrente"));
                 case DELAI_DEPASSE -> {
                     // La page de la commande porte déjà le message, à la place du bouton.
@@ -157,6 +167,8 @@ public class CommandeController {
             }
             return "redirect:/commande/" + reference + "/confirmation";
         } catch (PaiementImpossibleException e) {
+            JOURNAL.info("Paiement de la commande {} sans redirection : elle n'attend plus de "
+                    + "paiement.", reference);
             redirection.addFlashAttribute("erreur", msg("commande.erreur.paiement-impossible"));
             return "redirect:/commande/" + reference + "/confirmation";
         } catch (PrestataireIndisponibleException e) {
@@ -265,6 +277,27 @@ public class CommandeController {
             modele.addAttribute("fenetreSansDemande", fenetres.siConclueAujourdhui(false));
             modele.addAttribute("fenetreAvecDemande", fenetres.siConclueAujourdhui(true));
         }
+    }
+
+    /** Message du refus, et page rendue sans bouton de paiement pour cet affichage. */
+    private static void refuser(RedirectAttributes redirection, String message) {
+        redirection.addFlashAttribute("erreur", message);
+        redirection.addFlashAttribute("paiementRefuse", true);
+    }
+
+    /**
+     * Trois cas, que le membre ne traite pas de la même façon : il pourra relancer un
+     * paiement à une heure dite, ou la commande sera annulée avant, ou le prestataire ne
+     * dit pas quand la tentative se ferme. L'heure est celle du garage.
+     */
+    private String messageTentativeOuverte(DepartPaiement depart) {
+        if (depart.ouverteJusquA() == null) {
+            return msg("commande.paiement.tentative-ouverte.sans-heure");
+        }
+        String heure = HEURE.format(fuseau.heureLocale(depart.ouverteJusquA()));
+        return msg(depart.fermeeAvantEcheance()
+                ? "commande.paiement.tentative-ouverte"
+                : "commande.paiement.tentative-ouverte.apres-echeance", heure);
     }
 
     private String msg(String cle, Object... arguments) {

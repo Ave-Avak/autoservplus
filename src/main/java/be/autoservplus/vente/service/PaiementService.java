@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -120,9 +121,24 @@ public class PaiementService {
      *   <li>encaissée : la commande passe PAYEE, facture comprise, et rien n'est créé.</li>
      *   <li>en cours de traitement, sans page de paiement : refus, le membre attend
      *       la notification.</li>
-     *   <li>ouverte : le membre retrouve la page de cette tentative.</li>
+     *   <li>ouverte : le membre retrouve la page de cette tentative, celle que rend la
+     *       relecture ou, à défaut, celle gardée à la création.</li>
+     *   <li>ouverte sans aucune page où retourner : refus, avec l'heure à laquelle le
+     *       prestataire la fermera.</li>
      *   <li>échouée, annulée ou expirée : une nouvelle tentative est créée.</li>
      * </ul>
+     *
+     * <p>La page gardée à la création n'est pas un confort. Le paiement est créé avec deux
+     * moyens, et le prestataire ne clôt pas un tel paiement quand un essai y échoue : il
+     * le garde ouvert jusqu'à son expiration et ramène le client au choix du moyen, mais
+     * sa relecture ne rend plus l'adresse de la page. Sans l'adresse de la création, le
+     * membre qui avait quitté cette page ne pouvait ni y revenir, ni ouvrir une seconde
+     * tentative : il restait sans moyen de payer pendant que l'échéance RM-21 courait.
+     * Annuler la tentative pour en créer une autre n'est pas possible, le prestataire ne
+     * la dit pas annulable.</p>
+     *
+     * <p>Chaque issue sans page de paiement laisse une ligne au journal, avec ce que la
+     * relecture a rendu : sans elle, un membre bloqué ne laissait aucune trace.</p>
      *
      * <p>Trois transactions, et non une. La relecture se fait hors transaction,
      * pour ne pas tenir une connexion à la base pendant l'aller-retour, ce que la
@@ -141,32 +157,47 @@ public class PaiementService {
     @Transactional(propagation = Propagation.SUPPORTS)
     @PreAuthorize("isAuthenticated()")
     public DepartPaiement initierPaiement(UUID referenceCommande, String email) {
-        List<String> ouvertes = transaction.execute(statut -> {
+        List<TentativeOuverte> ouvertes = transaction.execute(statut -> {
             Commande commande = commandeDuMembre(referenceCommande, email);
             exigerAttenteDePaiement(commande);
             return paiements.findByCommandeAndStatutIn(commande, OUVERTS).stream()
                     .sorted(Comparator.comparing(Paiement::getDateInitiation)
                             .thenComparing(Paiement::getId).reversed())
-                    .map(Paiement::getReferenceMollie)
-                    .filter(reference -> reference != null && !reference.isBlank())
+                    .filter(paiement -> paiement.getReferenceMollie() != null
+                            && !paiement.getReferenceMollie().isBlank())
+                    .map(paiement -> new TentativeOuverte(
+                            paiement.getReferenceMollie(), paiement.getUrlPaiement()))
                     .toList();
         });
 
         boolean enCours = false;
-        String pageOuverte = null;
-        for (String reference : ouvertes) {
-            EtatPaiement etat = prestataire.lireEtat(reference);
-            transaction.execute(statut -> appliquer(paiementPrestataire(reference), etat));
+        boolean ouverteSansPage = false;
+        boolean expirationInconnue = false;
+        Instant ouverteJusquA = null;
+        String page = null;
+        List<String> relues = new ArrayList<>();
+        for (TentativeOuverte tentative : ouvertes) {
+            EtatPaiement etat = prestataire.lireEtat(tentative.reference());
+            transaction.execute(statut -> appliquer(paiementPrestataire(tentative.reference()), etat));
+            relues.add(decrire(tentative, etat));
             switch (etat.statut()) {
                 case EN_COURS -> enCours = true;
                 case INITIE -> {
-                    if (etat.urlPaiement() == null) {
-                        // Ouverte mais sans page : rien à reprendre, et rien ne dit
-                        // qu'elle ne va pas aboutir. Elle bloque comme une tentative
-                        // en cours plutôt que d'en laisser ouvrir une seconde.
-                        enCours = true;
-                    } else if (pageOuverte == null) {
-                        pageOuverte = etat.urlPaiement();
+                    // La page rendue à l'instant d'abord. Le prestataire n'en rend plus
+                    // après un essai manqué : celle de la création ramène alors le membre
+                    // au choix du moyen, sur le même paiement.
+                    String reprise = etat.urlPaiement() != null ? etat.urlPaiement() : tentative.pageGardee();
+                    if (reprise != null) {
+                        page = page == null ? reprise : page;
+                    } else {
+                        // Ni reprise ni seconde tentative : rien ne dit qu'elle ne va pas
+                        // aboutir, et deux paiements ouverts pourraient encaisser deux fois.
+                        ouverteSansPage = true;
+                        if (etat.expireLe() == null) {
+                            expirationInconnue = true;
+                        } else if (ouverteJusquA == null || etat.expireLe().isAfter(ouverteJusquA)) {
+                            ouverteJusquA = etat.expireLe();
+                        }
                     }
                 }
                 case REUSSI, ECHOUE, EXPIRE, REMBOURSE -> {
@@ -176,10 +207,10 @@ public class PaiementService {
             }
         }
 
-        boolean bloquee = enCours;
-        String reprise = pageOuverte;
+        Relecture relecture = new Relecture(enCours, page, ouverteSansPage,
+                expirationInconnue ? null : ouverteJusquA, List.copyOf(relues));
         try {
-            return decider(referenceCommande, email, bloquee, reprise);
+            return decider(referenceCommande, email, relecture);
         } catch (DataIntegrityViolationException violation) {
             if (!violeLaTentativeOuverteUnique(violation)) {
                 throw violation;
@@ -193,35 +224,86 @@ public class PaiementService {
         }
     }
 
-    private DepartPaiement decider(UUID referenceCommande, String email, boolean bloquee,
-                                   String reprise) {
+    /** Une tentative ouverte, telle que la base la connaît avant la relecture. */
+    private record TentativeOuverte(String reference, String pageGardee) {
+    }
+
+    /**
+     * Ce que la relecture des tentatives ouvertes a constaté, pour la décision prise
+     * ensuite sous le verrou de la commande.
+     *
+     * @param page          où reprendre une tentative ouverte, ou {@code null}
+     * @param ouverteJusquA expiration de la tentative ouverte sans page, ou {@code null}
+     *                      si le prestataire ne la dit pas
+     * @param relues        une description par tentative relue, pour le journal
+     */
+    private record Relecture(boolean enCours, String page, boolean ouverteSansPage,
+                             Instant ouverteJusquA, List<String> relues) {
+    }
+
+    private DepartPaiement decider(UUID referenceCommande, String email, Relecture relecture) {
         return transaction.execute(statut -> {
             Commande commande = commandes.verrouillerParId(
                             commandeDuMembre(referenceCommande, email).getId())
                     .orElseThrow(() -> new RessourceIntrouvableException(
                             "Commande", referenceCommande));
             if (commande.getStatut() == StatutCommande.PAYEE) {
-                return DepartPaiement.sans(DepartPaiement.Issue.DEJA_PAYEE);
+                return sansRedirection(commande, relecture,
+                        DepartPaiement.sans(DepartPaiement.Issue.DEJA_PAYEE));
             }
             exigerAttenteDePaiement(commande);
-            if (bloquee) {
-                return DepartPaiement.sans(DepartPaiement.Issue.EN_COURS);
+            if (relecture.enCours()) {
+                return sansRedirection(commande, relecture,
+                        DepartPaiement.sans(DepartPaiement.Issue.EN_COURS));
             }
-            if (reprise != null) {
-                return DepartPaiement.vers(reprise);
+            if (relecture.page() != null) {
+                return DepartPaiement.vers(relecture.page());
+            }
+            if (relecture.ouverteSansPage()) {
+                Instant jusquA = relecture.ouverteJusquA();
+                // Fermée avant l'échéance, le membre pourra relancer un paiement. Fermée
+                // après, le job RM-21 annule la commande dès que le prestataire la clôt.
+                boolean avantEcheance = jusquA != null && !commande.delaiDePaiementDepasse(
+                        jusquA, ExpirationCommandesJob.DELAI_PAIEMENT);
+                return sansRedirection(commande, relecture,
+                        DepartPaiement.tentativeOuverte(jusquA, avantEcheance));
             }
             if (!paiements.findByCommandeAndStatutIn(commande, OUVERTS).isEmpty()) {
                 // Ouverte entre la relecture et le verrou, par un autre geste du membre.
-                return DepartPaiement.sans(DepartPaiement.Issue.TENTATIVE_CONCURRENTE);
+                return sansRedirection(commande, relecture,
+                        DepartPaiement.sans(DepartPaiement.Issue.TENTATIVE_CONCURRENTE));
             }
             if (commande.delaiDePaiementDepasse(horloge.instant(),
                     ExpirationCommandesJob.DELAI_PAIEMENT)) {
                 // Passé l'échéance RM-21, le job n'attend plus que les tentatives déjà
                 // ouvertes. En créer une à chaque échec ferait vivre la commande sans fin.
-                return DepartPaiement.sans(DepartPaiement.Issue.DELAI_DEPASSE);
+                return sansRedirection(commande, relecture,
+                        DepartPaiement.sans(DepartPaiement.Issue.DELAI_DEPASSE));
             }
             return DepartPaiement.vers(creerTentative(commande));
         });
+    }
+
+    /**
+     * Trace d'un geste « payer » qui n'a mené à aucune page de paiement. Le numéro de la
+     * commande et les références du prestataire, sans montant ni identité : de quoi
+     * retrouver le paiement chez lui, rien de plus.
+     */
+    private DepartPaiement sansRedirection(Commande commande, Relecture relecture, DepartPaiement depart) {
+        log.info("Paiement de la commande {} sans redirection : {}. Tentatives relues chez le "
+                        + "prestataire : {}.",
+                commande.getNumero(), depart.issue(),
+                relecture.relues().isEmpty() ? "aucune" : String.join(" | ", relecture.relues()));
+        return depart;
+    }
+
+    private static String decrire(TentativeOuverte tentative, EtatPaiement etat) {
+        return "%s statut %s, page rendue %s, page gardée %s, annulable %s, expiration %s".formatted(
+                tentative.reference(), etat.statut(),
+                etat.urlPaiement() == null ? "non" : "oui",
+                tentative.pageGardee() == null ? "non" : "oui",
+                etat.annulable() ? "oui" : "non",
+                etat.expireLe() == null ? "inconnue" : etat.expireLe());
     }
 
     private String creerTentative(Commande commande) {
@@ -231,6 +313,7 @@ public class PaiementService {
                 paiement.getDevise(), paiement.getCleIdempotence(),
                 urlRetour(commande.getReference()), urlNotification()));
         paiement.enregistrerReferencePrestataire(cree.referencePrestataire());
+        paiement.garderPageDePaiement(cree.urlRedirection());
         paiements.saveAndFlush(paiement);
         return cree.urlRedirection();
     }
