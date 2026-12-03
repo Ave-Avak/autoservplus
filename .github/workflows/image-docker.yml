@@ -1,0 +1,31 @@
+name: Image Docker des branches
+
+# Le workflow « Integration continue » ne tourne que sur main et sur les pull requests
+# vers main. Une branche de travail déployée sur un environnement de recette n'y passe
+# donc jamais : son image a pu cesser de se construire pendant trois déploiements sans
+# qu'aucun contrôle le signale. Ce workflow construit l'image à chaque poussée sur une
+# autre branche que main, où le job « Construction de l'image Docker » s'en charge déjà.
+#
+# La suite de tests n'est pas rejouée ici : elle dure un quart d'heure et tourne sur la
+# pull request. Seule la construction de l'image est vérifiée, en quelques minutes.
+on:
+  push:
+    branches-ignore: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Image Docker de la branche
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Recuperation du code
+        uses: actions/checkout@v5
+
+      # Aucune poussée vers un registre, comme sur main : ce qui est vérifié est que le
+      # Dockerfile aboutisse encore, wrapper Maven et dépendances compris.
+      - name: Construction de l'image
+        run: docker build -t autoservplus:branche .
