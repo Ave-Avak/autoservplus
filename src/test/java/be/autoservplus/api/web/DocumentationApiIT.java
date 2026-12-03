@@ -1,6 +1,8 @@
 package be.autoservplus.api.web;
 
 import be.autoservplus.support.SocleIntegration;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -132,6 +135,31 @@ class DocumentationApiIT extends SocleIntegration {
         // Le joker n'ouvre donc rien d'autre : une adresse sans fichier y répond 404.
         mvc.perform(get(FICHIERS + "n-existe-pas.js")).andExpect(status().isNotFound());
         mvc.perform(get(FICHIERS + "../articles/secrets")).andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    @DisplayName("la collection Postman du dépôt n'appelle que des opérations du contrat")
+    void collectionPostman() throws Exception {
+        JsonNode contrat = new ObjectMapper().readTree(
+                mvc.perform(get(CONTRAT)).andReturn().getResponse().getContentAsString()).get("paths");
+        JsonNode collection = new ObjectMapper().readTree(
+                Path.of("docs", "api", "autoservplus.postman_collection.json").toFile());
+
+        List<String> appels = new java.util.ArrayList<>();
+        for (JsonNode dossier : collection.get("item")) {
+            for (JsonNode requete : dossier.get("item")) {
+                String chemin = "/" + String.join("/", new ObjectMapper().convertValue(
+                        requete.at("/request/url/path"), String[].class)).replace("{{reference}}", "{reference}");
+                appels.add(requete.at("/request/method").asText().toLowerCase() + " " + chemin);
+            }
+        }
+
+        assertThat(appels).hasSizeGreaterThan(10).allSatisfy(appel -> {
+            String[] parties = appel.split(" ");
+            if (!parties[1].equals(CONTRAT)) {
+                assertThat(contrat.path(parties[1]).has(parties[0])).as(appel).isTrue();
+            }
+        });
     }
 
     @Test

@@ -102,6 +102,39 @@ lisible n'est jamais réécrit. La base restaurée depuis le dump démarre sans 
 Sans ce profil, l'application démarre sur une base qui ne contient que les données de
 référence (catalogue, postes d'atelier, horaires) et aucun compte membre.
 
+## API
+
+L'API est servie sous `/api/v1`. Sa documentation interactive est à
+<http://localhost:8080/api/v1/docs>, le contrat OpenAPI 3.1 à `/api/v1/openapi.json` et
+`/api/v1/openapi.yaml`.
+
+La lecture est publique : prestations, produits, garage et créneaux libres, sans clé.
+
+```bash
+curl http://localhost:8080/api/v1/prestations
+```
+
+L'écriture des produits demande une clé d'API. Aucune clé n'est livrée avec le jeu de
+démonstration : une clé publiée dans ce dépôt ouvrirait l'écriture du catalogue à
+quiconque le lit, sur toute instance démarrée avec ce jeu. Elle se crée en une minute :
+
+1. Se connecter au back-office avec le compte administrateur ci-dessus.
+2. Ouvrir « Paramètres », puis « Clés d'API », puis « Nouvelle clé ».
+3. Donner un libellé, cocher « Ajout et modification » et « Suppression », créer.
+4. Copier la clé affichée. Elle ne le sera plus : la base n'en garde que l'empreinte.
+
+La clé se présente dans l'en-tête `Authorization`, et nulle part ailleurs :
+
+```bash
+curl -X POST http://localhost:8080/api/v1/articles   -H "Authorization: Bearer asp_..."   -H "Content-Type: application/json"   -H "Idempotency-Key: 7a3f9c1d-4e8b-4f2a-9c6d-1b5e7f3a2c8d"   -d '{"code":"BOSCH-0986","libelle":"Filtre à huile","codeCategorie":"P_FILTRES","prixHtva":12.50,"quantiteStock":6}'
+```
+
+`docs/api/autoservplus.postman_collection.json` rejoue le parcours complet dans Postman :
+lecture, création, renvoi de la même création, remplacement, retrait, puis les refus
+(sans clé, clé dans l'adresse, champ hors bornes, catégorie inconnue). Il suffit de coller
+la clé dans la variable `clefApi` de la collection. Chaque écriture apparaît au journal
+d'audit du back-office, signée par le début de la clé.
+
 ## Restaurer la base de démonstration
 
 > Le dump publié date d'avant V36 et ne démarre plus selon la procédure ci-dessous.
@@ -202,7 +235,7 @@ src/main/java/be/autoservplus/
 ├── journal/         journal d'audit
 ├── comptabilite/    exports comptables
 ├── importcsv/       import de catalogue
-├── api/             API REST publique en lecture seule
+├── api/             API REST : lecture publique, écriture par clé d'API
 ├── stockage/        stockage des fichiers déposés
 ├── i18n/            résolution de la langue
 ├── common/          types et exceptions partagés

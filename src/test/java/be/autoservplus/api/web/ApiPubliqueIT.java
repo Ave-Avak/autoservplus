@@ -21,6 +21,8 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +40,10 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -439,12 +444,20 @@ class ApiPubliqueIT extends SocleIntegration {
     class Surface {
 
         @Test
-        @DisplayName("aucun verbe d ecriture n est ouvert")
+        @DisplayName("sans clé d'API, aucun verbe d'écriture n'aboutit sur aucune ressource : 401")
         void ecritureFermee() throws Exception {
-            // Sans jeton CSRF et sans endpoint POST declare : la requete ne doit en
-            // aucun cas aboutir a une creation.
-            mvc.perform(post("/api/v1/prestations"))
-                    .andExpect(status().is(not(is(200))));
+            // Chaque verbe sur chaque ressource, et non un seul essai dont tout statut autre que
+            // 200 passait : un 201 aurait satisfait l'ancien test. Les articles sont la seule
+            // ressource qui s'écrit, avec une clé. Les autres n'ont aucune écriture.
+            for (String ressource : new String[]{"/api/v1/articles", "/api/v1/articles/" + UUID.randomUUID(),
+                    "/api/v1/prestations", "/api/v1/prestations/" + UUID.randomUUID(), "/api/v1/garages",
+                    "/api/v1/disponibilites"}) {
+                for (MockHttpServletRequestBuilder ecriture : new MockHttpServletRequestBuilder[]{
+                        post(ressource), put(ressource), patch(ressource), delete(ressource)}) {
+                    mvc.perform(ecriture.contentType(MediaType.APPLICATION_JSON).content("{}"))
+                            .andExpect(status().isUnauthorized());
+                }
+            }
         }
 
         @Test
