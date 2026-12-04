@@ -2,6 +2,7 @@ package be.autoservplus.facturation.service;
 
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.facturation.service.dto.DocumentFacture;
+import be.autoservplus.i18n.NomDePays;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -133,7 +134,9 @@ public class GenerateurPdfFacture {
                 police(10, Font.NORMAL, GRIS_TEXTE)));
         String adresse = document.client().adresseLisible();
         if (adresse != null) {
-            client.add(new Phrase(adresse + "\n" + nonNul(document.client().pays()) + "\n",
+            // Le pays du client est un texte saisi : il se rend dans la langue du document.
+            client.add(new Phrase(adresse + "\n"
+                            + nonNul(NomDePays.dans(document.client().pays(), document.locale())) + "\n",
                     police(9, Font.NORMAL, GRIS_TEXTE)));
         }
         bloc.addCell(celluleInvisible(client, Element.ALIGN_LEFT));

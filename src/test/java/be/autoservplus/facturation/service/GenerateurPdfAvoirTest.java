@@ -187,4 +187,17 @@ class GenerateurPdfAvoirTest {
                 .contains("Plaque : 1-ABC-123", "Numéro de châssis : WVWZZZ1KZAW000001",
                         "Kilométrage relevé : 987 km");
     }
+
+    @Test
+    @DisplayName("le pays du client suit la langue de la note de crédit")
+    void paysDuClientDansLaLangueDuDocument() throws IOException {
+        DocumentAvoir modele = avoir();
+        DocumentAvoir enNeerlandais = new DocumentAvoir(modele.numero(), modele.dateEmission(),
+                modele.numeroFactureOrigine(), modele.dateFactureOrigine(), modele.numeroCommande(),
+                modele.cleMotif(), modele.client(), modele.lignes(), modele.ventilation(), modele.totalHtva(),
+                modele.totalTva(), modele.totalTvac(), Locale.forLanguageTag("nl"));
+
+        assertThat(texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(enNeerlandais)))
+                .contains("1050 Ixelles België");
+    }
 }

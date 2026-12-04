@@ -338,4 +338,15 @@ class GenerateurPdfFactureTest {
 
         assertThat(texte).contains("Plaque : 1-ABC-123").doesNotContain("Numéro de châssis", "Kilométrage relevé");
     }
+
+    @Test
+    @DisplayName("le pays du client, saisi en français, s'imprime dans la langue de la facture")
+    void paysDuClientDansLaLangueDuDocument() throws Exception {
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.forLanguageTag("nl")))))
+                .contains("1050 Ixelles België");
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.ENGLISH))))
+                .contains("1050 Ixelles Belgium");
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH))))
+                .contains("1050 Ixelles Belgique");
+    }
 }
