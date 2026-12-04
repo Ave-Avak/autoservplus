@@ -1,5 +1,6 @@
 package be.autoservplus.identite.service;
 
+import be.autoservplus.common.journal.TraceSansMessage;
 import be.autoservplus.config.SiTurnstileConfigure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,13 @@ import java.util.Map;
  * refuser tout le monde parce qu un tiers est indisponible serait lui confier la
  * disponibilite du site. Choix inverse de celui du paiement, ou un prestataire
  * injoignable interrompt le parcours : la, il n y a rien a encaisser sans lui.</p>
+ *
+ * <p>La même règle vaut pour les deux autres formulaires qui appellent cette
+ * vérification : la demande de mot de passe oublié, et la connexion après trois échecs
+ * ({@code GardeConnexionFiltre}). Pendant une panne de Cloudflare, le contrôle
+ * supplémentaire de la connexion est donc levé. Le verrouillage du compte après les
+ * échecs répétés et le plafond par adresse, eux, ne dépendent d'aucun tiers et restent
+ * en place : c'est ce qui rend ce choix tenable pour la connexion.</p>
  *
  * <p>Un jeton <b>absent</b> est en revanche refuse sans appel : il signale un
  * formulaire poste hors du navigateur, pas une panne.</p>
@@ -83,11 +91,13 @@ public class VerificateurTurnstile {
             }
             return valide;
         } catch (RuntimeException echec) {
-            // Ni le jeton ni la cle : la trace sert a diagnostiquer une panne, pas a
-            // rejouer une soumission.
-            JOURNAL.warn("Verification Turnstile indisponible : la soumission est acceptee,"
-                    + " les autres couches restent en vigueur. ({})",
-                    echec.getClass().getSimpleName());
+            // Ni le jeton ni la clé : la trace sert à diagnostiquer une panne, pas à
+            // rejouer une soumission. La classe de la cause la plus profonde distingue un
+            // délai dépassé d'un nom introuvable ou d'un refus TLS, que la seule
+            // ResourceAccessException confondait.
+            JOURNAL.warn("Vérification Turnstile indisponible : la soumission est acceptée,"
+                    + " les autres couches restent en vigueur. ({}, cause : {})",
+                    echec.getClass().getSimpleName(), TraceSansMessage.classeRacine(echec));
             return true;
         }
     }

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.util.UUID;
 
@@ -22,7 +24,7 @@ import static org.mockito.Mockito.verify;
  * Notification de suppression de compte (F23) : elle part a l adresse <b>capturee</b>,
  * et son echec ne remonte pas.
  */
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 @DisplayName("NotificationSuppressionListener")
 class NotificationSuppressionListenerTest {
 
@@ -47,9 +49,9 @@ class NotificationSuppressionListenerTest {
     }
 
     @Test
-    @DisplayName("un fournisseur en panne ne fait pas echouer la suppression")
-    void echecDEnvoiAvale() {
-        doThrow(new IllegalStateException("fournisseur indisponible"))
+    @DisplayName("une confirmation qui ne part pas ne fait pas échouer la suppression")
+    void echecDEnvoiAvale(CapturedOutput journal) {
+        doThrow(new IllegalStateException("adresse refusée : marie@exemple.be"))
                 .when(courriel).envoyerConfirmationSuppressionCompte(any());
 
         // AFTER_COMMIT : l anonymisation est deja committee, elle ne se rejoue pas.
@@ -58,5 +60,13 @@ class NotificationSuppressionListenerTest {
         assertThatCode(() -> new NotificationSuppressionListener(courriel).surCompteSupprime(
                 new CompteSupprimeEvent("marie@exemple.be", "Marie", reference, Langue.nl)))
                 .doesNotThrowAnyException();
+
+        // Le journal dit où le code a échoué, sans répéter le message de l'exception, qui
+        // citait ici l'adresse que la suppression vient d'effacer.
+        assertThat(journal.getOut())
+                .contains("Confirmation de suppression non envoyée pour le compte " + reference)
+                .contains("java.lang.IllegalStateException")
+                .contains("NotificationSuppressionListenerTest")
+                .doesNotContain("marie@exemple.be");
     }
 }

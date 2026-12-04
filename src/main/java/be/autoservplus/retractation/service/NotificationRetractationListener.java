@@ -34,9 +34,11 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * La divergence entre les deux patrons est documentee au projet. C est le cas
  * ecrivant qui justifie AFTER_COMMIT.</p>
  *
- * <p>Exceptions du fournisseur avalees apres journal : le remboursement est fait, la
- * note de credit est emise, et le membre retrouve les deux dans « Mes commandes ».
- * Un courriel manquant ne doit pas laisser croire que la decision a echoue.</p>
+ * <p>Exceptions attrapées et journalisées avec leur trace : le remboursement est fait, la
+ * note de crédit est émise, et le membre retrouve les deux dans « Mes commandes ». Un
+ * courriel manquant ne doit pas laisser croire que la décision a échoué. Ce qui est
+ * attrapé est une erreur de relecture ou de rédaction, donc un défaut du code : la panne
+ * du relais est attrapée plus bas, par le transport.</p>
  */
 @Component
 public class NotificationRetractationListener {
@@ -84,8 +86,7 @@ public class NotificationRetractationListener {
                 courriel.envoyerDecisionRetractation(details);
             }
         } catch (RuntimeException e) {
-            log.warn("Notification de la decision de retractation {} impossible : {}",
-                    evenement.referenceDemande(), e.getMessage());
+            log.warn("Décision de rétractation {} non notifiée", evenement.referenceDemande(), e);
         }
     }
 }

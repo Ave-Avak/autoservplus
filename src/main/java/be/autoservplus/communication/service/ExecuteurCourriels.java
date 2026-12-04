@@ -1,5 +1,6 @@
 package be.autoservplus.communication.service;
 
+import be.autoservplus.common.journal.TraceSansMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -73,8 +74,9 @@ public class ExecuteurCourriels implements DisposableBean {
         try {
             transport.transmettre(courriel);
         } catch (RuntimeException panne) {
-            JOURNAL.warn("Courriel {} non remis par l executeur : {}", courriel.type(),
-                    panne.getClass().getSimpleName());
+            // Ce que le transport laisse sortir hors panne du relais : un défaut du code. La
+            // classe et la pile disent où, sans le message, qui peut citer l'adresse.
+            JOURNAL.warn("Courriel {} non remis par l'exécuteur", courriel.type(), TraceSansMessage.de(panne));
         }
     }
 

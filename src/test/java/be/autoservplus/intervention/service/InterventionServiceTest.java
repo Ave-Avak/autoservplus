@@ -441,7 +441,7 @@ class InterventionServiceTest {
         }
 
         @Test
-        @DisplayName("un fournisseur mail en panne n'annule pas la bascule deja persistee")
+        @DisplayName("un courriel de dépassement qui ne se rédige pas n'annule pas la bascule déjà écrite")
         void echecCourrielNAnnulePasLaBascule() {
             Intervention it = interventionEnCours();
             Prestation chere = prestationA("89.00");

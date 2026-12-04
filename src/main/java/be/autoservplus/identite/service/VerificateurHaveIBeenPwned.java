@@ -1,5 +1,6 @@
 package be.autoservplus.identite.service;
 
+import be.autoservplus.common.journal.TraceSansMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -73,9 +74,9 @@ public class VerificateurHaveIBeenPwned implements VerificateurCompromission {
         } catch (RuntimeException echec) {
             // Ni le mot de passe, ni son empreinte, ni meme le prefixe : une trace
             // d exploitation n a pas besoin d en porter pour etre utile.
-            JOURNAL.warn("Verification des mots de passe compromis indisponible :"
-                    + " l inscription se poursuit sur la seule liste embarquee. ({})",
-                    echec.getClass().getSimpleName());
+            JOURNAL.warn("Vérification des mots de passe compromis indisponible :"
+                    + " l'inscription se poursuit sur la seule liste embarquée. ({}, cause : {})",
+                    echec.getClass().getSimpleName(), TraceSansMessage.classeRacine(echec));
             return false;
         }
     }

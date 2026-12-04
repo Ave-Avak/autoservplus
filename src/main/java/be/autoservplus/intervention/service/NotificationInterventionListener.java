@@ -72,10 +72,14 @@ public class NotificationInterventionListener {
     }
 
     /**
-     * Recharge l intervention par reference (l evenement ne transporte pas l entite)
-     * et previent le membre. Toute {@link RuntimeException} est avalee apres journal :
-     * la cloture est committee, un fournisseur mail en panne ne doit ni la faire
-     * echouer ni faire retomber une 500 sur l ecran de l admin.
+     * Recharge l'intervention par sa référence (l'événement ne transporte pas l'entité) et
+     * prévient le membre. Toute {@link RuntimeException} est attrapée et journalisée avec sa
+     * trace : la clôture est validée, rien ne doit plus la faire paraître échouée.
+     *
+     * <p>Ce qui est attrapé est une erreur de relecture ou de rédaction, donc un défaut du
+     * code : la panne du relais est attrapée plus bas, par le transport. Sans ce catch,
+     * Spring journaliserait lui-même l'exception d'un écouteur d'après validation. Il est
+     * gardé pour la référence du dossier, que Spring ne donnerait pas.</p>
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
@@ -117,8 +121,8 @@ public class NotificationInterventionListener {
                     documentAJoindre(it),
                     "/mes-interventions/" + it.getReference()));
         } catch (RuntimeException e) {
-            log.warn("Envoi du courriel de cloture impossible pour l intervention {} : {}",
-                    evenement.referenceIntervention(), e.getMessage());
+            log.warn("Courriel de clôture non rédigé pour l'intervention {}",
+                    evenement.referenceIntervention(), e);
         }
     }
 }

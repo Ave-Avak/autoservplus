@@ -163,7 +163,7 @@ class NotificationInterventionIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("fournisseur mail en panne : la cloture committee ne retombe pas en erreur")
+    @DisplayName("courriel de clôture qui ne se rédige pas : la clôture validée ne retombe pas en erreur")
     void echecCourrielSansEffetSurLaCloture() {
         UUID ref = interventionEnCours();
         doThrow(new RuntimeException("SMTP indisponible"))

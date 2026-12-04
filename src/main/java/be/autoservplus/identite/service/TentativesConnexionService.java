@@ -107,15 +107,20 @@ public class TentativesConnexionService {
     }
 
     /**
-     * Le verrouillage est déjà écrit : une panne du fournisseur de courriel ne doit pas
-     * l'annuler. Même arbitrage que {@code SecondFacteurService.notifierVerrouillage}.
+     * Le verrouillage est déjà écrit : l'avis qui l'annonce ne doit pas l'annuler. Une
+     * exception sortie d'ici ferait tomber la transaction, donc le compteur d'échecs et le
+     * verrou avec elle. Même arbitrage que {@code SecondFacteurService.notifierVerrouillage}.
+     *
+     * <p>Ce qui est attrapé n'est pas une panne du relais : le courriel part après la
+     * validation, et le transport attrape lui-même ses pannes. C'est une erreur de
+     * rédaction de l'avis, une clé de message absente ou une valeur nulle, donc un défaut
+     * du code. D'où la trace complète au journal.</p>
      */
     private void notifierVerrouillage(Utilisateur compte, Instant jusqua) {
         try {
             courriel.envoyerAvisVerrouillageConnexion(compte, jusqua);
         } catch (RuntimeException echec) {
-            JOURNAL.warn("Avis de verrouillage non envoye pour le compte {} : {}",
-                    compte.getReference(), echec.getMessage());
+            JOURNAL.warn("Avis de verrouillage non rédigé pour le compte {}", compte.getReference(), echec);
         }
     }
 }

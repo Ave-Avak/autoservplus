@@ -907,11 +907,15 @@ public class InterventionService {
     }
 
     /**
-     * Previent le membre qu un accord est attendu (RM-15). Comme
-     * {@code AdminRdvService}, l envoi est inline et avale les {@link RuntimeException}
-     * du fournisseur : la bascule est deja persistee, un fournisseur mail indisponible
-     * ne doit pas la faire disparaitre. Le membre garde l ecran de validation, visible
-     * depuis son suivi, comme second canal.
+     * Prévient le membre qu'un accord est attendu (RM-15). La bascule est déjà écrite : le
+     * courriel qui l'annonce ne doit pas la faire disparaître. Le membre garde l'écran de
+     * validation, visible depuis son suivi, et la notification de son espace comme seconds
+     * canaux.
+     *
+     * <p>Ce qui est attrapé n'est pas une panne du relais, que le transport attrape lui-même
+     * après la validation : c'est une erreur pendant la lecture du véhicule, des totaux et
+     * des lignes en attente, ou pendant la rédaction du courriel. Un défaut du code, donc,
+     * d'où la trace complète au journal.</p>
      */
     private void notifierDepassementSansEchouer(Intervention it) {
         // titulaire() et non le membre du rendez-vous : une intervention née d'une commande
@@ -943,8 +947,7 @@ public class InterventionService {
                                     .toList(),
                             "/mes-interventions/" + it.getReference() + "/validation"));
         } catch (RuntimeException e) {
-            log.warn("Envoi de la demande de validation de depassement impossible pour {} : {}",
-                    it.getNumero(), e.getMessage());
+            log.warn("Demande de validation du dépassement non rédigée pour {}", it.getNumero(), e);
         }
     }
 

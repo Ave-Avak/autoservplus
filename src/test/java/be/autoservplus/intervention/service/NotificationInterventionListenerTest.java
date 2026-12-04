@@ -152,7 +152,7 @@ class NotificationInterventionListenerTest {
     }
 
     @Test
-    @DisplayName("une exception du fournisseur mail est avalee : la cloture committee ne retombe pas en erreur")
+    @DisplayName("un courriel de clôture qui ne se rédige pas : la clôture validée ne retombe pas en erreur")
     void exceptionDuCourrielAbsorbee() {
         UUID ref = intervention.getReference();
         when(interventions.findByReference(ref)).thenReturn(Optional.of(intervention));
