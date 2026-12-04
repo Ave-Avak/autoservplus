@@ -37,6 +37,10 @@
         <p class="mb-0" th:text="#{connexion.session-fermee}">Votre session a été fermée après cinq mots de passe actuels incorrects. Reconnectez-vous pour continuer.</p>
     </div>
 
+    <div class="alert alert-info" th:if="${pageExpiree}" role="alert">
+        <p class="mb-0" th:text="#{connexion.page-expiree}">La page a expiré. Reconnectez-vous.</p>
+    </div>
+
     <div class="alert alert-success" th:if="${deconnecte}" role="status">
         <p class="mb-0" th:text="#{connexion.deconnecte}">Vous avez été déconnecté.</p>
     </div>

@@ -9,6 +9,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.csrf.CsrfException;
 
 import java.io.IOException;
 
@@ -23,6 +24,8 @@ import java.io.IOException;
  */
 public class RefusAccesEnEtapes implements AccessDeniedHandler {
 
+    private static final String CONNEXION = "/connexion";
+
     private final AccessDeniedHandler parDefaut = new AccessDeniedHandlerImpl();
 
     @Override
@@ -31,6 +34,16 @@ public class RefusAccesEnEtapes implements AccessDeniedHandler {
         if (SecurityContextHolder.getContext().getAuthentication()
                 instanceof AuthentificationPartielle) {
             reponse.sendRedirect(requete.getContextPath() + EtapeConnexion.PREFIXE);
+            return;
+        }
+        // Formulaire de connexion resté ouvert : la session qui portait son jeton CSRF a
+        // expiré, et l'envoi est refusé. La protection reste entière, le jeton n'est ni
+        // ignoré ni rejoué : le visiteur est renvoyé à une page de connexion neuve, qui lui
+        // dit pourquoi, au lieu d'un 403 sans explication. Tout autre envoi sans jeton
+        // valide garde son 403.
+        if (refus instanceof CsrfException && "POST".equals(requete.getMethod())
+                && (requete.getContextPath() + CONNEXION).equals(requete.getRequestURI())) {
+            reponse.sendRedirect(requete.getContextPath() + CONNEXION + "?expiree");
             return;
         }
         parDefaut.handle(requete, reponse, refus);

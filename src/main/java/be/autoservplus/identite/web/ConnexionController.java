@@ -44,7 +44,10 @@ public class ConnexionController {
                                      String delaiMotDePasse,
                                      @RequestParam(name = "session-fermee", required = false)
                                      String sessionFermee,
+                                     @RequestParam(required = false) String expiree,
                                      HttpServletRequest requete, Model modele) {
+        // Formulaire envoyé après l'expiration de sa session : voir RefusAccesEnEtapes.
+        modele.addAttribute("pageExpiree", expiree != null);
         modele.addAttribute("erreur", erreur != null);
         modele.addAttribute("deconnecte", deconnecte != null);
         modele.addAttribute("delaiCode", delai != null);
