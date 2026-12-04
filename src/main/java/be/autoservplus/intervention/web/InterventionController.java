@@ -53,7 +53,11 @@ public class InterventionController {
     @GetMapping("/{reference}")
     public String suivi(@AuthenticationPrincipal UserDetails membre,
                         @PathVariable UUID reference,
+                        @RequestParam(required = false) String depuis,
                         Model modele) {
+        // Une seule valeur reconnue, jamais une adresse : le lien de retour ne suit pas un
+        // paramètre libre.
+        modele.addAttribute("retourDocuments", "documents".equals(depuis));
         InterventionVueMembre vue = service.interventionDuMembre(reference, membre.getUsername());
         // BL-4 : le lien de depot n apparait que si le depot aboutirait, travaux
         // termines et aucun avis deja depose. Le controle reel reste fait au depot,

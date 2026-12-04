@@ -15,7 +15,12 @@
 <th:block th:replace="~{fragments/site :: entete}"></th:block>
 
 <main id="contenu" class="container page-membre" tabindex="-1">
-    <p class="page-membre__precedent"><a th:href="@{/mes-rendez-vous}" th:text="#{rdv.detail.retour}">Retour à mes rendez-vous</a></p>
+    <!--/* Le lien de retour ramène d'où le membre vient : sa page de documents quand il en
+         arrive, ses rendez-vous sinon. */-->
+    <p class="page-membre__precedent">
+        <a th:if="${retourDocuments}" th:href="@{/mes-documents}" th:text="#{documents.retour}">Retour à mes documents</a>
+        <a th:unless="${retourDocuments}" th:href="@{/mes-rendez-vous}" th:text="#{rdv.detail.retour}">Retour à mes rendez-vous</a>
+    </p>
 
     <h1 class="page-membre__titre" th:text="#{intervention.suivi.intervention(${intervention.numero()})}">Intervention INT-2026-0001</h1>
     <p class="suivi__vehicule" th:text="${intervention.vehicule()}">VW Golf (1-ABC-123)</p>
@@ -151,19 +156,20 @@
             </tbody>
             <!--/* Avant la facture, le total est une estimation sur les lignes du dossier. */-->
             <tfoot>
-                <tr th:if="${facture == null}">
+                <tr th:if="${facture == null and intervention.statut() != 'TERMINEE'}">
                     <th scope="row" th:text="#{intervention.suivi.total}">Total TVAC estimé</th>
                     <td class="text-end chiffres fw-bold" th:text="${intervention.totalTvac()}">59,29 €</td>
                 </tr>
-                <!--/* Facture émise : le total n'est plus une estimation. Quand elle couvre toutes
-                     les lignes, c'est son montant qui fait foi. Quand des prestations ont été
-                     payées en ligne avec la commande, elle ne porte que les ajouts : le pied du
-                     tableau garde alors le total de toutes les lignes qu'il additionne. */-->
-                <tr th:unless="${facture == null}"
+                <!--/* Dossier clos ou facture émise : le total n'est plus une estimation. Quand la
+                     facture d'atelier couvre toutes les lignes, c'est son montant qui fait foi.
+                     Quand des prestations ont été payées en ligne avec la commande, elle ne porte
+                     que les ajouts, ou n'existe pas : le pied du tableau garde alors le total de
+                     toutes les lignes qu'il additionne. */-->
+                <tr th:if="${facture != null or intervention.statut() == 'TERMINEE'}"
                     th:with="payeesEnLigne=${!#lists.isEmpty(intervention.lignes().?[payeeEnLigne()])}">
                     <th scope="row" th:text="#{intervention.suivi.total-facture}">Total TVAC</th>
                     <td class="text-end chiffres fw-bold"
-                        th:text="${payeesEnLigne} ? ${intervention.totalTvac()} : ${facture.montantTvac()}">59,29 €</td>
+                        th:text="${facture == null or payeesEnLigne} ? ${intervention.totalTvac()} : ${facture.montantTvac()}">59,29 €</td>
                 </tr>
             </tfoot>
         </table>

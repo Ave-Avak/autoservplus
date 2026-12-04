@@ -113,7 +113,7 @@
                     <td th:text="${#temporals.format(d.date(), 'd MMMM yyyy')}">24 novembre 2026</td>
                     <td th:text="${d.vehicule()}">Volkswagen Golf (1-ABC-123)</td>
                     <td th:text="#{${d.cleStatut()}}">Terminée</td>
-                    <td><a th:href="@{/mes-interventions/{ref}(ref=${d.reference()})}"
+                    <td><a th:href="@{/mes-interventions/{ref}(ref=${d.reference()},depuis='documents')}"
                            th:text="#{documents.dossier.suivre(${d.numero()})}">Voir le suivi de l'intervention INT-2026-0007</a>
                         <!--/* Le document remis à la clôture, avec le kilométrage relevé : il a sa
                              place ici, à côté des factures. */-->

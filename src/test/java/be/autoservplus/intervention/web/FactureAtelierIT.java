@@ -320,10 +320,16 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")))
                 .andExpect(content().string(containsString("Télécharger la facture " + numeroFacture)))
-                .andExpect(content().string(containsString("/mes-interventions/" + dossier)))
+                .andExpect(content().string(containsString("/mes-interventions/" + dossier + "?depuis=documents")))
                 // Le document de fin de travaux du dossier clos se télécharge d'ici aussi.
                 .andExpect(content().string(containsString(
                         "/mes-interventions/" + dossier + "/document-de-cloture.pdf")));
+        // Venu de ses documents, le membre y retourne : le lien de retour suit sa provenance.
+        mvc.perform(get("/mes-interventions/{ref}", dossier).param("depuis", "documents")
+                        .with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Retour à mes documents")))
+                .andExpect(content().string(not(containsString("Retour à mes rendez-vous"))));
         mvc.perform(get("/mes-documents").with(user(autre.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString(referenceFacture))))
@@ -416,6 +422,14 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(flash().attribute("message", containsString("Aucune facture complémentaire")));
 
         assertThat(factureDe(dossier, "numero")).isNull();
+        // Dossier clos sans facture d'atelier : le suivi ne parle plus d'un total estimé, et dit
+        // au membre de venir, comme le courriel de fin de travaux.
+        mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Total TVAC</th>")))
+                .andExpect(content().string(not(containsString("Total TVAC estimé"))))
+                .andExpect(content().string(containsString("Vous pouvez venir le récupérer aux heures")))
+                .andExpect(content().string(containsString("Retour à mes rendez-vous")));
         // Aucune facture d'atelier, et pourtant un document : pour ce travail payé d'avance,
         // lui seul porte le kilométrage relevé, et il renvoie à la facture de la commande.
         String texte = texteDuDocument(dossier, marie);
