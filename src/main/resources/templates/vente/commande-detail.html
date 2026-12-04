@@ -106,6 +106,8 @@
             <li th:each="r : ${planification.rendezVous()}">
                 <a th:href="@{/mes-rendez-vous/{ref}(ref=${r.reference()})}"
                    th:text="#{commande.planification.rendez-vous(${r.numero()}, ${#temporals.format(r.debut(), 'EEEE d MMMM yyyy, HH:mm')}, #{|rdv.membre.statut.${r.statut()}|})}">RDV-2026-0001, le lundi 21 décembre 2026, 09:00 (Confirmé)</a>
+                <a class="d-block" th:href="@{/mes-messages/nouveau(rendezVous=${r.reference()})}"
+                   th:text="#{rdv.detail.ecrire-au-garage}">Écrire au garage à propos de ce rendez-vous</a>
             </li>
         </ul>
     </section>

@@ -14,6 +14,7 @@
     <h1 class="page-formulaire__titre" th:text="#{messagerie.nouveau.titre}">Poser une question</h1>
 
     <form th:action="@{/mes-messages/nouveau}" th:object="${formulaire}" method="post">
+        <input th:if="*{rendezVous != null}" type="hidden" th:field="*{rendezVous}">
         <div class="champ-site">
             <label class="form-label" for="sujet" th:text="#{messagerie.sujet}">Sujet</label>
             <input class="form-control" th:errorclass="is-invalid" type="text" id="sujet" th:field="*{sujet}" maxlength="150" required

@@ -1216,6 +1216,44 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Un échange par rendez-vous, à 320 et 1280 px : le lien de la page du rendez-vous, le
+     * sujet prérempli, le fil ouvert, puis le même fil vu depuis le dossier au back-office.
+     */
+    @Test
+    @DisplayName("échange par rendez-vous : lien du rendez-vous, sujet prérempli, fil, même fil depuis le dossier")
+    void echangeParRendezVous() {
+        UUID dossier = jdbc.queryForObject("SELECT i.reference FROM intervention i JOIN rdv r ON r.id = i.rdv_id "
+                + "WHERE r.reference = ?", UUID.class, rdvDeLaCommandePlanifiee);
+        navigateur.parcourir("echange-rendez-vous", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mes-rendez-vous/" + rdvDeLaCommandePlanifiee);
+            Locator ecrire = page.locator("#contenu a[href*='rendezVous=" + rdvDeLaCommandePlanifiee + "']");
+            PlaywrightAssertions.assertThat(ecrire).isVisible();
+            Navigateur.garder(page, "echange-lien-du-rendez-vous", ETROIT, LARGE);
+            ecrire.click();
+            page.waitForURL("**/mes-messages/**");
+            if (page.url().contains("/nouveau")) {
+                PlaywrightAssertions.assertThat(page.locator("#sujet")).hasValue(java.util.regex.Pattern.compile("^Rendez-vous RDV-.*"));
+                assertThat(debordement(page)).as("sujet prérempli").isNull();
+                Navigateur.garder(page, "echange-sujet-prerempli", ETROIT, LARGE);
+                page.locator("#corps").fill("Puis-je déposer la voiture la veille ?");
+                page.locator("#contenu form button[type=submit]").first().click();
+                page.waitForURL(java.util.regex.Pattern.compile(".*/mes-messages/[0-9a-f-]{36}$"));
+            }
+            assertThat(debordement(page)).as("fil du rendez-vous").isNull();
+            Navigateur.garder(page, "echange-fil-du-rendez-vous", ETROIT, LARGE);
+        });
+        navigateur.parcourir("echange-dossier", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/interventions/" + dossier);
+            PlaywrightAssertions.assertThat(page.locator("#titre-echange")).isVisible();
+            PlaywrightAssertions.assertThat(page.locator("#contenu a[href*='/admin/messages/']")).isVisible();
+            assertThat(debordement(page)).as("échange depuis le dossier").isNull();
+            Navigateur.garder(page, "echange-depuis-le-dossier", ETROIT, LARGE);
+        });
+    }
+
     /** Déroule une action du service sous l'identité de l'administrateur, dans une transaction. */
     private void enAdministrateur(Runnable action) {
         var precedent = org.springframework.security.core.context.SecurityContextHolder.getContext();

@@ -52,6 +52,9 @@ public class AdminMessagerieService {
     private final NotificationService notifications;
     private final ServiceCourriel courriels;
     private final Clock horloge;
+    private final be.autoservplus.intervention.repository.InterventionRepository interventions;
+    private final FilDuRendezVous filDuRendezVous;
+    private final be.autoservplus.common.numerotation.CompteurAnnuel compteur;
 
     public AdminMessagerieService(ConversationRepository conversations,
                                   UtilisateurRepository membres,
@@ -59,7 +62,13 @@ public class AdminMessagerieService {
                                   ParametreAtelierRepository parametres,
                                   NotificationService notifications,
                                   ServiceCourriel courriels,
-                                  Clock horloge) {
+                                  Clock horloge,
+                                  be.autoservplus.intervention.repository.InterventionRepository interventions,
+                                  FilDuRendezVous filDuRendezVous,
+                                  be.autoservplus.common.numerotation.CompteurAnnuel compteur) {
+        this.interventions = interventions;
+        this.filDuRendezVous = filDuRendezVous;
+        this.compteur = compteur;
         this.conversations = conversations;
         this.membres = membres;
         this.mapper = mapper;
@@ -98,6 +107,43 @@ public class AdminMessagerieService {
         Conversation fil = charger(reference);
         fil.marquerLuPar(RoleExpediteur.ADMINISTRATEUR, horloge.instant());
         return mapper.suite(fil, RoleExpediteur.ADMINISTRATEUR, parametres.courants().zone(), apres);
+    }
+
+    /** Fil du dossier, ou du rendez-vous qui l'a ouvert, pour le lien de sa page. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<UUID> filDuDossier(UUID referenceIntervention) {
+        return interventions.findByReference(referenceIntervention)
+                .flatMap(filDuRendezVous::duDossier)
+                .map(Conversation::getReference);
+    }
+
+    /**
+     * Le garage écrit au client depuis le dossier. Un fil existe déjà pour ce dossier ou son
+     * rendez-vous : le message y entre. Sinon un fil s'ouvre, rattaché au dossier, au nom du
+     * titulaire. Le client est prévenu comme pour une réponse : notification qui mène au fil,
+     * et courriel sans le corps. Le dossier est verrouillé le temps du choix.
+     *
+     * @return le fil où le message est entré
+     */
+    @Transactional
+    public UUID ecrireDepuisLeDossier(String emailAdministrateur, UUID referenceIntervention,
+                                      String sujet, String corps) {
+        var dossier = interventions.verrouiller(referenceIntervention)
+                .orElseThrow(() -> new RessourceIntrouvableException("Intervention", referenceIntervention));
+        var existant = filDuRendezVous.duDossier(dossier);
+        if (existant.isPresent()) {
+            repondre(emailAdministrateur, existant.get().getReference(), corps);
+            return existant.get().getReference();
+        }
+        Utilisateur titulaire = dossier.titulaire();
+        if (titulaire == null) {
+            throw new RessourceIntrouvableException("Intervention", referenceIntervention);
+        }
+        Conversation fil = new Conversation(compteur.prochainNumero(
+                be.autoservplus.common.numerotation.TypeCompteur.FIL), titulaire, dossier, sujet);
+        conversations.save(fil);
+        repondre(emailAdministrateur, fil.getReference(), corps);
+        return fil.getReference();
     }
 
     @Transactional

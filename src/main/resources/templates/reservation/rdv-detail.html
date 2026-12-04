@@ -82,6 +82,12 @@
            th:href="@{/mes-interventions/depuis-rdv/{ref}(ref=${rdv.reference()})}"
            th:text="#{rdv.detail.suivre}">Suivre l'intervention</a>
 
+        <!--/* Un échange par rendez-vous : au premier message un fil s'ouvre, ensuite le même
+             lien rouvre ce fil. */-->
+        <a class="btn btn-outline-primary"
+           th:href="@{/mes-messages/nouveau(rendezVous=${rdv.reference()})}"
+           th:text="#{rdv.detail.ecrire-au-garage}">Écrire au garage à propos de ce rendez-vous</a>
+
         <a th:if="${rdv.modifiable()}" class="btn btn-outline-primary"
            th:href="@{/mes-rendez-vous/{ref}/modifier(ref=${rdv.reference()})}"
            th:text="#{rdv.modification.lien}">Déplacer ce rendez-vous</a>

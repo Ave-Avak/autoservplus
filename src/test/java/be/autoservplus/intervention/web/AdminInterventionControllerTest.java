@@ -69,6 +69,7 @@ class AdminInterventionControllerTest {
 
     @Autowired private MockMvc mvc;
     @MockitoBean private InterventionService service;
+    @MockitoBean private be.autoservplus.messagerie.service.AdminMessagerieService echanges;
 
     @TestConfiguration
     static class SecuriteTest {

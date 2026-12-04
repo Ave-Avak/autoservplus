@@ -61,8 +61,23 @@ public class MessagerieController {
         return "messagerie/fils";
     }
 
+    /**
+     * Nouveau fil. Avec un rendez-vous : le fil qui en parle déjà s'ouvre, sinon le sujet est
+     * prérempli avec le rendez-vous et le véhicule, que le membre n'a pas à réécrire.
+     */
     @GetMapping("/nouveau")
-    public String formulaire(@ModelAttribute("formulaire") FormulaireFil formulaire, Model modele) {
+    public String formulaire(@AuthenticationPrincipal UserDetails membre,
+                             @ModelAttribute("formulaire") FormulaireFil formulaire, Model modele) {
+        if (formulaire.getRendezVous() != null) {
+            var rdv = messagerie.rendezVousDuFil(membre.getUsername(), formulaire.getRendezVous());
+            if (rdv.fil() != null) {
+                return "redirect:/mes-messages/" + rdv.fil();
+            }
+            if (formulaire.getSujet() == null || formulaire.getSujet().isBlank()) {
+                formulaire.setSujet(msg("messagerie.sujet.rendez-vous", rdv.numero(),
+                        rdv.debut().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")), rdv.vehicule()));
+            }
+        }
         modele.addAttribute("titre", msg("messagerie.nouveau.titre"));
         return "messagerie/nouveau";
     }
@@ -78,8 +93,11 @@ public class MessagerieController {
             modele.addAttribute("titre", msg("messagerie.nouveau.titre"));
             return "messagerie/nouveau";
         }
-        UUID reference = messagerie.ouvrir(membre.getUsername(), formulaire.getSujet(),
-                formulaire.getCorps(), formulaire.getIntervention());
+        UUID reference = formulaire.getRendezVous() != null
+                ? messagerie.ouvrirPourLeRendezVous(membre.getUsername(), formulaire.getRendezVous(),
+                        formulaire.getSujet(), formulaire.getCorps())
+                : messagerie.ouvrir(membre.getUsername(), formulaire.getSujet(),
+                        formulaire.getCorps(), formulaire.getIntervention());
         redirection.addFlashAttribute("message", msg("messagerie.envoye"));
         return "redirect:/mes-messages/" + reference;
     }
@@ -176,5 +194,9 @@ public class MessagerieController {
 
     private String msg(String cle) {
         return messages.getMessage(cle, null, LocaleContextHolder.getLocale());
+    }
+
+    private String msg(String cle, Object... arguments) {
+        return messages.getMessage(cle, arguments, LocaleContextHolder.getLocale());
     }
 }

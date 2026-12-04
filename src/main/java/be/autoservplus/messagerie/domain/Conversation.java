@@ -78,6 +78,15 @@ public class Conversation extends BaseEntity {
     @JoinColumn(name = "intervention_id", updatable = false)
     private Intervention intervention;
 
+    /**
+     * Rendez-vous dont parle le fil tant qu'il n'a pas de dossier (V89_8). Exclusif de
+     * {@link #intervention} : un fil ouvert quand le dossier existe se rattache au dossier,
+     * qui retrouve aussi celui de son rendez-vous.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rdv_id", updatable = false)
+    private be.autoservplus.reservation.domain.Rdv rdv;
+
     @Column(name = "sujet", length = LONGUEUR_SUJET, nullable = false, updatable = false)
     private String sujet;
 
@@ -112,6 +121,18 @@ public class Conversation extends BaseEntity {
         this.intervention = intervention;
         this.reference = UUID.randomUUID();
         this.cloturee = false;
+    }
+
+    /**
+     * Ouvre le fil d'un rendez-vous qui n'a pas encore de dossier.
+     *
+     * @throws IllegalArgumentException sujet vide
+     */
+    public static Conversation duRendezVous(String numero, Utilisateur membre,
+                                            be.autoservplus.reservation.domain.Rdv rdv, String sujet) {
+        Conversation fil = new Conversation(numero, membre, null, sujet);
+        fil.rdv = Objects.requireNonNull(rdv, "rdv");
+        return fil;
     }
 
     /**

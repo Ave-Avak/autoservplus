@@ -33,5 +33,11 @@ public class FormulaireFil {
     public void setCorps(String corps) { this.corps = corps; }
 
     public UUID getIntervention() { return intervention; }
+
+    /** Rendez-vous dont parle le fil, ou {@code null}. */
+    private UUID rendezVous;
+
+    public UUID getRendezVous() { return rendezVous; }
+    public void setRendezVous(UUID rendezVous) { this.rendezVous = rendezVous; }
     public void setIntervention(UUID intervention) { this.intervention = intervention; }
 }

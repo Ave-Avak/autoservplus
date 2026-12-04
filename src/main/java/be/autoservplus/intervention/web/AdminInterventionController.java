@@ -54,9 +54,12 @@ public class AdminInterventionController {
     private final InterventionService service;
     private final MessageSource messages;
     private final PagesBackOffice pages;
+    private final be.autoservplus.messagerie.service.AdminMessagerieService echanges;
 
     public AdminInterventionController(InterventionService service, MessageSource messages,
-                                       PagesBackOffice pages) {
+                                       PagesBackOffice pages,
+                                       be.autoservplus.messagerie.service.AdminMessagerieService echanges) {
+        this.echanges = echanges;
         this.service = service;
         this.messages = messages;
         this.pages = pages;
@@ -92,7 +95,31 @@ public class AdminInterventionController {
         modele.addAttribute("documentDeCloture", service.documentDeClotureDisponible(reference));
         modele.addAttribute("delaiExecution", service.delaiExecution(reference).orElse(null));
         modele.addAttribute("confirmationDemarrage", service.confirmationDemarrageRequise(reference));
+        modele.addAttribute("filDuDossier", echanges.filDuDossier(reference).orElse(null));
+        modele.addAttribute("sujetDuFil", message("admin.intervention.echange.sujet", vue.numero(), vue.vehicule()));
         return "admin/intervention-detail";
+    }
+
+    /**
+     * Le garage écrit au client depuis le dossier : le fil du dossier, ou de son rendez-vous,
+     * reçoit le message, sinon un fil s'ouvre. Le client est prévenu par une notification qui
+     * mène au fil.
+     */
+    @PostMapping("/{reference}/message")
+    public String ecrireAuClient(@AuthenticationPrincipal UserDetails admin,
+                                 @PathVariable UUID reference,
+                                 @RequestParam(required = false) String sujet,
+                                 @RequestParam(required = false) String corps,
+                                 RedirectAttributes redirection) {
+        if (corps == null || corps.isBlank()
+                || corps.length() > be.autoservplus.messagerie.web.dto.FormulaireFil.LONGUEUR_MAXIMALE_CORPS) {
+            redirection.addFlashAttribute("erreur", message("admin.intervention.echange.corps"));
+            return "redirect:/admin/interventions/" + reference;
+        }
+        String titre = sujet == null || sujet.isBlank() ? message("admin.intervention.echange.titre") : sujet;
+        UUID fil = echanges.ecrireDepuisLeDossier(admin.getUsername(), reference, titre, corps);
+        redirection.addFlashAttribute("message", message("admin.intervention.echange.envoye"));
+        return "redirect:/admin/messages/" + fil;
     }
 
     // --- transitions ----------------------------------------------------------------

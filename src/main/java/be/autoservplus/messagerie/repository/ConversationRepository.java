@@ -31,6 +31,12 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     Optional<Conversation> findByReference(UUID reference);
 
+    /** Fils d'un rendez-vous, du plus récent au plus ancien. */
+    List<Conversation> findByRdv_IdOrderByIdDesc(Long rdvId);
+
+    /** Fils d'un dossier, du plus récent au plus ancien. */
+    List<Conversation> findByIntervention_IdOrderByIdDesc(Long interventionId);
+
     /** Fils du membre, le plus recemment remue d abord. */
     @Query("""
             SELECT c FROM Conversation c

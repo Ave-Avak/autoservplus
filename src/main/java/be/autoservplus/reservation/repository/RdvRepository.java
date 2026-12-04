@@ -17,6 +17,11 @@ import java.util.UUID;
 
 public interface RdvRepository extends JpaRepository<Rdv, Long> {
 
+    /** Verrou du rendez-vous, pris le temps d'un choix qui ne doit pas se faire deux fois. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Rdv r WHERE r.id = :id")
+    java.util.Optional<Rdv> verrouillerParId(@Param("id") Long id);
+
     /** Rendez-vous à venir (en attente ou confirmés) qui exécutent au moins une de ces lignes de commande. */
     @Query("""
             SELECT DISTINCT r FROM Rdv r JOIN r.lignes l

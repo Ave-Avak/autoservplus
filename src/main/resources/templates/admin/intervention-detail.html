@@ -454,6 +454,28 @@
         </span>
     </p>
 
+    <!--/* Un seul fil par dossier : celui du dossier, ou celui que le client a ouvert sur son
+         rendez-vous avant l'ouverture du dossier. Le garage peut aussi l'ouvrir d'ici. */-->
+    <section aria-labelledby="titre-echange">
+        <h3 id="titre-echange" th:text="#{admin.intervention.echange.titre}">Échange avec le client</h3>
+        <p th:if="${filDuDossier != null}">
+            <a th:href="@{/admin/messages/{ref}(ref=${filDuDossier})}" th:text="#{admin.intervention.echange.voir}">Voir l'échange avec le client</a>
+        </p>
+        <form th:if="${filDuDossier == null}"
+              th:action="@{/admin/interventions/{ref}/message(ref=${intervention.reference()})}"
+              method="post" class="formulaire">
+            <p>
+                <label for="echange-sujet" th:text="#{messagerie.sujet}">Sujet</label>
+                <input type="text" id="echange-sujet" name="sujet" maxlength="150" th:value="${sujetDuFil}">
+            </p>
+            <p>
+                <label for="echange-corps" th:text="#{admin.intervention.echange.message}">Message au client</label>
+                <textarea id="echange-corps" name="corps" rows="4" maxlength="4000"></textarea>
+            </p>
+            <p><button type="submit" class="btn btn-outline-primary" th:text="#{admin.intervention.echange.ecrire}">Écrire au client</button></p>
+        </form>
+    </section>
+
     <div th:if="${intervention.estEditable()}">
         <h3 th:text="#{admin.intervention.commentaire.titre}">Commentaire pour le client</h3>
         <form th:action="@{/admin/interventions/{ref}/commentaire(ref=${intervention.reference()})}"

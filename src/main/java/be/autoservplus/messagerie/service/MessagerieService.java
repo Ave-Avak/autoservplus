@@ -74,6 +74,8 @@ public class MessagerieService {
     private final ConversationMapper mapper;
     private final CompteurAnnuel compteur;
     private final Clock horloge;
+    private final be.autoservplus.reservation.repository.RdvRepository rendezVous;
+    private final FilDuRendezVous filDuRendezVous;
 
     public MessagerieService(ConversationRepository conversations,
                              UtilisateurRepository membres,
@@ -83,7 +85,11 @@ public class MessagerieService {
                              ServiceCourriel courriels,
                              ConversationMapper mapper,
                              CompteurAnnuel compteur,
-                             Clock horloge) {
+                             Clock horloge,
+                             be.autoservplus.reservation.repository.RdvRepository rendezVous,
+                             FilDuRendezVous filDuRendezVous) {
+        this.rendezVous = rendezVous;
+        this.filDuRendezVous = filDuRendezVous;
         this.conversations = conversations;
         this.membres = membres;
         this.interventions = interventions;
@@ -157,6 +163,64 @@ public class MessagerieService {
         conversations.save(fil);
         prevenirLeGarage(fil, membre);
         return fil.getReference();
+    }
+
+    /**
+     * Rendez-vous du membre dont on prépare l'échange, pour le sujet prérempli.
+     *
+     * @param fil fil déjà ouvert pour ce rendez-vous ou son dossier, que le même bouton rouvre
+     */
+    public record RendezVousDuFil(UUID reference, String numero, java.time.LocalDateTime debut, String vehicule,
+                                  UUID fil) {
+    }
+
+    /**
+     * Le rendez-vous dont le membre veut parler au garage, et le fil qui en parle déjà.
+     *
+     * @throws RessourceIntrouvableException rendez-vous inconnu ou d'autrui
+     */
+    @Transactional(readOnly = true)
+    public RendezVousDuFil rendezVousDuFil(String email, UUID referenceRdv) {
+        var rdv = rdvDuMembre(email, referenceRdv);
+        UUID fil = filDuRendezVous.duRendezVous(rdv, interventions.findByRdvId(rdv.getId()))
+                .map(Conversation::getReference).orElse(null);
+        return new RendezVousDuFil(rdv.getReference(), rdv.getNumero(),
+                java.time.LocalDateTime.ofInstant(rdv.getDebut(), parametres.courants().zone()),
+                rdv.getVehicule().designation(), fil);
+    }
+
+    /**
+     * Premier message du membre à propos d'un rendez-vous. Le fil se rattache au dossier du
+     * rendez-vous s'il est ouvert, sinon au rendez-vous. Si un fil existe déjà, le message y
+     * entre : jamais deux fils pour un rendez-vous et son dossier. Le rendez-vous est
+     * verrouillé le temps du choix, deux onglets n'ouvrent pas deux fils.
+     *
+     * @return le fil où le message est entré
+     */
+    @Transactional
+    public UUID ouvrirPourLeRendezVous(String email, UUID referenceRdv, String sujet, String corps) {
+        var rdv = rdvDuMembre(email, referenceRdv);
+        rendezVous.verrouillerParId(rdv.getId());
+        var dossier = interventions.findByRdvId(rdv.getId());
+        var existant = filDuRendezVous.duRendezVous(rdv, dossier);
+        if (existant.isPresent()) {
+            repondre(email, existant.get().getReference(), corps);
+            return existant.get().getReference();
+        }
+        Utilisateur membre = membre(email);
+        Conversation fil = dossier.isPresent()
+                ? new Conversation(compteur.prochainNumero(TypeCompteur.FIL), membre, dossier.get(), sujet)
+                : Conversation.duRendezVous(compteur.prochainNumero(TypeCompteur.FIL), membre, rdv, sujet);
+        fil.ajouter(membre, RoleExpediteur.MEMBRE, corps, horloge.instant());
+        conversations.save(fil);
+        prevenirLeGarage(fil, membre);
+        return fil.getReference();
+    }
+
+    private be.autoservplus.reservation.domain.Rdv rdvDuMembre(String email, UUID referenceRdv) {
+        return rendezVous.findByReference(referenceRdv)
+                .filter(r -> r.getMembre().getEmail().equals(email))
+                .orElseThrow(() -> new RessourceIntrouvableException("Rdv", referenceRdv));
     }
 
     /** Repond dans un fil du membre. */

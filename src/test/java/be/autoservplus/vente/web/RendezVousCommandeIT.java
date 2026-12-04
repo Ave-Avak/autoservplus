@@ -103,6 +103,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private org.springframework.context.ApplicationEventPublisher evenements;
     @Autowired private be.autoservplus.vente.service.CommandeService commandeService;
     @Autowired private be.autoservplus.intervention.service.InterventionService dossiers;
+    @Autowired private be.autoservplus.reservation.service.RdvService rdvService;
     /** Espionné, pas remplacé : les courriels partent comme ailleurs, le test compte ceux du client. */
     @MockitoSpyBean private TransportCourriel transport;
 
@@ -157,6 +158,85 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     private static final String ADMIN = "admin@autoservplus.be";
+
+    /** Rendez-vous ordinaire de Marie, sans paiement ni dossier, au premier créneau libre. */
+    private UUID rendezVousOrdinaire(String nom) {
+        UUID prestation = prestation(nom).getReference();
+        LocalDate jour = LocalDate.now(fuseau.zone()).plusDays(2);
+        for (int i = 0; i < 40; i++, jour = jour.plusDays(1)) {
+            var creneaux = rdvService.creneauxPour(jour, List.of(prestation));
+            if (!creneaux.isEmpty()) {
+                String debut = creneaux.get(0).valeur();
+                return executerEn(MARIE, "ROLE_MEMBRE", () -> rdvService.reserver(MARIE, golf, List.of(prestation),
+                        java.time.Instant.parse(debut), null).getReference());
+            }
+        }
+        throw new AssertionError("Aucun créneau pour un rendez-vous ordinaire.");
+    }
+
+    private Integer filsDe(UUID fil) {
+        return jdbc.queryForObject("SELECT count(*) FROM conversation WHERE reference = ?", Integer.class, fil);
+    }
+
+    @Test
+    @DisplayName("un échange par rendez-vous : le premier message ouvre un fil sur le rendez-vous, le même lien le rouvre ensuite")
+    void echangeParRendezVous() throws Exception {
+        UUID rdv = rendezVousOrdinaire("Contrôle à discuter");
+        var marie = user(MARIE).roles("MEMBRE");
+
+        mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(marie).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Rendez-vous RDV-")));
+        String redirection = mvc.perform(post("/mes-messages/nouveau").with(marie).with(csrf())
+                        .param("rendezVous", rdv.toString()).param("sujet", "Rendez-vous à discuter")
+                        .param("corps", "Puis-je déposer la voiture la veille ?"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        UUID fil = UUID.fromString(redirection.replace("/mes-messages/", ""));
+        assertThat(jdbc.queryForObject("SELECT r.reference FROM conversation c JOIN rdv r ON r.id = c.rdv_id "
+                + "WHERE c.reference = ?", UUID.class, fil)).isEqualTo(rdv);
+
+        mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(marie))
+                .andExpect(redirectedUrl("/mes-messages/" + fil));
+        mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(user(JEAN).roles("MEMBRE")))
+                .andExpect(status().isNotFound());
+
+        // Le dossier ouvert à l'arrivée du client retrouve le fil de son rendez-vous.
+        jdbc.update("UPDATE rdv SET debut = now() - interval '2 hours', fin = now() - interval '1 hour', "
+                + "statut = 'CONFIRME' WHERE reference = ?", rdv);
+        executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> adminRdv.marquerHonore(rdv));
+        UUID dossier = dossierDuRendezVous(rdv);
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(user(ADMIN).roles("ADMINISTRATEUR")))
+                .andExpect(content().string(containsString("/admin/messages/" + fil)));
+    }
+
+    @Test
+    @DisplayName("le garage écrit depuis le dossier : un seul fil, le client notifié, et son lien mène au même fil")
+    void garageEcritDepuisLeDossier() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange à commenter"), true);
+        UUID rdv = planifier(commande);
+        UUID dossier = dossierDuRendezVous(rdv);
+        var admin = user(ADMIN).roles("ADMINISTRATEUR");
+
+        String redirection = mvc.perform(post("/admin/interventions/{ref}/message", dossier).with(admin).with(csrf())
+                        .param("sujet", "Votre vidange").param("corps", "Nous avons besoin de la carte grise."))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        UUID fil = UUID.fromString(redirection.replace("/admin/messages/", ""));
+        assertThat(filsDe(fil)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id "
+                + "WHERE u.email = ? AND n.type = 'MESSAGE_RECU' AND n.cible_reference = ?", Integer.class, MARIE, fil))
+                .isEqualTo(1);
+
+        mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(user(MARIE).roles("MEMBRE")))
+                .andExpect(redirectedUrl("/mes-messages/" + fil));
+        // Un second message du garage entre dans le même fil.
+        mvc.perform(post("/admin/interventions/{ref}/message", dossier).with(admin).with(csrf())
+                        .param("corps", "Merci, c'est reçu."))
+                .andExpect(redirectedUrl("/admin/messages/" + fil));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversation c JOIN intervention i ON i.id = c.intervention_id "
+                + "WHERE i.reference = ?", Integer.class, dossier)).isEqualTo(1);
+    }
 
     /** Dossier non annulé né du rendez-vous, ou nul. */
     private UUID dossierDuRendezVous(UUID rdv) {
@@ -226,9 +306,10 @@ class RendezVousCommandeIT extends SocleIntegration {
                 java.sql.Timestamp.class, rdv)).isEqualTo(prevu);
         assertThat(jdbc.queryForObject("SELECT fin <= now() FROM rdv WHERE reference = ?", Boolean.class, rdv))
                 .isTrue();
-        // Le créneau prévu est de nouveau proposé : il ne porte plus de rendez-vous actif.
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv WHERE debut = ? AND statut IN ('EN_ATTENTE', 'CONFIRME')",
-                Integer.class, prevu)).isZero();
+        // Le créneau prévu est libéré : le rendez-vous, honoré, n'y est plus, et un autre membre peut le réserver.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv r JOIN rdv m ON m.poste_id = r.poste_id "
+                + "WHERE m.reference = ? AND r.statut IN ('EN_ATTENTE', 'CONFIRME') AND r.debut = ?",
+                Integer.class, rdv, prevu)).isZero();
         // Le garage lit la date prévue et le dossier sur la page du rendez-vous.
         mvc.perform(get("/admin/rendez-vous/{ref}", rdv).with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("avancé à la clôture du dossier")))
