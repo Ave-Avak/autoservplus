@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.intervention.domain.Intervention;
@@ -37,21 +38,43 @@ public class ExecutionPendantRetractation {
 
     private final FuseauGarage fuseau;
     private final Clock horloge;
+    private final CommandeRepository commandes;
 
-    public ExecutionPendantRetractation(FuseauGarage fuseau, Clock horloge) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public ExecutionPendantRetractation(FuseauGarage fuseau, Clock horloge, CommandeRepository commandes) {
         this.fuseau = fuseau;
         this.horloge = horloge;
+        this.commandes = commandes;
     }
 
-    /** Délai d'un dossier né d'une commande payée en ligne, rien pour un autre dossier. */
+    /** Sans dépôt des commandes : seuls les dossiers nés d'une commande sont reconnus. */
+    @be.autoservplus.common.ReserveAuxTests
+    public ExecutionPendantRetractation(FuseauGarage fuseau, Clock horloge) {
+        this(fuseau, horloge, null);
+    }
+
+    /**
+     * Délai d'un dossier qui exécute une commande payée en ligne, rien pour un autre dossier.
+     * Le dossier naît de la commande, ou d'un rendez-vous dont les lignes reprennent les
+     * siennes : depuis qu'il s'ouvre dès le rendez-vous fixé, ce second cas est le plus courant,
+     * et le garage pourrait le démarrer avant la date du rendez-vous.
+     */
     public Optional<Delai> delai(Intervention intervention) {
-        Commande commande = intervention.getCommande();
+        Commande commande = commandeExecutee(intervention);
         if (commande == null) {
             return Optional.empty();
         }
         LocalDate conclusion = fuseau.jour(commande.getDateCommande());
         return Optional.of(new Delai(commande.isRenonciationVi53(),
                 DelaiRetractation.dernierJour(conclusion).plusDays(1)));
+    }
+
+    private Commande commandeExecutee(Intervention intervention) {
+        if (intervention.getCommande() != null || commandes == null) {
+            return intervention.getCommande();
+        }
+        var lignes = intervention.lignesDeCommandeExecutees();
+        return lignes.isEmpty() ? null : commandes.commandesDesLignes(lignes).stream().findFirst().orElse(null);
     }
 
     /**

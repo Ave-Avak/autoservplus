@@ -29,6 +29,31 @@
         </dd>
     </dl>
 
+    <!--/* Même message que le dossier : la date à partir de laquelle l'atelier exécute sans
+         confirmation, selon la demande VI.53 faite à la commande. */-->
+    <p class="message" th:if="${commande.renonciationVi53()}"
+       th:text="#{admin.intervention.vi53.renonciation}">Le client a demandé l'exécution pendant le délai de rétractation.</p>
+    <p class="message" th:unless="${commande.renonciationVi53()}"
+       th:text="#{admin.intervention.vi53.sans-renonciation(${#temporals.format(commande.executionPermiseLe(), 'dd/MM/yyyy')})}">
+        Exécution prévue à partir du 21/12/2026.</p>
+
+    <!--/* Chaque rendez-vous et chaque dossier de la commande mène à sa page. */-->
+    <section th:unless="${#lists.isEmpty(commande.rendezVous()) and #lists.isEmpty(commande.dossiers())}"
+             aria-labelledby="titre-lies">
+        <h2 id="titre-lies" th:text="#{admin.planification.lies.titre}">Rendez-vous et dossiers de cette commande</h2>
+        <ul>
+            <li th:each="r : ${commande.rendezVous()}">
+                <a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:text="${r.numero()}">RDV-2026-0009</a>
+                <span th:text="${#temporals.format(r.date(), 'dd/MM/yyyy HH:mm')}">19/12/2026 09:00</span>,
+                <span th:text="#{${'rdv.statut.' + r.statut()}}">Confirmé</span>
+            </li>
+            <li th:each="d : ${commande.dossiers()}">
+                <a th:href="@{/admin/interventions/{ref}(ref=${d.reference()})}" th:text="${d.numero()}">INT-2026-0020</a>
+                <span th:text="#{${'admin.historique.statut.' + d.statut()}}">Planifiée</span>
+            </li>
+        </ul>
+    </section>
+
     <!--/* Rendez-vous fixé par le garage pour les prestations encore à planifier, un véhicule à
          la fois, aux mêmes conditions que le membre : pas avant le premier jour de la fenêtre. */-->
     <section th:if="${planificationRdv != null}" aria-labelledby="titre-rdv">
@@ -79,34 +104,44 @@
            th:text="#{admin.planification.rdv.aucune-heure}">Aucune heure libre ce jour pour ces prestations.</p>
     </section>
 
-    <p th:if="${commande.dejaPlanifiee()}"
-       th:text="#{admin.planification.deja(${commande.numeroIntervention()})}">
-        Un dossier existe déjà : ITV-2026-0011.
+    <p th:if="${commande.dejaPlanifiee()}">
+        <a th:href="@{/admin/interventions/{ref}(ref=${commande.referenceIntervention()})}"
+           th:text="#{admin.planification.deja(${commande.numeroIntervention()})}">Un dossier existe déjà : ITV-2026-0011.</a>
     </p>
 
-    <!--/* Le véhicule est demandé ICI parce que intervention.vehicule_id est NOT NULL et
-         qu'une prestation achetée en ligne n'est rattachée à aucun véhicule au moment
-         de l'achat. C'est aussi le bon moment : l'atelier sait sur quoi il travaille. */-->
-    <p th:if="${!commande.dejaPlanifiee() and commande.sansVehicule()}"
-       th:text="#{admin.planification.sans-vehicule}">
-        Ce client n'a aucun véhicule enregistré : il doit en ajouter un avant l'ouverture du dossier.
-    </p>
-
-    <form th:unless="${commande.dejaPlanifiee() or commande.sansVehicule()}"
-          th:action="@{/admin/commandes-a-planifier/{ref}(ref=${commande.reference()})}"
-          method="post">
-        <p>
-            <label for="vehicule" th:text="#{admin.planification.vehicule}">Véhicule concerné</label>
-            <select id="vehicule" name="vehicule" required>
-                <option th:each="v : ${commande.vehicules()}"
-                        th:value="${v.reference()}" th:text="${v.libelle()}">Volkswagen Golf</option>
-            </select>
-        </p>
-        <p>
-            <button type="submit" class="btn-cta"
-                    th:text="#{admin.planification.ouvrir}">Ouvrir le dossier d'atelier</button>
-        </p>
-    </form>
+    <!--/* Action secondaire : un rendez-vous fixé ouvre son dossier tout seul. Le dossier sans
+         rendez-vous sert au client venu au comptoir. Le véhicule est celui que le client a
+         désigné pour ses prestations (V84) : il n'est demandé que pour une ligne qui n'en a
+         pas. Plusieurs véhicules demandent un rendez-vous par véhicule, un dossier n'en porte
+         qu'un. */-->
+    <section th:if="${planificationRdv != null and !commande.dejaPlanifiee()}" aria-labelledby="titre-sans-rdv">
+        <h2 id="titre-sans-rdv" th:text="#{admin.planification.sans-rdv.titre}">Ouvrir le dossier sans rendez-vous</h2>
+        <p th:text="#{admin.planification.sans-rdv.explication}">Pour un client venu au comptoir. Un rendez-vous fixé ouvre son dossier tout seul.</p>
+        <p th:if="${commande.plusieursVehicules()}" th:text="#{admin.planification.plusieurs-vehicules}">
+            Les prestations portent sur plusieurs véhicules : fixez un rendez-vous par véhicule.</p>
+        <p th:if="${!commande.plusieursVehicules() and commande.vehiculeDesLignes() == null and commande.sansVehicule()}"
+           th:text="#{admin.planification.sans-vehicule}">
+            Ce client n'a aucun véhicule enregistré : il doit en ajouter un avant l'ouverture du dossier.</p>
+        <form th:unless="${commande.plusieursVehicules() or (commande.vehiculeDesLignes() == null and commande.sansVehicule())}"
+              th:action="@{/admin/commandes-a-planifier/{ref}(ref=${commande.reference()})}"
+              method="post">
+            <input th:if="${commande.vehiculeDesLignes() != null}" type="hidden" name="vehicule"
+                   th:value="${commande.vehiculeDesLignes()}">
+            <p th:if="${commande.vehiculeDesLignes() != null}"
+               th:text="#{admin.planification.vehicule.des-lignes(${commande.libelleVehiculeDesLignes()})}">Véhicule choisi par le client : Volkswagen Golf (1-ABC-123)</p>
+            <p th:if="${commande.vehiculeDesLignes() == null}">
+                <label for="vehicule" th:text="#{admin.planification.vehicule}">Véhicule concerné</label>
+                <select id="vehicule" name="vehicule" required>
+                    <option th:each="v : ${commande.vehicules()}"
+                            th:value="${v.reference()}" th:text="${v.libelle()}">Volkswagen Golf</option>
+                </select>
+            </p>
+            <p>
+                <button type="submit" class="btn btn-outline-primary"
+                        th:text="#{admin.planification.sans-rdv.bouton}">Ouvrir le dossier sans rendez-vous</button>
+            </p>
+        </form>
+    </section>
 
     <p><a th:href="@{/admin/commandes-a-planifier}"
           th:text="#{admin.planification.retour}">Retour à la liste</a></p>

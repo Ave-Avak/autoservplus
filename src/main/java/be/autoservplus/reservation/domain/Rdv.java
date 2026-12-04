@@ -69,6 +69,16 @@ public class Rdv extends BaseEntity {
     @Column(name = "fin", nullable = false)
     private Instant fin;
 
+    /**
+     * Créneau prévu d'un rendez-vous honoré à la clôture de son dossier, avant que ses dates
+     * ne prennent le moment réel des travaux (V89_8). Nul pour tout autre rendez-vous.
+     */
+    @Column(name = "debut_prevu")
+    private Instant debutPrevu;
+
+    @Column(name = "fin_prevue")
+    private Instant finPrevue;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 25)
@@ -249,6 +259,37 @@ public class Rdv extends BaseEntity {
                     "Un rendez-vous ne peut être marqué honoré avant l'heure de début.");
         }
         transitionVers(StatutRdv.HONORE);
+    }
+
+    /**
+     * Le dossier de ce rendez-vous est clos avant sa date : le rendez-vous est honoré, au
+     * moment réel des travaux, et son créneau futur se libère (la contrainte d'exclusion ne
+     * porte que sur les rendez-vous en attente ou confirmés). Le créneau prévu est gardé.
+     *
+     * <p>Transition réservée à la clôture : le passage ordinaire à honoré
+     * ({@link #marquerHonore}) refuse toujours un rendez-vous dont l'heure n'est pas venue,
+     * qui protège contre un « honoré » donné par erreur. Ici, ce sont les travaux faits et
+     * clos qui l'établissent, aucun geste sur le rendez-vous lui-même.</p>
+     */
+    public void honorerALaCloture(Instant debutReel, Instant finReelle) {
+        Objects.requireNonNull(debutReel, "debutReel");
+        Objects.requireNonNull(finReelle, "finReelle");
+        if (statut != StatutRdv.EN_ATTENTE && statut != StatutRdv.CONFIRME) {
+            throw new IllegalStateException("Seul un rendez-vous à venir s'honore à la clôture de son dossier.");
+        }
+        if (!debut.isAfter(finReelle)) {
+            throw new IllegalStateException("Le rendez-vous a commencé : il se marque honoré au back-office.");
+        }
+        this.debutPrevu = debut;
+        this.finPrevue = fin;
+        this.debut = debutReel.isBefore(finReelle) ? debutReel : finReelle.minus(java.time.Duration.between(debutPrevu, finPrevue));
+        this.fin = finReelle;
+        this.statut = StatutRdv.HONORE;
+    }
+
+    /** Créneau prévu d'un rendez-vous honoré à la clôture, vide pour tout autre rendez-vous. */
+    public java.util.Optional<Instant> getDebutPrevu() {
+        return java.util.Optional.ofNullable(debutPrevu);
     }
 
     public boolean peutEtreMarqueHonore(Instant maintenant) {

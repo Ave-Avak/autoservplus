@@ -93,6 +93,38 @@ public class PlanificationCommandeService {
                         .toList(),
                 existante.isPresent(),
                 existante.map(be.autoservplus.intervention.domain.Intervention::getNumero)
-                        .orElse(null));
+                        .orElse(null),
+                existante.map(be.autoservplus.intervention.domain.Intervention::getReference)
+                        .orElse(null),
+                vehiculeDesLignes(commande),
+                commandes.lignesServiceDe(commande).stream().map(LignePanier::getVehiculeId)
+                        .filter(java.util.Objects::nonNull).distinct().count() > 1,
+                commande.isRenonciationVi53(),
+                be.autoservplus.vente.domain.DelaiRetractation.dernierJour(
+                        LocalDateTime.ofInstant(commande.getDateCommande(), zone).toLocalDate()).plusDays(1),
+                commandes.rendezVousQuiExecutent(commande).stream()
+                        .map(r -> new CommandeAPlanifierVue.ObjetLie(r.getReference(), r.getNumero(),
+                                LocalDateTime.ofInstant(r.getDebut(), zone), r.getStatut().name()))
+                        .toList(),
+                interventions.dossiersDeLaCommande(commande.getId()).stream()
+                        .map(i -> new CommandeAPlanifierVue.ObjetLie(i.getReference(), i.getNumero(), null,
+                                i.getStatut().name()))
+                        .toList());
+    }
+
+    /**
+     * Véhicule que désignent toutes les prestations de la commande : le dossier sans rendez-vous
+     * s'ouvre sur lui, sans le redemander au garage (le client l'a choisi). Nul si une ligne n'a
+     * pas de véhicule, ou si elles en désignent plusieurs.
+     */
+    private java.util.UUID vehiculeDesLignes(Commande commande) {
+        var ids = commandes.lignesServiceDe(commande).stream().map(LignePanier::getVehiculeId).distinct().toList();
+        if (ids.size() != 1 || ids.get(0) == null) {
+            return null;
+        }
+        return vehicules.findByMembre(commande.getMembre().getEmail()).stream()
+                .filter(v -> v.getId().equals(ids.get(0)))
+                .map(be.autoservplus.reservation.domain.Vehicule::getReference)
+                .findFirst().orElse(null);
     }
 }

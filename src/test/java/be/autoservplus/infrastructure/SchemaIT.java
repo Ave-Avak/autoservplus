@@ -944,4 +944,18 @@ class SchemaIT extends SocleIntegration {
                 + "WHERE conname = 'ck_ligne_creneau_choisi'", String.class))
                 .contains("service_id IS NOT NULL", "commande_id IS NOT NULL");
     }
+
+    @Test
+    @DisplayName("fil rattaché à un rendez-vous ou à un dossier, jamais aux deux, date prévue d'un rendez-vous honoré, châssis remplacé (V89_8)")
+    void filDuRendezVousEtTracesDeCloture() {
+        assertThat(jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_conversation_un_seul_rattachement'", String.class))
+                .contains("rdv_id IS NULL", "intervention_id IS NULL");
+        assertThat(jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_rdv_date_prevue'", String.class))
+                .contains("debut_prevu IS NULL", "HONORE");
+        assertThat(jdbc.queryForObject("SELECT character_maximum_length FROM information_schema.columns "
+                + "WHERE table_name = 'intervention' AND column_name = 'chassis_remplace'", Integer.class))
+                .isEqualTo(20);
+    }
 }

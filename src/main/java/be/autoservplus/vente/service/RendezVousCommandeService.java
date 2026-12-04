@@ -351,7 +351,13 @@ public class RendezVousCommandeService {
                     "Deux rendez-vous ont été manqués pour ce véhicule sur la commande " + commande.getNumero()
                             + " : la date ne se choisit plus en ligne.");
         }
-        return rdvs.reserverLignesPayees(email, vehicule, payees(lignes), debut, commentaire);
+        return dossierOuvert(rdvs.reserverLignesPayees(email, vehicule, payees(lignes), debut, commentaire));
+    }
+
+    /** Le rendez-vous fixé a son dossier d'atelier, ouvert dans la même transaction. */
+    private Rdv dossierOuvert(Rdv rdv) {
+        evenements.publishEvent(new RendezVousPayeFixeEvent(rdv.getReference()));
+        return rdv;
     }
 
     /**
@@ -409,8 +415,8 @@ public class RendezVousCommandeService {
                     "Le créneau choisi pour la commande " + commande.getNumero()
                             + " n'est plus libre, ou il est sorti de la fenêtre d'exécution.");
         }
-        return Optional.of(rdvs.reserverLignesPayees(commande.getMembre().getEmail(), vehicule,
-                payees(lignes), debut, null));
+        return Optional.of(dossierOuvert(rdvs.reserverLignesPayees(commande.getMembre().getEmail(), vehicule,
+                payees(lignes), debut, null)));
     }
 
     /**
@@ -448,8 +454,8 @@ public class RendezVousCommandeService {
     @PreAuthorize("hasRole('ADMINISTRATEUR')")
     public Rdv planifierParLeGarage(UUID reference, UUID vehicule, Instant debut) {
         Commande commande = commande(reference);
-        return rdvs.planifierLignesPayeesParLeGarage(commande.getMembre().getEmail(), vehicule,
-                payees(lignesAReserver(commande, vehicule, debut)), debut);
+        return dossierOuvert(rdvs.planifierLignesPayeesParLeGarage(commande.getMembre().getEmail(), vehicule,
+                payees(lignesAReserver(commande, vehicule, debut)), debut));
     }
 
     /**

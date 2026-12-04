@@ -43,7 +43,6 @@ import java.util.UUID;
 @RequestMapping("/admin/commandes-a-planifier")
 public class AdminInterventionDepuisCommandeController {
 
-    private static final String LISTE = "redirect:/admin/commandes-a-planifier";
 
     private final PlanificationCommandeService planification;
     private final InterventionService interventions;
@@ -134,11 +133,12 @@ public class AdminInterventionDepuisCommandeController {
             var creee = interventions.creerDepuisCommande(reference, vehicule);
             redirection.addFlashAttribute("message",
                     msg("admin.planification.creee", creee.getNumero()));
+            // Le garage arrive sur le dossier qu'il vient d'ouvrir, la suite de son geste.
+            return "redirect:/admin/interventions/" + creee.getReference();
         } catch (RegleMetierException | RessourceIntrouvableException e) {
             redirection.addFlashAttribute("erreur", e.getMessage());
             return "redirect:/admin/commandes-a-planifier/" + reference;
         }
-        return LISTE;
     }
 
     private String msg(String cle, Object... args) {

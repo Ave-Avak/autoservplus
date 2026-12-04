@@ -757,6 +757,28 @@ public class Intervention extends BaseEntity {
     }
     public String getNumero() { return numero; }
     public Rdv getRdv() { return rdv; }
+
+    /**
+     * Le dossier planifié suit le rendez-vous qui remplace le sien, tombé avant les travaux
+     * (annulé, refusé, expiré, ou client absent) : même véhicule, mêmes prestations payées.
+     * Un seul dossier par prestation, au lieu d'un dossier abandonné par rendez-vous manqué.
+     */
+    public void suivreLeRendezVous(Rdv nouveau) {
+        Objects.requireNonNull(nouveau, "nouveau");
+        if (statut != StatutIntervention.PLANIFIEE || rdv == null) {
+            throw new IllegalStateException("Seul un dossier planifié né d'un rendez-vous suit le suivant.");
+        }
+        if (!vehicule.getId().equals(nouveau.getVehicule().getId())) {
+            throw new IllegalStateException("Le rendez-vous suivant porte sur un autre véhicule.");
+        }
+        this.rdv = nouveau;
+    }
+
+    /** Lignes de commande payées en ligne que ce dossier exécute. */
+    public java.util.Set<Long> lignesDeCommandeExecutees() {
+        return lignes.stream().map(LigneIntervention::getLigneCommandeId)
+                .filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+    }
     public Commande getCommande() { return commande; }
     public Vehicule getVehicule() { return vehicule; }
     public StatutIntervention getStatut() { return statut; }

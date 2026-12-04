@@ -206,6 +206,11 @@ public class AdminRdvService {
      * On charge le RDV avant de consulter les parametres : sur reference inconnue,
      * l exception remonte immediatement sans requete inutile en base.
      */
+    /** Dossier d'atelier du rendez-vous, pour le lien de sa page. */
+    public java.util.Optional<InterventionService.DossierDuRendezVous> dossier(UUID reference) {
+        return interventions.dossierDuRendezVous(reference);
+    }
+
     public RdvVueAdmin vue(UUID reference) {
         Rdv rdv = charger(reference);
         return RdvVueAdmin.de(rdv, parametres.courants().zone(), horloge.instant());

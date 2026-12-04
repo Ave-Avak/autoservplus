@@ -263,9 +263,19 @@ public class RetractationService {
         if (!commande.isRenonciationVi53()) {
             return false;
         }
-        return interventions.findByCommandeId(commande.getId())
+        if (interventions.findByCommandeId(commande.getId())
                 .filter(it -> it.getStatut() == StatutIntervention.TERMINEE)
-                .isPresent();
+                .isPresent()) {
+            return true;
+        }
+        // Depuis que le rendez-vous fixé ouvre son dossier, les prestations s'exécutent dans
+        // des dossiers nés du rendez-vous : chaque ligne doit l'être dans un dossier terminé.
+        java.util.Set<Long> executees = new java.util.HashSet<>();
+        interventions.dossiersDeLaCommande(commande.getId()).stream()
+                .filter(it -> it.getStatut() == StatutIntervention.TERMINEE)
+                .forEach(it -> executees.addAll(it.lignesDeCommandeExecutees()));
+        var services = commandes.lignesServiceDe(commande);
+        return !services.isEmpty() && services.stream().allMatch(l -> executees.contains(l.getId()));
     }
 
     /**

@@ -76,7 +76,8 @@
         </div>
         <div th:if="${intervention.rdvNumero() != null}">
             <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
-            <dd th:text="${intervention.rdvNumero()}">RDV-2026-0001</dd>
+            <dd><a th:href="@{/admin/rendez-vous/{ref}(ref=${intervention.rdvReference()})}"
+                   th:text="${intervention.rdvNumero()}">RDV-2026-0001</a></dd>
         </div>
         <div th:if="${intervention.commandeNumero() != null}">
             <dt th:text="#{admin.intervention.commande-origine}">Commande d'origine</dt>

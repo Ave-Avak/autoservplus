@@ -268,6 +268,10 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             """, nativeQuery = true)
     boolean enPartieExecuteeOuRemise(@Param("commandeId") Long commandeId);
 
+    /** Commandes de ces lignes payées en ligne, en pratique une seule. */
+    @Query("SELECT DISTINCT lp.commande FROM LignePanier lp WHERE lp.id IN :lignes")
+    List<Commande> commandesDesLignes(@Param("lignes") java.util.Collection<Long> lignes);
+
     /** Rendez-vous qui exécutent au moins une ligne de la commande, du plus ancien au plus récent. */
     @Query("""
             SELECT DISTINCT r FROM Rdv r JOIN r.lignes l

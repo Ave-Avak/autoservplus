@@ -23,7 +23,31 @@ public record CommandeAPlanifierVue(
         List<PrestationRetenueVue> lignes,
         List<VehiculeChoisissable> vehicules,
         boolean dejaPlanifiee,
-        String numeroIntervention) {
+        String numeroIntervention,
+        UUID referenceIntervention,
+        /** Véhicule désigné par toutes les prestations, nul si une ligne n'en a pas ou s'ils diffèrent. */
+        UUID vehiculeDesLignes,
+        /** Les prestations portent sur plusieurs véhicules : un rendez-vous par véhicule, pas de dossier unique. */
+        boolean plusieursVehicules,
+        boolean renonciationVi53,
+        java.time.LocalDate executionPermiseLe,
+        List<ObjetLie> rendezVous,
+        List<ObjetLie> dossiers) {
+
+    /** Libellé du véhicule désigné par toutes les prestations, nul sans lui. */
+    public String libelleVehiculeDesLignes() {
+        return vehicules.stream().filter(v -> v.reference().equals(vehiculeDesLignes))
+                .map(VehiculeChoisissable::libelle).findFirst().orElse(null);
+    }
+
+    /**
+     * Rendez-vous ou dossier qui exécute la commande, cliquable vers sa page (règle des
+     * références cliquables).
+     *
+     * @param statut nom du statut, traduit par l'écran
+     */
+    public record ObjetLie(UUID reference, String numero, LocalDateTime date, String statut) {
+    }
 
     /** Le client n'a aucun véhicule enregistré : rien à proposer au garage. */
     public boolean sansVehicule() {

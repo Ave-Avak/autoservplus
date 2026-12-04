@@ -17,6 +17,16 @@ import java.util.UUID;
 
 public interface RdvRepository extends JpaRepository<Rdv, Long> {
 
+    /** Rendez-vous à venir (en attente ou confirmés) qui exécutent au moins une de ces lignes de commande. */
+    @Query("""
+            SELECT DISTINCT r FROM Rdv r JOIN r.lignes l
+            WHERE l.ligneCommandeId IN :lignes
+              AND r.statut IN (be.autoservplus.reservation.domain.StatutRdv.EN_ATTENTE,
+                               be.autoservplus.reservation.domain.StatutRdv.CONFIRME)
+            """)
+    List<Rdv> aVenirQuiExecutent(@Param("lignes") java.util.Collection<Long> lignes);
+
+
     @Query("""
             SELECT DISTINCT r FROM Rdv r
             JOIN FETCH r.membre JOIN FETCH r.vehicule JOIN FETCH r.poste

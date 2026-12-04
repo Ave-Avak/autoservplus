@@ -51,7 +51,9 @@ public record RdvVueAdmin(
         boolean peutMarquerHonore,
         boolean peutMarquerAbsent,
         boolean peutDeplacer,
-        boolean jourFerie) {
+        boolean jourFerie,
+        /** Début prévu d'un rendez-vous honoré à la clôture de son dossier, nul sinon (V89_8). */
+        LocalDateTime debutPrevu) {
 
     public static RdvVueAdmin de(Rdv rdv, ZoneId zone, Instant maintenant) {
         StatutRdv s = rdv.getStatut();
@@ -85,6 +87,7 @@ public record RdvVueAdmin(
                 rdv.peutEtreMarqueHonore(maintenant),
                 rdv.peutEtreMarqueAbsent(maintenant),
                 rdv.peutEtreModifieParLeGarage(maintenant),
-                JoursFeries.estFerie(LocalDate.ofInstant(rdv.getDebut(), zone)));
+                JoursFeries.estFerie(LocalDate.ofInstant(rdv.getDebut(), zone)),
+                rdv.getDebutPrevu().map(d -> LocalDateTime.ofInstant(d, zone)).orElse(null));
     }
 }

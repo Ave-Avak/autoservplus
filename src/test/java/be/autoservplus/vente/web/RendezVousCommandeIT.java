@@ -158,6 +158,107 @@ class RendezVousCommandeIT extends SocleIntegration {
 
     private static final String ADMIN = "admin@autoservplus.be";
 
+    /** Dossier non annulé né du rendez-vous, ou nul. */
+    private UUID dossierDuRendezVous(UUID rdv) {
+        return jdbc.query("SELECT i.reference FROM intervention i JOIN rdv r ON r.id = i.rdv_id "
+                + "WHERE r.reference = ? AND i.statut <> 'ANNULEE'", (ligne, n) -> (UUID) ligne.getObject(1), rdv)
+                .stream().findFirst().orElse(null);
+    }
+
+    @Test
+    @DisplayName("rendez-vous fixé pour une prestation payée : son dossier s'ouvre aussitôt, planifié, sans entamer la commande")
+    void dossierOuvertAuRendezVousFixe() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange au dossier ouvert"), true);
+        UUID rdv = planifier(commande);
+
+        UUID dossier = dossierDuRendezVous(rdv);
+        assertThat(dossier).isNotNull();
+        assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
+        // Ouvrir n'est pas démarrer : le garage peut toujours annuler la commande.
+        mvc.perform(get("/admin/commandes/{ref}", commande).with(user(ADMIN).roles("ADMINISTRATEUR")))
+                .andExpect(content().string(containsString("/admin/commandes/" + commande + "/annuler")));
+    }
+
+    @Test
+    @DisplayName("rendez-vous annulé puis replanifié : le même dossier suit le nouveau rendez-vous")
+    void dossierSuitLeRendezVousSuivant() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange replanifiée"), true);
+        UUID premier = planifier(commande);
+        UUID dossier = dossierDuRendezVous(premier);
+        executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> adminRdv.annulerParLeGarage(premier, "Pont en panne"));
+
+        UUID second = planifier(commande);
+
+        assertThat(dossierDuRendezVous(second)).isEqualTo(dossier);
+        assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM intervention i JOIN ligne_intervention li "
+                + "ON li.intervention_id = i.id JOIN ligne_panier lp ON lp.id = li.ligne_panier_id "
+                + "JOIN commande c ON c.id = lp.commande_id WHERE c.reference = ? AND i.statut <> 'ANNULEE'",
+                Integer.class, commande)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("dossier né du rendez-vous, sans demande VI.53 : démarrer avant la fin du délai demande la confirmation")
+    void demarrageDansLeDelaiSansDemande() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange sans demande"), false);
+        UUID dossier = dossierDuRendezVous(planifier(commande));
+
+        assertThat(executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> dossiers.confirmationDemarrageRequise(dossier)))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("dossier clos avant la date du rendez-vous : le rendez-vous est honoré au moment des travaux, son créneau libéré")
+    void rendezVousHonoreALaCloture() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange avancée"), true);
+        UUID rdv = planifier(commande);
+        java.sql.Timestamp prevu = jdbc.queryForObject("SELECT debut FROM rdv WHERE reference = ?",
+                java.sql.Timestamp.class, rdv);
+        UUID dossier = dossierDuRendezVous(rdv);
+
+        executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> dossiers.demarrer(dossier, true));
+        executerEn(ADMIN, "ROLE_ADMINISTRATEUR",
+                () -> dossiers.terminer(dossier, be.autoservplus.support.RelevesDeTest.complet()));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
+                .isEqualTo("HONORE");
+        assertThat(jdbc.queryForObject("SELECT debut_prevu FROM rdv WHERE reference = ?",
+                java.sql.Timestamp.class, rdv)).isEqualTo(prevu);
+        assertThat(jdbc.queryForObject("SELECT fin <= now() FROM rdv WHERE reference = ?", Boolean.class, rdv))
+                .isTrue();
+        // Le créneau prévu est de nouveau proposé : il ne porte plus de rendez-vous actif.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv WHERE debut = ? AND statut IN ('EN_ATTENTE', 'CONFIRME')",
+                Integer.class, prevu)).isZero();
+        // Le garage lit la date prévue et le dossier sur la page du rendez-vous.
+        mvc.perform(get("/admin/rendez-vous/{ref}", rdv).with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("avancé à la clôture du dossier")))
+                .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
+        // Prestation exécutée après la demande VI.53 : la rétractation n'est plus offerte (art. VI.53, 1°).
+        assertThat(detail(commande)).doesNotContain("Renoncer au contrat ici");
+    }
+
+    @Test
+    @DisplayName("commande à planifier au back-office : demande VI.53 dite, rendez-vous et dossier cliquables, ouverture sans rendez-vous sur le véhicule choisi")
+    void pageDeLaCommandeAPlanifier() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange au comptoir"), false);
+        var admin = user(ADMIN).roles("ADMINISTRATEUR");
+
+        String page = mvc.perform(get("/admin/commandes-a-planifier/{ref}", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("n&#39;a pas demandé l&#39;exécution pendant le délai de rétractation")
+                .contains("name=\"vehicule\" value=\"" + golf + "\"")
+                .contains("Ouvrir le dossier sans rendez-vous");
+
+        String redirection = mvc.perform(post("/admin/commandes-a-planifier/{ref}", commande).with(admin).with(csrf())
+                        .param("vehicule", golf.toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/admin/interventions/*"))
+                .andReturn().getResponse().getRedirectedUrl();
+        UUID dossier = UUID.fromString(redirection.replace("/admin/interventions/", ""));
+        mvc.perform(get("/admin/commandes-a-planifier/{ref}", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
+    }
+
     /** Ouvre le dossier sans rendez-vous, comme le garage au back-office, et rend sa référence. */
     private UUID ouvrirLeDossier(UUID commande) {
         return executerEn(ADMIN, "ROLE_ADMINISTRATEUR",

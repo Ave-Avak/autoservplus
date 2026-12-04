@@ -62,6 +62,28 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
             """, nativeQuery = true)
     List<Intervention> dossiersPlanifiesDeLaCommande(@Param("commandeId") Long commandeId);
 
+    /** Dossiers non annulés qui exécutent la commande, des deux origines, du plus ancien au plus récent. */
+    @Query(value = """
+            SELECT DISTINCT i.* FROM intervention i
+            WHERE i.deleted_at IS NULL AND i.statut <> 'ANNULEE'
+              AND (i.commande_id = :commandeId
+                   OR EXISTS (SELECT 1 FROM ligne_intervention li
+                              JOIN ligne_panier lp ON lp.id = li.ligne_panier_id
+                              WHERE li.intervention_id = i.id AND lp.commande_id = :commandeId))
+            ORDER BY i.id
+            """, nativeQuery = true)
+    List<Intervention> dossiersDeLaCommande(@Param("commandeId") Long commandeId);
+
+    /** Dossiers planifiés nés d'un rendez-vous, qui exécutent au moins une de ces lignes de commande. */
+    @Query(value = """
+            SELECT DISTINCT i.* FROM intervention i
+            JOIN ligne_intervention li ON li.intervention_id = i.id
+            WHERE i.deleted_at IS NULL AND i.statut = 'PLANIFIEE' AND i.rdv_id IS NOT NULL
+              AND li.ligne_panier_id IN (:lignes)
+            ORDER BY i.id
+            """, nativeQuery = true)
+    List<Intervention> dossiersPlanifiesDesLignes(@Param("lignes") java.util.Collection<Long> lignes);
+
     boolean existsByRdvId(Long rdvId);
 
     @Query("""

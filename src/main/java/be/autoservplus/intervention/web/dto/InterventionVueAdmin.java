@@ -56,7 +56,9 @@ public record InterventionVueAdmin(
         /** Lien vers l'historique d'entretien du véhicule (F21). */
         UUID vehiculeReference,
         /** Note de l'atelier (A16). Vue du garage seulement, comme ce record. */
-        String noteInterne) {
+        String noteInterne,
+        /** Rendez-vous d'origine, pour le lien du dossier vers sa page. Nul sans rendez-vous. */
+        UUID rdvReference) {
 
     public static InterventionVueAdmin de(Intervention it, ZoneId zone) {
         return de(it, zone, Set.of());
@@ -104,7 +106,8 @@ public record InterventionVueAdmin(
                 FormatageRdv.eurosEcran(it.devisReferenceHtva()),
                 FormatageRdv.eurosEcran(it.totalProposeHtva()),
                 vehicule.getReference(),
-                it.getNoteInterne());
+                it.getNoteInterne(),
+                rdv == null ? null : rdv.getReference());
     }
 
     /**

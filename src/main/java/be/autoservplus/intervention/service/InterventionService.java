@@ -158,6 +158,67 @@ public class InterventionService {
         this.horloge = horloge;
     }
 
+    // --- dossier ouvert dès le rendez-vous payé fixé ----------------------------------
+
+    /**
+     * Ouvre le dossier d'un rendez-vous qui exécute des prestations payées en ligne, dès qu'il
+     * est fixé. Idempotent : un rendez-vous a au plus un dossier.
+     *
+     * <p>Un dossier planifié resté sur un rendez-vous tombé avant les travaux (annulé, refusé,
+     * expiré, client absent) suit le nouveau rendez-vous des mêmes prestations sur le même
+     * véhicule, au lieu d'en laisser un abandonné. Si les prestations ne sont plus les mêmes,
+     * l'ancien dossier est annulé et un nouveau s'ouvre.</p>
+     *
+     * <p>{@code permitAll} et non la garde de la classe : l'appel vient du geste du membre qui
+     * fixe son rendez-vous, ou de la réservation au paiement, hors de toute session. Le
+     * rendez-vous a été contrôlé par l'appelant, et rien n'est rendu à l'écran.</p>
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @PreAuthorize("permitAll()")
+    public Intervention ouvrirPourLeRendezVousPaye(Rdv rdv) {
+        Optional<Intervention> existant = interventions.findByRdvId(rdv.getId());
+        if (existant.isPresent()) {
+            return existant.get();
+        }
+        java.util.Set<Long> lignesDuRdv = rdv.getLignes().stream().map(l -> l.getLigneCommandeId())
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        if (!lignesDuRdv.isEmpty()) {
+            for (Intervention ancien : interventions.dossiersPlanifiesDesLignes(lignesDuRdv)) {
+                if (!RENDEZ_VOUS_TOMBES.contains(ancien.getRdv().getStatut())) {
+                    continue;
+                }
+                if (ancien.lignesDeCommandeExecutees().equals(lignesDuRdv)
+                        && ancien.getVehicule().getId().equals(rdv.getVehicule().getId())) {
+                    ancien.suivreLeRendezVous(rdv);
+                    return ecrire(ancien);
+                }
+                StatutIntervention avant = ancien.getStatut();
+                ancien.annuler();
+                historiser(ancien, avant, ancien.getStatut(), null);
+                ecrire(ancien);
+            }
+        }
+        return creerDepuisRdv(rdv);
+    }
+
+    /** Dossier d'un rendez-vous, pour le lien de sa page au back-office. */
+    public record DossierDuRendezVous(UUID reference, String numero) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DossierDuRendezVous> dossierDuRendezVous(UUID referenceRdv) {
+        return interventions.findByRdvReference(referenceRdv)
+                .filter(it -> it.getStatut() != StatutIntervention.ANNULEE)
+                .map(it -> new DossierDuRendezVous(it.getReference(), it.getNumero()));
+    }
+
+    /** Rendez-vous tombés avant les travaux : leur dossier planifié suit le suivant. */
+    private static final java.util.Set<be.autoservplus.reservation.domain.StatutRdv> RENDEZ_VOUS_TOMBES =
+            java.util.EnumSet.of(be.autoservplus.reservation.domain.StatutRdv.ANNULE,
+                    be.autoservplus.reservation.domain.StatutRdv.REFUSE,
+                    be.autoservplus.reservation.domain.StatutRdv.EXPIRE,
+                    be.autoservplus.reservation.domain.StatutRdv.ABSENT);
+
     // --- creation depuis un RDV (idempotente) -----------------------------------------
 
     /**
@@ -221,6 +282,12 @@ public class InterventionService {
             if (services.isEmpty()) {
                 throw new RegleMetierException(
                         "Cette commande ne contient aucune prestation à exécuter.");
+            }
+            // Un rendez-vous fixé a déjà ouvert le dossier de ses prestations : un second
+            // dossier, né de la commande, les ferait exécuter deux fois.
+            if (commandes.lignesAPlanifier(commande.getId()).isEmpty()) {
+                throw new RegleMetierException(
+                        "Toutes les prestations de cette commande ont déjà leur rendez-vous ou leur dossier.");
             }
             Vehicule vehicule = vehicules.findByReference(referenceVehicule)
                     .orElseThrow(() -> new RessourceIntrouvableException(

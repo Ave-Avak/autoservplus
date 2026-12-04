@@ -75,6 +75,16 @@
             <dt th:text="#{admin.rdv.detail.motif}">Motif communiqué au membre</dt>
             <dd th:text="${rdv.motifRefus()}">Atelier fermé</dd>
         </div>
+        <div th:if="${dossier != null}">
+            <dt th:text="#{admin.rdv.detail.dossier}">Dossier d'atelier</dt>
+            <dd><a th:href="@{/admin/interventions/{ref}(ref=${dossier.reference()})}" th:text="${dossier.numero()}">INT-2026-0020</a></dd>
+        </div>
+        <!--/* Rendez-vous honoré à la clôture de son dossier, avant sa date : le créneau prévu
+             reste lisible, la date affichée étant celle des travaux. */-->
+        <div th:if="${rdv.debutPrevu() != null}">
+            <dt th:text="#{admin.rdv.detail.prevu}">Prévu le</dt>
+            <dd th:text="#{admin.rdv.detail.prevu.avance(${#temporals.format(rdv.debutPrevu(), 'dd/MM/yyyy HH:mm')})}">19/12/2026 09:00, avancé à la clôture du dossier</dd>
+        </div>
     </dl>
 
     <section aria-labelledby="titre-actions">

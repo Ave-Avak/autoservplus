@@ -115,6 +115,7 @@ public class AdminRdvController {
     @GetMapping("/{reference}")
     public String detail(@PathVariable UUID reference, Model modele) {
         modele.addAttribute("rdv", adminRdvs.vue(reference));
+        modele.addAttribute("dossier", adminRdvs.dossier(reference).orElse(null));
         return "admin/rendez-vous-detail";
     }
 

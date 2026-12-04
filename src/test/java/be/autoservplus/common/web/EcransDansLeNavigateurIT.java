@@ -166,6 +166,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     @Autowired private PaiementService paiements;
     @Autowired private PrestatairePaiementFictif prestataireFictif;
     @Autowired private RendezVousCommandeService rendezVousCommandes;
+    @Autowired private be.autoservplus.intervention.service.InterventionService dossiers;
     @Autowired private ApplicationEventPublisher evenements;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MessageSource messages;
@@ -189,6 +190,9 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     private UUID commandeEntamee;
     /** Payée, un rendez-vous pris, aucune absence : celle que le garage annule dans le navigateur. */
     private UUID commandeAAnnuler;
+    private UUID commandePlanifiee;
+    private UUID rdvDeLaCommandePlanifiee;
+    private UUID commandeSansRendezVous;
 
     @BeforeAll
     void semerEtLancer() {
@@ -1104,6 +1108,9 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         commandeEntamee = commandePayee(membre, payee, 2, true);
         commandeAAnnuler = commandePayee(membre, payee, 0, false);
         planifier(commandeAAnnuler, membre.getEmail());
+        commandePlanifiee = commandePayee(membre, payee, 0, false);
+        rdvDeLaCommandePlanifiee = planifier(commandePlanifiee, membre.getEmail());
+        commandeSansRendezVous = commandePayee(membre, payee, 0, false);
     }
 
     /**
@@ -1152,6 +1159,76 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             }
         }
         throw new AssertionError("Aucun créneau proposé pour la commande " + commande);
+    }
+
+    /**
+     * Le parcours du garage sur une commande payée, à 320 et 1280 px : la commande sans
+     * rendez-vous et son ouverture au comptoir, la commande dont le rendez-vous est fixé avec
+     * son dossier ouvert, le dossier, puis le rendez-vous honoré à la clôture du dossier avant
+     * sa date, côté garage et côté membre.
+     */
+    @Test
+    @DisplayName("refonte du garage : dossier ouvert au rendez-vous fixé, ouverture sans rendez-vous, rendez-vous honoré à la clôture")
+    void refonteDuGarage() {
+        UUID dossier = jdbc.queryForObject("SELECT i.reference FROM intervention i JOIN rdv r ON r.id = i.rdv_id "
+                + "WHERE r.reference = ?", UUID.class, rdvDeLaCommandePlanifiee);
+        navigateur.parcourir("refonte-garage", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+
+            page.navigate("/admin/commandes-a-planifier/" + commandeSansRendezVous);
+            PlaywrightAssertions.assertThat(page.locator("#titre-sans-rdv")).isVisible();
+            assertThat(debordement(page)).as("commande sans rendez-vous").isNull();
+            Navigateur.garder(page, "planification-sans-rendez-vous", ETROIT, LARGE);
+
+            page.navigate("/admin/commandes-a-planifier/" + commandePlanifiee);
+            Locator versLeDossier = page.locator("#contenu a[href$='/admin/interventions/" + dossier + "']");
+            PlaywrightAssertions.assertThat(versLeDossier).isVisible();
+            PlaywrightAssertions.assertThat(page.locator("#contenu a[href$='/admin/rendez-vous/"
+                    + rdvDeLaCommandePlanifiee + "']")).isVisible();
+            assertThat(debordement(page)).as("commande au rendez-vous fixé").isNull();
+            Navigateur.garder(page, "planification-rendez-vous-et-dossier", ETROIT, LARGE);
+
+            versLeDossier.click();
+            page.waitForURL("**/admin/interventions/" + dossier);
+            assertThat(debordement(page)).as("dossier ouvert au rendez-vous").isNull();
+            Navigateur.garder(page, "dossier-ouvert-au-rendez-vous", ETROIT, LARGE);
+        });
+
+        enAdministrateur(() -> {
+            dossiers.demarrer(dossier, true);
+            dossiers.terminer(dossier, be.autoservplus.support.RelevesDeTest.complet());
+        });
+        navigateur.parcourir("refonte-garage-cloture", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/rendez-vous/" + rdvDeLaCommandePlanifiee);
+            PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(texte("rdv.statut.HONORE"));
+            assertThat(debordement(page)).as("rendez-vous honoré à la clôture").isNull();
+            Navigateur.garder(page, "rendez-vous-honore-a-la-cloture-garage", ETROIT, LARGE);
+        });
+        navigateur.parcourir("refonte-garage-membre", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/commandes/" + commandePlanifiee);
+            assertThat(debordement(page)).as("commande du membre après la clôture").isNull();
+            Navigateur.garder(page, "commande-apres-cloture-membre", ETROIT, LARGE);
+            page.navigate("/mes-rendez-vous");
+            assertThat(debordement(page)).as("rendez-vous du membre après la clôture").isNull();
+            Navigateur.garder(page, "mes-rendez-vous-apres-cloture", ETROIT, LARGE);
+        });
+    }
+
+    /** Déroule une action du service sous l'identité de l'administrateur, dans une transaction. */
+    private void enAdministrateur(Runnable action) {
+        var precedent = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        var contexte = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        var roles = List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMINISTRATEUR"));
+        contexte.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                new org.springframework.security.core.userdetails.User("navigateur-admin@exemple.be", "n/a", roles), "n/a", roles));
+        org.springframework.security.core.context.SecurityContextHolder.setContext(contexte);
+        try {
+            transactions.executeWithoutResult(statut -> action.run());
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.setContext(precedent);
+        }
     }
 
     /** Le texte d'une clé, en français comme le navigateur des tests. */
