@@ -45,6 +45,13 @@
                 <span class="carte-compte__texte" th:text="#{compte.devis.description}">Retrouvez les devis demandés depuis
                     votre panier.</span>
             </a></li>
+            <!--/* Factures, notes de crédit et interventions au même endroit : le membre ne
+                 cherche pas dans quel écran se range le document qu'il veut. */-->
+            <li sec:authorize="!hasRole('ADMINISTRATEUR')"><a class="carte-compte" th:href="@{/mes-documents}">
+                <span class="carte-compte__titre" th:text="#{compte.documents.titre}">Mes documents</span>
+                <span class="carte-compte__texte" th:text="#{compte.documents.description}">Retrouvez vos factures, vos notes de
+                    crédit et vos interventions.</span>
+            </a></li>
             <li sec:authorize="!hasRole('ADMINISTRATEUR')"><a class="carte-compte" th:href="@{/mes-messages}">
                 <span class="carte-compte__titre" th:text="#{compte.messages.titre}">Messages</span>
                 <span class="carte-compte__texte" th:text="#{compte.messages.description}">Écrivez au garage et lisez ses

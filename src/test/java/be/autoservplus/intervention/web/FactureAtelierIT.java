@@ -48,6 +48,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -287,6 +288,38 @@ class FactureAtelierIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}", second).with(user(marie.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("confirmé à la clôture"))));
+    }
+
+    @Test
+    @DisplayName("espace documents : la facture et l'intervention du titulaire, rien pour un autre membre")
+    void espaceDocuments() throws Exception {
+        Utilisateur marie = membre(true);
+        Utilisateur autre = membre(true);
+        mvc.perform(get("/mes-documents").with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("encore aucun document.")));
+
+        UUID dossier = entreeDirecteEnCours(vehicule(marie));
+        ajouter(dossier, prestation("12.40", UnitePrestation.FORFAIT), "1");
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "123456")
+                        .param("numeroChassis", "WVWZZZ1KZAW000001"))
+                .andExpect(status().is3xxRedirection());
+        String referenceFacture = factureDe(dossier, "reference");
+        String numeroFacture = factureDe(dossier, "numero");
+
+        mvc.perform(get("/mes-documents").with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")))
+                .andExpect(content().string(containsString("Télécharger la facture " + numeroFacture)))
+                .andExpect(content().string(containsString("/mes-interventions/" + dossier)))
+                // Le document de fin de travaux du dossier clos se télécharge d'ici aussi.
+                .andExpect(content().string(containsString(
+                        "/mes-interventions/" + dossier + "/document-de-cloture.pdf")));
+        mvc.perform(get("/mes-documents").with(user(autre.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(referenceFacture))))
+                .andExpect(content().string(not(containsString(dossier.toString()))));
     }
 
     @Test

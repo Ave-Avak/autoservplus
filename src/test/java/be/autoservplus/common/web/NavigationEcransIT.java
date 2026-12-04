@@ -203,6 +203,7 @@ class NavigationEcransIT extends SocleIntegration {
                     "/commandes/" + REF + "/rendez-vous/creneaux?date=2026-01-05", Acces.CONNECTE, false, 404),
             new Route("/factures/{reference}/pdf", "/factures/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             ecran("/mes-devis", Acces.CONNECTE),
+            ecran("/mes-documents", Acces.CONNECTE),
             new Route("/mes-devis/{reference}/pdf", "/mes-devis/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             new Route("/avoirs/{reference}/pdf", "/avoirs/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             new Route("/paiement-fictif/{referencePrestataire}", "/paiement-fictif/inconnue",
