@@ -23,7 +23,7 @@ import java.math.BigDecimal;
  *
  * @param code          référence du fabricant, unique, fixée à la création
  * @param codeCategorie code d'une catégorie de produits existante
- * @param tauxTva       0, 6, 12 ou 21. Absent : 21
+ * @param tauxTva       6, 12 ou 21. Absent : 21
  * @param quantiteStock stock après l'écriture. Il n'est jamais rendu par l'API, qui dit
  *                      seulement si l'article est disponible
  * @param seuilAlerte   stock sous lequel le tableau de bord alerte le gérant. Absent : 0
