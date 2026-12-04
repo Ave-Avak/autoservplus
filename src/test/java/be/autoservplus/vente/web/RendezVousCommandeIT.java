@@ -888,6 +888,17 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .containsExactly(plaqueClio, plaquePolo);
         assertThat(texteDeLaFacture(commande, paul))
                 .contains("Véhicule : " + plaqueClio, "Véhicule : " + plaquePolo);
+        // La page de la commande nomme le véhicule de chaque ligne, dans les mots de la facture,
+        // côté membre comme au back-office (règle 4).
+        mvc.perform(get("/commandes/{ref}", commande).with(user(paul).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Véhicule : " + plaqueClio)))
+                .andExpect(content().string(containsString("Véhicule : " + plaquePolo)));
+        mvc.perform(get("/admin/commandes/{ref}", commande).with(user("admin@autoservplus.be").roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Véhicule : " + plaqueClio)))
+                .andExpect(content().string(containsString("Véhicule : " + plaquePolo)));
         var vue = service.aPlanifier(commande, paul);
         assertThat(vue.groupes()).extracting(RendezVousCommandeService.GroupeAPlanifier::vehicule)
                 .containsExactly(clio, polo);

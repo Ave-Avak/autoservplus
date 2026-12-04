@@ -129,7 +129,10 @@
             <tbody>
             <tr th:each="ligne : ${commande.lignes()}">
                 <th scope="row"><span th:lang="${commande.langueContrat()}" th:text="${ligne.libelle()}">Plaquettes de frein avant</span>
-                    <small th:replace="~{fragments/choix-pieces :: mention(${ligne.mentionPieces()})}"></small></th>
+                    <small th:replace="~{fragments/choix-pieces :: mention(${ligne.mentionPieces()})}"></small>
+                    <!--/* Le véhicule de la prestation, dans les mots de la facture (règle 4). */-->
+                    <small class="d-block" th:if="${ligne.plaque() != null}"
+                           th:text="${ligne.chassis() != null} ? #{facture.ligne.vehicule.chassis(${ligne.plaque()}, ${ligne.chassis()})} : #{facture.ligne.vehicule(${ligne.plaque()})}">Véhicule : 1-ABC-123</small></th>
                 <td th:text="${ligne.quantite()}">2</td>
                 <td th:text="${ligne.prixUnitaireTvac()}">24,20 €</td>
                 <td th:text="${ligne.totalTvac()}">48,40 €</td>

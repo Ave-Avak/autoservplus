@@ -81,7 +81,14 @@ public record CommandeDetailVue(
             /** Clé de la mention du choix des pièces, nulle sans choix. */
             String mentionPieces,
             /** Ligne d'une pièce, et non d'une prestation. */
-            boolean piece) {
+            boolean piece,
+            /**
+             * Plaque du véhicule de la prestation, figée à la conclusion (V89_1), nulle pour une
+             * pièce et pour une ligne d'avant V89_1. La page la nomme comme la facture.
+             */
+            String plaque,
+            /** Numéro de châssis figé avec la plaque, nul s'il n'était pas connu. */
+            String chassis) {
 
         static LigneVue de(LignePanier ligne) {
             return new LigneVue(
@@ -92,7 +99,9 @@ public record CommandeDetailVue(
                     FormatageRdv.eurosEcran(ligne.prixUnitaireTvac()),
                     FormatageRdv.eurosEcran(ligne.totalTvac()),
                     ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
-                    !ligne.estService());
+                    !ligne.estService(),
+                    ligne.getVehiculeFige().map(v -> v.plaque()).orElse(null),
+                    ligne.getVehiculeFige().map(v -> v.numeroChassis()).orElse(null));
         }
 
         /** 21.00 s'affiche « 21 % » : les décimales nulles d'un taux belge sont du bruit. */
