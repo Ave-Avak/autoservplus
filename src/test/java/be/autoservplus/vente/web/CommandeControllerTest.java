@@ -70,6 +70,7 @@ class CommandeControllerTest {
     @MockitoBean private CommandeService service;
     @MockitoBean private PanierService paniers;
     @MockitoBean private PaiementService paiements;
+    @MockitoBean private be.autoservplus.vente.service.RendezVousCommandeService rendezVous;
     @MockitoBean private VersionsDocumentsService versionsDocuments;
     @MockitoBean private be.autoservplus.vente.service.FenetreExecution fenetres;
     @MockitoBean private be.autoservplus.common.temps.FuseauGarage fuseau;
@@ -248,7 +249,20 @@ class CommandeControllerTest {
 
     @Test
     @WithMockUser(username = "marie@exemple.be")
-    @DisplayName("GET retour : commande payee, message de succes")
+    @DisplayName("GET retour : prestation payée à planifier, le membre est mené au choix de son créneau")
+    void retourPayeVersLeCreneau() throws Exception {
+        doReturn(SituationPaiement.PAYEE).when(paiements).constaterRetour(REF, "marie@exemple.be");
+        doReturn(true).when(rendezVous).creneauAChoisir(REF, "marie@exemple.be");
+
+        mvc.perform(get("/commande/{ref}/retour", REF))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes/" + REF + "/rendez-vous"))
+                .andExpect(flash().attributeExists("succes"));
+    }
+
+    @Test
+    @WithMockUser(username = "marie@exemple.be")
+    @DisplayName("GET retour : commande payee sans créneau à choisir, message de succes")
     void retourPaye() throws Exception {
         doReturn(SituationPaiement.PAYEE).when(paiements).constaterRetour(REF, "marie@exemple.be");
 

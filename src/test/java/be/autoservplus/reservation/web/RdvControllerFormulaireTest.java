@@ -78,6 +78,7 @@ class RdvControllerFormulaireTest {
     @MockitoBean private RdvService rdvs;
     @MockitoBean private VehiculeService vehicules;
     @MockitoBean private ExportAgendaService agendas;
+    @MockitoBean private be.autoservplus.vente.service.RendezVousCommandeService commandesAPlanifier;
 
     @BeforeEach
     void confirmationAutomatique() {

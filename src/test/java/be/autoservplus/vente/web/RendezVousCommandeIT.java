@@ -191,6 +191,28 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("retour payé : le membre arrive sur le choix du créneau, et « Mes rendez-vous » montre la commande à planifier")
+    void retourPayeVersLeChoixDuCreneau() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange à planifier"), true);
+
+        mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/commandes/" + commande + "/rendez-vous"))
+                .andExpect(flash().attribute("succes", containsString("Choisissez maintenant la date")));
+        String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class, commande);
+        mvc.perform(get("/mes-rendez-vous").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("À planifier")))
+                .andExpect(content().string(containsString("Commande " + numero)))
+                .andExpect(content().string(containsString("/commandes/" + commande + "/rendez-vous")));
+
+        // Rendez-vous pris : plus rien à planifier, la section disparaît.
+        planifier(commande);
+        mvc.perform(get("/mes-rendez-vous").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Commande " + numero + " :"))));
+    }
+
+    @Test
     @DisplayName("payée : la commande propose de choisir le rendez-vous, puis nomme celui qui est pris")
     void payerPuisPlanifier() throws Exception {
         UUID commande = commandePayee(prestation("Vidange planifiée"), true);

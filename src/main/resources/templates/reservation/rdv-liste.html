@@ -18,7 +18,23 @@
 
     <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Message</div>
 
-    <p th:if="${rendezVous.isEmpty()}" class="page-membre__vide" th:text="#{rdv.liste.vide}">
+    <!--/* Prestations payées en ligne qui attendent leur rendez-vous : avant les rendez-vous
+         pris, c'est ce que le membre a encore à faire. */-->
+    <section th:unless="${#lists.isEmpty(aPlanifier)}" aria-labelledby="titre-a-planifier">
+        <h2 id="titre-a-planifier" class="titre-section" th:text="#{rdv.liste.a-planifier}">À planifier</h2>
+        <ul class="liste-rdv">
+            <li class="carte-rdv" th:each="c : ${aPlanifier}">
+                <p class="mb-2" th:text="#{rdv.liste.a-planifier.commande(${c.numero()})}">Commande CMD-2026-0004 : prestation payée, sans rendez-vous.</p>
+                <a th:if="${c.choixEnLigne()}" class="btn btn-action"
+                   th:href="@{/commandes/{ref}/rendez-vous(ref=${c.reference()})}"
+                   th:text="#{commande.planification.choisir}">Choisir mon rendez-vous</a>
+                <a th:unless="${c.choixEnLigne()}" th:href="@{/commandes/{ref}(ref=${c.reference()})}"
+                   th:text="#{rdv.liste.a-planifier.garage}">Le garage fixe la date avec vous : voir la commande</a>
+            </li>
+        </ul>
+    </section>
+
+    <p th:if="${rendezVous.isEmpty() and #lists.isEmpty(aPlanifier)}" class="page-membre__vide" th:text="#{rdv.liste.vide}">
         Vous n'avez pas encore de rendez-vous.</p>
 
     <!--/* Le jour et l'heure d'abord, puis l'état : c'est ce que le membre vient vérifier

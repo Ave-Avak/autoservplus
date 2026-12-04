@@ -9,6 +9,7 @@ import be.autoservplus.vente.service.CgvNonAccepteesException;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.FenetreExecution;
 import be.autoservplus.vente.service.DepartPaiement;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.PaiementImpossibleException;
 import be.autoservplus.vente.service.PaiementService;
 import be.autoservplus.vente.service.PanierService;
@@ -68,13 +69,16 @@ public class CommandeController {
     private final VersionsDocumentsService versionsDocuments;
     private final FenetreExecution fenetres;
     private final FuseauGarage fuseau;
+    private final RendezVousCommandeService rendezVous;
 
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm");
 
     public CommandeController(CommandeService service, PanierService paniers,
                               PaiementService paiements, MessageSource messages,
                               VersionsDocumentsService versionsDocuments,
-                              FenetreExecution fenetres, FuseauGarage fuseau) {
+                              FenetreExecution fenetres, FuseauGarage fuseau,
+                              RendezVousCommandeService rendezVous) {
+        this.rendezVous = rendezVous;
         this.fenetres = fenetres;
         this.fuseau = fuseau;
         this.service = service;
@@ -241,6 +245,13 @@ public class CommandeController {
                     reference, e.getMessage(), e);
             redirection.addFlashAttribute("erreur", msg("commande.retour.indisponible"));
             return "redirect:/commande/" + reference + "/confirmation";
+        }
+        // Paiement réussi d'une prestation : le membre est mené au choix de son créneau, la
+        // suite logique, au lieu de la page de la commande.
+        if (situation == SituationPaiement.PAYEE
+                && rendezVous.creneauAChoisir(reference, membre.getUsername())) {
+            redirection.addFlashAttribute("succes", msg("commande.retour.paye.creneau"));
+            return "redirect:/commandes/" + reference + "/rendez-vous";
         }
         switch (situation) {
             case PAYEE -> redirection.addFlashAttribute("succes", msg("commande.retour.paye"));

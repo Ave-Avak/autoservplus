@@ -167,6 +167,41 @@ public class RendezVousCommandeService {
         }
     }
 
+    /**
+     * Commande payée dont une prestation attend encore son rendez-vous.
+     *
+     * @param choixEnLigne le membre peut choisir lui-même le créneau, faute de quoi le garage
+     *                     le fixe avec lui (deux absences sur un véhicule)
+     */
+    public record CommandeAPlanifier(UUID reference, String numero, boolean choixEnLigne) {
+    }
+
+    /**
+     * Commandes payées du membre dont une prestation attend son rendez-vous, de la plus
+     * récente à la plus ancienne. « Mes rendez-vous » les montre avant les rendez-vous pris :
+     * c'est là que le membre cherche ce qu'il lui reste à planifier.
+     */
+    @Transactional(readOnly = true)
+    public List<CommandeAPlanifier> commandesAPlanifier(String email) {
+        return commandes.historiqueDuMembre(email).stream()
+                .filter(c -> c.getStatut() == StatutCommande.PAYEE)
+                .filter(c -> !commandes.lignesAPlanifier(c.getId()).isEmpty())
+                .sorted(java.util.Comparator.comparing(Commande::getDateCommande).reversed())
+                .map(c -> new CommandeAPlanifier(c.getReference(), c.getNumero(),
+                        aPlanifier(c).groupes().stream().anyMatch(GroupeAPlanifier::choixEnLigne)))
+                .toList();
+    }
+
+    /**
+     * Le membre peut-il choisir maintenant le créneau d'une prestation de cette commande ?
+     * Au retour d'un paiement réussi, il est mené directement à ce choix.
+     */
+    @Transactional(readOnly = true)
+    public boolean creneauAChoisir(UUID reference, String email) {
+        EtatPlanification etat = etat(reference, email);
+        return etat.aPlanifier() && etat.choixEnLigne();
+    }
+
     @Transactional(readOnly = true)
     public EtatPlanification etat(UUID reference, String email) {
         Commande commande = commandeDuMembre(reference, email);

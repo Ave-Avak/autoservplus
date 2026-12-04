@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.TransitionRefusee;
@@ -54,9 +55,11 @@ public class RdvController {
     private final VehiculeService vehicules;
     private final ExportAgendaService agendas;
     private final MessageSource messages;
+    private final RendezVousCommandeService commandesAPlanifier;
 
     public RdvController(RdvService rdvs, VehiculeService vehicules, ExportAgendaService agendas,
-                         MessageSource messages) {
+                         MessageSource messages, RendezVousCommandeService commandesAPlanifier) {
+        this.commandesAPlanifier = commandesAPlanifier;
         this.rdvs = rdvs;
         this.vehicules = vehicules;
         this.agendas = agendas;
@@ -66,6 +69,7 @@ public class RdvController {
     @GetMapping
     public String lister(@AuthenticationPrincipal UserDetails membre, Model modele) {
         modele.addAttribute("rendezVous", rdvs.vuesDuMembre(membre.getUsername()));
+        modele.addAttribute("aPlanifier", commandesAPlanifier.commandesAPlanifier(membre.getUsername()));
         return "reservation/rdv-liste";
     }
 
