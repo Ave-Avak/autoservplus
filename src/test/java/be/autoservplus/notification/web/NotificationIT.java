@@ -140,6 +140,73 @@ class NotificationIT extends SocleIntegration {
     }
 
     @Nested
+    @DisplayName("Ouverture de l'objet")
+    class Ouverture {
+
+        @Test
+        @DisplayName("le titre mène à la page de l'objet, et l'ouvrir marque la notification lue")
+        void ouvrirMeneALObjetEtMarqueLue() throws Exception {
+            java.util.UUID rdv = java.util.UUID.randomUUID();
+            service.deposer(charger(marie), TypeNotification.RDV_CONFIRME,
+                    be.autoservplus.notification.domain.CibleNotification.rendezVous(rdv), "RDV-2026-0201");
+            Notification sienne = notifications.findByMembreOrderByDateEnvoiDescIdDesc(charger(marie)).getFirst();
+
+            mvc.perform(get("/mes-notifications").with(user(marie)))
+                    .andExpect(content().string(containsString("/mes-notifications/" + sienne.getId() + "/ouvrir")));
+            mvc.perform(get("/mes-notifications/{id}/ouvrir", sienne.getId()).with(user(marie)))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/mes-rendez-vous/" + rdv));
+
+            assertThat(notifications.findById(sienne.getId()).orElseThrow().estNonLue()).isFalse();
+        }
+
+        @Test
+        @DisplayName("le garage ouvre la page du back-office, le texte compose ses trois valeurs")
+        void garageVersLeBackOffice() throws Exception {
+            String patron = "patron" + COMPTEUR.getAndIncrement() + "@exemple.be";
+            utilisateurs.save(new Utilisateur(patron, "$2a$12$abcdefghijklmnopqrstuv", "Test", "Patron",
+                    TypeUtilisateur.ADMINISTRATEUR));
+            java.util.UUID commande = java.util.UUID.randomUUID();
+            service.deposer(charger(marie), TypeNotification.COMMANDE_ANNULEE_PAR_LE_GARAGE,
+                    be.autoservplus.notification.domain.CibleNotification.commande(commande),
+                    "CMD-2026-0301", "Pièce plus fabriquée.", "AV-2026-0009");
+            service.deposer(charger(patron), TypeNotification.COMMANDE_A_PREPARER,
+                    be.autoservplus.notification.domain.CibleNotification.commande(commande), "CMD-2026-0301");
+
+            mvc.perform(get("/mes-notifications").with(user(marie)).locale(java.util.Locale.FRENCH))
+                    .andExpect(content().string(containsString(
+                            "Le garage a annulé votre commande CMD-2026-0301 et vous rembourse. "
+                                    + "Note de crédit : AV-2026-0009. Motif : Pièce plus fabriquée.")));
+            Notification celleDuGarage = notifications.findByMembreOrderByDateEnvoiDescIdDesc(charger(patron)).getFirst();
+            mvc.perform(get("/mes-notifications/{id}/ouvrir", celleDuGarage.getId())
+                            .with(user(patron).roles("ADMINISTRATEUR")))
+                    .andExpect(redirectedUrl("/admin/commandes/" + commande));
+        }
+
+        @Test
+        @DisplayName("une notification sans objet s'affiche sans lien, et l'ouvrir ramène à la liste")
+        void sansObjetSansLien() throws Exception {
+            Notification ancienne = deposerPour(marie, "RDV-2026-0202");
+
+            mvc.perform(get("/mes-notifications").with(user(marie)))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                            containsString("/mes-notifications/" + ancienne.getId() + "/ouvrir"))));
+            mvc.perform(get("/mes-notifications/{id}/ouvrir", ancienne.getId()).with(user(marie)))
+                    .andExpect(redirectedUrl("/mes-notifications"));
+        }
+
+        @Test
+        @DisplayName("ouvrir la notification d'autrui donne 404, et ne la marque pas lue")
+        void ouvrirCelleDAutrui() throws Exception {
+            Notification celleDePaul = deposerPour(paul, "RDV-2026-0203");
+
+            mvc.perform(get("/mes-notifications/{id}/ouvrir", celleDePaul.getId()).with(user(marie)))
+                    .andExpect(status().isNotFound());
+            assertThat(notifications.findById(celleDePaul.getId()).orElseThrow().estNonLue()).isTrue();
+        }
+    }
+
+    @Nested
     @DisplayName("Marquage")
     class Marquage {
 

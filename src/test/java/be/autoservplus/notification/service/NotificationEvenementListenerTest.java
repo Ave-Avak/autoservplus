@@ -6,6 +6,7 @@ import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.intervention.service.DepassementSoumisEvent;
 import be.autoservplus.intervention.service.InterventionTermineeEvent;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.StatutRdv;
@@ -95,11 +96,12 @@ class NotificationEvenementListenerTest {
             when(rdv.getStatut()).thenReturn(statut);
             when(rdv.getMembre()).thenReturn(marie);
             when(rdv.getNumero()).thenReturn("RDV-2026-0007");
+            when(rdv.getReference()).thenReturn(REFERENCE);
             when(rdvs.findByReference(REFERENCE)).thenReturn(Optional.of(rdv));
 
             listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE));
 
-            verify(notifications).deposer(marie, attendu, "RDV-2026-0007");
+            verify(notifications).deposer(marie, attendu, CibleNotification.rendezVous(REFERENCE), "RDV-2026-0007");
         }
 
         @Test
@@ -111,7 +113,7 @@ class NotificationEvenementListenerTest {
 
             listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE));
 
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verifyNoInteractions(notifications);
         }
 
         @Test
@@ -121,7 +123,7 @@ class NotificationEvenementListenerTest {
 
             assertThatCode(() -> listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE)))
                     .doesNotThrowAnyException();
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verifyNoInteractions(notifications);
         }
 
         @Test
@@ -133,7 +135,7 @@ class NotificationEvenementListenerTest {
             when(rdv.getNumero()).thenReturn("RDV-2026-0007");
             when(rdvs.findByReference(REFERENCE)).thenReturn(Optional.of(rdv));
             doThrow(new IllegalStateException("base indisponible"))
-                    .when(notifications).deposer(any(), any(), anyString());
+                    .when(notifications).deposer(any(), any(), any(), any(String[].class));
 
             assertThatCode(() -> listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE)))
                     .doesNotThrowAnyException();
@@ -165,14 +167,16 @@ class NotificationEvenementListenerTest {
             Commande commande = mock(Commande.class);
             when(commande.getMembre()).thenReturn(marie);
             when(commande.getNumero()).thenReturn("CMD-2026-0003");
+            when(commande.getReference()).thenReturn(REFERENCE);
             when(commandes.findByReference(REFERENCE)).thenReturn(Optional.of(commande));
 
             listener.surCommandePayee(new CommandePayeeEvent(REFERENCE));
 
-            verify(notifications).deposer(marie, TypeNotification.COMMANDE_PAYEE, "CMD-2026-0003");
+            verify(notifications).deposer(marie, TypeNotification.COMMANDE_PAYEE,
+                    CibleNotification.commande(REFERENCE), "CMD-2026-0003");
             // Et le garage : chaque administrateur actif, par un type distinct.
             verify(notifications).deposerAuxAdministrateurs(TypeNotification.COMMANDE_A_PREPARER,
-                    "CMD-2026-0003");
+                    CibleNotification.commande(REFERENCE), "CMD-2026-0003");
         }
 
         @Test
@@ -183,12 +187,13 @@ class NotificationEvenementListenerTest {
             Intervention intervention = mock(Intervention.class);
             when(intervention.titulaire()).thenReturn(marie);
             when(intervention.getNumero()).thenReturn("ITV-2026-0011");
+            when(intervention.getReference()).thenReturn(REFERENCE);
             when(interventions.findByReference(REFERENCE)).thenReturn(Optional.of(intervention));
 
             listener.surInterventionTerminee(new InterventionTermineeEvent(REFERENCE));
 
             verify(notifications).deposer(marie, TypeNotification.INTERVENTION_TERMINEE,
-                    "ITV-2026-0011");
+                    CibleNotification.intervention(REFERENCE), "ITV-2026-0011");
         }
 
         @Test
@@ -197,11 +202,13 @@ class NotificationEvenementListenerTest {
             Intervention intervention = mock(Intervention.class);
             when(intervention.titulaire()).thenReturn(marie);
             when(intervention.getNumero()).thenReturn("INT-2026-0005");
+            when(intervention.getReference()).thenReturn(REFERENCE);
             when(interventions.findByReference(REFERENCE)).thenReturn(Optional.of(intervention));
 
             listener.surDepassementSoumis(new DepassementSoumisEvent(REFERENCE));
 
-            verify(notifications).deposer(marie, TypeNotification.DEPASSEMENT_A_VALIDER, "INT-2026-0005");
+            verify(notifications).deposer(marie, TypeNotification.DEPASSEMENT_A_VALIDER,
+                    CibleNotification.intervention(REFERENCE), "INT-2026-0005");
         }
 
         @Test
@@ -222,6 +229,7 @@ class NotificationEvenementListenerTest {
             Commande commande = mock(Commande.class);
             when(commande.getMembre()).thenReturn(marie);
             when(commande.getNumero()).thenReturn("CMD-2026-0003");
+            when(commande.getReference()).thenReturn(REFERENCE);
             DemandeAnnulation demande = mock(DemandeAnnulation.class);
             when(demande.getCommande()).thenReturn(commande);
             when(demande.getStatut()).thenReturn(StatutDemandeAnnulation.REFUSEE);
@@ -230,7 +238,63 @@ class NotificationEvenementListenerTest {
             listener.surDecisionRetractation(new DecisionRetractationEvent(REFERENCE));
 
             verify(notifications).deposer(marie, TypeNotification.RETRACTATION_REFUSEE,
-                    "CMD-2026-0003");
+                    CibleNotification.commande(REFERENCE), "CMD-2026-0003");
+        }
+
+        @ParameterizedTest(name = "origine {0} : {1}")
+        @CsvSource({
+                "MEMBRE, RETRACTATION_ACCEPTEE",
+                "GARAGE, COMMANDE_ANNULEE_PAR_LE_GARAGE"
+        })
+        @DisplayName("une annulation validée nomme son auteur : rétractation du membre ou annulation par le garage, avec son motif")
+        void annulationValidee(be.autoservplus.retractation.domain.OrigineAnnulation origine, TypeNotification attendu) {
+            Commande commande = mock(Commande.class);
+            when(commande.getMembre()).thenReturn(marie);
+            when(commande.getNumero()).thenReturn("CMD-2026-0010");
+            when(commande.getReference()).thenReturn(REFERENCE);
+            var avoir = mock(be.autoservplus.facturation.domain.Avoir.class);
+            when(avoir.getNumero()).thenReturn("AV-2026-0004");
+            DemandeAnnulation demande = mock(DemandeAnnulation.class);
+            when(demande.getCommande()).thenReturn(commande);
+            when(demande.getStatut()).thenReturn(StatutDemandeAnnulation.VALIDEE);
+            when(demande.getAvoir()).thenReturn(avoir);
+            when(demande.getOrigine()).thenReturn(origine);
+            when(demande.getMotifDecision()).thenReturn("Pièce plus fabriquée.");
+            when(demandes.findByReference(REFERENCE)).thenReturn(Optional.of(demande));
+
+            listener.surDecisionRetractation(new DecisionRetractationEvent(REFERENCE));
+
+            if (attendu == TypeNotification.COMMANDE_ANNULEE_PAR_LE_GARAGE) {
+                verify(notifications).deposer(marie, attendu, CibleNotification.commande(REFERENCE),
+                        "CMD-2026-0010", "Pièce plus fabriquée.", "AV-2026-0004");
+            } else {
+                verify(notifications).deposer(marie, attendu, CibleNotification.commande(REFERENCE),
+                        "CMD-2026-0010", "AV-2026-0004");
+            }
+        }
+
+        @ParameterizedTest(name = "origine {0} : {1}")
+        @CsvSource({
+                "RETRACTATION,              RDV_ANNULE_PAR_RETRACTATION",
+                "ANNULATION_DE_LA_COMMANDE, RDV_ANNULE_AVEC_LA_COMMANDE"
+        })
+        @DisplayName("un rendez-vous annulé avec sa commande dit pourquoi, et nomme la commande")
+        void rendezVousAnnuleAvecLaCommande(RdvStatutModifieEvent.Origine origine, TypeNotification attendu) {
+            UUID commandeRef = UUID.randomUUID();
+            Rdv rdv = mock(Rdv.class);
+            when(rdv.getStatut()).thenReturn(StatutRdv.ANNULE);
+            when(rdv.getMembre()).thenReturn(marie);
+            when(rdv.getNumero()).thenReturn("RDV-2026-0010");
+            when(rdv.getReference()).thenReturn(REFERENCE);
+            when(rdvs.findByReference(REFERENCE)).thenReturn(Optional.of(rdv));
+            Commande commande = mock(Commande.class);
+            when(commande.getNumero()).thenReturn("CMD-2026-0010");
+            when(commandes.findByReference(commandeRef)).thenReturn(Optional.of(commande));
+
+            listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE, origine, commandeRef));
+
+            verify(notifications).deposer(marie, attendu, CibleNotification.rendezVous(REFERENCE),
+                    "RDV-2026-0010", "CMD-2026-0010");
         }
 
         @Test
@@ -238,16 +302,17 @@ class NotificationEvenementListenerTest {
         void retractationDemandee() {
             Commande commande = mock(Commande.class);
             when(commande.getNumero()).thenReturn("CMD-2026-0004");
+            when(commande.getReference()).thenReturn(REFERENCE);
             DemandeAnnulation demande = mock(DemandeAnnulation.class);
             when(demande.getCommande()).thenReturn(commande);
             when(demandes.findByReference(REFERENCE)).thenReturn(Optional.of(demande));
-            when(notifications.deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE, "CMD-2026-0004"))
-                    .thenReturn(2);
+            when(notifications.deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE,
+                    CibleNotification.commande(REFERENCE), "CMD-2026-0004")).thenReturn(2);
 
             listener.surRetractationDemandee(new RetractationDemandeeEvent(REFERENCE));
 
             verify(notifications).deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE,
-                    "CMD-2026-0004");
+                    CibleNotification.commande(REFERENCE), "CMD-2026-0004");
         }
 
         @Test
@@ -262,7 +327,7 @@ class NotificationEvenementListenerTest {
 
             listener.surDecisionRetractation(new DecisionRetractationEvent(REFERENCE));
 
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verifyNoInteractions(notifications);
         }
     }
 }

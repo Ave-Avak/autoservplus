@@ -334,6 +334,19 @@ class RendezVousCommandeIT extends SocleIntegration {
         assertThat(jdbc.queryForObject("SELECT motif_refus FROM rdv WHERE reference = ?", String.class, rdv))
                 .contains("Rétractation de la commande");
         assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+        // Chaque notification nomme ce qui s'est passé : la rétractation du membre, jamais « le
+        // garage a annulé », et mène à son objet.
+        String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class, commande);
+        assertThat(notificationsSur(commande)).containsExactly("COMMANDE_PAYEE " + numero, "RETRACTATION_ACCEPTEE " + numero);
+        assertThat(notificationsSur(rdv)).last().asString().startsWith("RDV_ANNULE_PAR_RETRACTATION ");
+    }
+
+    /** Type et première valeur des notifications de Marie qui mènent à cet objet, de la plus ancienne à la plus récente. */
+    private List<String> notificationsSur(UUID objet) {
+        return jdbc.queryForList("""
+                SELECT n.type || ' ' || n.corps FROM notification n JOIN utilisateur u ON u.id = n.membre_id
+                WHERE u.email = ? AND n.cible_reference = ? ORDER BY n.id
+                """, String.class, MARIE, objet);
     }
 
     /** Planifie au premier créneau et rend la référence du rendez-vous. */
@@ -698,6 +711,16 @@ class RendezVousCommandeIT extends SocleIntegration {
         List<String> courrielsApres = courrielsA(MARIE);
         assertThat(courrielsApres.subList(courrielsAvant.size(), courrielsApres.size()))
                 .containsExactly("commande-annulee-garage");
+        // La notification dit ce que disent le courriel et la page : le garage a annulé, le
+        // motif, la note de crédit. Le rendez-vous annulé avec elle le dit aussi.
+        String numero = jdbc.queryForObject("SELECT numero FROM commande WHERE reference = ?", String.class, commande);
+        assertThat(jdbc.queryForObject("""
+                SELECT n.type || ' ' || n.corps || ' ' || n.valeur_2 FROM notification n
+                JOIN utilisateur u ON u.id = n.membre_id WHERE u.email = ? AND n.cible_reference = ?
+                AND n.type = 'COMMANDE_ANNULEE_PAR_LE_GARAGE'
+                """, String.class, MARIE, commande))
+                .isEqualTo("COMMANDE_ANNULEE_PAR_LE_GARAGE " + numero + " Pont élévateur hors service");
+        assertThat(notificationsSur(rdv)).last().asString().startsWith("RDV_ANNULE_AVEC_LA_COMMANDE ");
     }
 
     /** Types des courriels remis au transport pour cette adresse, dans l'ordre des envois. */

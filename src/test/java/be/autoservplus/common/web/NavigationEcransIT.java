@@ -188,6 +188,9 @@ class NavigationEcransIT extends SocleIntegration {
                     Acces.CONNECTE, false, 404),
             new Route("/mes-messages/compteur", "/mes-messages/compteur", Acces.CONNECTE, false, 200),
             ecran("/mes-notifications", Acces.CONNECTE),
+            // Ouvre l'objet de la notification : une notification inconnue répond 404.
+            new Route("/mes-notifications/{id}/ouvrir", "/mes-notifications/999999999/ouvrir",
+                    Acces.CONNECTE, false, 404),
             ecran("/mes-donnees", Acces.CONNECTE),
             ecran("/supprimer-mon-compte", Acces.CONNECTE),
             ecran("/panier", Acces.CONNECTE),

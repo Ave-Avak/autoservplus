@@ -53,6 +53,19 @@ public class NotificationController {
         return "notification/notifications";
     }
 
+    /**
+     * Ouvre la page de l'objet de la notification, qui est alors lue. Un GET et non un POST :
+     * le titre de la notification est un lien, que le lecteur peut ouvrir dans un nouvel
+     * onglet. Le seul effet, marquer la notification lue, est sans conséquence et ne se
+     * produit qu'une fois. Sans objet, le lecteur revient à sa liste.
+     */
+    @GetMapping("/{id}/ouvrir")
+    public String ouvrir(@AuthenticationPrincipal UserDetails membre, @PathVariable Long id) {
+        return notifications.ouvrir(membre.getUsername(), id)
+                .map(chemin -> "redirect:" + chemin)
+                .orElse(LISTE);
+    }
+
     @PostMapping("/{id}/lue")
     public String marquerLue(@AuthenticationPrincipal UserDetails membre,
                              @PathVariable Long id,

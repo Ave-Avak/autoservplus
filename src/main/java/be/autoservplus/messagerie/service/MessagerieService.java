@@ -1,5 +1,6 @@
 package be.autoservplus.messagerie.service;
 
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.numerotation.CompteurAnnuel;
 import be.autoservplus.common.numerotation.TypeCompteur;
@@ -208,10 +209,10 @@ public class MessagerieService {
             courriels.envoyerAvisMessageAuGarage(fil.getNumero(), fil.getSujet(), membre.nomComplet(),
                     fil.getReference());
         }
-        notifierLesAdministrateurs(fil.getNumero());
+        notifierLesAdministrateurs(fil.getNumero(), fil.getReference());
     }
 
-    private void notifierLesAdministrateurs(String numeroFil) {
+    private void notifierLesAdministrateurs(String numeroFil, java.util.UUID referenceFil) {
         List<Utilisateur> administrateurs = membres.findByTypeUtilisateurAndStatut(
                 TypeUtilisateur.ADMINISTRATEUR, StatutUtilisateur.ACTIF);
         if (administrateurs.isEmpty()) {
@@ -219,6 +220,7 @@ public class MessagerieService {
             return;
         }
         administrateurs.forEach(administrateur ->
-                notifications.deposer(administrateur, TypeNotification.MESSAGE_RECU, numeroFil));
+                notifications.deposer(administrateur, TypeNotification.MESSAGE_RECU,
+                        CibleNotification.fil(referenceFil), numeroFil));
     }
 }

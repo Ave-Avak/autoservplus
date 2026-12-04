@@ -6,6 +6,7 @@ import be.autoservplus.identite.domain.StatutUtilisateur;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.Notification;
 import be.autoservplus.notification.domain.StatutNotification;
 import be.autoservplus.notification.domain.TypeNotification;
@@ -26,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Notifications in-app du membre (BL-6) : depot par les evenements metier, lecture et
@@ -85,8 +87,19 @@ public class NotificationService {
      */
     @Transactional
     public void deposer(Utilisateur membre, TypeNotification type, String argument) {
+        deposer(membre, type, null, argument);
+    }
+
+    /**
+     * Dépose une notification qui mène à son objet.
+     *
+     * @param cible   objet dont elle parle, nul s'il n'y a rien à ouvrir
+     * @param valeurs valeurs du texte, une à trois, dans l'ordre des arguments du message
+     */
+    @Transactional
+    public void deposer(Utilisateur membre, TypeNotification type, CibleNotification cible, String... valeurs) {
         String traceFr = messages.getMessage(type.cleTitre(), null, Locale.FRENCH);
-        notifications.save(new Notification(membre, type, traceFr, argument, horloge.instant()));
+        notifications.save(new Notification(membre, type, traceFr, cible, List.of(valeurs), horloge.instant()));
     }
 
     /**
@@ -96,9 +109,15 @@ public class NotificationService {
      */
     @Transactional
     public int deposerAuxAdministrateurs(TypeNotification type, String argument) {
+        return deposerAuxAdministrateurs(type, null, argument);
+    }
+
+    /** Même dépôt chez chaque administrateur actif, avec l'objet de la notification. */
+    @Transactional
+    public int deposerAuxAdministrateurs(TypeNotification type, CibleNotification cible, String... valeurs) {
         List<Utilisateur> administrateurs = membres.findByTypeUtilisateurAndStatut(
                 TypeUtilisateur.ADMINISTRATEUR, StatutUtilisateur.ACTIF);
-        administrateurs.forEach(administrateur -> deposer(administrateur, type, argument));
+        administrateurs.forEach(administrateur -> deposer(administrateur, type, cible, valeurs));
         return administrateurs.size();
     }
 
@@ -143,6 +162,25 @@ public class NotificationService {
         notification.marquerLue(horloge.instant());
     }
 
+    /**
+     * Ouvre une notification : elle est marquée lue, et l'adresse de la page de son objet est
+     * rendue. Vide pour une notification sans objet, que la liste garde sans lien. L'adresse
+     * se construit ici, d'après le type de l'objet et le lecteur, jamais depuis une valeur
+     * stockée. La page ouverte garde son propre contrôle d'accès.
+     *
+     * @throws RessourceIntrouvableException identifiant inconnu, ou notification d autrui
+     */
+    @Transactional
+    @PreAuthorize("isAuthenticated()")
+    public Optional<String> ouvrir(String email, Long id) {
+        Utilisateur lecteur = membre(email);
+        Notification notification = notifications.findByIdAndMembre(id, lecteur)
+                .orElseThrow(() -> new RessourceIntrouvableException("Notification", id));
+        notification.marquerLue(horloge.instant());
+        return notification.cible()
+                .map(cible -> cible.chemin(lecteur.getTypeUtilisateur() != TypeUtilisateur.MEMBRE));
+    }
+
     /** Marque toutes les notifications non lues du membre comme lues. */
     @Transactional
     @PreAuthorize("isAuthenticated()")
@@ -165,8 +203,9 @@ public class NotificationService {
         return new NotificationVue(
                 notification.getId(),
                 messages.getMessage(type.cleTitre(), null, langue),
-                messages.getMessage(type.cleCorps(lecteur), new Object[]{notification.getCorps()}, langue),
+                messages.getMessage(type.cleCorps(lecteur), notification.valeurs().toArray(), langue),
                 !notification.estNonLue(),
-                LocalDateTime.ofInstant(notification.getDateEnvoi(), zone));
+                LocalDateTime.ofInstant(notification.getDateEnvoi(), zone),
+                notification.cible().isPresent());
     }
 }

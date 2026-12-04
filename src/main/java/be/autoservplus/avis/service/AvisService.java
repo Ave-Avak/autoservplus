@@ -1,5 +1,6 @@
 package be.autoservplus.avis.service;
 
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.avis.domain.Avis;
 import be.autoservplus.avis.repository.AvisRepository;
 import be.autoservplus.avis.service.dto.AvisVue;
@@ -178,7 +179,7 @@ public class AvisService {
 
         Avis depose = avis.save(
                 new Avis(membre, intervention, note, commentaire, horloge.instant()));
-        prevenirLeGarage(intervention.getNumero());
+        prevenirLeGarage(intervention.getNumero(), intervention.getReference());
         return depose;
     }
 
@@ -206,7 +207,7 @@ public class AvisService {
      * normale en demonstration (base sans administrateur) : on journalise sans lever,
      * un avis depose ne doit pas echouer faute de lecteur.
      */
-    private void prevenirLeGarage(String numeroIntervention) {
+    private void prevenirLeGarage(String numeroIntervention, java.util.UUID referenceIntervention) {
         List<Utilisateur> administrateurs = membres.findByTypeUtilisateurAndStatut(
                 TypeUtilisateur.ADMINISTRATEUR, StatutUtilisateur.ACTIF);
         if (administrateurs.isEmpty()) {
@@ -215,6 +216,7 @@ public class AvisService {
             return;
         }
         administrateurs.forEach(administrateur -> notifications.deposer(
-                administrateur, TypeNotification.AVIS_DEPOSE, numeroIntervention));
+                administrateur, TypeNotification.AVIS_DEPOSE,
+                CibleNotification.intervention(referenceIntervention), numeroIntervention));
     }
 }

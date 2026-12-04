@@ -455,13 +455,15 @@ public class RendezVousCommandeService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int annulerPourRetractation(Commande commande, Instant maintenant) {
-        return annulerLesRendezVousAVenir(commande, maintenant, "rdv.motif.retractation");
+        return annulerLesRendezVousAVenir(commande, maintenant, "rdv.motif.retractation",
+                RdvStatutModifieEvent.Origine.RETRACTATION);
     }
 
     /** Même annulation des rendez-vous à venir, quand c'est le garage qui annule la commande. */
     @Transactional(propagation = Propagation.MANDATORY)
     public int annulerPourAnnulationParLeGarage(Commande commande, Instant maintenant) {
-        return annulerLesRendezVousAVenir(commande, maintenant, "rdv.motif.annulation-garage");
+        return annulerLesRendezVousAVenir(commande, maintenant, "rdv.motif.annulation-garage",
+                RdvStatutModifieEvent.Origine.ANNULATION_DE_LA_COMMANDE);
     }
 
     /** La commande est-elle entamée, donc impossible à annuler en entier ? */
@@ -470,7 +472,8 @@ public class RendezVousCommandeService {
         return commandes.enPartieExecuteeOuRemise(commande.getId());
     }
 
-    private int annulerLesRendezVousAVenir(Commande commande, Instant maintenant, String cleMotif) {
+    private int annulerLesRendezVousAVenir(Commande commande, Instant maintenant, String cleMotif,
+                                           RdvStatutModifieEvent.Origine origine) {
         String motif = messages.getMessage(cleMotif, new Object[]{commande.getNumero()},
                 LanguesSupportees.duCompte(commande.getMembre().getLangue()));
         int annules = 0;
@@ -478,7 +481,8 @@ public class RendezVousCommandeService {
             if (rdv.peutEtreAnnuleParLeGarage(maintenant)) {
                 rdv.annulerParLeGarage(motif, maintenant);
                 rendezVous.saveAndFlush(rdv);
-                evenements.publishEvent(new RdvStatutModifieEvent(rdv.getReference()));
+                evenements.publishEvent(new RdvStatutModifieEvent(rdv.getReference(), origine,
+                        commande.getReference()));
                 annules++;
             }
         }

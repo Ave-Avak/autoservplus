@@ -16,8 +16,13 @@ import be.autoservplus.identite.domain.TypeUtilisateur;
  * {@code NOT NULL}) et servent de trace lisible en base.</p>
  *
  * <p>Chaque valeur resout deux cles : {@code notification.type.<NOM>.titre} et
- * {@code notification.type.<NOM>.corps}, cette derniere prenant l argument metier
- * (numero de rendez-vous, de commande, d intervention ou d avoir) en parametre.
+ * {@code notification.type.<NOM>.corps}, cette derniere prenant les valeurs gardees par la
+ * notification (numero de rendez-vous, de commande, d intervention ou d avoir, motif) en
+ * parametres, dans leur ordre.
+ *
+ * <p>Un type par evenement, qui nomme son auteur : un meme type ne sert jamais a deux
+ * evenements, sans quoi le membre lit le texte de l autre (« le garage a annule » pour sa
+ * propre retractation).</p>
  * {@link #MESSAGE_RECU} a un second corps pour l'administrateur, voir
  * {@link #cleCorps(TypeUtilisateur)}.</p>
  */
@@ -41,7 +46,20 @@ public enum TypeNotification {
     INTERVENTION_TERMINEE,
     /** Travaux supplémentaires soumis à l'accord du titulaire de l'intervention (RM-15). */
     DEPASSEMENT_A_VALIDER,
+    /**
+     * Note de crédit émise, sans dire pourquoi. Gardé pour les notifications déposées avant
+     * V89_6, qui servait à la rétractation acceptée comme à l'annulation par le garage :
+     * plus aucun dépôt ne l'emploie, son texte reste vrai dans les deux cas.
+     */
     AVOIR_EMIS,
+    /** Rétractation du membre acceptée : la commande et sa note de crédit. */
+    RETRACTATION_ACCEPTEE,
+    /** Commande annulée et remboursée par le garage : la commande, le motif saisi, la note de crédit. */
+    COMMANDE_ANNULEE_PAR_LE_GARAGE,
+    /** Rendez-vous annulé parce que la rétractation de sa commande est acceptée. */
+    RDV_ANNULE_PAR_RETRACTATION,
+    /** Rendez-vous annulé parce que le garage a annulé sa commande. */
+    RDV_ANNULE_AVEC_LA_COMMANDE,
     RETRACTATION_REFUSEE,
     /** Nouveau message dans un fil de discussion (BL-5) : vise le membre ou le garage. */
     MESSAGE_RECU,
@@ -82,7 +100,7 @@ public enum TypeNotification {
         return "notification.type." + name() + ".titre";
     }
 
-    /** Cle i18n du corps affiche. Le message attend l argument metier en {0}. */
+    /** Cle i18n du corps affiche. Le message attend les valeurs de la notification en {0}, {1}, {2}. */
     public String cleCorps() {
         return "notification.type." + name() + ".corps";
     }

@@ -426,17 +426,20 @@ public record ExportDonnees(
 
     /**
      * Notification déposée dans l'espace du membre, telle qu'elle est conservée : son type, le
-     * texte d'origine en français et la valeur qu'elle porte (numéro de dossier, sujet d'un
-     * fil). L'écran compose le texte affiché dans la langue du lecteur.
+     * texte d'origine en français et les valeurs qu'elle porte (numéro de dossier, sujet d'un
+     * fil, motif d'une annulation par le garage depuis V89_6). L'écran compose le texte
+     * affiché dans la langue du lecteur. {@code valeur} garde la première, comme avant V89_6,
+     * {@code autresValeurs} les suivantes : le motif est une donnée du membre, l'export la rend.
      */
-    public record NotificationExport(String type, String titre, String valeur, String statut,
-                                     String canal, Instant dateEnvoi, Instant dateLecture) {
+    public record NotificationExport(String type, String titre, String valeur, List<String> autresValeurs,
+                                     String statut, String canal, Instant dateEnvoi, Instant dateLecture) {
 
         public static NotificationExport de(Notification notification) {
+            List<String> valeurs = notification.valeurs();
             return new NotificationExport(notification.getType().name(), notification.getTitre(),
-                    notification.getCorps(), notification.getStatut().name(),
-                    notification.getCanal().name(), notification.getDateEnvoi(),
-                    notification.getDateLecture());
+                    valeurs.get(0), List.copyOf(valeurs.subList(1, valeurs.size())),
+                    notification.getStatut().name(), notification.getCanal().name(),
+                    notification.getDateEnvoi(), notification.getDateLecture());
         }
     }
 

@@ -32,7 +32,10 @@
     <ul class="liste-notifications" th:unless="${#lists.isEmpty(notifications)}">
         <li th:each="n : ${notifications}" class="notification" th:classappend="${n.lue()} ? '' : 'notification--non-lue'">
             <p class="notification__titre">
-                <strong th:text="${n.titre()}">Rendez-vous confirmé</strong>
+                <!--/* Le titre mène à la page de l'objet, et l'ouvrir marque la notification lue. */-->
+                <strong th:unless="${n.ouvrable()}" th:text="${n.titre()}">Rendez-vous confirmé</strong>
+                <a th:if="${n.ouvrable()}"
+                   th:href="@{/mes-notifications/{id}/ouvrir(id=${n.id()})}"><strong th:text="${n.titre()}">Rendez-vous confirmé</strong></a>
                 <!--/* Marqueur textuel et non purement visuel : un lecteur d'écran doit
                      percevoir la distinction lu/non-lu, qu'une seule couleur ne rend pas. */-->
                 <span th:if="${!n.lue()}" class="badge statut-suivi" data-etat="attente"

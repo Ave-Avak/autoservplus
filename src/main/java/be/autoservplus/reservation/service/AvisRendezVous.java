@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.communication.service.DetailsRdvCourriel;
 import be.autoservplus.communication.service.PieceJointeCourriel;
 import be.autoservplus.communication.service.ServiceCourriel;
@@ -92,7 +93,8 @@ public class AvisRendezVous {
             log.warn("Rendez-vous {} : aucun administrateur actif à notifier.", rdv.getNumero());
         }
         administrateurs.forEach(administrateur -> sansEchouer(rdv,
-                () -> notifications.deposer(administrateur, type, rdv.getNumero())));
+                () -> notifications.deposer(administrateur, type,
+                        CibleNotification.rendezVous(rdv.getReference()), rdv.getNumero())));
     }
 
     public void rappel(Rdv rdv) {
@@ -106,7 +108,8 @@ public class AvisRendezVous {
      */
     public void planifieParLeGarage(Rdv rdv) {
         sansEchouer(rdv, () -> courriel.envoyerConfirmationRdv(rdv.getMembre(), detailsPour(rdv), agendaPour(rdv)));
-        sansEchouer(rdv, () -> notifications.deposer(rdv.getMembre(), TypeNotification.RDV_PLANIFIE, rdv.getNumero()));
+        sansEchouer(rdv, () -> notifications.deposer(rdv.getMembre(), TypeNotification.RDV_PLANIFIE,
+                CibleNotification.rendezVous(rdv.getReference()), rdv.getNumero()));
     }
 
     public void annulationParLeMembre(Rdv rdv) {

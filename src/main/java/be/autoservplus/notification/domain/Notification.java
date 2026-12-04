@@ -16,7 +16,10 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Notification in-app adressee a un membre (BL-6). Table {@code notification} du
@@ -27,11 +30,15 @@ import java.util.Objects;
  * relate un fait passe, le reecrire reviendrait a falsifier ce qui a ete annonce.
  * Seule la lecture evolue ({@link #marquerLue}), et une seule fois.</p>
  *
- * <p><b>Aucune donnee sensible.</b> Le corps ne recoit qu un <b>numero metier</b>
- * (rendez-vous, commande, intervention, avoir) : jamais un montant, une adresse, une
- * plaque ni un motif de refus redige. Une notification est lue dans un bandeau, parfois
- * a l ecran d un tiers. Elle dit qu il s est passe quelque chose et ou le consulter,
- * pas quoi. Le detail reste derriere l authentification, sur l ecran concerne.</p>
+ * <p><b>Valeurs, pas de phrase.</b> La notification garde jusqu'à trois valeurs (numéros
+ * métier, motif saisi par le garage) et compose son texte à l'affichage, dans la langue
+ * du lecteur. Jamais un montant, une adresse ni une plaque. Le motif d'une annulation par
+ * le garage y entre depuis V89_6 : il est lu sur la page authentifiée des notifications,
+ * la même que celle de la commande où il figure déjà, et le courriel le porte aussi.</p>
+ *
+ * <p><b>Cible.</b> Le type et la référence de l'objet dont elle parle, d'où se construit
+ * son lien ({@link CibleNotification}). Une notification d'avant V89_6 n'en a pas et
+ * s'affiche sans lien.</p>
  *
  * <p>La suppression logique de {@link BaseEntity} est filtree par
  * {@code @SQLRestriction}, comme partout dans le projet.</p>
@@ -67,6 +74,19 @@ public class Notification extends BaseEntity {
     @Column(name = "corps", nullable = false, updatable = false)
     private String corps;
 
+    @Column(name = "valeur_2", updatable = false)
+    private String valeur2;
+
+    @Column(name = "valeur_3", updatable = false)
+    private String valeur3;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cible_type", length = 20, updatable = false)
+    private CibleNotification.Objet cibleType;
+
+    @Column(name = "cible_reference", updatable = false)
+    private UUID cibleReference;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", length = 20, nullable = false)
     private StatutNotification statut;
@@ -95,9 +115,30 @@ public class Notification extends BaseEntity {
      */
     public Notification(Utilisateur membre, TypeNotification type, String traceFr,
                         String argument, Instant maintenant) {
+        this(membre, type, traceFr, null, List.of(Objects.requireNonNull(argument, "argument")), maintenant);
+    }
+
+    /**
+     * Crée une notification applicative non lue qui mène à son objet.
+     *
+     * @param cible  objet dont elle parle, nul s'il n'y a rien à ouvrir
+     * @param valeurs une à trois valeurs du texte, dans l'ordre de ses arguments
+     */
+    public Notification(Utilisateur membre, TypeNotification type, String traceFr,
+                        CibleNotification cible, List<String> valeurs, Instant maintenant) {
+        Objects.requireNonNull(valeurs, "valeurs");
+        if (valeurs.isEmpty() || valeurs.size() > 3) {
+            throw new IllegalArgumentException("Une notification porte une à trois valeurs.");
+        }
         this.membre = Objects.requireNonNull(membre, "membre");
         this.type = Objects.requireNonNull(type, "type");
-        this.corps = Objects.requireNonNull(argument, "argument");
+        this.corps = Objects.requireNonNull(valeurs.get(0), "argument");
+        this.valeur2 = valeurs.size() > 1 ? valeurs.get(1) : null;
+        this.valeur3 = valeurs.size() > 2 ? valeurs.get(2) : null;
+        if (cible != null) {
+            this.cibleType = cible.objet();
+            this.cibleReference = cible.reference();
+        }
         this.titre = tronquer(Objects.requireNonNull(traceFr, "traceFr"));
         this.statut = StatutNotification.NON_LUE;
         this.canal = CanalNotification.APPLICATION;
@@ -130,6 +171,25 @@ public class Notification extends BaseEntity {
     public TypeNotification getType() { return type; }
     public String getTitre() { return titre; }
     public String getCorps() { return corps; }
+
+    /** Valeurs du texte, dans l'ordre de ses arguments : la première, puis les autres s'il y en a. */
+    public List<String> valeurs() {
+        List<String> valeurs = new ArrayList<>(3);
+        valeurs.add(corps);
+        if (valeur2 != null) {
+            valeurs.add(valeur2);
+        }
+        if (valeur3 != null) {
+            valeurs.add(valeur3);
+        }
+        return valeurs;
+    }
+
+    /** Objet de la notification, vide pour une notification sans lien. */
+    public java.util.Optional<CibleNotification> cible() {
+        return cibleType == null ? java.util.Optional.empty()
+                : java.util.Optional.of(new CibleNotification(cibleType, cibleReference));
+    }
     public StatutNotification getStatut() { return statut; }
     public CanalNotification getCanal() { return canal; }
     public Instant getDateEnvoi() { return dateEnvoi; }

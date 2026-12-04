@@ -20,5 +20,21 @@ import java.util.UUID;
  * <p>Publie depuis le point d ecriture unique {@code AdminRdvService.ecrire} : aucune
  * transition ne peut lui echapper, y compris celles ajoutees plus tard.</p>
  */
-public record RdvStatutModifieEvent(UUID referenceRdv) {
+public record RdvStatutModifieEvent(UUID referenceRdv, Origine origine, UUID referenceCommande) {
+
+    /**
+     * Ce qui a décidé la transition. Une annulation n'a pas le même auteur selon qu'elle vient
+     * du garage sur ce rendez-vous, de la rétractation du membre ou de l'annulation de la
+     * commande par le garage, et la notification le dit (même événement, mêmes mots).
+     */
+    public enum Origine {
+        GARAGE,
+        RETRACTATION,
+        ANNULATION_DE_LA_COMMANDE
+    }
+
+    /** Transition décidée par le garage sur ce rendez-vous, ou par la tâche planifiée. */
+    public RdvStatutModifieEvent(UUID referenceRdv) {
+        this(referenceRdv, Origine.GARAGE, null);
+    }
 }

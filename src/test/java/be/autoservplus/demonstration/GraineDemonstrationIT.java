@@ -484,6 +484,15 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("les notifications de la graine mènent à leur objet, sauf le message dont le fil ne se retrouve pas (V918)")
+    void notificationsDeLaGraineAvecLeurObjet() {
+        assertThat(jdbc.queryForList("SELECT type || ' ' || coalesce(cible_type, 'aucune') FROM notification "
+                + "ORDER BY type", String.class))
+                .containsExactly("COMMANDE_PAYEE COMMANDE", "INTERVENTION_TERMINEE INTERVENTION",
+                        "MESSAGE_RECU aucune", "RDV_CONFIRME RENDEZ_VOUS");
+    }
+
+    @Test
     @DisplayName("un rendez-vous absent ou honoré de la graine est dans le passé, quel que soit le jour du déploiement")
     void rendezVousPassesDansLePasse() {
         // L'absence se constate après le créneau : la graine ne montre pas un client absent

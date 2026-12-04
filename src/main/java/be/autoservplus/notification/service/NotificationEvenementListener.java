@@ -3,11 +3,13 @@ package be.autoservplus.notification.service;
 import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.intervention.service.DepassementSoumisEvent;
 import be.autoservplus.intervention.service.InterventionTermineeEvent;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.service.RdvDeplaceEvent;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
+import be.autoservplus.retractation.domain.OrigineAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
@@ -82,7 +84,7 @@ public class NotificationEvenementListener {
             if (rdv == null) {
                 return false;
             }
-            TypeNotification type = typePour(rdv.getStatut());
+            TypeNotification type = typePour(rdv.getStatut(), evenement.origine());
             // EN_ATTENTE n est pas une transition decidee par le garage mais l etat de
             // depart d une demande : le membre vient de la deposer, lui notifier son
             // propre geste n apprend rien.
@@ -95,19 +97,29 @@ public class NotificationEvenementListener {
                 var payee = rendezVousCommande.absencePayee(rdv.getReference());
                 if (payee.isPresent()) {
                     var absence = payee.get();
+                    // La suite se décide sur la commande : la notification y mène.
+                    var commande = CibleNotification.commande(absence.commande());
                     if (absence.choixEnLigne()) {
                         notifications.deposer(rdv.getMembre(), TypeNotification.ABSENCE_A_REPLANIFIER,
-                                rdv.getNumero() + ", " + absence.vehicule());
+                                commande, rdv.getNumero() + ", " + absence.vehicule());
                     } else {
                         notifications.deposer(rdv.getMembre(), absence.remboursementPossible()
                                         ? TypeNotification.ABSENCE_DATE_AVEC_LE_GARAGE
                                         : TypeNotification.ABSENCE_DATE_SANS_REMBOURSEMENT,
-                                absence.numeroCommande() + ", " + absence.vehicule());
+                                commande, absence.numeroCommande() + ", " + absence.vehicule());
                     }
                     return true;
                 }
             }
-            notifications.deposer(rdv.getMembre(), type, rdv.getNumero());
+            var cible = CibleNotification.rendezVous(rdv.getReference());
+            if (evenement.origine() != RdvStatutModifieEvent.Origine.GARAGE && evenement.referenceCommande() != null) {
+                // Annulé avec sa commande : le texte nomme la commande, d'où vient l'annulation.
+                String numeroCommande = commandes.findByReference(evenement.referenceCommande())
+                        .map(c -> c.getNumero()).orElse("");
+                notifications.deposer(rdv.getMembre(), type, cible, rdv.getNumero(), numeroCommande);
+                return true;
+            }
+            notifications.deposer(rdv.getMembre(), type, cible, rdv.getNumero());
             return true;
         });
     }
@@ -124,7 +136,8 @@ public class NotificationEvenementListener {
             if (rdv == null) {
                 return false;
             }
-            notifications.deposer(rdv.getMembre(), TypeNotification.RDV_DEPLACE, rdv.getNumero());
+            notifications.deposer(rdv.getMembre(), TypeNotification.RDV_DEPLACE,
+                    CibleNotification.rendezVous(rdv.getReference()), rdv.getNumero());
             return true;
         });
     }
@@ -137,7 +150,7 @@ public class NotificationEvenementListener {
                 return false;
             }
             notifications.deposer(commande.getMembre(), TypeNotification.COMMANDE_PAYEE,
-                    commande.getNumero());
+                    CibleNotification.commande(commande.getReference()), commande.getNumero());
             return true;
         });
         deposer("commande a preparer", evenement.referenceCommande(), () -> {
@@ -146,7 +159,7 @@ public class NotificationEvenementListener {
                 return false;
             }
             if (notifications.deposerAuxAdministrateurs(TypeNotification.COMMANDE_A_PREPARER,
-                    commande.getNumero()) == 0) {
+                    CibleNotification.commande(commande.getReference()), commande.getNumero()) == 0) {
                 log.warn("Commande {} payée : aucun administrateur actif à notifier.",
                         commande.getNumero());
             }
@@ -163,7 +176,7 @@ public class NotificationEvenementListener {
                 return false;
             }
             notifications.deposer(commande.getMembre(), TypeNotification.COMMANDE_EXPIREE,
-                    commande.getNumero());
+                    CibleNotification.commande(commande.getReference()), commande.getNumero());
             return true;
         });
     }
@@ -177,7 +190,7 @@ public class NotificationEvenementListener {
                 return false;
             }
             if (notifications.deposerAuxAdministrateurs(TypeNotification.PAIEMENT_A_REMBOURSER,
-                    commande.getNumero()) == 0) {
+                    CibleNotification.commande(commande.getReference()), commande.getNumero()) == 0) {
                 log.warn("Paiement à rembourser sur la commande {} : aucun administrateur "
                         + "actif à notifier.", commande.getNumero());
             }
@@ -197,7 +210,8 @@ public class NotificationEvenementListener {
                 return false;
             }
             String numero = demande.getCommande().getNumero();
-            if (notifications.deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE, numero) == 0) {
+            if (notifications.deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE,
+                    CibleNotification.commande(demande.getCommande().getReference()), numero) == 0) {
                 log.warn("Demande de rétractation sur la commande {} : aucun administrateur actif à notifier.",
                         numero);
             }
@@ -222,8 +236,8 @@ public class NotificationEvenementListener {
             if (titulaire == null) {
                 return false;
             }
-            notifications.deposer(titulaire,
-                    TypeNotification.DEPASSEMENT_A_VALIDER, intervention.getNumero());
+            notifications.deposer(titulaire, TypeNotification.DEPASSEMENT_A_VALIDER,
+                    CibleNotification.intervention(intervention.getReference()), intervention.getNumero());
             return true;
         });
     }
@@ -242,18 +256,19 @@ public class NotificationEvenementListener {
             if (titulaire == null) {
                 return false;
             }
-            notifications.deposer(titulaire,
-                    TypeNotification.INTERVENTION_TERMINEE, intervention.getNumero());
+            notifications.deposer(titulaire, TypeNotification.INTERVENTION_TERMINEE,
+                    CibleNotification.intervention(intervention.getReference()), intervention.getNumero());
             return true;
         });
     }
 
     /**
-     * Decision de retractation (F30). L evenement couvre les deux issues. Le libelle
-     * se choisit sur le statut committe. Une validation porte le <b>numero d avoir</b>,
-     * qui est ce que le membre doit retrouver. Un refus porte le numero de commande,
-     * puisqu aucun avoir n a ete emis. Le <b>motif du refus n est pas notifie</b> : il
-     * est redige librement par l administrateur et reste sur l ecran authentifie.
+     * Décision sur une annulation de commande payée (F30). Trois événements, trois textes qui
+     * nomment leur auteur : la rétractation du membre acceptée (commande et note de crédit),
+     * la commande annulée par le garage (commande, motif saisi, note de crédit, les mots du
+     * courriel et de la page de la commande), la rétractation refusée (commande). Le motif
+     * d'un refus n'est pas notifié : il reste sur la page de la commande, où la notification
+     * mène.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void surDecisionRetractation(DecisionRetractationEvent evenement) {
@@ -263,25 +278,35 @@ public class NotificationEvenementListener {
                 return false;
             }
             var membre = demande.getCommande().getMembre();
+            var cible = CibleNotification.commande(demande.getCommande().getReference());
+            String numero = demande.getCommande().getNumero();
             if (demande.getStatut() == StatutDemandeAnnulation.VALIDEE && demande.getAvoir() != null) {
-                notifications.deposer(membre, TypeNotification.AVOIR_EMIS,
-                        demande.getAvoir().getNumero());
+                if (demande.getOrigine() == OrigineAnnulation.GARAGE) {
+                    notifications.deposer(membre, TypeNotification.COMMANDE_ANNULEE_PAR_LE_GARAGE, cible,
+                            numero, demande.getMotifDecision(), demande.getAvoir().getNumero());
+                } else {
+                    notifications.deposer(membre, TypeNotification.RETRACTATION_ACCEPTEE, cible,
+                            numero, demande.getAvoir().getNumero());
+                }
                 return true;
             }
             if (demande.getStatut() == StatutDemandeAnnulation.REFUSEE) {
-                notifications.deposer(membre, TypeNotification.RETRACTATION_REFUSEE,
-                        demande.getCommande().getNumero());
+                notifications.deposer(membre, TypeNotification.RETRACTATION_REFUSEE, cible, numero);
                 return true;
             }
             return false;
         });
     }
 
-    private static TypeNotification typePour(StatutRdv statut) {
+    private static TypeNotification typePour(StatutRdv statut, RdvStatutModifieEvent.Origine origine) {
         return switch (statut) {
             case CONFIRME -> TypeNotification.RDV_CONFIRME;
             case REFUSE -> TypeNotification.RDV_REFUSE;
-            case ANNULE -> TypeNotification.RDV_ANNULE;
+            case ANNULE -> switch (origine) {
+                case GARAGE -> TypeNotification.RDV_ANNULE;
+                case RETRACTATION -> TypeNotification.RDV_ANNULE_PAR_RETRACTATION;
+                case ANNULATION_DE_LA_COMMANDE -> TypeNotification.RDV_ANNULE_AVEC_LA_COMMANDE;
+            };
             case HONORE -> TypeNotification.RDV_HONORE;
             case ABSENT -> TypeNotification.RDV_ABSENT;
             case EXPIRE -> TypeNotification.RDV_EXPIRE;

@@ -918,4 +918,19 @@ class SchemaIT extends SocleIntegration {
                 + "WHERE conname = 'ck_intervention_vehicule_cloture'", String.class))
                 .contains("chassis_cloture IS NOT NULL", "TERMINEE");
     }
+
+    @Test
+    @DisplayName("la notification garde son objet par type et référence, jamais par adresse, et trois valeurs au plus (V89_6)")
+    void objetEtValeursDeLaNotification() {
+        assertThat(jdbc.queryForList(
+                "SELECT column_name || ' ' || data_type || ' ' || is_nullable "
+                        + "FROM information_schema.columns WHERE table_name = 'notification' "
+                        + "AND column_name IN ('cible_type', 'cible_reference', 'valeur_2', 'valeur_3') ORDER BY column_name",
+                String.class))
+                .containsExactly("cible_reference uuid YES", "cible_type character varying YES",
+                        "valeur_2 text YES", "valeur_3 text YES");
+        assertThat(jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_notification_cible'", String.class))
+                .contains("COMMANDE", "RENDEZ_VOUS", "INTERVENTION", "FIL", "cible_reference IS NOT NULL");
+    }
 }

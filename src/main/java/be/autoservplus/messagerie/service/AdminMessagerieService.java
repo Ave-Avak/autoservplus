@@ -1,5 +1,6 @@
 package be.autoservplus.messagerie.service;
 
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.web.NumeroPage;
 import be.autoservplus.communication.service.ServiceCourriel;
@@ -106,7 +107,8 @@ public class AdminMessagerieService {
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Utilisateur", emailAdministrateur));
         fil.ajouter(auteur, RoleExpediteur.ADMINISTRATEUR, corps, horloge.instant());
-        notifications.deposer(fil.getMembre(), TypeNotification.MESSAGE_RECU, fil.getSujet());
+        notifications.deposer(fil.getMembre(), TypeNotification.MESSAGE_RECU,
+                CibleNotification.fil(fil.getReference()), fil.getSujet());
         // A26 : le membre est prévenu par courriel, sans le corps du message, après validation.
         courriels.envoyerAvisReponseGarage(fil.getMembre(), fil.getNumero(), fil.getSujet(),
                 fil.getReference());

@@ -88,6 +88,7 @@ class AvisServiceTest {
         when(intervention.titulaire()).thenReturn(proprietaire);
         when(intervention.getStatut()).thenReturn(statut);
         when(intervention.getNumero()).thenReturn("ITV-2026-0011");
+        when(intervention.getReference()).thenReturn(REFERENCE);
         when(interventions.findByReference(REFERENCE)).thenReturn(Optional.of(intervention));
         return intervention;
     }
@@ -184,7 +185,8 @@ class AvisServiceTest {
 
             assertThat(depose.getNote()).isEqualTo((short) 5);
             assertThat(depose.getMembre()).isEqualTo(marie);
-            verify(notifications).deposer(patron, TypeNotification.AVIS_DEPOSE, "ITV-2026-0011");
+            verify(notifications).deposer(patron, TypeNotification.AVIS_DEPOSE,
+                    be.autoservplus.notification.domain.CibleNotification.intervention(REFERENCE), "ITV-2026-0011");
         }
 
         @Test
@@ -197,7 +199,7 @@ class AvisServiceTest {
                     .thenReturn(List.of());
 
             assertThat(service.deposer(MARIE, REFERENCE, (short) 4, null)).isNotNull();
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verify(notifications, never()).deposer(any(), any(), any(), any(String[].class));
         }
 
         @Test
@@ -208,7 +210,7 @@ class AvisServiceTest {
             assertThatThrownBy(() -> service.deposer(MARIE, REFERENCE, (short) 5, null))
                     .isInstanceOf(RegleMetierException.class);
             verify(avis, never()).save(any());
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verify(notifications, never()).deposer(any(), any(), any(), any(String[].class));
         }
     }
 
