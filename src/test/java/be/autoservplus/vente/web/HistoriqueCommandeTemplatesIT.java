@@ -131,7 +131,7 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
 
         mvc.perform(get("/commandes").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Annulation")))
+                .andExpect(content().string(containsString("Rétractation")))
                 .andExpect(content().string(containsString(
                         "/commandes/" + commande.getReference() + "/annulation")))
                 .andExpect(content().string(containsString("Renoncer au contrat ici")));
