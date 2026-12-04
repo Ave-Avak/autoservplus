@@ -572,6 +572,28 @@ public class InterventionService {
         return ecrire(it);
     }
 
+    /**
+     * Annule les dossiers encore planifiés d'une commande que la rétractation acceptée ou
+     * l'annulation par le garage éteint, dans la transaction de cette décision. Aucun travail
+     * n'y a commencé : ils n'entament pas la commande, et ne doivent pas rester en atelier
+     * pour une prestation remboursée. Un dossier démarré n'est pas touché, la commande étant
+     * alors entamée.
+     *
+     * @return le nombre de dossiers annulés
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public int annulerLesDossiersPlanifiesDeLaCommande(Long commandeId) {
+        int annules = 0;
+        for (Intervention it : interventions.dossiersPlanifiesDeLaCommande(commandeId)) {
+            StatutIntervention avant = it.getStatut();
+            it.annuler();
+            historiser(it, avant, it.getStatut(), null);
+            ecrire(it);
+            annules++;
+        }
+        return annules;
+    }
+
     // --- edition des lignes et du commentaire ----------------------------------------
 
     @Transactional

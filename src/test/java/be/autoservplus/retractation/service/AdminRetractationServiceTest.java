@@ -71,6 +71,7 @@ class AdminRetractationServiceTest {
     @Mock private UtilisateurRepository utilisateurs;
     @Mock private ApplicationEventPublisher evenements;
     @Mock private RendezVousCommandeService rendezVous;
+    @Mock private be.autoservplus.intervention.service.InterventionService dossiers;
 
     private AdminRetractationService service;
 
@@ -85,7 +86,7 @@ class AdminRetractationServiceTest {
     void setUp() {
         service = new AdminRetractationService(demandes, commandes, paiements, factures,
                 avoirs, prestataire, utilisateurs, evenements,
-                Clock.fixed(MAINTENANT, BRUXELLES), FuseauxDeTest.bruxelles(), rendezVous);
+                Clock.fixed(MAINTENANT, BRUXELLES), FuseauxDeTest.bruxelles(), rendezVous, dossiers);
 
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);

@@ -102,6 +102,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private AdminRetractationService adminRetractations;
     @Autowired private org.springframework.context.ApplicationEventPublisher evenements;
     @Autowired private be.autoservplus.vente.service.CommandeService commandeService;
+    @Autowired private be.autoservplus.intervention.service.InterventionService dossiers;
     /** Espionné, pas remplacé : les courriels partent comme ailleurs, le test compte ceux du client. */
     @MockitoSpyBean private TransportCourriel transport;
 
@@ -153,6 +154,72 @@ class RendezVousCommandeIT extends SocleIntegration {
         mvc.perform(post("/webhooks/paiement").with(csrf()).param("id", chezLePrestataire))
                 .andExpect(status().isOk());
         return reference;
+    }
+
+    private static final String ADMIN = "admin@autoservplus.be";
+
+    /** Ouvre le dossier sans rendez-vous, comme le garage au back-office, et rend sa référence. */
+    private UUID ouvrirLeDossier(UUID commande) {
+        return executerEn(ADMIN, "ROLE_ADMINISTRATEUR",
+                () -> dossiers.creerDepuisCommande(commande, golf).getReference());
+    }
+
+    private String statutDuDossier(UUID dossier) {
+        return jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?", String.class, dossier);
+    }
+
+    @Test
+    @DisplayName("dossier seulement planifié puis rétractation acceptée : la commande n'est pas entamée, le dossier tombe avec elle")
+    void dossierPlanifiePuisRetractation() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange rétractée, dossier planifié"), true);
+        UUID dossier = ouvrirLeDossier(commande);
+
+        UUID demande = executerEn(MARIE, "ROLE_MEMBRE",
+                () -> retractations.demander(MARIE, commande, null).getReference());
+        executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> adminRetractations.valider(demande, ADMIN));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+        assertThat(statutDuDossier(dossier)).isEqualTo("ANNULEE");
+    }
+
+    @Test
+    @DisplayName("dossier seulement planifié puis annulation par le garage : acceptée, le dossier tombe avec la commande")
+    void dossierPlanifiePuisAnnulationParLeGarage() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange annulée, dossier planifié"), true);
+        UUID dossier = ouvrirLeDossier(commande);
+        var admin = user(ADMIN).roles("ADMINISTRATEUR");
+
+        mvc.perform(get("/admin/commandes/{ref}", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/commandes/" + commande + "/annuler")));
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                        .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/commandes/" + commande));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+        assertThat(statutDuDossier(dossier)).isEqualTo("ANNULEE");
+    }
+
+    @Test
+    @DisplayName("dossier démarré : la commande est entamée, l'annulation par le garage est refusée et le dossier reste en cours")
+    void dossierDemarrePuisRefus() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange commencée"), true);
+        UUID dossier = ouvrirLeDossier(commande);
+        executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> dossiers.demarrer(dossier, true));
+        var admin = user(ADMIN).roles("ADMINISTRATEUR");
+
+        mvc.perform(get("/admin/commandes/{ref}", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("/admin/commandes/" + commande + "/annuler"))))
+                .andExpect(content().string(containsString("Des travaux de cette commande sont commencés ou terminés")));
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                        .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                .andExpect(flash().attribute("erreur", containsString("commencés ou terminés")));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+        assertThat(statutDuDossier(dossier)).isEqualTo("EN_COURS");
     }
 
     /** Premier créneau proposé au récapitulatif pour la Golf, avec ou sans la demande VI.53. */

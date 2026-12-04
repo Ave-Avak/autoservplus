@@ -46,6 +46,22 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
     /** Seconde origine (F12-b) : garantit l idempotence de la creation par commande. */
     Optional<Intervention> findByCommandeId(Long commandeId);
 
+    /**
+     * Dossiers encore planifiés qui exécutent la commande, des deux origines : nés d'elle, ou
+     * nés d'un rendez-vous dont une ligne reprend une de ses lignes. En SQL : la ligne de
+     * commande vit dans la vente, que l'atelier ne lit pas par ses entités.
+     */
+    @Query(value = """
+            SELECT DISTINCT i.* FROM intervention i
+            WHERE i.deleted_at IS NULL AND i.statut = 'PLANIFIEE'
+              AND (i.commande_id = :commandeId
+                   OR EXISTS (SELECT 1 FROM ligne_intervention li
+                              JOIN ligne_panier lp ON lp.id = li.ligne_panier_id
+                              WHERE li.intervention_id = i.id AND lp.commande_id = :commandeId))
+            ORDER BY i.id
+            """, nativeQuery = true)
+    List<Intervention> dossiersPlanifiesDeLaCommande(@Param("commandeId") Long commandeId);
+
     boolean existsByRdvId(Long rdvId);
 
     @Query("""

@@ -1,5 +1,6 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import java.util.Optional;
 import java.util.function.Function;
@@ -95,6 +96,7 @@ public class AdminRetractationService {
     private final Clock horloge;
     private final FuseauGarage fuseau;
     private final RendezVousCommandeService rendezVous;
+    private final InterventionService dossiers;
 
     public AdminRetractationService(DemandeAnnulationRepository demandes,
                                     CommandeRepository commandes,
@@ -106,7 +108,9 @@ public class AdminRetractationService {
                                     ApplicationEventPublisher evenements,
                                     Clock horloge,
                                     FuseauGarage fuseau,
-                                    RendezVousCommandeService rendezVous) {
+                                    RendezVousCommandeService rendezVous,
+                                    InterventionService dossiers) {
+        this.dossiers = dossiers;
         this.rendezVous = rendezVous;
         this.fuseau = fuseau;
         this.demandes = demandes;
@@ -183,6 +187,8 @@ public class AdminRetractationService {
             // Une prestation rétractée ne s'exécute plus : ses rendez-vous à venir tombent avec
             // la décision, et un refus du prestataire plus bas les rétablit.
             rendezVous.annulerPourRetractation(commande, maintenant);
+            // Ses dossiers seulement planifiés tombent avec elle : aucun travail n'y a commencé.
+            dossiers.annulerLesDossiersPlanifiesDeLaCommande(commande.getId());
             return demande;
         });
     }
@@ -255,6 +261,7 @@ public class AdminRetractationService {
             DemandeAnnulation annulation =
                     DemandeAnnulation.parLeGarage(commande, motif, avoir, administrateur, maintenant);
             rendezVous.annulerPourAnnulationParLeGarage(commande, maintenant);
+            dossiers.annulerLesDossiersPlanifiesDeLaCommande(commande.getId());
             return annulation;
         });
     }

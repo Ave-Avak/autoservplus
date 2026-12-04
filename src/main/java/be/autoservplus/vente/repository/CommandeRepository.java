@@ -238,19 +238,28 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
     List<Long> commandeDuRendezVousManque(@Param("rdv") UUID rdv);
 
     /**
-     * La commande est-elle entamée : une pièce remise, un dossier d'atelier ouvert sur elle ou
+     * La commande est-elle entamée : une pièce remise, un dossier d'atelier démarré sur elle ou
      * sur une de ses lignes, ou un rendez-vous honoré pour une de ses lignes ? Une commande
      * entamée ne s'annule plus en entier, et son remboursement serait partiel, ce que la
      * version ne fait pas : une facture n'a qu'une note de crédit.
+     *
+     * <p>Un dossier seulement planifié n'entame pas la commande : la part exécutée d'une
+     * prestation (CDE, art. VI.51, § 3) commence avec les travaux, pas avec l'ouverture du
+     * dossier. Règle d'avant, écartée : tout dossier non annulé entamait la commande, si bien
+     * qu'un dossier ouvert dès le rendez-vous fixé aurait interdit au garage d'annuler une
+     * commande où rien n'était fait. La rétractation acceptée et l'annulation par le garage
+     * annulent ces dossiers planifiés avec la commande.</p>
      */
     @Query(value = """
             SELECT c.date_remise IS NOT NULL
                 OR EXISTS (SELECT 1 FROM intervention i
-                           WHERE i.commande_id = c.id AND i.deleted_at IS NULL AND i.statut <> 'ANNULEE')
+                           WHERE i.commande_id = c.id AND i.deleted_at IS NULL
+                             AND i.statut NOT IN ('ANNULEE', 'PLANIFIEE'))
                 OR EXISTS (SELECT 1 FROM ligne_panier lp
                            JOIN ligne_intervention li ON li.ligne_panier_id = lp.id
                            JOIN intervention i ON i.id = li.intervention_id
-                           WHERE lp.commande_id = c.id AND i.deleted_at IS NULL AND i.statut <> 'ANNULEE')
+                           WHERE lp.commande_id = c.id AND i.deleted_at IS NULL
+                             AND i.statut NOT IN ('ANNULEE', 'PLANIFIEE'))
                 OR EXISTS (SELECT 1 FROM ligne_panier lp
                            JOIN rdv_service rs ON rs.ligne_panier_id = lp.id
                            JOIN rdv r ON r.id = rs.rdv_id
