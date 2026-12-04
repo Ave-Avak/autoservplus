@@ -11,6 +11,7 @@ import be.autoservplus.reservation.service.PrestationIndisponibleException;
 import be.autoservplus.reservation.service.ExportAgendaService;
 import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.VehiculeService;
+import be.autoservplus.reservation.web.dto.RdvForm;
 import be.autoservplus.reservation.web.dto.VehiculeVue;
 import be.autoservplus.reservation.service.dto.ConditionsReservation;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -199,21 +201,35 @@ class RdvControllerFormulaireTest {
 
     @Test
     @WithMockUser(username = "membre@exemple.be")
-    @DisplayName("réservation refusée faute d'adresse : erreur globale, le formulaire revient avec sa phrase")
-    void adresseRequiseEnErreurGlobale() throws Exception {
+    @DisplayName("réservation refusée faute d'adresse : un seul message, le refus, et les choix gardés pour le retour")
+    void adresseRequiseUnSeulMessage() throws Exception {
         stubsFormulaire();
+        when(rdvs.adresseACompleter("membre@exemple.be")).thenReturn(true);
         when(rdvs.reserver(any(), any(), any(), any(), any(), any()))
                 .thenThrow(new AdresseRequisePourReserverException());
+        MockHttpSession session = new MockHttpSession();
 
-        mvc.perform(postReservation())
+        mvc.perform(postReservation().session(session))
                 .andExpect(status().isOk())
                 .andExpect(resultat -> {
                     BindingResult liaison = (BindingResult) resultat.getModelAndView()
                             .getModel().get(BindingResult.MODEL_KEY_PREFIX + "formulaire");
-                    assertThat(liaison.getFieldErrorCount()).isZero();
-                    assertThat(liaison.getGlobalErrorCount()).isEqualTo(1);
+                    assertThat(liaison.getErrorCount()).isZero();
                 })
-                .andExpect(content().string(containsString("Complétez votre adresse dans votre profil avant de réserver")));
+                .andExpect(content().string(containsString("Complétez votre adresse dans votre profil avant de réserver")))
+                // Ni l'avis d'avant l'envoi, ni le cadre des erreurs de champ, vide ici.
+                .andExpect(content().string(not(containsString("Votre adresse est incomplète."))))
+                .andExpect(content().string(not(containsString("Corrigez les points suivants"))));
+
+        // Au retour du profil, le formulaire reprend le créneau choisi, une seule fois.
+        mvc.perform(get("/mes-rendez-vous/nouveau").session(session).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(resultat -> {
+                    RdvForm repris = (RdvForm) resultat.getModelAndView().getModel().get("formulaire");
+                    assertThat(repris.getDebut()).isEqualTo("2026-09-15T08:00:00Z");
+                    assertThat(repris.getPrestations()).hasSize(1);
+                });
+        assertThat(session.getAttribute("reservationEnAttente")).isNull();
     }
 
     @Test
@@ -237,7 +253,9 @@ class RdvControllerFormulaireTest {
                 })
                 // ... et le message doit rester visible : le gabarit ne rendait
                 // aucune erreur globale avant cette correction.
-                .andExpect(content().string(containsString("3 demandes en attente")));
+                .andExpect(content().string(containsString("3 demandes en attente")))
+                // Aucune erreur de champ : le cadre qui les résume ne s'affiche pas vide.
+                .andExpect(content().string(not(containsString("Corrigez les points suivants"))));
     }
 
     @Test

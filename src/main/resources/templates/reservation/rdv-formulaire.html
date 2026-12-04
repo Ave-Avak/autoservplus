@@ -31,8 +31,12 @@
     <!--/* Adresse incomplète : la réservation sera refusée, la facture des travaux devant la
          porter. L'avis vient avant le formulaire, et le profil ramène ici, prestation
          choisie comprise. */-->
-    <div class="alert alert-info" th:if="${adresseACompleter}" role="status">
-        <p class="mb-2" th:text="#{rdv.formulaire.adresse-requise}">Votre adresse est incomplète.</p>
+    <div th:if="${adresseACompleter}"
+         th:class="${adresseRefusee} ? 'alert alert-danger' : 'alert alert-info'"
+         th:role="${adresseRefusee} ? 'alert' : 'status'">
+        <!--/* Après un envoi refusé, le même cadre porte le refus : un seul message, et le
+             membre retrouve ses choix au retour du profil. */-->
+        <p class="mb-2" th:text="${adresseRefusee} ? #{rdv.reservation.adresse-requise} : #{rdv.formulaire.adresse-requise}">Votre adresse est incomplète.</p>
         <a class="btn btn-action" th:with="retourRdv=${param.prestation != null}
                     ? '/mes-rendez-vous/nouveau?prestation=' + ${param.prestation[0]} : '/mes-rendez-vous/nouveau'"
            th:href="@{/mon-profil(retour=${retourRdv})}"
@@ -63,7 +67,10 @@
         <!--/* Résumé des erreurs de champ, chacune reliée au champ à corriger. Un choix des
              pièces manquant y figure aussi : le prix retenu doit être celui que le membre a
              choisi, et il doit voir ce qui l'arrête sans parcourir tout le formulaire. */-->
-        <div class="alert alert-danger" role="alert" th:if="${#fields.hasErrors('*')}">
+        <!--/* Seulement s'il y a une erreur de champ : une erreur globale seule laissait ce
+             cadre vide sous son titre. */-->
+        <div class="alert alert-danger" role="alert"
+             th:if="${!#lists.isEmpty(#fields.detailedErrors('*').?[!global])}">
             <p class="mb-1" th:text="#{formulaire.resume-erreurs.titre}">Corrigez les points suivants :</p>
             <ul class="mb-0">
                 <li th:each="e : ${#fields.detailedErrors('*')}" th:unless="${e.global}">

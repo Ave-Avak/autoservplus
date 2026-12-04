@@ -15,6 +15,7 @@ import be.autoservplus.reservation.service.VehiculeService;
 import be.autoservplus.reservation.service.dto.FichierAgenda;
 import be.autoservplus.reservation.web.dto.ModificationRdvForm;
 import be.autoservplus.reservation.web.dto.RdvForm;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -68,11 +69,26 @@ public class RdvController {
         return "reservation/rdv-liste";
     }
 
+    /**
+     * Réservation refusée faute d'adresse, gardée dans la session du membre le temps de son
+     * détour par le profil : à son retour, la prestation, le véhicule et le créneau qu'il
+     * avait choisis sont encore là.
+     */
+    private static final String RESERVATION_EN_ATTENTE = "reservationEnAttente";
+
     @GetMapping("/nouveau")
     public String afficherFormulaire(@AuthenticationPrincipal UserDetails membre,
                                      @RequestParam(required = false) UUID vehicule,
                                      @RequestParam(required = false) String prestation,
+                                     HttpSession session,
                                      Model modele) {
+        // Une adresse explicite (véhicule ou prestation choisis ailleurs) l'emporte sur ce
+        // qui attendait : le membre a commencé autre chose.
+        if (vehicule == null && prestation == null
+                && session.getAttribute(RESERVATION_EN_ATTENTE) instanceof RdvForm enAttente) {
+            session.removeAttribute(RESERVATION_EN_ATTENTE);
+            return retourFormulaire(membre, enAttente, modele);
+        }
         RdvForm formulaire = new RdvForm();
         formulaire.setVehicule(vehicule);
         rdvs.prestationPreselectionnee(prestation)
@@ -101,6 +117,7 @@ public class RdvController {
                            @Valid @ModelAttribute("formulaire") RdvForm formulaire,
                            BindingResult erreurs,
                            Model modele,
+                           HttpSession session,
                            RedirectAttributes redirection) {
 
         exigerLesChoixDesPieces(formulaire, erreurs);
@@ -125,11 +142,14 @@ public class RdvController {
                     ? "rdv.reservation.confirmee" : "rdv.reservation.en-attente";
             redirection.addFlashAttribute("message", messages.getMessage(cle,
                     new Object[]{rdv.getNumero()}, LocaleContextHolder.getLocale()));
+            session.removeAttribute(RESERVATION_EN_ATTENTE);
             return "redirect:/mes-rendez-vous";
         } catch (AdresseRequisePourReserverException e) {
-            // Erreur globale : elle tient au compte, pas à un champ du formulaire, qui
-            // montre de son côté l'avis et le lien vers le profil.
-            erreurs.reject(e.getCleMessage(), e.getArguments(), e.getMessage());
+            // Ni erreur de champ ni erreur globale : l'avis d'adresse du haut du formulaire
+            // devient le refus, seul message de la page, avec le lien vers le profil. Les
+            // choix attendent le retour du membre.
+            session.setAttribute(RESERVATION_EN_ATTENTE, formulaire);
+            modele.addAttribute("adresseRefusee", true);
             return retourFormulaire(membre, formulaire, modele);
         } catch (LimiteDemandesEnAttenteException e) {
             // Erreur GLOBALE, et non sous « prestations » ou elle etait ancree par
