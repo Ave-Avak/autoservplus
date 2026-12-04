@@ -136,6 +136,7 @@ public class RdvService {
      *                    table est refusée.
      * @throws ChoixPiecesRefuseException choix absent alors qu'une prestation le propose, ou
      *                                    donné alors qu'elle ne le propose pas
+     * @throws AdresseRequisePourReserverException adresse postale du membre incomplète
      */
     @Transactional
     public Rdv reserver(String email, UUID vehiculeReference, List<UUID> prestationReferences,
@@ -145,6 +146,11 @@ public class RdvService {
 
         Utilisateur membre = membres.findByEmail(email)
                 .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        // Avant tout le reste : sans adresse, rien de ce que le membre a choisi ne sera
+        // réservé, autant le lui dire d'abord.
+        if (!membre.adressePostaleComplete()) {
+            throw new AdresseRequisePourReserverException();
+        }
         Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
         List<Prestation> choisies = prestationsActives(prestationReferences);
         Map<UUID, ChoixPieces> choix = choixPieces == null ? Map.of() : choixPieces;
@@ -452,6 +458,14 @@ public class RdvService {
                 rdv.getMotifRefus(),
                 peutEtreAnnule(rdv),
                 rdv.peutEtreModifieParLeMembre(horloge.instant(), parametres.courants().delaiAnnulation()));
+    }
+
+    /**
+     * L'adresse du membre est-elle à compléter avant de réserver ? Le formulaire le dit dès
+     * son affichage, pour que le membre ne le découvre pas après avoir tout choisi.
+     */
+    public boolean adresseACompleter(String email) {
+        return membres.findByEmail(email).map(membre -> !membre.adressePostaleComplete()).orElse(false);
     }
 
     /**

@@ -1,11 +1,11 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.config.IdentiteGarage;
-import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -77,7 +77,7 @@ class RdvServiceTest {
         service = new RdvService(rdvs, membres, prestations, parametres, vehicules, disponibilites,
                 numeros, avis, echeances, garage, Clock.fixed(MAINTENANT, BRUXELLES));
 
-        Utilisateur marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        Utilisateur marie = MembresDeTest.membre(EMAIL, "$2a$12$h", "Dupont", "Marie");
         Vehicule golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
         Categorie entretien = new Categorie("ENTRETIEN", "Entretien", TypeCategorie.SERVICE);
         Prestation vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);

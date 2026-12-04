@@ -5,6 +5,7 @@ import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import org.springframework.validation.BindingResult;
+import be.autoservplus.reservation.service.AdresseRequisePourReserverException;
 import be.autoservplus.reservation.service.LimiteDemandesEnAttenteException;
 import be.autoservplus.reservation.service.PrestationIndisponibleException;
 import be.autoservplus.reservation.service.ExportAgendaService;
@@ -170,6 +171,49 @@ class RdvControllerFormulaireTest {
                 .andExpect(model().attributeHasFieldErrors("formulaire", "prestations"))
                 .andExpect(content().string(containsString("La prestation Vidange n&#39;est plus proposée.")))
                 .andExpect(content().string(not(containsString("[RM-"))));
+    }
+
+    @Test
+    @WithMockUser(username = "membre@exemple.be")
+    @DisplayName("adresse incomplète : l'avis s'affiche avec le formulaire, et le lien du profil ramène ici")
+    void avisAdresseIncomplete() throws Exception {
+        stubsFormulaire();
+        when(rdvs.adresseACompleter("membre@exemple.be")).thenReturn(true);
+
+        mvc.perform(get("/mes-rendez-vous/nouveau").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Votre adresse est incomplète.")))
+                .andExpect(content().string(containsString("/mon-profil?retour=/mes-rendez-vous/nouveau")));
+    }
+
+    @Test
+    @WithMockUser(username = "membre@exemple.be")
+    @DisplayName("adresse complète : aucun avis sur le formulaire")
+    void sansAvisAdresse() throws Exception {
+        stubsFormulaire();
+
+        mvc.perform(get("/mes-rendez-vous/nouveau").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Votre adresse est incomplète."))));
+    }
+
+    @Test
+    @WithMockUser(username = "membre@exemple.be")
+    @DisplayName("réservation refusée faute d'adresse : erreur globale, le formulaire revient avec sa phrase")
+    void adresseRequiseEnErreurGlobale() throws Exception {
+        stubsFormulaire();
+        when(rdvs.reserver(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new AdresseRequisePourReserverException());
+
+        mvc.perform(postReservation())
+                .andExpect(status().isOk())
+                .andExpect(resultat -> {
+                    BindingResult liaison = (BindingResult) resultat.getModelAndView()
+                            .getModel().get(BindingResult.MODEL_KEY_PREFIX + "formulaire");
+                    assertThat(liaison.getFieldErrorCount()).isZero();
+                    assertThat(liaison.getGlobalErrorCount()).isEqualTo(1);
+                })
+                .andExpect(content().string(containsString("Complétez votre adresse dans votre profil avant de réserver")));
     }
 
     @Test

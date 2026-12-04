@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.Traductions;
@@ -7,7 +8,6 @@ import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.Langue;
-import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -68,7 +68,7 @@ class RendezVousMultilingueIT extends SocleIntegration {
     @BeforeEach
     void semer() {
         String suffixe = UUID.randomUUID().toString().substring(0, 8);
-        membre = utilisateurs.save(new Utilisateur(MEMBRE, "$2a$12$h", "Peeters", "An", TypeUtilisateur.MEMBRE));
+        membre = utilisateurs.save(MembresDeTest.membre(MEMBRE, "$2a$12$h", "Peeters", "An"));
         Vehicule golf = vehicules.save(new Vehicule(membre, "1-LNG-123", "Volkswagen", "Golf", Motorisation.DIESEL));
 
         Categorie entretien = new Categorie("IT-LNG-" + suffixe, "Entretien du test", TypeCategorie.SERVICE);

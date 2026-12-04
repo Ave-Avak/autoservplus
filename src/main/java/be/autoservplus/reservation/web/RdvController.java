@@ -4,6 +4,7 @@ import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.reservation.domain.StatutRdv;
+import be.autoservplus.reservation.service.AdresseRequisePourReserverException;
 import be.autoservplus.reservation.service.AucunePrestationChoisieException;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import be.autoservplus.reservation.service.ExportAgendaService;
@@ -125,6 +126,11 @@ public class RdvController {
             redirection.addFlashAttribute("message", messages.getMessage(cle,
                     new Object[]{rdv.getNumero()}, LocaleContextHolder.getLocale()));
             return "redirect:/mes-rendez-vous";
+        } catch (AdresseRequisePourReserverException e) {
+            // Erreur globale : elle tient au compte, pas à un champ du formulaire, qui
+            // montre de son côté l'avis et le lien vers le profil.
+            erreurs.reject(e.getCleMessage(), e.getArguments(), e.getMessage());
+            return retourFormulaire(membre, formulaire, modele);
         } catch (LimiteDemandesEnAttenteException e) {
             // Erreur GLOBALE, et non sous « prestations » ou elle etait ancree par
             // heritage du refactor reservation. Le plafond porte sur le COMPTE : le
@@ -312,6 +318,7 @@ public class RdvController {
         modele.addAttribute("dateMin", rdvs.premierJourReservable());
         modele.addAttribute("dateMax", rdvs.dernierJourReservable());
         modele.addAttribute("conditions", rdvs.conditions());
+        modele.addAttribute("adresseACompleter", rdvs.adresseACompleter(membre.getUsername()));
         boolean aucune = formulaire.getPrestations() == null || formulaire.getPrestations().isEmpty();
         modele.addAttribute("aucunePrestation", aucune);
         modele.addAttribute("creneaux", aucune ? List.of() : rdvs.creneauxPour(formulaire.getDate(), formulaire.getPrestations()));

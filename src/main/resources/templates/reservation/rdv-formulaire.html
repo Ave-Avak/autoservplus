@@ -28,6 +28,17 @@
         </p>
     </div>
 
+    <!--/* Adresse incomplète : la réservation sera refusée, la facture des travaux devant la
+         porter. L'avis vient avant le formulaire, et le profil ramène ici, prestation
+         choisie comprise. */-->
+    <div class="alert alert-info" th:if="${adresseACompleter}" role="status">
+        <p class="mb-2" th:text="#{rdv.formulaire.adresse-requise}">Votre adresse est incomplète.</p>
+        <a class="btn btn-action" th:with="retourRdv=${param.prestation != null}
+                    ? '/mes-rendez-vous/nouveau?prestation=' + ${param.prestation[0]} : '/mes-rendez-vous/nouveau'"
+           th:href="@{/mon-profil(retour=${retourRdv})}"
+           th:text="#{rdv.formulaire.adresse-requise.lien}">Compléter mon adresse</a>
+    </div>
+
     <div class="alert alert-info" th:if="${vehicules.isEmpty()}" role="status">
         <p class="mb-2" th:text="#{rdv.formulaire.sans-vehicule}">Vous devez d'abord enregistrer un véhicule.</p>
         <!--/* Retour au formulaire après l'ajout, avec la prestation déjà choisie. */-->

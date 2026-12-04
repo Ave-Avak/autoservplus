@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -136,12 +137,12 @@ class RdvModificationIT extends SocleIntegration {
         for (DayOfWeek jour : DayOfWeek.values()) {
             plages.save(new PlageOuverture(jour, LocalTime.of(8, 0), LocalTime.of(18, 0)));
         }
-        marie = utilisateurs.save(new Utilisateur("marie.deplacement@exemple.be", "$2a$12$h",
-                "Dupont", "Marie", TypeUtilisateur.MEMBRE));
-        paul = utilisateurs.save(new Utilisateur("paul.deplacement@exemple.be", "$2a$12$h",
-                "Martin", "Paul", TypeUtilisateur.MEMBRE));
-        lea = utilisateurs.save(new Utilisateur("lea.deplacement@exemple.be", "$2a$12$h",
-                "Leroy", "Léa", TypeUtilisateur.MEMBRE));
+        marie = utilisateurs.save(MembresDeTest.membre("marie.deplacement@exemple.be", "$2a$12$h",
+                "Dupont", "Marie"));
+        paul = utilisateurs.save(MembresDeTest.membre("paul.deplacement@exemple.be", "$2a$12$h",
+                "Martin", "Paul"));
+        lea = utilisateurs.save(MembresDeTest.membre("lea.deplacement@exemple.be", "$2a$12$h",
+                "Leroy", "Léa"));
         Utilisateur administrateur = new Utilisateur("admin.deplacement@exemple.be", "$2a$12$h",
                 "Garage", "Admin", TypeUtilisateur.ADMINISTRATEUR);
         administrateur.setStatut(StatutUtilisateur.ACTIF);

@@ -1,11 +1,11 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
-import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.*;
@@ -103,8 +103,8 @@ class RdvServiceIT extends SocleIntegration {
         plages.deleteAllInBatch();
         postes.deleteAllInBatch();
 
-        marie = utilisateurs.save(new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE));
-        paul = utilisateurs.save(new Utilisateur("paul@exemple.be", "$2a$12$h", "Martin", "Paul", TypeUtilisateur.MEMBRE));
+        marie = utilisateurs.save(MembresDeTest.membre("marie@exemple.be", "$2a$12$h", "Dupont", "Marie"));
+        paul = utilisateurs.save(MembresDeTest.membre("paul@exemple.be", "$2a$12$h", "Martin", "Paul"));
         golf = vehicules.save(new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL));
         clio = vehicules.save(new Vehicule(paul, "1-XYZ-789", "Renault", "Clio", Motorisation.ESSENCE));
 
@@ -136,6 +136,24 @@ class RdvServiceIT extends SocleIntegration {
         assertThat(horloge.instant()).isEqualTo(INSTANT_FIGE);
         assertThat(service.premierJourReservable()).isEqualTo(DIMANCHE_RESERVATION);
         assertThat(service.dernierJourReservable()).isEqualTo(LocalDate.of(2026, 11, 11));
+    }
+
+    @Test
+    @DisplayName("adresse incomplète : la réservation en ligne est refusée, aucun rendez-vous n'est créé")
+    void adresseRequise() {
+        String email = "lea.sans-adresse@exemple.be";
+        Utilisateur lea = utilisateurs.save(MembresDeTest.sansAdresse(email, "$2a$12$h", "Leroy", "Léa"));
+        Vehicule polo = vehicules.save(new Vehicule(lea, "1-SAD-123", "VW", "Polo", Motorisation.ESSENCE));
+        long avant = rdvs.count();
+        // Le formulaire le sait avant l'envoi, pour prévenir le membre dès l'affichage.
+        assertThat(service.adresseACompleter(email)).isTrue();
+        assertThat(service.adresseACompleter("marie@exemple.be")).isFalse();
+
+        assertThatThrownBy(() -> service.reserver(email, polo.getReference(),
+                List.of(vidange.getReference()), dimanche10h, null))
+                .isInstanceOf(AdresseRequisePourReserverException.class);
+
+        assertThat(rdvs.count()).isEqualTo(avant);
     }
 
     @Test
