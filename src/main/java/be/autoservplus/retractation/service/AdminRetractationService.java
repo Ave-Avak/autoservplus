@@ -15,6 +15,7 @@ import be.autoservplus.facturation.repository.FactureRepository;
 import be.autoservplus.facturation.service.AvoirService;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.web.dto.DemandeAnnulationVueAdmin;
@@ -185,9 +186,12 @@ public class AdminRetractationService {
         });
     }
 
-    /** Ce que l'écran d'annulation par le garage montre avant de confirmer. */
-    public record AnnulationProposee(UUID reference, String numero, java.math.BigDecimal montantTvac,
-                                     String devise) {
+    /**
+     * Ce que l'écran d'annulation par le garage montre avant de confirmer.
+     *
+     * @param montantTvac montant à rembourser, écrit comme sur les autres écrans (« 59,29 € »)
+     */
+    public record AnnulationProposee(UUID reference, String numero, String montantTvac) {
     }
 
     /**
@@ -197,8 +201,10 @@ public class AdminRetractationService {
      */
     public AnnulationProposee annulationProposee(UUID referenceCommande) {
         Commande commande = commandeAnnulable(referenceCommande);
-        return new AnnulationProposee(commande.getReference(), commande.getNumero(), commande.getMontantTvac(),
-                paiementEncaisse(commande).getDevise());
+        // Sans paiement encaissé il n'y a rien à rembourser : autant le dire avant le formulaire.
+        paiementEncaisse(commande);
+        return new AnnulationProposee(commande.getReference(), commande.getNumero(),
+                FormatageRdv.eurosEcran(commande.getMontantTvac()));
     }
 
     /**

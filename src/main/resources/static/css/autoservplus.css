@@ -166,6 +166,12 @@ h1 { color: var(--bleu-marine); margin-top: 0; }
    classe. :where la laisse à la spécificité d'une pseudo-classe seule, si bien qu'un
    lien stylé par son composant (carte, fil d'Ariane) garde sa couleur. */
 :where(main a:not([class])):visited { color: #6B21A8; }
+/* Lien du contenu pas encore visité : le marine de la charte, 11.62:1 sur blanc et au
+   moins 9.38:1 sur les fonds clairs des messages et des encadrés, au lieu du bleu par
+   défaut du navigateur, jamais calculé lui non plus. Le soulignement reste : c'est lui,
+   et non la couleur seule, qui distingue le lien du texte (WCAG 1.4.1). Même sélecteur
+   que la règle des liens visités, qui garde la priorité par sa pseudo-classe. */
+:where(main a:not([class])) { color: var(--bleu-marine); }
 
 /* Un tableau de donnees defile dans son conteneur, la page jamais : exception de WCAG
    1.4.10 pour les contenus a deux dimensions. Pas de display:block sur le <table>,
@@ -221,7 +227,10 @@ main code { overflow-wrap: anywhere; }
 .formulaire { max-width: 28rem; }
 .champ { margin-bottom: var(--espace-m); }
 .champ label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
-.champ input, .champ select {
+/* La zone de texte suit la règle des autres champs. Laissée au navigateur, elle gardait
+   sa largeur de vingt colonnes et sa police à chasse fixe au milieu d'un formulaire en
+   Inter. */
+.champ input, .champ select, .champ textarea {
     width: 100%;
     padding: var(--espace-s);
     border: 1px solid var(--gris-200);
@@ -233,7 +242,12 @@ main code { overflow-wrap: anywhere; }
    sur un champ refuse par le serveur, ou :user-invalid ne s applique pas faute
    d interaction sur la page rendue a nouveau. */
 .champ input:user-invalid,
-.champ input[aria-invalid="true"] { border-color: var(--erreur-texte); }
+.champ input[aria-invalid="true"],
+.champ textarea:user-invalid,
+.champ textarea[aria-invalid="true"] { border-color: var(--erreur-texte); }
+/* Une zone de texte ne s'agrandit qu'en hauteur : étirée en largeur, elle sortirait de la
+   colonne du formulaire et ferait défiler la page au téléphone. */
+.champ textarea { display: block; resize: vertical; }
 
 /* Case à cocher et son libellé sur une même ligne. Sans cette règle, la case prend la
    largeur des champs de saisie et s'affiche seule au-dessus de son libellé. */
@@ -251,7 +265,10 @@ main code { overflow-wrap: anywhere; }
 
 .texte-succes { color: var(--succes-texte); }
 .texte-alerte { color: var(--alerte-texte); }
-.texte-info   { color: var(--info-texte); }
+/* Texte d'information ou d'aide, sous un titre ou sous un champ. En gris et non plus en
+   bleu : à côté des liens du contenu, un paragraphe bleu se lisait comme un lien.
+   --gris-700 tient 10.31:1 sur blanc. --info-texte reste la couleur des badges. */
+.texte-info   { color: var(--gris-700); }
 .texte-erreur { color: var(--erreur-texte); }
 
 /* Ligne d intervention hors total facturable : en attente d accord du membre ou

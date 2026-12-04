@@ -22,7 +22,7 @@
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Rien n'a été annulé.</div>
 
     <p><strong th:text="${annulation.numero()}">CMD-2026-0001</strong></p>
-    <p th:text="#{admin.commande.annulation.intro(${#numbers.formatDecimal(annulation.montantTvac(), 1, 'POINT', 2, 'COMMA')}, ${annulation.devise()})}">
+    <p th:text="#{admin.commande.annulation.intro(${annulation.montantTvac()})}">
         La commande est remboursée en entier, une note de crédit est émise et ses rendez-vous à venir sont annulés.</p>
 
     <form class="formulaire" method="post" novalidate
