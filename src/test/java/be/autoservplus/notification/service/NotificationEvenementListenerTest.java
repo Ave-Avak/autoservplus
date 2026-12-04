@@ -15,6 +15,7 @@ import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
+import be.autoservplus.retractation.service.RetractationDemandeeEvent;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
@@ -230,6 +231,23 @@ class NotificationEvenementListenerTest {
 
             verify(notifications).deposer(marie, TypeNotification.RETRACTATION_REFUSEE,
                     "CMD-2026-0003");
+        }
+
+        @Test
+        @DisplayName("une demande de rétractation déposée prévient chaque administrateur, par le numéro de la commande")
+        void retractationDemandee() {
+            Commande commande = mock(Commande.class);
+            when(commande.getNumero()).thenReturn("CMD-2026-0004");
+            DemandeAnnulation demande = mock(DemandeAnnulation.class);
+            when(demande.getCommande()).thenReturn(commande);
+            when(demandes.findByReference(REFERENCE)).thenReturn(Optional.of(demande));
+            when(notifications.deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE, "CMD-2026-0004"))
+                    .thenReturn(2);
+
+            listener.surRetractationDemandee(new RetractationDemandeeEvent(REFERENCE));
+
+            verify(notifications).deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE,
+                    "CMD-2026-0004");
         }
 
         @Test

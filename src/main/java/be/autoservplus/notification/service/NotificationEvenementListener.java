@@ -11,6 +11,7 @@ import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
+import be.autoservplus.retractation.service.RetractationDemandeeEvent;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
 import be.autoservplus.vente.service.RendezVousCommandeService;
@@ -179,6 +180,26 @@ public class NotificationEvenementListener {
                     commande.getNumero()) == 0) {
                 log.warn("Paiement à rembourser sur la commande {} : aucun administrateur "
                         + "actif à notifier.", commande.getNumero());
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Demande de rétractation déposée : chaque administrateur actif est prévenu, la décision
+     * étant due dans le délai de remboursement (F30, CDE, art. VI.50).
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void surRetractationDemandee(RetractationDemandeeEvent evenement) {
+        deposer("demande de rétractation", evenement.referenceDemande(), () -> {
+            var demande = demandes.findByReference(evenement.referenceDemande()).orElse(null);
+            if (demande == null) {
+                return false;
+            }
+            String numero = demande.getCommande().getNumero();
+            if (notifications.deposerAuxAdministrateurs(TypeNotification.RETRACTATION_DEMANDEE, numero) == 0) {
+                log.warn("Demande de rétractation sur la commande {} : aucun administrateur actif à notifier.",
+                        numero);
             }
             return true;
         });

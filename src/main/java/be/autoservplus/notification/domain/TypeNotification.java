@@ -70,7 +70,12 @@ public enum TypeNotification {
      */
     PAIEMENT_A_REMBOURSER,
     /** Commande annulée faute de paiement à l'échéance (RM-21), adressée au membre. */
-    COMMANDE_EXPIREE;
+    COMMANDE_EXPIREE,
+    /**
+     * Demande de rétractation déposée par un membre, à décider dans le délai de
+     * remboursement (F30, VI.50). Adressée à chaque administrateur actif.
+     */
+    RETRACTATION_DEMANDEE;
 
     /** Cle i18n du titre affiche. */
     public String cleTitre() {

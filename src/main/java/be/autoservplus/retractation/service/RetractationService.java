@@ -20,6 +20,7 @@ import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +73,7 @@ public class RetractationService {
     private final InterventionRepository interventions;
     private final ServiceCourriel courriel;
     private final ParametreAtelierRepository parametres;
+    private final ApplicationEventPublisher evenements;
     private final Clock horloge;
 
     public RetractationService(CommandeRepository commandes,
@@ -79,12 +81,14 @@ public class RetractationService {
                                InterventionRepository interventions,
                                ServiceCourriel courriel,
                                ParametreAtelierRepository parametres,
+                               ApplicationEventPublisher evenements,
                                Clock horloge) {
         this.commandes = commandes;
         this.demandes = demandes;
         this.interventions = interventions;
         this.courriel = courriel;
         this.parametres = parametres;
+        this.evenements = evenements;
         this.horloge = horloge;
     }
 
@@ -139,6 +143,14 @@ public class RetractationService {
         courriel.envoyerAccuseRetractation(new DetailsAccuseRetractationCourriel(
                 membre.getEmail(), membre.getPrenom(), membre.getLangue(), membre.nomComplet(),
                 commande.getNumero(), motifMembre, demande.getDateDemande()));
+        // Le garage est prévenu par courriel et dans le back-office (F30 : la demande est
+        // « envoyée à l'administrateur pour validation »). Sans signal, la demande n'était
+        // vue qu'en ouvrant la file, et le délai de remboursement courait déjà. Le courriel
+        // part après la validation, la notification se dépose par son écouteur : un rollback
+        // n'annonce rien au garage.
+        courriel.envoyerAvisRetractationAuGarage(commande.getNumero(), membre.nomComplet(),
+                demande.getDateDemande());
+        evenements.publishEvent(new RetractationDemandeeEvent(demande.getReference()));
         return demande;
     }
 
