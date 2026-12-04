@@ -187,7 +187,9 @@ class FactureAtelierIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Votre facture")))
-                .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")));
+                .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")))
+                .andExpect(content().string(containsString(">Total TVAC</th>")))
+                .andExpect(content().string(not(containsString("Total TVAC estimé"))));
         mvc.perform(get("/factures/{ref}/pdf", referenceFacture).with(user(marie.getEmail())))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"));
@@ -525,6 +527,14 @@ class FactureAtelierIT extends SocleIntegration {
         String texte = new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
                 .getTextFromPage(1);
         assertThat(texte).contains(factureCommande);
+
+        // Au suivi, le pied du tableau additionne toutes les lignes, payée en ligne comprise :
+        // la facture d'atelier ne porte que l'ajout, son montant seul tromperait.
+        mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Total TVAC</th>")))
+                .andExpect(content().string(containsString("60,50")))
+                .andExpect(content().string(not(containsString("Total TVAC estimé"))));
     }
 
     @Test

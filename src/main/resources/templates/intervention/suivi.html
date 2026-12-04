@@ -149,10 +149,21 @@
                     <td class="text-end chiffres" th:text="${l.quantite()}">1</td>
                 </tr>
             </tbody>
+            <!--/* Avant la facture, le total est une estimation sur les lignes du dossier. */-->
             <tfoot>
-                <tr>
+                <tr th:if="${facture == null}">
                     <th scope="row" th:text="#{intervention.suivi.total}">Total TVAC estimé</th>
                     <td class="text-end chiffres fw-bold" th:text="${intervention.totalTvac()}">59,29 €</td>
+                </tr>
+                <!--/* Facture émise : le total n'est plus une estimation. Quand elle couvre toutes
+                     les lignes, c'est son montant qui fait foi. Quand des prestations ont été
+                     payées en ligne avec la commande, elle ne porte que les ajouts : le pied du
+                     tableau garde alors le total de toutes les lignes qu'il additionne. */-->
+                <tr th:unless="${facture == null}"
+                    th:with="payeesEnLigne=${!#lists.isEmpty(intervention.lignes().?[payeeEnLigne()])}">
+                    <th scope="row" th:text="#{intervention.suivi.total-facture}">Total TVAC</th>
+                    <td class="text-end chiffres fw-bold"
+                        th:text="${payeesEnLigne} ? ${intervention.totalTvac()} : ${facture.montantTvac()}">59,29 €</td>
                 </tr>
             </tfoot>
         </table>
