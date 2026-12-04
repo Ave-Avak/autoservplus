@@ -15,8 +15,12 @@ import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.importcsv.service.dto.RapportImport;
+import jakarta.persistence.PersistenceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,6 +101,11 @@ public class ImportCatalogueService {
 
     /** Longueur des colonnes de libellé, en base comme au formulaire. */
     private static final int LONGUEUR_LIBELLE = 150;
+
+    /** Plus grand montant qu'une colonne NUMERIC(10,2) accepte. */
+    private static final BigDecimal MONTANT_MAXIMAL = new BigDecimal("99999999.99");
+
+    private static final Logger JOURNAL = LoggerFactory.getLogger(ImportCatalogueService.class);
 
     private final AdminCatalogueService catalogue;
     private final PrestationRepository prestations;
@@ -190,6 +199,17 @@ public class ImportCatalogueService {
                 erreurs.add(new RapportImport.LigneEnErreur(numeroDansLeFichier,
                         messages.getMessage(refus.getCleMessage(), refus.getArguments(),
                                 LocaleContextHolder.getLocale())));
+            } catch (DataAccessException | PersistenceException refusDeLaBase) {
+                // La base a refusé une valeur que ni la lecture ni le domaine n'avaient
+                // arrêtée. Son message est du SQL : le garage lit une phrase, le journal garde
+                // la trace. La lecture s'arrête ici : après ce refus la session de persistance
+                // est condamnée, et chaque ligne suivante y échouerait à tort, à sa place.
+                JOURNAL.warn("Import du catalogue : ligne {} refusée par la base, lecture interrompue",
+                        numeroDansLeFichier, refusDeLaBase);
+                erreurs.add(new RapportImport.LigneEnErreur(numeroDansLeFichier,
+                        messages.getMessage("admin.import.erreur.refus-de-la-base", null,
+                                LocaleContextHolder.getLocale())));
+                break;
             } catch (RuntimeException e) {
                 erreurs.add(new RapportImport.LigneEnErreur(numeroDansLeFichier, e.getMessage()));
             }
@@ -384,6 +404,12 @@ public class ImportCatalogueService {
                 if (valeur.signum() < 0) {
                     throw new IllegalArgumentException(
                             "Colonne « " + colonne + " » : un montant négatif n'est pas admis.");
+                }
+                // Borne des colonnes de montant, NUMERIC(10,2). Sans elle, seule la base
+                // refusait, avec un message SQL et en condamnant le reste du fichier.
+                if (valeur.compareTo(MONTANT_MAXIMAL) > 0) {
+                    throw new IllegalArgumentException(
+                            "Colonne « " + colonne + " » : le montant dépasse 99 999 999,99.");
                 }
                 return valeur;
             } catch (NumberFormatException e) {

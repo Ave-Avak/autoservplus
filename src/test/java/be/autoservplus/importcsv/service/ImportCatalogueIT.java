@@ -302,6 +302,32 @@ class ImportCatalogueIT extends SocleIntegration {
 
         @Test
         @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("un refus de la base au milieu du fichier : imputé à sa ligne, dit sans message SQL, les lignes suivantes jugées pour elles-mêmes")
+        void refusDeLaBaseEnMilieuDeFichier() {
+            String valideAvant = code();
+            // Neuf chiffres avant la virgule : au-delà de NUMERIC(10,2), que seule la base refuse.
+            String contenu = enTete()
+                    + "ENTRETIEN;" + valideAvant + ";Ligne valide;Desc;45,00;21,00;30\r\n"
+                    + "ENTRETIEN;" + code() + ";Prix hors de la colonne;Desc;123456789,00;21,00;30\r\n"
+                    + "ENTRETIEN;" + code() + ";Ligne valide aussi;Desc;50,00;21,00;30\r\n";
+
+            assertThatThrownBy(() -> imports.importerPrestations(csv(contenu)))
+                    .isInstanceOf(ImportRefuseException.class)
+                    .satisfies(e -> {
+                        var erreurs = ((ImportRefuseException) e).rapport().erreurs();
+                        assertThat(erreurs).as("seule la ligne fautive est en erreur").hasSize(1);
+                        assertThat(erreurs.getFirst().ligne()).isEqualTo(3);
+                        assertThat(erreurs.getFirst().motif())
+                                .as("le garage lit une phrase, pas le message de la base")
+                                .doesNotContainIgnoringCase("sql", "numeric", "could not execute", "constraint",
+                                        "exception", "transaction");
+                    });
+
+            assertThat(prestations.findByCode(valideAvant)).isEmpty();
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
         @DisplayName("toutes les erreurs sont listees, pas seulement la premiere")
         void toutesLesErreurs() {
             String contenu = enTete()
