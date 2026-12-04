@@ -32,7 +32,9 @@ public record CommandeAPlanifierVue(
         boolean renonciationVi53,
         java.time.LocalDate executionPermiseLe,
         List<ObjetLie> rendezVous,
-        List<ObjetLie> dossiers) {
+        List<ObjetLie> dossiers,
+        /** Une prestation attend encore son rendez-vous : la liste le dit et mène à la commande. */
+        boolean resteAPlanifier) {
 
     /** Libellé du véhicule désigné par toutes les prestations, nul sans lui. */
     public String libelleVehiculeDesLignes() {

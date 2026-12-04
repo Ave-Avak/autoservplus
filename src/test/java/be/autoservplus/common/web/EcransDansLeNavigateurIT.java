@@ -1175,6 +1175,12 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         navigateur.parcourir("refonte-garage", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
             Page page = contexte.newPage();
 
+            page.navigate("/admin/commandes-a-planifier");
+            PlaywrightAssertions.assertThat(page.locator("#contenu a[href$='/admin/interventions/" + dossier + "']"))
+                    .isVisible();
+            assertThat(debordement(page)).as("liste des prestations à planifier").isNull();
+            Navigateur.garder(page, "planification-liste", ETROIT, LARGE);
+
             page.navigate("/admin/commandes-a-planifier/" + commandeSansRendezVous);
             PlaywrightAssertions.assertThat(page.locator("#titre-sans-rdv")).isVisible();
             assertThat(debordement(page)).as("commande sans rendez-vous").isNull();

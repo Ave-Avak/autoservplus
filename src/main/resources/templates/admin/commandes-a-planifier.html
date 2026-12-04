@@ -41,11 +41,16 @@
                 <td th:text="${#temporals.format(c.date(), 'EEEE d MMMM yyyy')}">23 août 2026</td>
                 <td th:text="${c.client()}">Marie Dupont</td>
                 <td th:text="${#strings.listJoin(c.prestations(), ', ')}">Vidange</td>
+                <!--/* L'état se lit des dossiers des deux origines : nés de la commande, ou de ses
+                     rendez-vous, qui ouvrent le leur dès qu'ils sont fixés. Chaque état mène à
+                     sa page. */-->
                 <td>
-                    <span th:if="${c.dejaPlanifiee()}"
-                          th:text="#{admin.planification.etat.ouverte(${c.numeroIntervention()})}">Dossier ITV-2026-0011</span>
-                    <span th:unless="${c.dejaPlanifiee()}" class="badge"
-                          th:text="#{admin.planification.etat.a-ouvrir}">À ouvrir</span>
+                    <a th:each="d : ${c.dossiers()}" class="d-block"
+                       th:href="@{/admin/interventions/{ref}(ref=${d.reference()})}"
+                       th:text="#{admin.planification.etat.ouverte(${d.numero()})}">Dossier INT-2026-0021</a>
+                    <a th:if="${c.resteAPlanifier()}" class="badge d-inline-block"
+                       th:href="@{/admin/commandes-a-planifier/{ref}(ref=${c.reference()})}"
+                       th:text="#{admin.planification.etat.a-ouvrir}">Rendez-vous à fixer</a>
                 </td>
             </tr>
             </tbody>

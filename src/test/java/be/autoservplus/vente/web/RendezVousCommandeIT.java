@@ -271,6 +271,9 @@ class RendezVousCommandeIT extends SocleIntegration {
         UUID dossier = dossierDuRendezVous(rdv);
         assertThat(dossier).isNotNull();
         assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
+        // La liste des prestations à planifier lit ce dossier et y mène.
+        mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
         // Ouvrir n'est pas démarrer : le garage peut toujours annuler la commande.
         mvc.perform(get("/admin/commandes/{ref}", commande).with(user(ADMIN).roles("ADMINISTRATEUR")))
                 .andExpect(content().string(containsString("/admin/commandes/" + commande + "/annuler")));
