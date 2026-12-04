@@ -188,6 +188,8 @@ class NavigationEcransIT extends SocleIntegration {
                     Acces.CONNECTE, false, 404),
             new Route("/mes-messages/compteur", "/mes-messages/compteur", Acces.CONNECTE, false, 200),
             ecran("/mes-notifications", Acces.CONNECTE),
+            // Fragment HTMX du récapitulatif : sans jour choisi, il invite à en choisir un.
+            new Route("/commande/creneaux", "/commande/creneaux?vehicule=" + REF, Acces.CONNECTE, false, 200),
             // Ouvre l'objet de la notification : une notification inconnue répond 404.
             new Route("/mes-notifications/{id}/ouvrir", "/mes-notifications/999999999/ouvrir",
                     Acces.CONNECTE, false, 404),

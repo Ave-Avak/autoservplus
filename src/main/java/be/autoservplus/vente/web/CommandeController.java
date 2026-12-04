@@ -9,6 +9,7 @@ import be.autoservplus.vente.service.CgvNonAccepteesException;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.FenetreExecution;
 import be.autoservplus.vente.service.DepartPaiement;
+import be.autoservplus.vente.service.CreneauChoisiRefuseException;
 import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.PaiementImpossibleException;
 import be.autoservplus.vente.service.PaiementService;
@@ -102,19 +103,42 @@ public class CommandeController {
         modele.addAttribute("adresseIncomplete", !service.adresseComplete(membre.getUsername()));
         ajouterVersionCgv(modele);
         ajouterFenetre(modele, panier);
+        modele.addAttribute("vehiculesARendezVous", service.vehiculesARendezVous(membre.getUsername()));
         return "vente/recapitulatif";
+    }
+
+    /**
+     * Fragment HTMX : heures proposées au récapitulatif pour les prestations d'un véhicule, un
+     * jour donné, dans la fenêtre que fixe la case VI.53 telle qu'elle est cochée à cet instant.
+     */
+    @GetMapping("/creneaux")
+    public String creneauxAuRecapitulatif(@AuthenticationPrincipal UserDetails membre,
+                                          @RequestParam UUID vehicule,
+                                          @RequestParam(required = false)
+                                          @org.springframework.format.annotation.DateTimeFormat(
+                                                  iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+                                          java.time.LocalDate jour,
+                                          @RequestParam(defaultValue = "false") boolean renonciationVi53,
+                                          Model modele) {
+        modele.addAttribute("vehicule", vehicule);
+        modele.addAttribute("jourChoisi", jour);
+        modele.addAttribute("creneaux", jour == null ? java.util.List.of()
+                : service.creneauxAuRecapitulatif(membre.getUsername(), vehicule, jour, renonciationVi53));
+        return "vente/fragments/creneaux-recapitulatif :: liste";
     }
 
     @PostMapping
     public String valider(@AuthenticationPrincipal UserDetails membre,
                           @RequestParam(defaultValue = "false") boolean cgv,
                           @RequestParam(defaultValue = "false") boolean renonciationVi53,
+                          @RequestParam java.util.Map<String, String> parametres,
                           HttpServletRequest requete,
                           Model modele,
                           RedirectAttributes redirection) {
         try {
             ConfirmationCommandeVue confirmation = service.passerCommande(
-                    membre.getUsername(), cgv, renonciationVi53, requete.getRemoteAddr());
+                    membre.getUsername(), cgv, renonciationVi53, requete.getRemoteAddr(),
+                    creneauxChoisis(parametres));
             // « Commande avec obligation de paiement » annonce le paiement : le membre part
             // chez le prestataire dans la même requête. La page de confirmation reste le
             // repli, avec les messages d'aujourd'hui, quand aucune page de paiement n'est
@@ -135,6 +159,13 @@ public class CommandeController {
             Locale langue = LocaleContextHolder.getLocale();
             return recapAvecErreur(membre, modele, "erreurCreneau", msg("commande.erreur.aucun-creneau",
                     e.getVehicule(), e.getAuPlusTard().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", langue))));
+        } catch (CreneauChoisiRefuseException e) {
+            String message = e.horsFenetre()
+                    ? msg("commande.erreur.creneau-hors-fenetre", e.getVehicule(),
+                            e.getAPartirDu().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy",
+                                    LocaleContextHolder.getLocale())))
+                    : msg("commande.erreur.creneau-pris", e.getVehicule());
+            return recapAvecErreur(membre, modele, "erreurCreneau", message);
         } catch (PanierVideException e) {
             // Second envoi d'un double clic : le premier a vidé le panier en créant la
             // commande. Le membre est mené au paiement de cette commande, dont la
@@ -250,8 +281,18 @@ public class CommandeController {
         // suite logique, au lieu de la page de la commande.
         if (situation == SituationPaiement.PAYEE
                 && rendezVous.creneauAChoisir(reference, membre.getUsername())) {
-            redirection.addFlashAttribute("succes", msg("commande.retour.paye.creneau"));
+            // Le créneau choisi au récapitulatif a été pris avant le paiement reçu : la page
+            // le dit, à l'endroit où le membre en choisit un autre.
+            boolean perdu = rendezVous.creneauChoisiPerdu(reference, membre.getUsername());
+            redirection.addFlashAttribute(perdu ? "erreur" : "succes",
+                    msg(perdu ? "commande.retour.paye.creneau-pris" : "commande.retour.paye.creneau"));
             return "redirect:/commandes/" + reference + "/rendez-vous";
+        }
+        if (situation == SituationPaiement.PAYEE
+                && rendezVous.rendezVousReserveAuPaiement(reference, membre.getUsername())) {
+            // Créneau choisi au récapitulatif, réservé au paiement : le membre voit son rendez-vous.
+            redirection.addFlashAttribute("message", msg("commande.retour.paye.rendez-vous"));
+            return "redirect:/mes-rendez-vous";
         }
         switch (situation) {
             case PAYEE -> redirection.addFlashAttribute("succes", msg("commande.retour.paye"));
@@ -285,6 +326,7 @@ public class CommandeController {
         PanierVue panier = paniers.panierDuMembre(membre.getUsername());
         modele.addAttribute("panier", panier);
         ajouterFenetre(modele, panier);
+        modele.addAttribute("vehiculesARendezVous", service.vehiculesARendezVous(membre.getUsername()));
         modele.addAttribute(attribut, message);
         ajouterVersionCgv(modele);
         return "vente/recapitulatif";
@@ -308,6 +350,25 @@ public class CommandeController {
             modele.addAttribute("fenetreSansDemande", fenetres.siConclueAujourdhui(false));
             modele.addAttribute("fenetreAvecDemande", fenetres.siConclueAujourdhui(true));
         }
+    }
+
+    /**
+     * Créneaux choisis au récapitulatif, un par véhicule : champs {@code creneau-<véhicule>}
+     * dont la valeur est l'instant de début. Une valeur illisible est ignorée, le véhicule
+     * prend alors sa date après le paiement : la commande la contrôle de toute façon.
+     */
+    private static java.util.Map<UUID, java.time.Instant> creneauxChoisis(java.util.Map<String, String> parametres) {
+        java.util.Map<UUID, java.time.Instant> creneaux = new java.util.LinkedHashMap<>();
+        parametres.forEach((nom, valeur) -> {
+            if (nom.startsWith("creneau-") && valeur != null && !valeur.isBlank()) {
+                try {
+                    creneaux.put(UUID.fromString(nom.substring("creneau-".length())), java.time.Instant.parse(valeur));
+                } catch (IllegalArgumentException | java.time.format.DateTimeParseException e) {
+                    // Valeur bricolée : ignorée, voir le Javadoc.
+                }
+            }
+        });
+        return creneaux;
     }
 
     /** Message du refus, et page rendue sans bouton de paiement pour cet affichage. */

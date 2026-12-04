@@ -101,6 +101,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private AdminRdvService adminRdv;
     @Autowired private AdminRetractationService adminRetractations;
     @Autowired private org.springframework.context.ApplicationEventPublisher evenements;
+    @Autowired private be.autoservplus.vente.service.CommandeService commandeService;
     /** Espionné, pas remplacé : les courriels partent comme ailleurs, le test compte ceux du client. */
     @MockitoSpyBean private TransportCourriel transport;
 
@@ -152,6 +153,104 @@ class RendezVousCommandeIT extends SocleIntegration {
         mvc.perform(post("/webhooks/paiement").with(csrf()).param("id", chezLePrestataire))
                 .andExpect(status().isOk());
         return reference;
+    }
+
+    /** Premier créneau proposé au récapitulatif pour la Golf, avec ou sans la demande VI.53. */
+    private String premierCreneauAuRecapitulatif(boolean renonciationVi53) {
+        LocalDate jour = LocalDate.now(fuseau.zone());
+        for (int i = 0; i < 60; i++, jour = jour.plusDays(1)) {
+            var creneaux = commandeService.creneauxAuRecapitulatif(MARIE, golf, jour, renonciationVi53);
+            if (!creneaux.isEmpty()) {
+                return creneaux.get(0).valeur();
+            }
+        }
+        throw new AssertionError("Aucun créneau proposé au récapitulatif.");
+    }
+
+    /** Conclut le panier avec le créneau choisi pour la Golf, et rend la référence de la commande. */
+    private UUID conclureAvecLeCreneau(boolean renonciationVi53, String creneau) throws Exception {
+        String redirection = mvc.perform(post("/commande").with(user(MARIE).roles("MEMBRE")).with(csrf())
+                        .param("cgv", "true").param("renonciationVi53", String.valueOf(renonciationVi53))
+                        .param("creneau-" + golf, creneau))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
+                .andReturn().getResponse().getRedirectedUrl();
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
+    }
+
+    /** Paie la commande par la notification du prestataire, puis rend la redirection du retour du membre. */
+    private String payer(UUID commande) throws Exception {
+        String chezLePrestataire = jdbc.queryForObject("SELECT p.reference_mollie FROM paiement p JOIN commande c "
+                + "ON c.id = p.commande_id WHERE c.reference = ?", String.class, commande);
+        prestataireFictif.programmerStatut(chezLePrestataire, StatutPaiement.REUSSI);
+        mvc.perform(post("/webhooks/paiement").with(csrf()).param("id", chezLePrestataire))
+                .andExpect(status().isOk());
+        return mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+    }
+
+    @Test
+    @DisplayName("créneau choisi au récapitulatif : le rendez-vous se crée au paiement, sur ce créneau, une seule fois")
+    void creneauChoisiReserveAuPaiement() throws Exception {
+        panierService.ajouterService(MARIE, prestation("Vidange choisie au récapitulatif").getReference(), 1);
+        String creneau = premierCreneauAuRecapitulatif(true);
+        UUID commande = conclureAvecLeCreneau(true, creneau);
+        assertThat(rendezVousQuiExecutent(commande)).isZero();
+
+        assertThat(payer(commande)).isEqualTo("/mes-rendez-vous");
+        assertThat(jdbc.queryForList("SELECT r.debut FROM rdv r JOIN rdv_service rs ON rs.rdv_id = r.id "
+                + "JOIN ligne_panier l ON l.id = rs.ligne_panier_id JOIN commande c ON c.id = l.commande_id "
+                + "WHERE c.reference = ?", java.sql.Timestamp.class, commande))
+                .singleElement().satisfies(debut -> assertThat(debut.toInstant()).isEqualTo(java.time.Instant.parse(creneau)));
+        // Le retour après la notification du prestataire ne réserve pas une seconde fois.
+        mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")));
+        assertThat(rendezVousQuiExecutent(commande)).isEqualTo(1);
+        assertThat(detail(commande)).doesNotContain("Choisir mon rendez-vous");
+    }
+
+    @Test
+    @DisplayName("créneau pris avant le paiement : la prestation reste payée, le membre choisit une autre date et en est prévenu")
+    void creneauChoisiPrisAvantLePaiement() throws Exception {
+        panierService.ajouterService(MARIE, prestation("Vidange au créneau perdu").getReference(), 1);
+        String creneau = premierCreneauAuRecapitulatif(true);
+        UUID commande = conclureAvecLeCreneau(true, creneau);
+        java.time.Instant debut = java.time.Instant.parse(creneau);
+        jdbc.update("INSERT INTO indisponibilite (poste_id, debut, fin, motif) VALUES (NULL, ?, ?, 'Créneau perdu')",
+                java.sql.Timestamp.from(debut), java.sql.Timestamp.from(debut.plus(java.time.Duration.ofHours(3))));
+        try {
+            String retour = payer(commande);
+
+            assertThat(retour).isEqualTo("/commandes/" + commande + "/rendez-vous");
+            assertThat(rendezVousQuiExecutent(commande)).isZero();
+            assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                    .isEqualTo("PAYEE");
+            assertThat(notificationsSur(commande)).contains("CRENEAU_CHOISI_PRIS " + jdbc.queryForObject(
+                    "SELECT numero FROM commande WHERE reference = ?", String.class, commande));
+            mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                    .andExpect(flash().attribute("erreur", containsString("le créneau choisi a été pris entre-temps")));
+        } finally {
+            jdbc.update("DELETE FROM indisponibilite WHERE motif = 'Créneau perdu'");
+        }
+    }
+
+    @Test
+    @DisplayName("case VI.53 décochée après le choix : le créneau sort de la fenêtre, la commande n'est pas conclue")
+    void creneauHorsDeLaFenetreSansLaDemande() throws Exception {
+        panierService.ajouterService(MARIE, prestation("Vidange trop tôt").getReference(), 1);
+        String tot = premierCreneauAuRecapitulatif(true);
+        // Le premier jour avec la demande précède celui sans elle : sans la case, il est refusé.
+        org.junit.jupiter.api.Assumptions.assumeTrue(!premierCreneauAuRecapitulatif(false).equals(tot));
+        Integer avant = jdbc.queryForObject("SELECT count(*) FROM commande", Integer.class);
+
+        mvc.perform(post("/commande").with(user(MARIE).roles("MEMBRE")).with(csrf()).locale(Locale.FRENCH)
+                        .param("cgv", "true").param("creneau-" + golf, tot))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sans la demande d")))
+                .andExpect(content().string(containsString("le premier rendez-vous possible pour")));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM commande", Integer.class)).isEqualTo(avant);
+        jdbc.update("DELETE FROM ligne_panier WHERE panier_id IN (SELECT p.id FROM panier p JOIN utilisateur u "
+                + "ON u.id = p.membre_id WHERE u.email = ?)", MARIE);
     }
 
     /** Premier créneau proposé à partir du premier jour de la commande. */

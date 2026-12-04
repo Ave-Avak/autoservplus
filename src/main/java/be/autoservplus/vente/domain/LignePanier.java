@@ -118,6 +118,14 @@ public class LignePanier {
     @Column(name = "vehicule_chassis", length = 20)
     private String vehiculeChassis;
 
+    /**
+     * Début du rendez-vous choisi au récapitulatif, posé à la conclusion sur une prestation
+     * (V89_7). Un choix et non une réservation : le rendez-vous se crée au paiement s'il est
+     * encore libre. Nul tant que la ligne est au panier, et quand la date se choisit après.
+     */
+    @Column(name = "creneau_choisi")
+    private Instant creneauChoisi;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -236,7 +244,20 @@ public class LignePanier {
      * @param vehicules véhicules désignés par les lignes, par identifiant
      */
     void rattacherA(Commande commande, Map<Long, VehiculeDesigne> vehicules) {
+        rattacherA(commande, vehicules, Map.of());
+    }
+
+    /**
+     * Même rattachement, avec le créneau choisi au récapitulatif pour le véhicule de la
+     * prestation (V89_7). Une pièce ne prend jamais de créneau.
+     *
+     * @param creneaux début choisi par véhicule désigné, par identifiant du véhicule
+     */
+    void rattacherA(Commande commande, Map<Long, VehiculeDesigne> vehicules, Map<Long, Instant> creneaux) {
         exigerHorsCommande(); // définitif : une ligne ne change jamais de commande
+        if (estService() && vehiculeId != null) {
+            this.creneauChoisi = creneaux.get(vehiculeId);
+        }
         Objects.requireNonNull(commande, "commande");
         if (vehiculeId != null) {
             VehiculeDesigne designe = vehicules.get(vehiculeId);
@@ -308,6 +329,11 @@ public class LignePanier {
     public BigDecimal getTauxTva() { return tauxTva; }
     public Optional<ChoixPieces> getChoixPieces() { return Optional.ofNullable(choixPieces); }
     public Long getVehiculeId() { return vehiculeId; }
+
+    /** Créneau choisi au récapitulatif, absent quand la date se choisit après le paiement. */
+    public Optional<Instant> getCreneauChoisi() {
+        return Optional.ofNullable(creneauChoisi);
+    }
 
     /** Véhicule figé à la conclusion de la commande, absent pour une pièce et au panier. */
     public Optional<VehiculeDesigne> getVehiculeFige() {

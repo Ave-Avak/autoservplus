@@ -355,6 +355,89 @@ public class RendezVousCommandeService {
     }
 
     /**
+     * Ce que le paiement d'une commande doit réserver : les véhicules dont un créneau a été
+     * choisi au récapitulatif et dont les prestations restent à planifier (V89_7). Vide pour
+     * une commande non payée ou sans choix.
+     */
+    public record CreneauxAReserver(Utilisateur membre, String numero, List<VehiculeChoisissable> vehicules) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CreneauxAReserver> creneauxAReserver(UUID referenceCommande) {
+        Commande commande = commande(referenceCommande);
+        if (commande.getStatut() != StatutCommande.PAYEE) {
+            return Optional.empty();
+        }
+        Map<Long, Vehicule> parc = parcDe(commande);
+        List<VehiculeChoisissable> vehicules = lignesAPlanifier(commande).stream()
+                .filter(l -> l.getCreneauChoisi().isPresent() && parc.containsKey(l.getVehiculeId()))
+                .map(l -> parc.get(l.getVehiculeId()))
+                .distinct()
+                .map(v -> new VehiculeChoisissable(v.getReference(), v.designation()))
+                .toList();
+        return vehicules.isEmpty() ? Optional.empty()
+                : Optional.of(new CreneauxAReserver(commande.getMembre(), commande.getNumero(), vehicules));
+    }
+
+    /**
+     * Crée, au paiement reçu, le rendez-vous des prestations du véhicule sur le créneau choisi
+     * au récapitulatif, aux conditions d'une planification par le membre : commande sous verrou,
+     * lignes encore à planifier, créneau dans la fenêtre d'exécution et encore proposé. Le
+     * retour du membre et la notification du prestataire passent tous deux à PAYEE, mais
+     * l'événement du paiement n'est publié qu'une fois, et une ligne déjà planifiée n'est plus
+     * à planifier : jamais deux rendez-vous.
+     *
+     * @throws CreneauIndisponibleException créneau sorti de la fenêtre, fermé ou pris depuis
+     *                                      la commande
+     */
+    @Transactional
+    public Optional<Rdv> reserverLeCreneauChoisi(UUID referenceCommande, UUID vehicule) {
+        Commande commande = commande(referenceCommande);
+        if (commande.getStatut() != StatutCommande.PAYEE) {
+            return Optional.empty();
+        }
+        Instant debut = lignesDuVehicule(commande, vehicule).stream()
+                .map(LignePanier::getCreneauChoisi).flatMap(Optional::stream)
+                .findFirst().orElse(null);
+        if (debut == null) {
+            return Optional.empty();
+        }
+        List<LignePanier> lignes = lignesAReserver(commande, vehicule, debut);
+        FenetreExecution.Fenetre fenetre = fenetre(commande);
+        if (!fenetres.creneauLibre(fenetre, debut, RdvService.dureeMinutes(payees(lignes)))) {
+            throw new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
+                    "Le créneau choisi pour la commande " + commande.getNumero()
+                            + " n'est plus libre, ou il est sorti de la fenêtre d'exécution.");
+        }
+        return Optional.of(rdvs.reserverLignesPayees(commande.getMembre().getEmail(), vehicule,
+                payees(lignes), debut, null));
+    }
+
+    /**
+     * Un créneau choisi au récapitulatif a été réservé au paiement : une ligne de la commande
+     * porte un choix et un rendez-vous l'exécute. Le retour du paiement mène alors aux rendez-vous.
+     */
+    @Transactional(readOnly = true)
+    public boolean rendezVousReserveAuPaiement(UUID reference, String email) {
+        Commande commande = commandeDuMembre(reference, email);
+        return commande.getStatut() == StatutCommande.PAYEE
+                && commandes.lignesServiceDe(commande).stream().anyMatch(l -> l.getCreneauChoisi().isPresent())
+                && !commandes.rendezVousQuiExecutent(commande).isEmpty();
+    }
+
+    /**
+     * Le créneau choisi au récapitulatif n'a pas pu être réservé au paiement : la commande est
+     * payée et une prestation qui portait un choix reste à planifier. Le retour du paiement le
+     * dit au membre, qui choisit une autre date.
+     */
+    @Transactional(readOnly = true)
+    public boolean creneauChoisiPerdu(UUID reference, String email) {
+        Commande commande = commandeDuMembre(reference, email);
+        return commande.getStatut() == StatutCommande.PAYEE
+                && lignesAPlanifier(commande).stream().anyMatch(l -> l.getCreneauChoisi().isPresent());
+    }
+
+    /**
      * Le garage fixe le rendez-vous des prestations du véhicule, aux mêmes conditions que le
      * membre : pas avant le premier jour de la fenêtre, sur un créneau libre. Le rendez-vous
      * est confirmé et le membre prévenu par courriel et dans son espace.

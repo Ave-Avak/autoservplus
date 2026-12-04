@@ -1,5 +1,8 @@
 package be.autoservplus.vente.service;
 
+import java.util.List;
+import java.time.Instant;
+import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.service.RdvService;
@@ -50,6 +53,36 @@ public class FenetreExecution {
     /** Fenêtre d'une commande conclue maintenant, pour le récapitulatif. */
     public Fenetre siConclueAujourdhui(boolean renonciationVi53) {
         return pour(fuseau.jour(horloge.instant()), renonciationVi53);
+    }
+
+    /**
+     * Heures de départ d'un jour de la fenêtre pour cette durée. Aucune hors de la fenêtre ni
+     * au-delà de l'horizon de réservation : le récapitulatif ne propose que ce que la
+     * commande acceptera.
+     */
+    public List<CreneauVue> creneauxDuJour(Fenetre fenetre, LocalDate jour, int dureeMinutes) {
+        if (jour == null || jour.isBefore(fenetre.aPartirDu()) || jour.isAfter(dernierJour(fenetre))) {
+            return List.of();
+        }
+        return rdvs.creneauxPourDuree(jour, dureeMinutes);
+    }
+
+    /** Le créneau qui commence à cet instant est-il proposé, et libre, dans la fenêtre ? */
+    public boolean creneauLibre(Fenetre fenetre, Instant debut, int dureeMinutes) {
+        String valeur = debut.toString();
+        return creneauxDuJour(fenetre, fuseau.jour(debut), dureeMinutes).stream()
+                .anyMatch(creneau -> valeur.equals(creneau.valeur()));
+    }
+
+    /** Le jour de cet instant tombe-t-il dans la fenêtre et l'horizon de réservation ? */
+    public boolean dansLaFenetre(Fenetre fenetre, Instant debut) {
+        LocalDate jour = fuseau.jour(debut);
+        return !jour.isBefore(fenetre.aPartirDu()) && !jour.isAfter(dernierJour(fenetre));
+    }
+
+    private LocalDate dernierJour(Fenetre fenetre) {
+        LocalDate dernier = rdvs.dernierJourReservable();
+        return fenetre.auPlusTard().isBefore(dernier) ? fenetre.auPlusTard() : dernier;
     }
 
     /** Un créneau de cette durée existe un jour de la fenêtre, dans l'horizon de réservation. */

@@ -196,11 +196,23 @@ public class Commande extends BaseEntity {
      *                  absente de cette table fait refuser la reprise
      */
     public void reprendreLignes(List<LignePanier> lignes, Map<Long, VehiculeDesigne> vehicules) {
+        reprendreLignes(lignes, vehicules, Map.of());
+    }
+
+    /**
+     * Même déplacement, avec le créneau choisi au récapitulatif pour chaque véhicule (V89_7).
+     *
+     * @param creneaux début choisi par véhicule, par identifiant. Un véhicule absent prend sa
+     *                 date après le paiement
+     */
+    public void reprendreLignes(List<LignePanier> lignes, Map<Long, VehiculeDesigne> vehicules,
+                                Map<Long, java.time.Instant> creneaux) {
         // Chaque ligne refige son libellé dans la langue de cette commande : voir rattacherA.
         Objects.requireNonNull(lignes, "lignes");
         Objects.requireNonNull(vehicules, "vehicules");
+        Objects.requireNonNull(creneaux, "creneaux");
         for (LignePanier ligne : lignes) {
-            ligne.rattacherA(this, vehicules);
+            ligne.rattacherA(this, vehicules, creneaux);
         }
     }
 

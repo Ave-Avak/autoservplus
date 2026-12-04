@@ -87,6 +87,11 @@ public enum TypeNotification {
      * back-office. Adressée à chaque administrateur actif.
      */
     PAIEMENT_A_REMBOURSER,
+    /**
+     * Créneau choisi au récapitulatif pris avant le paiement reçu (V89_7) : la prestation est
+     * payée et reste à planifier. Adressée au membre, avec la commande et le véhicule.
+     */
+    CRENEAU_CHOISI_PRIS,
     /** Commande annulée faute de paiement à l'échéance (RM-21), adressée au membre. */
     COMMANDE_EXPIREE,
     /**

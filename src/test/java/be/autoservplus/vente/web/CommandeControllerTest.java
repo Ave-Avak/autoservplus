@@ -132,7 +132,7 @@ class CommandeControllerTest {
     @DisplayName("commande créée, prestataire en panne : repli sur la confirmation avec le message, la commande reste payable")
     void commandePrestataireEnPanne() throws Exception {
         doReturn(new ConfirmationCommandeVue(REF, "CMD-2026-0001", "80,21 €", SituationPaiement.A_PAYER, true))
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
         org.mockito.Mockito.doThrow(new be.autoservplus.vente.service.PrestataireIndisponibleException("panne"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
@@ -147,7 +147,7 @@ class CommandeControllerTest {
     @DisplayName("second envoi d'un double clic : mène au paiement de la commande tout juste conclue, sans en créer une autre")
     void doubleClic() throws Exception {
         doThrow(new be.autoservplus.vente.service.PanierVideException())
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
         doReturn(java.util.Optional.of(REF)).when(service).commandeToutJusteConclue("marie@exemple.be");
         doReturn(DepartPaiement.vers("https://paiement.exemple/tr_1"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
@@ -161,7 +161,7 @@ class CommandeControllerTest {
     @DisplayName("POST avec CGV cochées : délégation (identité, case, IP) puis départ direct vers le paiement (K16)")
     void validationNominale() throws Exception {
         doReturn(new ConfirmationCommandeVue(REF, "CMD-2026-0001", "80,21 €", SituationPaiement.A_PAYER, true))
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
         doReturn(DepartPaiement.vers("https://paiement.exemple/tr_1"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
@@ -169,7 +169,7 @@ class CommandeControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("https://paiement.exemple/tr_1"));
 
-        verify(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+        verify(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
     }
 
     @Test
@@ -177,7 +177,7 @@ class CommandeControllerTest {
     @DisplayName("POST sans case CGV : le serveur refuse, recapitulatif reaffiche avec l'erreur CGV")
     void validationSansCgv() throws Exception {
         doThrow(new CgvNonAccepteesException())
-                .when(service).passerCommande("marie@exemple.be", false, false, "127.0.0.1");
+                .when(service).passerCommande("marie@exemple.be", false, false, "127.0.0.1", java.util.Map.of());
         doReturn(panierNonVide).when(paniers).panierDuMembre("marie@exemple.be");
 
         mvc.perform(post("/commande").with(csrf()))
@@ -191,7 +191,7 @@ class CommandeControllerTest {
     @DisplayName("stock insuffisant a la conversion : recapitulatif reaffiche, message cote lignes")
     void validationStockInsuffisant() throws Exception {
         doThrow(new StockInsuffisantException("Plaquettes avant", 2, 1))
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
         doReturn(panierNonVide).when(paniers).panierDuMembre("marie@exemple.be");
 
         mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))

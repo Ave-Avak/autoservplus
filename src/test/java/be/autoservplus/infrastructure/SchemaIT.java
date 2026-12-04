@@ -933,4 +933,15 @@ class SchemaIT extends SocleIntegration {
                 + "WHERE conname = 'ck_notification_cible'", String.class))
                 .contains("COMMANDE", "RENDEZ_VOUS", "INTERVENTION", "FIL", "cible_reference IS NOT NULL");
     }
+
+    @Test
+    @DisplayName("le créneau choisi se garde sur une ligne de prestation de commande, jamais au panier ni sur une pièce (V89_7)")
+    void creneauChoisiSurLaLigneDeCommande() {
+        assertThat(jdbc.queryForObject("SELECT data_type || ' ' || is_nullable FROM information_schema.columns "
+                + "WHERE table_name = 'ligne_panier' AND column_name = 'creneau_choisi'", String.class))
+                .isEqualTo("timestamp with time zone YES");
+        assertThat(jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_ligne_creneau_choisi'", String.class))
+                .contains("service_id IS NOT NULL", "commande_id IS NOT NULL");
+    }
 }

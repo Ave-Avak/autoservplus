@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Fragment renvoyé par GET /commande/creneaux et inséré sous le jour choisi pour un
+     véhicule, au récapitulatif. Le modèle fournit : vehicule (UUID), jourChoisi (LocalDate,
+     nul tant qu'aucun jour n'est choisi), creneaux (List<CreneauVue>). Le nom du bouton radio
+     porte le véhicule : un panier de deux véhicules envoie deux créneaux. Aucun required :
+     sans créneau, la date se choisit après le paiement (règle des conditions). */-->
+<div th:fragment="liste">
+
+    <p class="aide" th:if="${jourChoisi == null}" th:text="#{commande.recap.creneau.choisir-jour}">
+        Choisissez un jour pour voir les heures proposées.</p>
+
+    <p class="message" th:if="${jourChoisi != null and creneaux.isEmpty()}"
+       th:text="#{commande.recap.creneau.aucun}">
+        Aucune heure proposée ce jour-là pour ces prestations. Essayez un autre jour.</p>
+
+    <ul class="grille-creneaux" th:unless="${creneaux.isEmpty()}">
+        <li th:each="c : ${creneaux}">
+            <label class="creneau">
+                <input type="radio" th:name="${'creneau-' + vehicule}" th:value="${c.valeur()}">
+                <span class="chiffres" th:text="${c.libelle()}">10:00 - 11:00</span>
+                <small th:if="${c.postesLibres() > 1}"
+                       th:text="#{rdv.creneaux.places(${c.postesLibres()})}">2 places</small>
+            </label>
+        </li>
+    </ul>
+
+</div>
+</body>
+</html>

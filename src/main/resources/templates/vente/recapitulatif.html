@@ -5,6 +5,7 @@
     <title th:text="#{commande.recap.titre} + ' | ' + ${garageSite.enseigne()}">Récapitulatif de commande | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
 </head>
 <body>
 
@@ -91,8 +92,9 @@
         </table>
     </div>
 
-    <!--/* Date d'exécution annoncée avant l'engagement (CDE, art. VI.45, § 1er, 7°) : la
-         date se choisit après le paiement, dans la fenêtre dite ici. */-->
+    <!--/* Date d'exécution annoncée avant l'engagement (CDE, art. VI.45, § 1er, 7°). La date
+         de chaque rendez-vous se choisit dans le formulaire, dans la fenêtre dite ici, et se
+         réserve au paiement reçu (V89_7). */-->
     <section th:if="${fenetreSansDemande != null}" aria-labelledby="titre-execution">
         <h2 class="titre-section" id="titre-execution" th:text="#{commande.recap.execution.titre}">Exécution</h2>
         <p th:text="#{commande.recap.execution.fenetre(${#temporals.format(fenetreSansDemande.aPartirDu(), 'EEEE d MMMM yyyy')}, ${#temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy')})}">
@@ -125,6 +127,35 @@
              conserver son droit de rétractation. Son état est enregistré dans les DEUX
              cas, sans quoi l'absence de trace serait ambiguë entre « a refusé » et
              « jamais interrogé ». La présentation est revalidée côté serveur. */-->
+        <!--/* Un créneau par véhicule, choisi après la case VI.53 qu'il suit : cocher ou décocher
+             la case recharge les heures, la fenêtre n'étant pas la même. Rien n'est retenu
+             pendant le paiement. Sans script, les heures ne se chargent pas et la date se
+             choisit après le paiement. */-->
+        <th:block th:if="${panier.contientService()}">
+        <fieldset class="bloc-formulaire" th:each="v : ${vehiculesARendezVous}">
+            <legend class="bloc-formulaire__titre"
+                    th:text="#{commande.recap.creneau.pour(${v.designation()})}">Rendez-vous pour Volkswagen Golf (1-ABC-123)</legend>
+            <div class="champ-site">
+                <label class="form-label" th:for="${'jour-' + v.reference()}" th:text="#{commande.rendez-vous.date}">Date</label>
+                <input class="form-control champ-date" type="date"
+                       th:id="${'jour-' + v.reference()}" name="jour"
+                       th:min="${#temporals.format(fenetreAvecDemande.aPartirDu(), 'yyyy-MM-dd')}"
+                       th:max="${#temporals.format(fenetreSansDemande.auPlusTard(), 'yyyy-MM-dd')}">
+            </div>
+            <div th:id="${'creneaux-' + v.reference()}"
+                 th:hx-get="@{/commande/creneaux(vehicule=${v.reference()})}"
+                 th:hx-trigger="${'change from:#jour-' + v.reference() + ', change from:#renonciationVi53'}"
+                 th:hx-include="${'#jour-' + v.reference() + ', #renonciationVi53'}"
+                 hx-target="this"
+                 hx-swap="innerHTML"
+                 aria-live="polite">
+                <p class="aide" th:text="#{commande.recap.creneau.choisir-jour}">Choisissez un jour pour voir les heures proposées.</p>
+            </div>
+            <noscript><p class="aide" th:text="#{commande.recap.creneau.sans-script}">
+                Vous choisirez l'heure après le paiement.</p></noscript>
+        </fieldset>
+        </th:block>
+
         <div class="champ-site form-check" th:if="${panier.contientService()}">
             <!--/* name et value en dernier : RenonciationVi53IT lit la balise jusqu'à son chevron
                  pour s'assurer qu'elle ne porte pas checked. */-->
@@ -152,6 +183,7 @@
     </form>
 </main>
 
+<script th:src="@{/js/htmx.min.js}"></script>
 <th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

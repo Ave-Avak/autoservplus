@@ -134,6 +134,22 @@ public class CommandeService {
     public ConfirmationCommandeVue passerCommande(String email, boolean cgvAcceptees,
                                                   boolean renonciationVi53,
                                                   String adresseIp) {
+        return passerCommande(email, cgvAcceptees, renonciationVi53, adresseIp, Map.of());
+    }
+
+    /**
+     * Même conversion, avec le créneau choisi au récapitulatif pour chaque véhicule (V89_7).
+     * Un véhicule sans créneau prend sa date après le paiement, comme avant : c'est le chemin
+     * du membre sans script, qui ne voit pas les heures se charger.
+     *
+     * @param creneauxChoisis début choisi par véhicule, par référence du véhicule
+     * @throws CreneauChoisiRefuseException créneau hors de la fenêtre que la case VI.53 fixe,
+     *                                      ou plus libre
+     */
+    @Transactional
+    public ConfirmationCommandeVue passerCommande(String email, boolean cgvAcceptees,
+                                                  boolean renonciationVi53,
+                                                  String adresseIp, Map<UUID, Instant> creneauxChoisis) {
         if (!cgvAcceptees) {
             throw new CgvNonAccepteesException();
         }
@@ -184,8 +200,10 @@ public class CommandeService {
         // formulaire est IGNOREE : validation serveur, jamais confiance au client.
         boolean panierDeServices = panier.estPanierDeServices();
         boolean renonciationRetenue = panierDeServices && renonciationVi53;
+        Map<Long, Instant> creneaux = Map.of();
         if (panierDeServices) {
             exigerUnCreneauParVehicule(panier, renonciationRetenue, parc);
+            creneaux = creneauxGardes(panier, renonciationRetenue, parc, creneauxChoisis);
         }
 
         Commande commande = commandes.saveAndFlush(new Commande(
@@ -198,7 +216,7 @@ public class CommandeService {
         // Plaque et châssis de chaque véhicule désigné, figés sur sa ligne : la facture émise
         // au paiement les imprime, et le parc peut changer ensuite (V89_1).
         commande.reprendreLignes(lignes, parc.values().stream().collect(Collectors.toMap(
-                Vehicule::getId, v -> new VehiculeDesigne(v.getPlaque(), v.getNumeroChassis()))));
+                Vehicule::getId, v -> new VehiculeDesigne(v.getPlaque(), v.getNumeroChassis()))), creneaux);
 
         // Preuve contractuelle F24, dans la MÊME transaction : un rollback de la
         // conversion emporte la preuve, jamais de consentement orphelin.
@@ -230,6 +248,87 @@ public class CommandeService {
 
         return ConfirmationCommandeVue.de(commande, SituationPaiement.A_PAYER,
                 lignes.stream().anyMatch(ligne -> !ligne.estService()));
+    }
+
+    /**
+     * Créneaux choisis au récapitulatif, contrôlés au moment de la commande : dans la fenêtre
+     * que fixe la case VI.53 telle qu'elle est envoyée, et encore proposés, donc libres. Le
+     * contrôle reprend la règle du récapitulatif, qui n'en propose pas d'autres : un créneau
+     * refusé ici a été pris entre l'affichage et l'envoi, ou la case a été décochée après le
+     * choix. Rien n'est retenu : le rendez-vous se crée au paiement.
+     */
+    private Map<Long, Instant> creneauxGardes(Panier panier, boolean renonciation, Map<Long, Vehicule> parc,
+                                              Map<UUID, Instant> choisis) {
+        if (choisis.isEmpty()) {
+            return Map.of();
+        }
+        FenetreExecution.Fenetre fenetre = fenetres.siConclueAujourdhui(renonciation);
+        Map<Long, Integer> durees = dureesParVehicule(panier);
+        Map<Long, Instant> gardes = new LinkedHashMap<>();
+        durees.forEach((vehicule, duree) -> {
+            Vehicule v = parc.get(vehicule);
+            Instant debut = choisis.get(v.getReference());
+            if (debut == null) {
+                return;
+            }
+            if (!fenetres.dansLaFenetre(fenetre, debut)) {
+                throw new CreneauChoisiRefuseException(v.designation(), fenetre.aPartirDu());
+            }
+            if (!fenetres.creneauLibre(fenetre, debut, duree)) {
+                throw new CreneauChoisiRefuseException(v.designation(), null);
+            }
+            gardes.put(vehicule, debut);
+        });
+        return gardes;
+    }
+
+    /** Durée des prestations par véhicule désigné. Une prestation sans véhicule n'y figure pas encore. */
+    private static Map<Long, Integer> dureesParVehicule(Panier panier) {
+        return panier.getLignes().stream()
+                .filter(l -> l.estService() && l.getVehiculeId() != null)
+                .collect(Collectors.groupingBy(LignePanier::getVehiculeId, LinkedHashMap::new,
+                        Collectors.summingInt(l -> l.getPrestation().getDureeMinutes() * l.getQuantite())));
+    }
+
+    /** Véhicule des prestations du panier, pour le choix de leur créneau au récapitulatif. */
+    public record VehiculeARendezVous(UUID reference, String designation) {
+    }
+
+    /** Véhicules des prestations du panier du membre, dans l'ordre des lignes. */
+    @Transactional(readOnly = true)
+    public List<VehiculeARendezVous> vehiculesARendezVous(String email) {
+        Panier panier = paniers.findByMembreEmail(email).orElse(null);
+        if (panier == null || !panier.estPanierDeServices()) {
+            return List.of();
+        }
+        Map<Long, Vehicule> parc = vehicules.findByMembre(email).stream()
+                .collect(Collectors.toMap(Vehicule::getId, Function.identity()));
+        return dureesParVehicule(panier).keySet().stream()
+                .map(parc::get)
+                .filter(java.util.Objects::nonNull)
+                .map(v -> new VehiculeARendezVous(v.getReference(), v.designation()))
+                .toList();
+    }
+
+    /**
+     * Heures proposées au récapitulatif pour les prestations d'un véhicule du panier, un jour
+     * donné, dans la fenêtre que fixe la case VI.53. Rien pour un véhicule hors du panier.
+     */
+    @Transactional(readOnly = true)
+    public List<be.autoservplus.reservation.web.dto.CreneauVue> creneauxAuRecapitulatif(
+            String email, UUID vehicule, java.time.LocalDate jour, boolean renonciationVi53) {
+        Panier panier = paniers.findByMembreEmail(email).orElse(null);
+        if (panier == null || !panier.estPanierDeServices() || vehicule == null) {
+            return List.of();
+        }
+        Long id = vehicules.findByMembre(email).stream()
+                .filter(v -> v.getReference().equals(vehicule))
+                .map(Vehicule::getId).findFirst().orElse(null);
+        Integer duree = dureesParVehicule(panier).get(id);
+        if (duree == null) {
+            return List.of();
+        }
+        return fenetres.creneauxDuJour(fenetres.siConclueAujourdhui(renonciationVi53), jour, duree);
     }
 
     /**
