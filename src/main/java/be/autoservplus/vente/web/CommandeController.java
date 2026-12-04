@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.vente.service.PrixModifieException;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
@@ -93,6 +94,9 @@ public class CommandeController {
     public String recapitulatif(@AuthenticationPrincipal UserDetails membre,
                                 Model modele,
                                 RedirectAttributes redirection) {
+        // Avant la lecture du panier : il s'affiche au prix du catalogue d'aujourd'hui, et le
+        // récapitulatif dit chaque prix qui a changé depuis l'ajout.
+        modele.addAttribute("prixRevus", service.reprendreLesPrixDuPanier(membre.getUsername()));
         PanierVue panier = paniers.panierDuMembre(membre.getUsername());
         if (panier.estVide()) {
             redirection.addFlashAttribute("erreur", msg("commande.erreur.panier-vide"));
@@ -159,6 +163,10 @@ public class CommandeController {
             Locale langue = LocaleContextHolder.getLocale();
             return recapAvecErreur(membre, modele, "erreurCreneau", msg("commande.erreur.aucun-creneau",
                     e.getVehicule(), e.getAuPlusTard().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", langue))));
+        } catch (PrixModifieException e) {
+            // Le récapitulatif reprend les prix du catalogue et dit lesquels ont changé : le
+            // membre valide de nouveau, au prix qu'il voit.
+            return "redirect:/commande";
         } catch (CreneauChoisiRefuseException e) {
             String message = e.horsFenetre()
                     ? msg("commande.erreur.creneau-hors-fenetre", e.getVehicule(),

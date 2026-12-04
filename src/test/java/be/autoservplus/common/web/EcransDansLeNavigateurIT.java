@@ -1254,13 +1254,46 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Le récapitulatif d'un panier dont le prix a changé au catalogue depuis l'ajout, à 320 et
+     * 1280 px : le message qui dit l'ancien et le nouveau prix, au-dessus du total au prix du jour.
+     */
+    @Test
+    @DisplayName("récapitulatif : un prix changé au catalogue depuis l'ajout est dit avant la validation")
+    void prixRevuAuRecapitulatif() {
+        String email = "navigateur-membre@exemple.be";
+        jdbc.update("DELETE FROM ligne_panier WHERE panier_id IN (SELECT p.id FROM panier p JOIN utilisateur u "
+                + "ON u.id = p.membre_id WHERE u.email = ?)", email);
+        UUID filtre = jdbc.queryForObject("SELECT reference FROM piece WHERE reference_fabricant = 'IT-NAV-1'", UUID.class);
+        enTantQue(email, "ROLE_MEMBRE", () -> panierService.ajouterPiece(email, filtre, 1));
+        jdbc.update("UPDATE piece SET prix_htva = prix_htva + 5 WHERE reference_fabricant = 'IT-NAV-1'");
+        try {
+            navigateur.parcourir("prix-revu", ETROIT, session(Role.MEMBRE), contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/commande");
+                PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText("Le prix de Filtre du navigateur est passé de");
+                assertThat(debordement(page)).as("prix revu au récapitulatif").isNull();
+                Navigateur.garder(page, "recapitulatif-prix-revu", ETROIT, LARGE);
+            });
+        } finally {
+            jdbc.update("UPDATE piece SET prix_htva = prix_htva - 5 WHERE reference_fabricant = 'IT-NAV-1'");
+            jdbc.update("DELETE FROM ligne_panier WHERE panier_id IN (SELECT p.id FROM panier p JOIN utilisateur u "
+                    + "ON u.id = p.membre_id WHERE u.email = ?)", email);
+        }
+    }
+
     /** Déroule une action du service sous l'identité de l'administrateur, dans une transaction. */
     private void enAdministrateur(Runnable action) {
+        enTantQue("navigateur-admin@exemple.be", "ROLE_ADMINISTRATEUR", action);
+    }
+
+    /** Déroule une action du service sous une identité, dans une transaction. */
+    private void enTantQue(String email, String role, Runnable action) {
         var precedent = org.springframework.security.core.context.SecurityContextHolder.getContext();
         var contexte = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
-        var roles = List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMINISTRATEUR"));
+        var roles = List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(role));
         contexte.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
-                new org.springframework.security.core.userdetails.User("navigateur-admin@exemple.be", "n/a", roles), "n/a", roles));
+                new org.springframework.security.core.userdetails.User(email, "n/a", roles), "n/a", roles));
         org.springframework.security.core.context.SecurityContextHolder.setContext(contexte);
         try {
             transactions.executeWithoutResult(statut -> action.run());

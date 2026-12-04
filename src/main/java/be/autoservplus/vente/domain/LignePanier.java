@@ -274,8 +274,9 @@ public class LignePanier {
         // Écart à RM-30, qui fige tout à l'ajout au panier : le libellé est figé ici, à la
         // conclusion de la commande, dans la langue de ses documents. Les lignes d'une
         // facture doivent être dans la langue de la facture, que rien ne fixe avant ce
-        // moment. Le prix et le taux, eux, restent ceux de l'ajout : c'est ce que le
-        // membre a vu en décidant. Un article non traduit se fige en français.
+        // moment. Le prix et le taux sont ceux du récapitulatif, revérifiés au catalogue à
+        // la conversion : c'est ce que le membre a vu en décidant. Un article non traduit
+        // se fige en français.
         this.libelleFige = libelleDans(Locale.forLanguageTag(commande.getLangueDocument().name()));
     }
 
@@ -304,7 +305,44 @@ public class LignePanier {
 
     // --- montants (RM-30) ------------------------------------------------------------
 
-    /** Prix unitaire taxe comprise, au prix et au taux figés à l'ajout : celui du catalogue ce jour-là. */
+    /**
+     * Prix et taux de la ligne au catalogue d'aujourd'hui : celui de la pièce, ou celui de la
+     * prestation pour le choix des pièces retenu.
+     */
+    private BigDecimal prixDuCatalogue() {
+        return piece != null ? piece.getPrixHtva() : prestation.prixHtvaPour(choixPieces);
+    }
+
+    private BigDecimal tauxDuCatalogue() {
+        return piece != null ? piece.getTauxTva() : prestation.getTauxTva();
+    }
+
+    /** Le prix ou le taux du catalogue a changé depuis que la ligne les a repris. */
+    public boolean ecarteDuCatalogue() {
+        return prixUnitaireHtva.compareTo(prixDuCatalogue()) != 0 || tauxTva.compareTo(tauxDuCatalogue()) != 0;
+    }
+
+    /**
+     * Prix unitaire taxe comprise au catalogue d'aujourd'hui, pour dire au membre de combien
+     * le prix a changé.
+     */
+    public BigDecimal prixUnitaireTvacDuCatalogue() {
+        return CalculTva.unitaireTvac(prixDuCatalogue(), tauxDuCatalogue());
+    }
+
+    /**
+     * La ligne du panier reprend le prix et le taux actuels du catalogue (écart à RM-30, qui
+     * figeait tout à l'ajout). Un panier ancien se payait à l'ancien prix. Le membre voit le
+     * nouveau prix au récapitulatif avant de valider. Une ligne de commande ne change plus :
+     * ses prix sont ceux de la facture.
+     */
+    void reprendreLePrixDuCatalogue() {
+        exigerHorsCommande();
+        this.prixUnitaireHtva = prixDuCatalogue();
+        this.tauxTva = tauxDuCatalogue();
+    }
+
+    /** Prix unitaire taxe comprise, au prix et au taux que la ligne porte. */
     public BigDecimal prixUnitaireTvac() {
         return CalculTva.unitaireTvac(prixUnitaireHtva, tauxTva);
     }

@@ -198,19 +198,15 @@ class CommandeServiceTest {
         }
 
         @Test
-        @DisplayName("les montants viennent des valeurs figees du panier, pas du catalogue courant")
-        void montantsFigesPasLeCatalogue() {
+        @DisplayName("un prix changé au catalogue depuis le récapitulatif refuse la commande : jamais un prix non vu")
+        void prixChangeDepuisLeRecapitulatif() {
             panierRempli();
-            conversionPossible();
-            // Le garage change les prix APRES l ajout au panier, AVANT la conversion.
+            // Le garage change un prix après l'affichage du récapitulatif, avant la validation.
             plaquettes.modifierPrix(new BigDecimal("999.99"));
-            ampoule.modifierPrix(new BigDecimal("999.99"));
 
-            service.passerCommande(EMAIL, true, false, IP);
-
-            ArgumentCaptor<Commande> captor = ArgumentCaptor.forClass(Commande.class);
-            verify(commandes).saveAndFlush(captor.capture());
-            assertThat(captor.getValue().getMontantTvac()).isEqualByComparingTo("80.21");
+            assertThatThrownBy(() -> service.passerCommande(EMAIL, true, false, IP))
+                    .isInstanceOf(PrixModifieException.class);
+            verify(commandes, never()).saveAndFlush(any());
         }
 
         @Test

@@ -23,6 +23,14 @@
 
     <!--/* Aucun créneau dans la fenêtre annoncée (Q-v11-20) : la commande n'est pas passée, et
          les deux sorties sont proposées ici, sans retour au panier pour les chercher. */-->
+    <!--/* Prix repris du catalogue à l'affichage : le membre voit chaque changement avant de
+         valider, et ne paie que le prix affiché ici. */-->
+    <div class="alert alert-warning" th:unless="${#lists.isEmpty(prixRevus)}" role="status">
+        <p class="mb-1" th:each="p : ${prixRevus}"
+           th:text="#{commande.recap.prix-revu(${p.libelle()}, ${p.ancien()}, ${p.nouveau()})}">Le prix de Vidange est passé de 59,29 € à 62,92 €.</p>
+        <p class="mb-0" th:text="#{commande.recap.prix-revu.verifier}">Vérifiez le total avant de valider.</p>
+    </div>
+
     <div class="alert alert-danger" th:if="${erreurCreneau}" role="alert">
         <p class="mb-1" th:text="${erreurCreneau}">Aucun créneau assez long n'est libre.</p>
         <ul class="mb-0">

@@ -277,6 +277,26 @@ public class Panier extends BaseEntity {
         this.lignes.removeIf(l -> l.getCommande() == null);
     }
 
+    /**
+     * Les lignes reprennent le prix et le taux actuels du catalogue. Rend celles dont le prix
+     * a changé, avec l'ancien prix taxe comprise, pour que le récapitulatif le dise.
+     */
+    public List<PrixRevu> reprendreLesPrixDuCatalogue() {
+        List<PrixRevu> revus = new ArrayList<>();
+        for (LignePanier ligne : lignes) {
+            if (ligne.ecarteDuCatalogue()) {
+                BigDecimal ancien = ligne.prixUnitaireTvac();
+                ligne.reprendreLePrixDuCatalogue();
+                revus.add(new PrixRevu(ligne, ancien, ligne.prixUnitaireTvac()));
+            }
+        }
+        return revus;
+    }
+
+    /** Une ligne dont le prix a été repris du catalogue, avec l'ancien et le nouveau prix TVAC. */
+    public record PrixRevu(LignePanier ligne, BigDecimal ancienTvac, BigDecimal nouveauTvac) {
+    }
+
     public boolean estVide() {
         return lignes.isEmpty();
     }

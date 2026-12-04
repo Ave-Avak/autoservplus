@@ -47,6 +47,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +101,38 @@ class CommandeTemplatesIT extends SocleIntegration {
     private void remplirLePanier() {
         panierService.ajouterPiece("marie@exemple.be", ampoule.getReference(), 3);
         panierService.ajouterPiece("marie@exemple.be", plaquettes.getReference(), 2);
+    }
+
+    @Test
+    @DisplayName("prix changé au catalogue : le récapitulatif le dit, et un changement avant l'envoi ramène au récapitulatif sans commande")
+    void prixRevuAuRecapitulatif() throws Exception {
+        remplirLePanier();
+        plaquettes.modifierPrix(new BigDecimal("25.00"));
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/commande").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Le prix de Plaquettes avant est passé de 24,19")))
+                .andExpect(content().string(containsString("à 30,25")));
+
+        // Le prix baisse entre l'affichage et l'envoi : pas de commande, retour au récapitulatif.
+        jdbc.update("UPDATE piece SET prix_htva = 15.00 WHERE id = ?", plaquettes.getId());
+        entityManager.clear();
+        mvc.perform(post("/commande").with(csrf()).locale(Locale.FRENCH).param("cgv", "true"))
+                .andExpect(redirectedUrl("/commande"));
+        assertThat(commandes.findAll()).isEmpty();
+        mvc.perform(get("/commande").locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Le prix de Plaquettes avant est passé de 30,25")))
+                .andExpect(content().string(containsString("à 18,15")));
+
+        // Validée au prix vu : la commande porte le nouveau prix.
+        mvc.perform(post("/commande").with(csrf()).locale(Locale.FRENCH).param("cgv", "true"))
+                .andExpect(status().is3xxRedirection());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(jdbc.queryForObject("SELECT prix_unitaire_htva FROM ligne_panier WHERE piece_id = ? "
+                + "AND commande_id IS NOT NULL", BigDecimal.class, plaquettes.getId())).isEqualByComparingTo("15.00");
     }
 
     @Test

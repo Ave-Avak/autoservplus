@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.i18n.LanguesSupportees;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -39,6 +40,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -184,6 +186,11 @@ public class CommandeService {
                         ligne.getQuantite(), piece.getQuantiteStock());
             }
         }
+        // Prix et taux revérifiés au catalogue : le membre ne paie que le prix que le
+        // récapitulatif lui a montré. Un changement depuis le ramène au récapitulatif.
+        if (lignes.stream().anyMatch(LignePanier::ecarteDuCatalogue)) {
+            throw new PrixModifieException();
+        }
         // Chaque prestation vise un véhicule encore au parc du membre (V84) : la fenêtre
         // d'exécution et le rendez-vous se décident véhicule par véhicule.
         Map<Long, Vehicule> parc = vehicules.findByMembre(email).stream()
@@ -288,6 +295,29 @@ public class CommandeService {
                 .filter(l -> l.estService() && l.getVehiculeId() != null)
                 .collect(Collectors.groupingBy(LignePanier::getVehiculeId, LinkedHashMap::new,
                         Collectors.summingInt(l -> l.getPrestation().getDureeMinutes() * l.getQuantite())));
+    }
+
+    /** Ligne dont le prix a changé au catalogue, pour le récapitulatif. Montants TVAC, déjà formatés. */
+    public record PrixRevuVue(String libelle, String ancien, String nouveau) {
+    }
+
+    /**
+     * Les lignes du panier reprennent le prix et le taux actuels du catalogue, à l'affichage du
+     * récapitulatif. Rend celles dont le prix taxe comprise a changé, que le récapitulatif dit
+     * au membre avant qu'il ne valide.
+     */
+    @Transactional
+    public List<PrixRevuVue> reprendreLesPrixDuPanier(String email) {
+        Panier panier = paniers.findByMembreEmail(email).orElse(null);
+        if (panier == null) {
+            return List.of();
+        }
+        Locale ecran = LanguesSupportees.plusProche(LocaleContextHolder.getLocale());
+        return panier.reprendreLesPrixDuCatalogue().stream()
+                .filter(revu -> revu.ancienTvac().compareTo(revu.nouveauTvac()) != 0)
+                .map(revu -> new PrixRevuVue(revu.ligne().libelleAffiche(ecran),
+                        FormatageRdv.eurosEcran(revu.ancienTvac()), FormatageRdv.eurosEcran(revu.nouveauTvac())))
+                .toList();
     }
 
     /** Véhicule des prestations du panier, pour le choix de leur créneau au récapitulatif. */
