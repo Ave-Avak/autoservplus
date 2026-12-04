@@ -136,6 +136,12 @@ class NotificationInterventionIT extends SocleIntegration {
         assertThat(details.prenom()).isEqualTo("Marie");
         assertThat(details.libelleVehicule()).isEqualTo("VW Golf");
         assertThat(details.immatriculation()).isEqualTo("1-ABC-123");
+        // Le document de fin de travaux est joint : un PDF, au nom du dossier.
+        assertThat(details.documentFinDeTravaux().typeMime()).isEqualTo("application/pdf");
+        assertThat(details.documentFinDeTravaux().nomFichier()).endsWith(".pdf");
+        assertThat(new String(details.documentFinDeTravaux().contenu(), 0, 4,
+                java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        assertThat(details.cheminSuivi()).isEqualTo("/mes-interventions/" + ref);
         assertThat(interventions.findByReference(ref).orElseThrow().getStatut())
                 .isEqualTo(StatutIntervention.TERMINEE);
     }

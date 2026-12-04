@@ -88,6 +88,7 @@ public class AdminInterventionController {
             modele.addAttribute("cloture", service.preparationDeCloture(reference));
         }
         modele.addAttribute("releve", service.releveDuDossier(reference).orElse(null));
+        modele.addAttribute("documentDeCloture", service.documentDeClotureDisponible(reference));
         modele.addAttribute("delaiExecution", service.delaiExecution(reference).orElse(null));
         modele.addAttribute("confirmationDemarrage", service.confirmationDemarrageRequise(reference));
         return "admin/intervention-detail";

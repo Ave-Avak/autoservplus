@@ -1,6 +1,7 @@
 package be.autoservplus.intervention.service;
 
 import be.autoservplus.communication.service.DetailsInterventionTerminee;
+import be.autoservplus.communication.service.PieceJointeCourriel;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.facturation.domain.Facture;
 import be.autoservplus.facturation.repository.FactureRepository;
@@ -40,13 +41,34 @@ public class NotificationInterventionListener {
     private final InterventionRepository interventions;
     private final FactureRepository factures;
     private final ServiceCourriel courriel;
+    private final DocumentClotureService documents;
 
     public NotificationInterventionListener(InterventionRepository interventions,
                                             FactureRepository factures,
-                                            ServiceCourriel courriel) {
+                                            ServiceCourriel courriel,
+                                            DocumentClotureService documents) {
         this.interventions = interventions;
         this.factures = factures;
         this.courriel = courriel;
+        this.documents = documents;
+    }
+
+    /**
+     * Document de fin de travaux à joindre. Un PDF qui ne se compose pas ne retient pas le
+     * courriel : le membre doit savoir que son véhicule est prêt, et retrouve le document
+     * dans le suivi de son dossier.
+     */
+    private PieceJointeCourriel documentAJoindre(Intervention it) {
+        try {
+            return documents.de(it)
+                    .map(document -> new PieceJointeCourriel(document.nomFichier(), "application/pdf",
+                            document.pdf()))
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Document de fin de travaux de l'intervention {} non joint au courriel de clôture.",
+                    it.getNumero(), e);
+            return null;
+        }
     }
 
     /**
@@ -91,7 +113,9 @@ public class NotificationInterventionListener {
                     // Montant rédigé dans la langue du compte, comme les autres courriels au membre.
                     facture == null ? null : FormatageRdv.euros(facture.getMontantTvac(),
                             LanguesSupportees.duCompte(membre.getLangue())),
-                    facture == null ? null : "/factures/" + facture.getReference() + "/pdf"));
+                    facture == null ? null : "/factures/" + facture.getReference() + "/pdf",
+                    documentAJoindre(it),
+                    "/mes-interventions/" + it.getReference()));
         } catch (RuntimeException e) {
             log.warn("Envoi du courriel de cloture impossible pour l intervention {} : {}",
                     evenement.referenceIntervention(), e.getMessage());

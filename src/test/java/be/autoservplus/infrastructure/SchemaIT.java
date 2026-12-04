@@ -894,4 +894,17 @@ class SchemaIT extends SocleIntegration {
                 + "WHERE conname = 'ck_intervention_releve_confirme'", String.class))
                 .contains("kilometrage_releve IS NOT NULL");
     }
+
+    @Test
+    @DisplayName("la plaque et le châssis figés à la clôture vont ensemble, sur un dossier clos seulement (V89_4)")
+    void vehiculeFigeSurLeDossierClos() {
+        assertThat(jdbc.queryForList(
+                "SELECT column_name || ' ' || is_nullable || ' ' || character_maximum_length "
+                        + "FROM information_schema.columns WHERE table_name = 'intervention' "
+                        + "AND column_name IN ('plaque_cloture', 'chassis_cloture') ORDER BY column_name", String.class))
+                .containsExactly("chassis_cloture YES 20", "plaque_cloture YES 15");
+        assertThat(jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_intervention_vehicule_cloture'", String.class))
+                .contains("chassis_cloture IS NOT NULL", "TERMINEE");
+    }
 }

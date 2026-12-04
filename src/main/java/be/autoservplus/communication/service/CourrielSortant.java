@@ -343,8 +343,15 @@ public class CourrielSortant implements ServiceCourriel {
                     new Object[]{details.montantFacture(),
                             liens.vers(details.cheminFacture())}, langue);
         }
+        if (details.documentFinDeTravaux() != null) {
+            // Joint, alors que la facture se lie : ce document doit être remis au client avec
+            // le kilométrage relevé, sans dépendre d'une connexion à son espace. Il ne porte
+            // aucun montant. Le lien vers le suivi le lui redonne s'il perd le message.
+            corps += "\n\n" + messages.getMessage("courriel.intervention-terminee.document",
+                    new Object[]{liens.vers(details.cheminSuivi())}, langue);
+        }
         partir("intervention-terminee", details.adresseEmail(), details.prenom(),
-                details.prenom(), langue, corps, null);
+                details.prenom(), langue, corps, details.documentFinDeTravaux());
     }
 
     // --- vente ----------------------------------------------------------------------

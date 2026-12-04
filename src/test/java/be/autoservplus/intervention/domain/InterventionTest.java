@@ -37,6 +37,11 @@ class InterventionTest {
 
     private final Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     private final Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+
+    // La clôture fige le numéro de châssis du véhicule : il doit en avoir un.
+    {
+        golf.setNumeroChassis("WVWZZZ1KZAW000001");
+    }
     private final PosteAtelier pont = new PosteAtelier("Pont 1");
     private final Categorie entretien = new Categorie("ENT", "Entretien", TypeCategorie.SERVICE);
     private final Prestation vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);
@@ -296,6 +301,36 @@ class InterventionTest {
 
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
             assertThat(it.getFinReelle()).isNull();
+        }
+
+        @Test
+        @DisplayName("clôture : la plaque et le châssis du véhicule se figent, le véhicule peut changer ensuite")
+        void vehiculeFigeALaCloture() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            assertThat(it.porteSonDocumentDeCloture()).isFalse();
+
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 87_654);
+            golf.setNumeroChassis("AUTRECHASSIS");
+
+            assertThat(it.getPlaqueCloture()).isEqualTo("1-ABC-123");
+            assertThat(it.getChassisCloture()).isEqualTo("WVWZZZ1KZAW000001");
+            assertThat(it.porteSonDocumentDeCloture()).isTrue();
+        }
+
+        @Test
+        @DisplayName("véhicule sans numéro de châssis : la clôture est refusée, rien n'est figé")
+        void clotureSansChassis() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            golf.setNumeroChassis(null);
+
+            assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), 87_654))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("châssis");
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(it.getPlaqueCloture()).isNull();
         }
 
         @Test

@@ -68,6 +68,12 @@
                     Inférieur au relevé précédent, confirmé par admin@exemple.be.</span>
             </dd>
         </div>
+        <!--/* Le document remis au client à la clôture, que le garage peut réimprimer au comptoir. */-->
+        <div th:if="${documentDeCloture}">
+            <dt th:text="#{admin.intervention.document-cloture}">Document de fin de travaux</dt>
+            <dd><a th:href="@{/admin/interventions/{ref}/document-de-cloture.pdf(ref=${intervention.reference()})}"
+                   th:text="#{admin.intervention.document-cloture.pdf}">Télécharger le document (PDF)</a></dd>
+        </div>
         <div th:if="${intervention.rdvNumero() != null}">
             <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
             <dd th:text="${intervention.rdvNumero()}">RDV-2026-0001</dd>

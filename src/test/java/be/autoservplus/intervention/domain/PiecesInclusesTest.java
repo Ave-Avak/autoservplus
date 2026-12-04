@@ -39,6 +39,11 @@ class PiecesInclusesTest {
 
     private final Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     private final Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+
+    // La clôture fige le numéro de châssis du véhicule : il doit en avoir un.
+    {
+        golf.setNumeroChassis("WVWZZZ1KZAW000001");
+    }
     private final PosteAtelier pont = new PosteAtelier("Pont 1");
     private final Categorie entretien = new Categorie("ENT", "Entretien", TypeCategorie.SERVICE);
     private final Categorie filtres = new Categorie("FIL", "Filtres", TypeCategorie.PIECE);

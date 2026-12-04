@@ -283,6 +283,9 @@ public class SuppressionCompteService {
         // Avant le parc : un véhicule sans historique disparaît physiquement, et la
         // requête rattache les notes par le véhicule.
         vehicules.effacerNotesInternes(membre.getId());
+        // Plaque, châssis et kilométrage relevés à la clôture des dossiers : ils partent
+        // avec le véhicule. Les factures gardent les leurs, figés à l'émission.
+        vehicules.effacerRelevesDeCloture(membre.getId());
         List<Vehicule> parc = vehicules.tousLesVehicules(membre.getId());
         int supprimes = 0;
         for (Vehicule vehicule : parc) {

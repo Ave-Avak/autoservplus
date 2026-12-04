@@ -117,6 +117,16 @@
         </section>
     </div>
 
+    <!--/* Document de fin de travaux : plaque, numéro de châssis et kilométrage relevé à la
+         clôture. Présent pour tout dossier clos, qu'une facture d'atelier le suive ou non. */-->
+    <section th:if="${documentDeCloture}" aria-labelledby="titre-document-cloture">
+        <h2 id="titre-document-cloture" class="titre-section" th:text="#{intervention.document-cloture.titre}">Document de fin de travaux</h2>
+        <p th:text="#{intervention.document-cloture.texte}">
+            Il atteste les travaux exécutés et porte le kilométrage relevé sur votre véhicule.</p>
+        <p><a th:href="@{/mes-interventions/{ref}/document-de-cloture.pdf(ref=${intervention.reference()})}"
+              th:text="#{intervention.document-cloture.pdf}">Télécharger le document de fin de travaux (PDF)</a></p>
+    </section>
+
     <h2 id="titre-intervention-suivi" class="titre-section" th:text="#{intervention.suivi.travaux}">Travaux prévus</h2>
     <div class="table-responsive tableau-site" tabindex="0" role="region" aria-labelledby="titre-intervention-suivi">
         <table class="table mb-0">

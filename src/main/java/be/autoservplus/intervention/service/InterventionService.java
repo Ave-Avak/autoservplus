@@ -404,6 +404,20 @@ public class InterventionService {
         return new PreparationCloture(vehicule.getNumeroChassis(), vehicule.getKilometrage());
     }
 
+    /** Le dossier a un document de fin de travaux à délivrer : le back-office n'en montre le lien qu'alors. */
+    public boolean documentDeClotureDisponible(UUID reference) {
+        return charger(reference).porteSonDocumentDeCloture();
+    }
+
+    /**
+     * Même question pour le suivi du titulaire, avec le même contrôle d'appartenance que le
+     * suivi : une intervention d'autrui répond 404.
+     */
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    public boolean documentDeClotureDuMembre(UUID reference, String email) {
+        return chargerPourMembre(reference, email).porteSonDocumentDeCloture();
+    }
+
     /** Relevé d'un dossier clos, pour son détail au back-office. Vide tant qu'il n'y en a pas. */
     public Optional<ReleveDuDossier> releveDuDossier(UUID reference) {
         Intervention it = charger(reference);

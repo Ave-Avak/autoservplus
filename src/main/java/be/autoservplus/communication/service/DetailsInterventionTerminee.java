@@ -21,6 +21,9 @@ import be.autoservplus.identite.domain.Langue;
  * @param cheminDepotAvis    chemin relatif du formulaire de depot d avis (BL-4),
  *                           rendu absolu a la redaction. Le module communication
  *                           ne connait pas les routes du module intervention
+ * @param documentFinDeTravaux document de fin de travaux, joint au courriel, ou {@code null}
+ *                           quand il n'a pas pu être composé
+ * @param cheminSuivi        chemin relatif du suivi du dossier, où le document se retrouve
  */
 public record DetailsInterventionTerminee(String adresseEmail,
                                           String prenom,
@@ -30,12 +33,14 @@ public record DetailsInterventionTerminee(String adresseEmail,
                                           String immatriculation,
                                           String cheminDepotAvis,
                                           String montantFacture,
-                                          String cheminFacture) {
+                                          String cheminFacture,
+                                          PieceJointeCourriel documentFinDeTravaux,
+                                          String cheminSuivi) {
 
     /** Clôture sans facture d'atelier : le courriel ne parle d'aucun montant. */
     public DetailsInterventionTerminee(String adresseEmail, String prenom, Langue langue, String numeroIntervention,
                                        String libelleVehicule, String immatriculation, String cheminDepotAvis) {
         this(adresseEmail, prenom, langue, numeroIntervention, libelleVehicule, immatriculation, cheminDepotAvis,
-                null, null);
+                null, null, null, null);
     }
 }

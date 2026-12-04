@@ -63,6 +63,8 @@ public class InterventionController {
         // Facture d'atelier, son statut et son PDF au suivi (Q-H-48).
         modele.addAttribute("facture",
                 service.factureAtelierDuMembre(reference, membre.getUsername()).orElse(null));
+        modele.addAttribute("documentDeCloture",
+                service.documentDeClotureDuMembre(reference, membre.getUsername()));
         return "intervention/suivi";
     }
 

@@ -76,7 +76,10 @@ class InterventionTemplatesIT extends SocleIntegration {
     void setUp() {
         Utilisateur marie = utilisateurs.save(new Utilisateur(
                 "marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE));
-        Vehicule golf = vehicules.save(new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL));
+        Vehicule vehicule = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+        // La clôture fige le numéro de châssis du véhicule : il doit en avoir un.
+        vehicule.setNumeroChassis("WVWZZZ1KZAW000001");
+        Vehicule golf = vehicules.save(vehicule);
         Categorie entretien = categories.save(new Categorie("IT-SUIVI", "Entretien", TypeCategorie.SERVICE));
         Prestation vidange = prestations.save(new Prestation(entretien, "IT-SUIVI-VID", "Vidange", new BigDecimal("49.00"), 30));
         PosteAtelier pont = postes.save(new PosteAtelier("Pont de test suivi"));

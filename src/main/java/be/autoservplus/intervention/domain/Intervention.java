@@ -138,6 +138,18 @@ public class Intervention extends BaseEntity {
     private Integer kilometrageReleve;
 
     /**
+     * Plaque et numéro de châssis du véhicule à la clôture (V89_4), imprimés sur le document
+     * de fin de travaux avec le kilométrage relevé. Figés ici parce que le membre peut
+     * ensuite corriger son véhicule. Vidés avec lui à l'effacement du compte : ce document
+     * n'est pas une pièce comptable, contrairement à la facture, qui garde les siens.
+     */
+    @Column(name = "plaque_cloture", length = 15)
+    private String plaqueCloture;
+
+    @Column(name = "chassis_cloture", length = 20)
+    private String chassisCloture;
+
+    /**
      * Administrateur qui a confirmé un relevé inférieur au relevé précédent du véhicule
      * (V89_3), nul sinon. Trace du garage : elle ne s'affiche pas au client.
      */
@@ -321,6 +333,9 @@ public class Intervention extends BaseEntity {
      * états refuse en premier, pour qu'un dossier qui ne peut pas se clore le dise avant de
      * réclamer un relevé.</p>
      *
+     * <p>La plaque et le numéro de châssis du véhicule se figent au même moment. Le châssis
+     * doit donc être connu : le service l'enregistre sur le véhicule avant d'arriver ici.</p>
+     *
      * @param kilometrageReleve kilométrage lu au compteur
      */
     public void terminer(Instant maintenant, Integer kilometrageReleve) {
@@ -332,9 +347,15 @@ public class Intervention extends BaseEntity {
         if (kilometrageReleve == null) {
             throw new IllegalStateException("Une intervention ne se clôt pas sans kilométrage relevé.");
         }
+        if (vehicule.getNumeroChassis() == null) {
+            throw new IllegalStateException(
+                    "Une intervention ne se clôt pas sans le numéro de châssis de son véhicule.");
+        }
         transitionVers(StatutIntervention.TERMINEE);
         this.finReelle = maintenant;
         this.kilometrageReleve = kilometrageReleve;
+        this.plaqueCloture = vehicule.getPlaque();
+        this.chassisCloture = vehicule.getNumeroChassis();
     }
 
     /** Annulation definitive de l intervention (avant, pendant, ou en pause). */
@@ -727,6 +748,18 @@ public class Intervention extends BaseEntity {
     public Instant getFinReelle() { return finReelle; }
     public Integer getKilometrageReleve() { return kilometrageReleve; }
     public String getReleveInferieurConfirmePar() { return releveInferieurConfirmePar; }
+    public String getPlaqueCloture() { return plaqueCloture; }
+    public String getChassisCloture() { return chassisCloture; }
+
+    /**
+     * Le dossier porte-t-il de quoi délivrer son document de fin de travaux : clos, avec la
+     * plaque, le numéro de châssis et le kilométrage relevé ? Faux pour un dossier clos avant
+     * que le relevé n'existe, et après l'effacement du compte de son titulaire.
+     */
+    public boolean porteSonDocumentDeCloture() {
+        return statut == StatutIntervention.TERMINEE && kilometrageReleve != null
+                && plaqueCloture != null && chassisCloture != null;
+    }
     public BigDecimal getMontantDevisInitialHtva() { return montantDevisInitialHtva; }
     public List<LigneIntervention> getLignes() { return Collections.unmodifiableList(lignes); }
     public long getVersion() { return version; }

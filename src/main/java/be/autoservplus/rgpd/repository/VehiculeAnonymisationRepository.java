@@ -88,4 +88,27 @@ public interface VehiculeAnonymisationRepository extends JpaRepository<Vehicule,
               AND vehicule_id IN (SELECT id FROM vehicule WHERE membre_id = :membreId)
             """, nativeQuery = true)
     int effacerNotesInternes(@Param("membreId") Long membreId);
+
+    /**
+     * Vide, sur les dossiers des véhicules du membre, ce que la clôture y a relevé : la
+     * plaque et le numéro de châssis figés, le kilométrage, et la trace d'un relevé confirmé.
+     *
+     * <p>Ces valeurs identifient le véhicule, donc la personne, ou renseignent sur ses
+     * déplacements : elles partent avec le véhicule, qui perd les mêmes à son anonymisation.
+     * Le document de fin de travaux qu'elles servaient à imprimer ne se délivre plus. Les
+     * factures et les notes de crédit ne sont pas touchées : elles gardent la plaque, le
+     * châssis et le kilométrage figés à leur émission, comme le nom et l'adresse du client
+     * (Code TVA, art. 60).</p>
+     *
+     * @return le nombre de dossiers vidés
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE intervention
+            SET plaque_cloture = NULL, chassis_cloture = NULL, kilometrage_releve = NULL,
+                releve_inferieur_confirme_par = NULL
+            WHERE (plaque_cloture IS NOT NULL OR kilometrage_releve IS NOT NULL)
+              AND vehicule_id IN (SELECT id FROM vehicule WHERE membre_id = :membreId)
+            """, nativeQuery = true)
+    int effacerRelevesDeCloture(@Param("membreId") Long membreId);
 }

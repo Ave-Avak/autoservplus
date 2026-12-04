@@ -81,6 +81,8 @@ class FactureAtelierIT extends SocleIntegration {
     @Autowired private CommandeService commandes;
     @Autowired private PrestatairePaiementFictif prestataire;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private be.autoservplus.rgpd.service.SuppressionCompteService suppression;
+    @Autowired private org.springframework.security.crypto.password.PasswordEncoder encodeur;
     @Autowired private be.autoservplus.rgpd.service.ExportDonneesService exportDonnees;
 
     private int n;
@@ -373,6 +375,97 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(flash().attribute("message", containsString("Aucune facture complémentaire")));
 
         assertThat(factureDe(dossier, "numero")).isNull();
+        // Aucune facture d'atelier, et pourtant un document : pour ce travail payé d'avance,
+        // lui seul porte le kilométrage relevé, et il renvoie à la facture de la commande.
+        String texte = texteDuDocument(dossier, marie);
+        assertThat(texte).contains("Plaque : " + golf.getPlaque(), "Numéro de châssis : WVWZZZ1KZAW000001",
+                "Ces travaux ont été payés à la commande : facture ", "Ce document n'est pas une facture.");
+        assertThat(texte.replace(" ", "")).contains("Kilométragerelevé:123\u202F456km");
+    }
+
+    /** Texte du document de fin de travaux, téléchargé par le titulaire du dossier. */
+    private String texteDuDocument(UUID dossier, Utilisateur titulaire) throws Exception {
+        byte[] pdf = mvc.perform(get("/mes-interventions/{ref}/document-de-cloture.pdf", dossier)
+                        .with(user(titulaire.getEmail())))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andReturn().getResponse().getContentAsByteArray();
+        return new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
+                .getTextFromPage(1).replaceAll("[ \\t\\r\\n]+", " ");
+    }
+
+    @Test
+    @DisplayName("document de fin de travaux : au titulaire et au garage, 404 pour un autre membre et avant la clôture")
+    void documentDeFinDeTravaux() throws Exception {
+        Utilisateur marie = membre(true);
+        Utilisateur paul = membre(true);
+        UUID dossier = entreeDirecteEnCours(vehicule(marie));
+        ajouter(dossier, prestation("65.00", UnitePrestation.HEURE), "1");
+        String route = "/mes-interventions/{ref}/document-de-cloture.pdf";
+
+        // Avant la clôture, il n'y a rien à délivrer, et le suivi ne montre aucun lien.
+        mvc.perform(get(route, dossier).with(user(marie.getEmail()))).andExpect(status().isNotFound());
+        mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("document-de-cloture.pdf"))));
+
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .param("kilometrage", "87654").param("numeroChassis", "VF1RFB00X56789012"))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(texteDuDocument(dossier, marie)).contains("DOCUMENT DE FIN DE TRAVAUX", "Marie Dupont",
+                "Numéro de châssis : VF1RFB00X56789012",
+                "Ces travaux font l'objet de la facture " + factureDe(dossier, "numero"));
+        mvc.perform(get(route, dossier).with(user(paul.getEmail()))).andExpect(status().isNotFound());
+        mvc.perform(get("/admin/interventions/{ref}/document-de-cloture.pdf", dossier).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"));
+        mvc.perform(get("/admin/interventions/{ref}/document-de-cloture.pdf", dossier)
+                        .with(user(marie.getEmail())))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Document de fin de travaux")))
+                .andExpect(content().string(containsString("/mes-interventions/" + dossier + "/document-de-cloture.pdf")));
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/interventions/" + dossier + "/document-de-cloture.pdf")));
+    }
+
+    @Test
+    @DisplayName("effacement du compte : le dossier perd plaque, châssis et kilométrage, la facture garde les siens")
+    void effacementDuCompte() throws Exception {
+        String motDePasse = "MonMotDePasse2026!";
+        Utilisateur nouveau = MembresDeTest.membre("fat-efface-" + n + "-" + COMPTEUR.getAndIncrement()
+                + "@exemple.be", encodeur.encode(motDePasse), "Dupont", "Marie");
+        nouveau.confirmerAdresseEmail();
+        Utilisateur marie = utilisateurs.saveAndFlush(nouveau);
+        Vehicule golf = vehicule(marie);
+        String plaque = golf.getPlaque();
+        UUID dossier = entreeDirecteEnCours(golf);
+        ajouter(dossier, prestation("65.00", UnitePrestation.HEURE), "1");
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .param("kilometrage", "87654").param("numeroChassis", "VF1RFB00X56789012"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(factureDe(dossier, "vehicule_plaque")).isEqualTo(plaque);
+
+        enMembre(marie, () -> {
+            suppression.supprimer(marie.getEmail(), motDePasse, "SUPPRIMER");
+            return null;
+        });
+
+        // Le dossier ne garde rien de ce qui désigne le véhicule ou dit ses déplacements.
+        java.util.Map<String, Object> releve = jdbc.queryForMap("SELECT plaque_cloture, chassis_cloture, "
+                + "kilometrage_releve FROM intervention WHERE reference = ?", dossier);
+        assertThat(releve).containsEntry("plaque_cloture", null).containsEntry("chassis_cloture", null)
+                .containsEntry("kilometrage_releve", null);
+        // La facture est une pièce comptable : ses mentions figées restent (Code TVA, art. 60).
+        assertThat(factureDe(dossier, "vehicule_plaque")).isEqualTo(plaque);
+        assertThat(factureDe(dossier, "vehicule_chassis")).isEqualTo("VF1RFB00X56789012");
+        assertThat(factureDe(dossier, "vehicule_kilometrage")).isEqualTo("87654");
+        // Le document de fin de travaux n'en est pas une : il ne se délivre plus, même au garage.
+        mvc.perform(get("/admin/interventions/{ref}/document-de-cloture.pdf", dossier).with(admin))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("document-de-cloture.pdf"))));
     }
 
     @Test
