@@ -159,6 +159,23 @@ class RendezVousCommandeIT extends SocleIntegration {
 
     private static final String ADMIN = "admin@autoservplus.be";
 
+    @Test
+    @DisplayName("garage qui confirme lui-même les demandes : le rendez-vous d'une prestation payée est confirmé d'office")
+    void rendezVousPayeConfirmeDOffice() throws Exception {
+        jdbc.update("UPDATE parametre_atelier SET confirmation_automatique = false");
+        try {
+            UUID rdv = planifier(commandePayee(prestation("Vidange payée à confirmer"), true));
+            assertThat(jdbc.queryForObject("SELECT statut || ' ' || (echeance_reponse IS NULL) FROM rdv WHERE reference = ?",
+                    String.class, rdv)).isEqualTo("CONFIRME true");
+            // Une demande ordinaire attend toujours la réponse du garage.
+            UUID ordinaire = rendezVousOrdinaire("Diagnostic à confirmer");
+            assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, ordinaire))
+                    .isEqualTo("EN_ATTENTE");
+        } finally {
+            jdbc.update("UPDATE parametre_atelier SET confirmation_automatique = true");
+        }
+    }
+
     /** Rendez-vous ordinaire de Marie, sans paiement ni dossier, au premier créneau libre. */
     private UUID rendezVousOrdinaire(String nom) {
         UUID prestation = prestation(nom).getReference();

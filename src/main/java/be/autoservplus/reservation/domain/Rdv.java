@@ -292,6 +292,11 @@ public class Rdv extends BaseEntity {
         return java.util.Optional.ofNullable(debutPrevu);
     }
 
+    /** Le rendez-vous exécute au moins une prestation payée en ligne avec une commande. */
+    public boolean executeDesLignesPayees() {
+        return lignes.stream().anyMatch(LigneRdv::estPayeeEnLigne);
+    }
+
     public boolean peutEtreMarqueHonore(Instant maintenant) {
         return statut.peutPasserA(StatutRdv.HONORE) && !debut.isAfter(maintenant);
     }

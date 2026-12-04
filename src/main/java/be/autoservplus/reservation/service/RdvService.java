@@ -240,7 +240,11 @@ public class RdvService {
 
     private Rdv enregistrerDemande(Rdv rdv, ParametreAtelier p, PosteAtelier poste, Instant debut,
                                    Instant fin) {
-        if (p.isConfirmationAutomatique()) {
+        // Un rendez-vous de prestations payées en ligne est confirmé d'office, quel que soit le
+        // réglage : le client a payé un créneau que le récapitulatif présentait comme libre, et un
+        // refus le laisserait payé sans date. Le garage garde le déplacement et l'annulation
+        // motivés. Alternative écartée : l'attente de confirmation, qui pouvait aussi expirer.
+        if (p.isConfirmationAutomatique() || rdv.executeDesLignesPayees()) {
             rdv.confirmer(horloge.instant());
         } else {
             // Figée ici : un changement ultérieur des plages ou des paramètres ne la déplace pas.
