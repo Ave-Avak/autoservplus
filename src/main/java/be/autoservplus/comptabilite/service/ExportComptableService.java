@@ -1,7 +1,12 @@
 package be.autoservplus.comptabilite.service;
 
 import be.autoservplus.comptabilite.repository.ExportComptableRepository;
+import be.autoservplus.facturation.domain.Avoir;
 import be.autoservplus.facturation.domain.Encaissement;
+import be.autoservplus.facturation.domain.Facture;
+import be.autoservplus.facturation.service.FactureService;
+import be.autoservplus.facturation.service.VentilationTva;
+import be.autoservplus.facturation.service.VentilationTva.TrancheTva;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import org.springframework.context.MessageSource;
@@ -11,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -46,11 +52,14 @@ public class ExportComptableService {
     private final ParametreAtelierRepository parametres;
     private final MessageSource messages;
     private final IdentiteGarage identite;
+    private final FactureService factures;
 
     public ExportComptableService(ExportComptableRepository pieces,
                                   ParametreAtelierRepository parametres,
                                   MessageSource messages,
-                                  IdentiteGarage identite) {
+                                  IdentiteGarage identite,
+                                  FactureService factures) {
+        this.factures = factures;
         this.pieces = pieces;
         this.parametres = parametres;
         this.messages = messages;
@@ -58,10 +67,16 @@ public class ExportComptableService {
     }
 
     /**
-     * Journal des factures emises sur la periode. Les deux dernières colonnes donnent le
-     * règlement au comptoir d'une facture d'atelier (V75), vides pour une facture non réglée,
-     * dont le règlement est annulé, ou payée en ligne : elles servent au rapprochement de la
-     * caisse.
+     * Journal des factures emises sur la periode, une ligne par facture et par taux de TVA :
+     * la base, la TVA et le total de ce taux. Une facture à 6 et à 21 % occupe deux lignes
+     * sous le même numéro, et leur somme est le total du document. Une seule ligne par
+     * facture laissait la colonne du taux vide dès que la facture en mêlait deux, et le
+     * comptable n'avait aucune base par taux pour sa déclaration.
+     *
+     * <p>Les deux dernières colonnes donnent le règlement au comptoir d'une facture
+     * d'atelier (V75), vides pour une facture non réglée, dont le règlement est annulé, ou
+     * payée en ligne : elles servent au rapprochement de la caisse. Elles se répètent sur
+     * chaque ligne de la facture, le règlement étant celui du document.</p>
      */
     public String facturesEnCsv(LocalDate depuis, LocalDate jusqua) {
         ZoneId zone = zone();
@@ -74,20 +89,23 @@ public class ExportComptableService {
         Instant fin = borneHaute(jusqua, zone);
         Map<Long, Encaissement> reglements = pieces.reglementsDesFactures(debut, fin).stream()
                 .collect(Collectors.toMap(e -> e.getFacture().getId(), e -> e));
-        pieces.facturesEmises(debut, fin)
-                .forEach(f -> csv.ligne(
+        for (Facture f : pieces.facturesEmises(debut, fin)) {
+            for (TrancheTva tranche : tranches(f)) {
+                csv.ligne(
                         f.getNumero(),
                         jour(f.getDateEmission(), zone),
                         nom(f.getMembre()),
                         f.getCommande() == null ? null : f.getCommande().getNumero(),
                         // Q-H-47 : colonne distincte, une facture d'atelier n'a pas de commande.
                         f.getIntervention() == null ? null : f.getIntervention().getNumero(),
-                        f.getMontantHtva(), f.getMontantTva(), f.getMontantTvac(),
-                        f.getTauxTvaApplique(),
+                        tranche.baseHtva(), tranche.montantTva(), tranche.montantTvac(),
+                        tranche.taux(),
                         reglements.containsKey(f.getId())
                                 ? JOUR.format(reglements.get(f.getId()).getDateEncaissement()) : null,
                         reglements.containsKey(f.getId())
-                                ? message("encaissement.moyen." + reglements.get(f.getId()).getMoyen().name()) : null));
+                                ? message("encaissement.moyen." + reglements.get(f.getId()).getMoyen().name()) : null);
+            }
+        }
         return csv.texte();
     }
 
@@ -96,25 +114,32 @@ public class ExportComptableService {
      * les factures sans les notes qui les annulent compte un chiffre d'affaires faux. Le
      * motif est traduit comme les en-têtes, la précision d'une annulation d'atelier reste
      * telle que saisie.
+     *
+     * <p>Une ligne par note et par taux, comme le journal des factures : une note de crédit
+     * annule sa facture en entier, donc taux par taux.</p>
      */
     public String avoirsEnCsv(LocalDate depuis, LocalDate jusqua) {
         ZoneId zone = zone();
         RedacteurCsv csv = new RedacteurCsv(
                 entete("numero"), entete("date"), entete("client"), entete("facture"), entete("commande"),
-                entete("intervention"), entete("htva"), entete("tva"), entete("tvac"), entete("motif"),
-                entete("precision"));
+                entete("intervention"), entete("htva"), entete("tva"), entete("tvac"), entete("taux"),
+                entete("motif"), entete("precision"));
 
-        pieces.avoirsEmis(borneBasse(depuis, zone), borneHaute(jusqua, zone))
-                .forEach(a -> csv.ligne(
+        for (Avoir a : pieces.avoirsEmis(borneBasse(depuis, zone), borneHaute(jusqua, zone))) {
+            for (TrancheTva tranche : tranches(a.getFacture())) {
+                csv.ligne(
                         a.getNumero(),
                         jour(a.getDateEmission(), zone),
                         nom(a.getFacture().getMembre()),
                         a.getFacture().getNumero(),
                         a.getFacture().getCommande() == null ? null : a.getFacture().getCommande().getNumero(),
                         a.getFacture().getIntervention() == null ? null : a.getFacture().getIntervention().getNumero(),
-                        a.getMontantHtva(), a.getMontantTva(), a.getMontantTvac(),
+                        tranche.baseHtva(), tranche.montantTva(), tranche.montantTvac(),
+                        tranche.taux(),
                         message("avoir.motif." + a.getMotif()),
-                        a.getPrecision()));
+                        a.getPrecision());
+            }
+        }
         return csv.texte();
     }
 
@@ -134,6 +159,30 @@ public class ExportComptableService {
                         c.getMontantHtva(), c.getMontantTva(), c.getMontantTvac(),
                         c.getDatePaiement() == null ? null : jour(c.getDatePaiement(), zone)));
         return csv.texte();
+    }
+
+    /**
+     * Les montants d'une facture, taux par taux.
+     *
+     * <p>À taux unique, ce sont les montants figés de la facture, sans rien relire : c'est
+     * le cas de presque toutes, et l'export n'ajoute alors aucune requête. À plusieurs
+     * taux, la ventilation est recalculée des lignes figées, comme le fait le PDF.</p>
+     *
+     * <p>Si cette ventilation ne retrouve pas les totaux de la facture, ce qui ne peut
+     * venir que d'une commande conclue sous une autre formule de calcul, la facture sort
+     * sur une ligne avec ses montants et sans taux : le journal ne doit jamais donner un
+     * autre total que celui du document.</p>
+     */
+    private List<TrancheTva> tranches(Facture facture) {
+        TrancheTva document = new TrancheTva(
+                facture.getTauxTvaApplique(), facture.getMontantHtva(), facture.getMontantTva());
+        if (facture.getTauxTvaApplique() != null) {
+            return List.of(document);
+        }
+        VentilationTva ventilation = factures.ventilationDe(facture);
+        boolean fidele = ventilation.totalHtva().compareTo(facture.getMontantHtva()) == 0
+                && ventilation.totalTva().compareTo(facture.getMontantTva()) == 0;
+        return fidele ? ventilation.tranches() : List.of(document);
     }
 
     /**

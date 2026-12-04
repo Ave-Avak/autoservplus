@@ -384,7 +384,7 @@ class FactureAtelierIT extends SocleIntegration {
         }
 
         @Test
-        @DisplayName("avoirs.csv : facture d'origine, intervention, montants, motif traduit et précision (Q-H-53)")
+        @DisplayName("avoirs.csv : facture d'origine, intervention, montants, taux, motif traduit et précision (Q-H-53)")
         void exportDesAvoirs() throws Exception {
             UUID dossier = factureAtelierEmise(membre(true));
             annuler(dossier, "Vidange facturée deux fois");
@@ -394,7 +394,8 @@ class FactureAtelierIT extends SocleIntegration {
                     java.time.LocalDate.now(java.time.ZoneId.of("Europe/Brussels"))
                             .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
                     "Marie Dupont", factureDe(dossier, "numero"), "", numeroIntervention,
-                    "49,00", "10,29", "59,29", "Annulation de la facture d'atelier", "Vidange facturée deux fois");
+                    "49,00", "10,29", "59,29", "21,00", "Annulation de la facture d'atelier",
+                    "Vidange facturée deux fois");
 
             LocalDate aujourdHui = LocalDate.now();
             String csv = mvc.perform(get("/admin/export/avoirs.csv").with(admin)
