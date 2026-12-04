@@ -39,7 +39,9 @@
                       th:text="#{notifications.non-lue}">Non lue</span>
             </p>
             <p class="mb-1" th:text="${n.corps()}">Votre rendez-vous RDV-2026-0007 a été confirmé.</p>
-            <p class="texte-discret mb-0" th:text="${#temporals.format(n.date(), 'EEEE d MMMM yyyy')}">23 août 2026</p>
+            <!--/* La date et l'heure, dans le fuseau du garage : l'ordre des avis compte, et deux
+                 avis du même jour se distinguent par l'heure. */-->
+            <p class="texte-discret mb-0" th:text="${#strings.capitalize(#temporals.format(n.date(), 'EEEE d MMMM yyyy, HH:mm'))}">Lundi 23 août 2026, 14:05</p>
             <form th:if="${!n.lue()}"
                   th:action="@{/mes-notifications/{id}/lue(id=${n.id()})}" method="post">
                 <button type="submit" class="btn btn-link px-0"

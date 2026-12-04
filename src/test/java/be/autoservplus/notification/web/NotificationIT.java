@@ -58,6 +58,8 @@ class NotificationIT extends SocleIntegration {
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
 
     @Autowired private MockMvc mvc;
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private NotificationRepository notifications;
     @Autowired private NotificationService service;
@@ -115,6 +117,15 @@ class NotificationIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("RDV-2026-0101")))
                     .andExpect(content().string(containsString("confirm")));
+
+            // La date porte l'heure, dans le fuseau du garage : deux avis du même jour se
+            // distinguent, et l'ordre des événements se lit.
+            String heure = java.time.LocalDateTime.ofInstant(jdbc.queryForObject(
+                            "SELECT date_envoi FROM notification WHERE corps = 'RDV-2026-0101'", java.sql.Timestamp.class)
+                    .toInstant(), java.time.ZoneId.of("Europe/Brussels"))
+                    .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            mvc.perform(get("/mes-notifications").with(user(marie)).locale(java.util.Locale.FRENCH))
+                    .andExpect(content().string(containsString(", " + heure + "<")));
         }
 
         @Test
