@@ -47,7 +47,19 @@ public record DocumentAvoir(
         BigDecimal totalTvac,
         Locale locale,
         String numeroIntervention,
-        String precision) {
+        String precision,
+        DocumentFacture.VehiculeDuDocument vehicule) {
+
+    /** Note de crédit d'une facture d'atelier dont le véhicule n'a pas pu être repris (avant V89_2). */
+    public DocumentAvoir(String numero, Instant dateEmission, String numeroFactureOrigine,
+                         Instant dateFactureOrigine, String numeroCommande, String cleMotif,
+                         DocumentFacture.ClientFacture client, List<DocumentFacture.LigneFacture> lignes,
+                         VentilationTva ventilation, BigDecimal totalHtva, BigDecimal totalTva,
+                         BigDecimal totalTvac, Locale locale, String numeroIntervention, String precision) {
+        this(numero, dateEmission, numeroFactureOrigine, dateFactureOrigine, numeroCommande, cleMotif,
+                client, lignes, ventilation, totalHtva, totalTva, totalTvac, locale, numeroIntervention,
+                precision, null);
+    }
 
     /** Note de crédit d'une facture de commande (F30) : ni intervention ni précision. */
     public DocumentAvoir(String numero, Instant dateEmission, String numeroFactureOrigine,
@@ -56,7 +68,7 @@ public record DocumentAvoir(
                          VentilationTva ventilation, BigDecimal totalHtva, BigDecimal totalTva,
                          BigDecimal totalTvac, Locale locale) {
         this(numero, dateEmission, numeroFactureOrigine, dateFactureOrigine, numeroCommande, cleMotif,
-                client, lignes, ventilation, totalHtva, totalTva, totalTvac, locale, null, null);
+                client, lignes, ventilation, totalHtva, totalTva, totalTvac, locale, null, null, null);
     }
 
     public boolean estDAtelier() {

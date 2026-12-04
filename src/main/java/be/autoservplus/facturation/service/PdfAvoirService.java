@@ -112,7 +112,9 @@ public class PdfAvoirService {
                 avoir.getMontantTvac(),
                 langue,
                 facture.estDAtelier() ? factureService.interventionFacturee(facture).getNumero() : null,
-                avoir.getPrecision());
+                avoir.getPrecision(),
+                // Le véhicule de la facture corrigée, figé à son émission : rien n'est relu.
+                PdfFactureService.vehiculeDe(facture));
     }
 
 }

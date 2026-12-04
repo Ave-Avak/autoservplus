@@ -172,4 +172,19 @@ class GenerateurPdfAvoirTest {
         assertThat(texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(prestation)))
                 .contains("Véhicule : 1-ABC-123, châssis WVWZZZ1KZAW000001");
     }
+
+    @Test
+    @DisplayName("note de crédit d'atelier : le véhicule de la facture annulée, plaque, châssis et kilométrage")
+    void vehiculeDeLaFactureAnnulee() throws IOException {
+        DocumentAvoir modele = avoir();
+        DocumentAvoir atelier = new DocumentAvoir(modele.numero(), modele.dateEmission(),
+                "2026-0050", modele.dateFactureOrigine(), null, "ANNULATION_ATELIER", modele.client(),
+                modele.lignes(), modele.ventilation(), modele.totalHtva(), modele.totalTva(), modele.totalTvac(),
+                Locale.FRENCH, "INT-2026-0012", "Quantité d'huile facturée deux fois",
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", "WVWZZZ1KZAW000001", 987));
+
+        assertThat(texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(atelier)))
+                .contains("Plaque : 1-ABC-123", "Numéro de châssis : WVWZZZ1KZAW000001",
+                        "Kilométrage relevé : 987 km");
+    }
 }

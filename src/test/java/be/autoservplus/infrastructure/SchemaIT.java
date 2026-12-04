@@ -863,4 +863,22 @@ class SchemaIT extends SocleIntegration {
                         + c.get("character_maximum_length"))
                 .containsExactly("vehicule_chassis YES 20", "vehicule_plaque YES 15");
     }
+
+    @Test
+    @DisplayName("le véhicule de la facture d'atelier est figé avec elle, et réservé à elle (V89_2)")
+    void vehiculeDeLaFacture() {
+        assertThat(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'facture' "
+                        + "AND column_name LIKE 'vehicule%' AND is_nullable = 'YES' ORDER BY column_name", String.class))
+                .containsExactly("vehicule_chassis", "vehicule_kilometrage", "vehicule_plaque");
+        assertThat(jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_facture_vehicule'",
+                String.class))
+                .contains("intervention_id IS NOT NULL");
+        // Le déclencheur d'immuabilité surveille les trois colonnes : une facture émise ne
+        // change pas de véhicule.
+        assertThat(jdbc.queryForObject(
+                "SELECT prosrc FROM pg_proc WHERE proname = 'fn_facture_immuable'", String.class))
+                .contains("vehicule_plaque", "vehicule_chassis", "vehicule_kilometrage");
+    }
 }

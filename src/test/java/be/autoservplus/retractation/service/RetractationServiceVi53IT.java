@@ -1,5 +1,6 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
@@ -138,7 +139,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
             var it = interventions.creerDepuisCommande(commande, vehicule);
             // Le garage démarre avant la fin du délai : sans renonciation, il le confirme.
             interventions.demarrer(it.getReference(), true);
-            interventions.terminer(it.getReference());
+            interventions.terminer(it.getReference(), RelevesDeTest.complet());
         });
     }
 

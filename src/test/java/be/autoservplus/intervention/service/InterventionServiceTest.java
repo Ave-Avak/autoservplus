@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.intervention.repository.LigneInterventionRepository;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.common.exception.RefusTraduit;
@@ -627,7 +628,7 @@ class InterventionServiceTest {
             Intervention it = interventionChargee();
             it.demarrer(MAINTENANT);
 
-            service.terminer(it.getReference());
+            service.terminer(it.getReference(), RelevesDeTest.complet());
 
             HistoriqueStatutIntervention entree = derniereEntree();
             assertThat(entree.getStatutAvant()).isEqualTo(StatutIntervention.EN_COURS);
@@ -679,7 +680,7 @@ class InterventionServiceTest {
             doReturn(Optional.of(it)).when(interventions).findByReference(it.getReference());
 
             // PLANIFIEE -> TERMINEE est interdit par la machine a etats.
-            assertThatThrownBy(() -> service.terminer(it.getReference()))
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(IllegalStateException.class);
 
             verify(historiques, never()).save(any());
@@ -767,7 +768,7 @@ class InterventionServiceTest {
             Intervention it = interventionChargee();
             it.demarrer(MAINTENANT);
 
-            service.terminer(it.getReference());
+            service.terminer(it.getReference(), RelevesDeTest.complet());
 
             verify(evenements).publishEvent(new InterventionTermineeEvent(it.getReference()));
             org.mockito.Mockito.verifyNoMoreInteractions(evenements);
@@ -793,7 +794,7 @@ class InterventionServiceTest {
             doReturn(Optional.of(it)).when(interventions).findByReference(it.getReference());
 
             // PLANIFIEE -> TERMINEE est interdit : l exception sort avant la publication.
-            assertThatThrownBy(() -> service.terminer(it.getReference()))
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(IllegalStateException.class);
 
             org.mockito.Mockito.verifyNoInteractions(evenements);
@@ -833,10 +834,88 @@ class InterventionServiceTest {
             when(facture.getNumero()).thenReturn("2026-0050");
             when(factures.emettrePourIntervention(it, marie)).thenReturn(Optional.of(facture));
 
-            ClotureIntervention cloture = service.terminer(it.getReference());
+            ClotureIntervention cloture = service.terminer(it.getReference(), RelevesDeTest.complet());
 
             assertThat(cloture.numeroFacture()).isEqualTo("2026-0050");
             assertThat(cloture.neeDUneCommande()).isFalse();
+        }
+
+        private String cleDuRefus(Intervention it, ReleveDeCloture releve) {
+            try {
+                service.terminer(it.getReference(), releve);
+            } catch (ClotureRefuseeException refus) {
+                return refus.getCleMessage();
+            }
+            return null;
+        }
+
+        @Test
+        @DisplayName("ligne à facturer sans kilométrage relevé : clôture refusée, rien d'écrit")
+        void sansKilometrage() {
+            Intervention it = enCours();
+
+            assertThat(cleDuRefus(it, new ReleveDeCloture(null, RelevesDeTest.CHASSIS)))
+                    .isEqualTo("admin.intervention.erreur.kilometrage-manquant");
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            // Le châssis saisi n'est pas enregistré par une clôture refusée.
+            assertThat(golf.getNumeroChassis()).isNull();
+            verifyNoInteractions(factures);
+            verify(interventions, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("ligne à facturer, châssis ni saisi ni connu du véhicule : clôture refusée")
+        void sansChassis() {
+            Intervention it = enCours();
+
+            assertThat(cleDuRefus(it, new ReleveDeCloture(RelevesDeTest.KILOMETRAGE, null)))
+                    .isEqualTo("admin.intervention.erreur.chassis-manquant");
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(golf.getKilometrage()).isNull();
+            verifyNoInteractions(factures);
+        }
+
+        @Test
+        @DisplayName("châssis déjà connu du véhicule : le garage n'a que le kilométrage à saisir")
+        void chassisDejaConnu() {
+            Intervention it = enCours();
+            doReturn(it).when(interventions).saveAndFlush(it);
+            golf.setNumeroChassis("VF1RFB00X56789012");
+
+            service.terminer(it.getReference(), new ReleveDeCloture(RelevesDeTest.KILOMETRAGE, null));
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.TERMINEE);
+            assertThat(golf.getNumeroChassis()).isEqualTo("VF1RFB00X56789012");
+        }
+
+        @Test
+        @DisplayName("le relevé se pose sur le dossier, le châssis saisi et le kilométrage se reportent sur le véhicule")
+        void releveEnregistre() {
+            Intervention it = enCours();
+            doReturn(it).when(interventions).saveAndFlush(it);
+            golf.setNumeroChassis("SAISIPARLEMEMBRE");
+
+            service.terminer(it.getReference(), RelevesDeTest.complet());
+
+            assertThat(it.getKilometrageReleve()).isEqualTo(RelevesDeTest.KILOMETRAGE);
+            // Le garage lit le châssis sur le véhicule : sa saisie remplace celle du membre.
+            assertThat(golf.getNumeroChassis()).isEqualTo(RelevesDeTest.CHASSIS);
+            assertThat(golf.getKilometrage()).isEqualTo(RelevesDeTest.KILOMETRAGE);
+        }
+
+        @Test
+        @DisplayName("relevé plus bas que le kilométrage connu : gardé sur le dossier, le véhicule ne recule pas")
+        void releveSousLeKilometrageConnu() {
+            Intervention it = enCours();
+            doReturn(it).when(interventions).saveAndFlush(it);
+            golf.mettreAJourKilometrage(200_000);
+
+            service.terminer(it.getReference(), RelevesDeTest.complet());
+
+            assertThat(it.getKilometrageReleve()).isEqualTo(RelevesDeTest.KILOMETRAGE);
+            assertThat(golf.getKilometrage()).isEqualTo(200_000);
         }
 
         @Test
@@ -846,7 +925,7 @@ class InterventionServiceTest {
             ReflectionTestUtils.setField(it, "rdv", null);
             marie.anonymiser("jeton", "$2a$12$inerte", MAINTENANT);
 
-            assertThatThrownBy(() -> service.terminer(it.getReference()))
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(ClotureRefuseeException.class)
                     .extracting(e -> ((ClotureRefuseeException) e).getCleMessage())
                     .isEqualTo("admin.intervention.erreur.sans-titulaire");
@@ -861,7 +940,7 @@ class InterventionServiceTest {
             Intervention it = enCours();
             marie.setRue(null);
 
-            assertThatThrownBy(() -> service.terminer(it.getReference()))
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(ClotureRefuseeException.class)
                     .extracting(e -> ((ClotureRefuseeException) e).getCompteACompleter())
                     .isEqualTo(marie.getReference());
@@ -897,7 +976,7 @@ class InterventionServiceTest {
             doReturn(Optional.of(it)).when(interventions).findByReference(it.getReference());
             marie.setRue(null);
 
-            assertThatThrownBy(() -> service.terminer(it.getReference()))
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(IllegalStateException.class);
         }
     }
@@ -940,7 +1019,7 @@ class InterventionServiceTest {
             it.refuserDepassement();
             when(pieces.retirerAuPlus(7L, 3, null)).thenReturn(10);
 
-            ClotureIntervention cloture = service.terminer(it.getReference());
+            ClotureIntervention cloture = service.terminer(it.getReference(), RelevesDeTest.complet());
 
             verify(pieces).retirerAuPlus(7L, 3, null);
             verify(pieces, never()).retirerAuPlus(eq(3L), org.mockito.ArgumentMatchers.anyInt(), any());
@@ -956,7 +1035,7 @@ class InterventionServiceTest {
             it.ajouterLignePiece(piece(7L, "Filtre", "1.00"), (short) 2);
             when(pieces.retirerAuPlus(7L, 2, null)).thenReturn(1);
 
-            ClotureIntervention cloture = service.terminer(it.getReference());
+            ClotureIntervention cloture = service.terminer(it.getReference(), RelevesDeTest.complet());
 
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.TERMINEE);
             assertThat(cloture.piecesRameneesAZero()).containsExactly("Filtre");
@@ -970,7 +1049,7 @@ class InterventionServiceTest {
             it.ajouterLignePiece(piece(7L, "Filtre", "1.00"), (short) 2);
             when(pieces.retirerAuPlus(7L, 2, null)).thenReturn(2);
 
-            assertThat(service.terminer(it.getReference()).piecesRameneesAZero()).isEmpty();
+            assertThat(service.terminer(it.getReference(), RelevesDeTest.complet()).piecesRameneesAZero()).isEmpty();
         }
 
         @Test

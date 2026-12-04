@@ -125,11 +125,6 @@
               method="post">
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.reprendre}">Reprendre</button>
         </form>
-        <form th:if="${intervention.peutTerminer()}"
-              th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
-              method="post">
-            <button type="submit" class="lien-bouton" th:text="#{admin.intervention.action.terminer}">Terminer</button>
-        </form>
         <form th:if="${intervention.peutAnnuler()}"
               th:action="@{/admin/interventions/{ref}/annuler(ref=${intervention.reference()})}"
               method="post" class="formulaire-suppression"
@@ -137,6 +132,36 @@
             <button type="submit" class="lien-bouton texte-erreur" th:text="#{admin.intervention.action.annuler}">Annuler l'intervention</button>
         </form>
     </div>
+
+    <!--/* Clôture. Le kilométrage et le numéro de châssis se lisent sur le véhicule, que le
+         garage a devant lui : une facture de travaux doit porter les deux (arrêté royal du
+         30 septembre 2004, art. 1). Exigés dès qu'une ligne est à facturer, proposés sinon.
+         Le châssis connu est prérempli et reste corrigeable. */-->
+    <form th:if="${intervention.peutTerminer()}"
+          th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
+          method="post" class="formulaire" aria-labelledby="titre-admin-cloture">
+        <h2 id="titre-admin-cloture" th:text="#{admin.intervention.cloture.titre}">Clôture</h2>
+        <p class="texte-info"
+           th:text="${cloture.mentionsExigees()} ? #{admin.intervention.cloture.aide.exigees} : #{admin.intervention.cloture.aide}">
+            La facture d'atelier porte le kilométrage relevé et le numéro de châssis.</p>
+        <div class="champ">
+            <label for="kilometrage-releve" th:text="#{admin.intervention.cloture.kilometrage}">Kilométrage relevé au compteur</label>
+            <input type="text" inputmode="numeric" id="kilometrage-releve" name="kilometrage" maxlength="9"
+                   autocomplete="off" th:value="${kilometrageSaisi}" th:required="${cloture.mentionsExigees()}"
+                   th:attr="aria-describedby=${cloture.dernierKilometrage() != null} ? 'aide-kilometrage-releve'">
+            <p id="aide-kilometrage-releve" class="texte-info" th:if="${cloture.dernierKilometrage() != null}"
+               th:text="#{admin.intervention.cloture.kilometrage.connu(${#numbers.formatInteger(cloture.dernierKilometrage(), 1, 'WHITESPACE')})}">
+                Dernier kilométrage connu : 120 000 km.</p>
+        </div>
+        <div class="champ">
+            <label for="numero-chassis-releve" th:text="#{admin.intervention.cloture.chassis}">Numéro de châssis</label>
+            <input type="text" id="numero-chassis-releve" name="numeroChassis" maxlength="20" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false"
+                   th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}"
+                   th:required="${cloture.mentionsExigees()}">
+        </div>
+        <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.terminer}">Terminer</button>
+    </form>
 
     <!--/* Facture d'atelier émise à la clôture (A15, RM-17). Le PDF est celui de l'émission,
          le statut se lit ici (Q-H-49). */-->

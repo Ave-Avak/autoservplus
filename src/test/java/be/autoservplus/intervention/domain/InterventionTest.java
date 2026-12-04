@@ -189,7 +189,7 @@ class InterventionTest {
             it.demarrer(DEBUT);
             Instant fin = DEBUT.plus(Duration.ofHours(1));
 
-            it.terminer(fin);
+            it.terminer(fin, 120_000);
 
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.TERMINEE);
             assertThat(it.getFinReelle()).isEqualTo(fin);
@@ -246,7 +246,7 @@ class InterventionTest {
         @DisplayName("PLANIFIEE ne peut PAS aller directement en TERMINEE (raccourci express retire, CdC)")
         void planifieeVersTermineeRefusee() {
             Intervention it = interventionDepuis(vidange);
-            assertThatThrownBy(() -> it.terminer(DEBUT))
+            assertThatThrownBy(() -> it.terminer(DEBUT, 120_000))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("PLANIFIEE");
         }
@@ -271,11 +271,40 @@ class InterventionTest {
         }
 
         @Test
+        @DisplayName("clôture : le kilométrage relevé se pose avec la fin des travaux")
+        void kilometrageReleveALaCloture() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            assertThat(it.getKilometrageReleve()).isNull();
+
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 87_654);
+
+            assertThat(it.getKilometrageReleve()).isEqualTo(87_654);
+        }
+
+        @Test
+        @DisplayName("ligne à facturer sans kilométrage relevé : la clôture est refusée, le dossier reste en cours")
+        void clotureSansKilometrage() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            assertThat(it.lignesAFacturer()).isNotEmpty();
+
+            assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), null))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("kilométrage");
+            assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), -1))
+                    .isInstanceOf(IllegalArgumentException.class);
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(it.getFinReelle()).isNull();
+        }
+
+        @Test
         @DisplayName("TERMINEE est terminal : aucune sortie, meme pour correction")
         void termineeDefinitive() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
 
             assertThatThrownBy(it::suspendre).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(it::reprendre).isInstanceOf(IllegalStateException.class);
@@ -289,7 +318,7 @@ class InterventionTest {
             it.annuler();
 
             assertThatThrownBy(it::reprendre).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> it.terminer(DEBUT)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> it.terminer(DEBUT, 120_000)).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(it::annuler).isInstanceOf(IllegalStateException.class);
         }
     }
@@ -465,7 +494,7 @@ class InterventionTest {
         void ajouterLigneRefuseQuandTerminee() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
 
             assertThatThrownBy(() -> it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     new BigDecimal("89.00"), new BigDecimal("21.00")))
@@ -496,7 +525,7 @@ class InterventionTest {
             assertThat(it.getCommentaireAdmin()).isNull();
 
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
             // TERMINEE est terminal : plus d edition possible.
             assertThatThrownBy(() -> it.modifierCommentaireAdmin("trop tard"))
                     .isInstanceOf(IllegalStateException.class);
@@ -847,7 +876,7 @@ class InterventionTest {
         void retirerLigneRefuseQuandTerminee() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
 
             assertThatThrownBy(() -> it.retirerLigne(1L))
                     .isInstanceOf(IllegalStateException.class)
@@ -875,7 +904,7 @@ class InterventionTest {
         void ouverteDansLesStatutsTerminaux() {
             Intervention terminee = interventionDepuis(vidange);
             terminee.demarrer(DEBUT);
-            terminee.terminer(DEBUT.plus(Duration.ofHours(1)));
+            terminee.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
             terminee.modifierNoteInterne("Constat après restitution");
             assertThat(terminee.getNoteInterne()).isEqualTo("Constat après restitution");
 

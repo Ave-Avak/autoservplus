@@ -15,6 +15,7 @@ import be.autoservplus.intervention.domain.QuantiteLigneRefuseeException;
 import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.service.ClotureRefuseeException;
 import be.autoservplus.intervention.service.InterventionService;
+import be.autoservplus.intervention.service.ReleveDeCloture;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
 import jakarta.servlet.http.HttpServletRequest;
@@ -80,6 +81,9 @@ public class AdminInterventionController {
         modele.addAttribute("facture", service.factureAtelier(reference).orElse(null));
         // Avertissement à la réception, avant que la clôture ne refuse (Q-H-42).
         modele.addAttribute("compteSansAdresse", service.compteSansAdresse(reference).orElse(null));
+        if (vue.peutTerminer()) {
+            modele.addAttribute("cloture", service.preparationDeCloture(reference));
+        }
         modele.addAttribute("delaiExecution", service.delaiExecution(reference).orElse(null));
         modele.addAttribute("confirmationDemarrage", service.confirmationDemarrageRequise(reference));
         return "admin/intervention-detail";
@@ -112,16 +116,28 @@ public class AdminInterventionController {
                 () -> service.reprendre(reference), "admin.intervention.message.reprise");
     }
 
+    /**
+     * Clôture, avec le relevé du véhicule. Le kilométrage arrive en texte et non en nombre :
+     * une saisie qui n'en est pas un doit revenir au formulaire avec sa phrase, pas finir en
+     * erreur de conversion.
+     */
     @PostMapping("/{reference}/terminer")
     public String terminer(@AuthenticationPrincipal UserDetails admin,
                            @PathVariable UUID reference,
+                           @RequestParam(required = false) String kilometrage,
+                           @RequestParam(required = false) String numeroChassis,
                            RedirectAttributes redirection) {
         try {
-            return appliquer(reference, redirection, () -> confirmationDeCloture(service.terminer(reference)));
+            ReleveDeCloture releve = ReleveDeCloture.saisi(kilometrage, numeroChassis);
+            return appliquer(reference, redirection,
+                    () -> confirmationDeCloture(service.terminer(reference, releve)));
         } catch (ClotureRefuseeException refus) {
             redirection.addFlashAttribute("erreur", message(refus.getCleMessage()));
             // Le lien mène à la modification du compte, qui revient ici par la référence (Q-H-42).
             redirection.addFlashAttribute("compteACompleter", refus.getCompteACompleter());
+            // La saisie revient dans le formulaire : le garage corrige un champ, pas les deux.
+            redirection.addFlashAttribute("kilometrageSaisi", kilometrage);
+            redirection.addFlashAttribute("chassisSaisi", numeroChassis);
             return "redirect:/admin/interventions/" + reference;
         }
     }

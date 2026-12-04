@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -79,9 +80,11 @@ class ClotureConcurrenceIT extends SocleIntegration {
         Categorie freinage = categories.save(new Categorie("CLO-" + suffixe, "Freinage", TypeCategorie.PIECE));
         Piece posee = piece(freinage, "CLO-A-" + suffixe, "Plaquettes clôture " + suffixe);
         Piece ajoutee = piece(freinage, "CLO-B-" + suffixe, "Disques clôture " + suffixe);
+        // Plaque en majuscules, comme l'application l'enregistre : la clôture écrit le relevé sur le
+        // véhicule, que Hibernate valide alors en entier, plaque comprise.
         Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, "
                         + "modele, motorisation) VALUES (gen_random_uuid(), ?, ?, 'VW', 'Golf', 'DIESEL') "
-                        + "RETURNING id", Long.class, membre, "CLO-" + suffixe);
+                        + "RETURNING id", Long.class, membre, "CLO-" + suffixe.toUpperCase(java.util.Locale.ROOT));
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 5000) RETURNING reference",
                 UUID.class, "INT-CLO-" + suffixe, vehicule);
@@ -146,7 +149,7 @@ class ClotureConcurrenceIT extends SocleIntegration {
         // La clôture se fait et garde son verrou jusqu'à ce que l'ajout attende la ligne.
         Future<?> cloture = pool.submit(() -> enAdministrateur(() -> {
             new TransactionTemplate(transactions).executeWithoutResult(statut -> {
-                service.terminer(d.reference());
+                service.terminer(d.reference(), RelevesDeTest.complet());
                 clotureFaite.countDown();
                 attendreUneConnexionBloquee();
             });
@@ -192,7 +195,7 @@ class ClotureConcurrenceIT extends SocleIntegration {
                     interventions.findByReference(d.reference()).orElseThrow();
                     clotureCommencee.countDown();
                     attendre(ajoutValide);
-                    service.terminer(d.reference());
+                    service.terminer(d.reference(), RelevesDeTest.complet());
                 });
                 return null;
             } catch (RuntimeException echec) {
@@ -214,7 +217,7 @@ class ClotureConcurrenceIT extends SocleIntegration {
         assertThat(stock(d.posee())).isEqualTo(10);
         assertThat(stock(d.ajoutee())).isEqualTo(10);
 
-        enAdministrateur(() -> service.terminer(d.reference()));
+        enAdministrateur(() -> service.terminer(d.reference(), RelevesDeTest.complet()));
 
         assertThat(stock(d.posee())).isEqualTo(9);
         assertThat(stock(d.ajoutee())).isEqualTo(8);
@@ -240,7 +243,7 @@ class ClotureConcurrenceIT extends SocleIntegration {
         Instant debut = Instant.now();
         Throwable echec = enAdministrateur(() -> {
             try {
-                service.terminer(d.reference());
+                service.terminer(d.reference(), RelevesDeTest.complet());
                 return null;
             } catch (RuntimeException conflit) {
                 return conflit;

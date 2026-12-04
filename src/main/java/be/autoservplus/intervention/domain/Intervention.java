@@ -130,6 +130,13 @@ public class Intervention extends BaseEntity {
     @Column(name = "fin_reelle")
     private Instant finReelle;
 
+    /**
+     * Kilométrage lu au compteur à la clôture. La colonne existe depuis V5 et n'était pas
+     * lue : la facture d'atelier en a besoin (arrêté royal du 30 septembre 2004, art. 1).
+     */
+    @Column(name = "kilometrage_releve")
+    private Integer kilometrageReleve;
+
     @OneToMany(mappedBy = "intervention", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     private List<LigneIntervention> lignes = new ArrayList<>();
@@ -300,10 +307,27 @@ public class Intervention extends BaseEntity {
      * {@code debutReel} est toujours pose lorsqu on arrive ici. Le module
      * facturation (post-V1) branchera sa generation de facture sur cette
      * transition (RM-17).
+     *
+     * <p>Le kilométrage relevé se pose ici et ne change plus. Il est exigé dès qu'une ligne
+     * est à facturer : la facture d'atelier émise dans la même transaction doit le porter.
+     * La machine à états refuse en premier, pour qu'un dossier qui ne peut pas se clore le
+     * dise avant de réclamer un relevé.</p>
+     *
+     * @param kilometrageReleve kilométrage lu au compteur, ou {@code null} sans ligne à facturer
      */
-    public void terminer(Instant maintenant) {
+    public void terminer(Instant maintenant, Integer kilometrageReleve) {
+        exigerTransition(StatutIntervention.TERMINEE);
+        Objects.requireNonNull(maintenant, "maintenant");
+        if (kilometrageReleve != null && kilometrageReleve < 0) {
+            throw new IllegalArgumentException("Le kilométrage relevé ne peut pas être négatif.");
+        }
+        if (kilometrageReleve == null && !lignesAFacturer().isEmpty()) {
+            throw new IllegalStateException(
+                    "Une intervention à facturer ne se clôt pas sans kilométrage relevé.");
+        }
         transitionVers(StatutIntervention.TERMINEE);
-        this.finReelle = Objects.requireNonNull(maintenant, "maintenant");
+        this.finReelle = maintenant;
+        this.kilometrageReleve = kilometrageReleve;
     }
 
     /** Annulation definitive de l intervention (avant, pendant, ou en pause). */
@@ -312,11 +336,15 @@ public class Intervention extends BaseEntity {
     }
 
     private void transitionVers(StatutIntervention cible) {
+        exigerTransition(cible);
+        this.statut = cible;
+    }
+
+    private void exigerTransition(StatutIntervention cible) {
         if (!statut.peutPasserA(cible)) {
             throw new IllegalStateException(
                     "Transition d intervention interdite : %s vers %s.".formatted(statut, cible));
         }
-        this.statut = cible;
     }
 
     // --- gestion des lignes et du commentaire (uniquement si editable) ---
@@ -679,6 +707,7 @@ public class Intervention extends BaseEntity {
     public String getNoteInterne() { return noteInterne; }
     public Instant getDebutReel() { return debutReel; }
     public Instant getFinReelle() { return finReelle; }
+    public Integer getKilometrageReleve() { return kilometrageReleve; }
     public BigDecimal getMontantDevisInitialHtva() { return montantDevisInitialHtva; }
     public List<LigneIntervention> getLignes() { return Collections.unmodifiableList(lignes); }
     public long getVersion() { return version; }

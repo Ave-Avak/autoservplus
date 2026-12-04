@@ -1,9 +1,11 @@
 package be.autoservplus.facturation.service;
 
 import be.autoservplus.common.pdf.PolicesPdf;
+import be.autoservplus.facturation.service.dto.DocumentFacture;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
+import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.ColumnText;
@@ -11,6 +13,7 @@ import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPageEventHelper;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import org.springframework.context.MessageSource;
 
 import java.awt.Color;
 import java.math.BigDecimal;
@@ -160,6 +163,35 @@ public final class StylePdf {
     /** Date courte JJ/MM/AAAA, celle d'une référence citée dans une mention. */
     public static String dateCourte(Instant instant) {
         return DateTimeFormatter.ofPattern("dd/MM/yyyy").format(instant.atZone(BRUXELLES));
+    }
+
+    /**
+     * Bloc « Véhicule » d'une facture d'atelier et de sa note de crédit : plaque, numéro de
+     * châssis et kilométrage relevé, chacun sur sa ligne. Les deux derniers sont des mentions
+     * obligatoires (arrêté royal du 30 septembre 2004, art. 1). Une ligne dont la valeur
+     * manque, sur un document d'avant V89_2, ne s'imprime pas. Sans véhicule, le bloc est vide.
+     */
+    public static Paragraph blocVehicule(DocumentFacture.VehiculeDuDocument vehicule, MessageSource messages,
+                                         Locale langue) {
+        Paragraph bloc = new Paragraph();
+        if (vehicule == null) {
+            return bloc;
+        }
+        bloc.add(new Phrase(messages.getMessage("facture.vehicule", null, langue) + "\n",
+                police(9, Font.BOLD, BLEU_MARINE)));
+        StringBuilder lignes = new StringBuilder(
+                messages.getMessage("facture.vehicule.plaque", new Object[]{vehicule.plaque()}, langue));
+        if (vehicule.chassis() != null) {
+            lignes.append('\n').append(
+                    messages.getMessage("facture.vehicule.chassis", new Object[]{vehicule.chassis()}, langue));
+        }
+        if (vehicule.kilometrage() != null) {
+            // Nombre rédigé ici et passé en texte : MessageFormat le grouperait à sa façon.
+            lignes.append('\n').append(messages.getMessage("facture.vehicule.kilometrage",
+                    new Object[]{NumberFormat.getIntegerInstance(langue).format(vehicule.kilometrage())}, langue));
+        }
+        bloc.add(new Phrase(lignes.toString(), police(9, Font.NORMAL, GRIS_TEXTE)));
+        return bloc;
     }
 
     public static String nonNul(String valeur) {

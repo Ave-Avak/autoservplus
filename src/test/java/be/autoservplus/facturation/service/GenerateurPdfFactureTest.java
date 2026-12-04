@@ -298,4 +298,44 @@ class GenerateurPdfFactureTest {
     void pieceSansVehicule() throws Exception {
         assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)))).doesNotContain("Véhicule :");
     }
+
+    private static DocumentFacture atelierAvecVehicule(Locale langue, DocumentFacture.VehiculeDuDocument vehicule) {
+        return new DocumentFacture("2026-0051", Instant.parse("2026-11-24T15:00:00Z"), null, null, marie(),
+                List.of(new DocumentFacture.LigneFacture("Main-d'œuvre (heure)", "1,5 h",
+                        new BigDecimal("65.00"), new BigDecimal("21.00"), new BigDecimal("117.98"), null)),
+                new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("97.50"), new BigDecimal("20.48")))),
+                new BigDecimal("97.50"), new BigDecimal("20.48"), new BigDecimal("117.98"),
+                langue, "INT-2026-0013", java.time.LocalDate.of(2026, 11, 24), null, null, vehicule);
+    }
+
+    @Test
+    @DisplayName("facture d'atelier : plaque, numéro de châssis et kilométrage relevé du véhicule")
+    void vehiculeDeLaFactureDAtelier() throws IOException {
+        String texte = texteDu(generateur.engendrer(atelierAvecVehicule(Locale.FRENCH,
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", "WVWZZZ1KZAW000001", 123_456))));
+
+        assertThat(texte)
+                .contains("Véhicule", "Plaque : 1-ABC-123", "Numéro de châssis : WVWZZZ1KZAW000001");
+        // L'extracteur de texte ajoute une espace autour de l'espace fine des milliers.
+        assertThat(texte.replace(" ", "")).contains("Kilométragerelevé:123\u202F456km");
+    }
+
+    @Test
+    @DisplayName("le véhicule de la facture d'atelier se rédige dans la langue du document")
+    void vehiculeDeLaFactureDAtelierEnNeerlandais() throws IOException {
+        assertThat(texteDu(generateur.engendrer(atelierAvecVehicule(Locale.forLanguageTag("nl"),
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", "WVWZZZ1KZAW000001", 987)))))
+                .contains("Nummerplaat: 1-ABC-123", "Chassisnummer: WVWZZZ1KZAW000001",
+                        "Afgelezen kilometerstand: 987 km");
+    }
+
+    @Test
+    @DisplayName("facture d'atelier d'avant le relevé : la plaque seule, sans ligne vide pour le reste")
+    void vehiculeSansChassisNiKilometrage() throws IOException {
+        String texte = texteDu(generateur.engendrer(atelierAvecVehicule(Locale.FRENCH,
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", null, null))));
+
+        assertThat(texte).contains("Plaque : 1-ABC-123").doesNotContain("Numéro de châssis", "Kilométrage relevé");
+    }
 }

@@ -34,14 +34,26 @@ public record DocumentFacture(
         String numeroIntervention,
         LocalDate echeance,
         String factureCompletee,
-        Instant dateFactureCompletee) {
+        Instant dateFactureCompletee,
+        VehiculeDuDocument vehicule) {
+
+    /** Facture d'atelier d'avant V89_2 dont le véhicule n'a pas pu être repris : aucun n'est imprimé. */
+    public DocumentFacture(String numero, Instant dateEmission, String numeroCommande, Instant datePaiement,
+                           ClientFacture client, List<LigneFacture> lignes, VentilationTva ventilation,
+                           BigDecimal totalHtva, BigDecimal totalTva, BigDecimal totalTvac, Locale locale,
+                           String numeroIntervention, LocalDate echeance, String factureCompletee,
+                           Instant dateFactureCompletee) {
+        this(numero, dateEmission, numeroCommande, datePaiement, client, lignes, ventilation, totalHtva,
+                totalTva, totalTvac, locale, numeroIntervention, echeance, factureCompletee,
+                dateFactureCompletee, null);
+    }
 
     /** Facture d'une commande payée : ni intervention, ni échéance, ni facture complétée. */
     public DocumentFacture(String numero, Instant dateEmission, String numeroCommande, Instant datePaiement,
                            ClientFacture client, List<LigneFacture> lignes, VentilationTva ventilation,
                            BigDecimal totalHtva, BigDecimal totalTva, BigDecimal totalTvac, Locale locale) {
         this(numero, dateEmission, numeroCommande, datePaiement, client, lignes, ventilation, totalHtva,
-                totalTva, totalTvac, locale, null, null, null, null);
+                totalTva, totalTvac, locale, null, null, null, null, null);
     }
 
     /** Facture d'atelier : à régler à l'atelier avant son échéance, rien n'est encore payé. */
@@ -120,6 +132,17 @@ public record DocumentFacture(
             this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac, mentionPieces,
                     vehicule);
         }
+    }
+
+    /**
+     * Véhicule d'une facture d'atelier, figé à l'émission (arrêté royal du 30 septembre 2004,
+     * art. 1). La note de crédit qui annule la facture le reprend tel quel.
+     *
+     * @param plaque      plaque d'immatriculation
+     * @param chassis     numéro de châssis, {@code null} sur une facture d'avant V89_2
+     * @param kilometrage kilométrage relevé à la clôture, {@code null} sur une facture d'avant V89_2
+     */
+    public record VehiculeDuDocument(String plaque, String chassis, Integer kilometrage) {
     }
 
     /**

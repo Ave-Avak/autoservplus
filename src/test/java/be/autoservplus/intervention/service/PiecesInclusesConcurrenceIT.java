@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.intervention.domain.PieceIncluseRefuseeException;
 import be.autoservplus.intervention.repository.InterventionRepository;
@@ -96,9 +97,11 @@ class PiecesInclusesConcurrenceIT extends SocleIntegration {
         forfait.fixerComposant(filtre, 1);
         Prestation vidange = prestations.save(forfait);
 
+        // Plaque en majuscules, comme l'application l'enregistre : la clôture écrit le relevé sur le
+        // véhicule, que Hibernate valide alors en entier, plaque comprise.
         Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, "
                         + "modele, motorisation) VALUES (gen_random_uuid(), ?, ?, 'VW', 'Golf', 'DIESEL') "
-                        + "RETURNING id", Long.class, membre, "INCC-" + suffixe);
+                        + "RETURNING id", Long.class, membre, "INCC-" + suffixe.toUpperCase(java.util.Locale.ROOT));
         UUID dossier = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 5000) RETURNING reference",
                 UUID.class, "INT-INCC-" + suffixe, vehicule);
@@ -176,7 +179,7 @@ class PiecesInclusesConcurrenceIT extends SocleIntegration {
                     interventions.findByReference(d.reference()).orElseThrow();
                     clotureCommencee.countDown();
                     attendre(modificationValidee);
-                    service.terminer(d.reference());
+                    service.terminer(d.reference(), RelevesDeTest.complet());
                 });
                 return null;
             } catch (RuntimeException echec) {
@@ -201,7 +204,7 @@ class PiecesInclusesConcurrenceIT extends SocleIntegration {
         assertThat(jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?", String.class,
                 d.reference())).isEqualTo("EN_COURS");
 
-        enAdministrateur(() -> service.terminer(d.reference()));
+        enAdministrateur(() -> service.terminer(d.reference(), RelevesDeTest.complet()));
 
         assertThat(stock(d.filtre())).isEqualTo(17);
     }
@@ -211,7 +214,7 @@ class PiecesInclusesConcurrenceIT extends SocleIntegration {
     void clotureAvantLaModification() {
         Dossier d = dossier();
 
-        enAdministrateur(() -> service.terminer(d.reference()));
+        enAdministrateur(() -> service.terminer(d.reference(), RelevesDeTest.complet()));
 
         assertThatThrownBy(() -> enAdministrateur(() -> {
             service.fixerPieceIncluse(d.reference(), d.ligne(), d.joint().getReference(), 1);

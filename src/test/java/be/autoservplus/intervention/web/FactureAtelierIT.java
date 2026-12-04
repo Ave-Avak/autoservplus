@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.web;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
@@ -169,7 +170,7 @@ class FactureAtelierIT extends SocleIntegration {
         ajouter(dossier, prestation("65.00", UnitePrestation.HEURE), "1.5");
         ajouter(dossier, prestation("12.40", UnitePrestation.FORFAIT), "1");
 
-        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(admin).with(csrf())
                         .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("message", containsString("Facture " + factureDe(dossier, "numero"))));
@@ -189,6 +190,58 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(content().contentType("application/pdf"));
         mvc.perform(get("/admin/factures/{ref}/pdf", referenceFacture).with(admin))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("ligne à facturer sans relevé : clôture refusée, puis la facture porte plaque, châssis et kilométrage")
+    void clotureAvecReleve() throws Exception {
+        Utilisateur marie = membre(true);
+        Vehicule golf = vehicule(marie);
+        UUID dossier = entreeDirecteEnCours(golf);
+        ajouter(dossier, prestation("65.00", UnitePrestation.HEURE), "1");
+
+        // Le formulaire de clôture réclame les deux mentions dès qu'une ligne est à facturer.
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"kilometrage\"")))
+                .andExpect(content().string(containsString("name=\"numeroChassis\"")))
+                .andExpect(content().string(containsString("relevez les deux avant de terminer")));
+
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("erreur", containsString("kilométrage relevé manque")));
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "87 654"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("erreur", containsString("numéro de châssis manque")))
+                .andExpect(flash().attribute("kilometrageSaisi", "87 654"));
+        assertThat(factureDe(dossier, "numero")).isNull();
+
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "87 654")
+                        .param("numeroChassis", "vf1rfb00x56789012"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("message", containsString("Facture " + factureDe(dossier, "numero"))));
+
+        assertThat(factureDe(dossier, "vehicule_plaque")).isEqualTo(golf.getPlaque());
+        assertThat(factureDe(dossier, "vehicule_chassis")).isEqualTo("VF1RFB00X56789012");
+        assertThat(factureDe(dossier, "vehicule_kilometrage")).isEqualTo("87654");
+        // Le relevé reste sur le dossier, et le véhicule en garde le châssis et le kilométrage.
+        assertThat(jdbc.queryForMap("SELECT i.kilometrage_releve, v.numero_chassis, v.kilometrage "
+                + "FROM intervention i JOIN vehicule v ON v.id = i.vehicule_id WHERE i.reference = ?", dossier))
+                .containsEntry("kilometrage_releve", 87654)
+                .containsEntry("numero_chassis", "VF1RFB00X56789012")
+                .containsEntry("kilometrage", 87654);
+
+        byte[] pdf = mvc.perform(get("/factures/{ref}/pdf", factureDe(dossier, "reference"))
+                        .with(user(marie.getEmail())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        String texte = new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
+                .getTextFromPage(1).replaceAll("[ \t\r\n]+", " ");
+        assertThat(texte).contains("Plaque : " + golf.getPlaque(), "Numéro de châssis : VF1RFB00X56789012");
+        assertThat(texte.replace(" ", "")).contains("Kilométragerelevé:87\u202F654km");
     }
 
     @Test
@@ -215,7 +268,7 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(content().string(containsString(
                         "/admin/comptes/" + paul.getReference() + "/modification?intervention=" + dossier)));
 
-        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(admin).with(csrf())
                         .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("compteACompleter", paul.getReference()))
@@ -264,7 +317,7 @@ class FactureAtelierIT extends SocleIntegration {
         // Dossier né d'une commande sans renonciation, dans le délai : le garage confirme.
         enAdministrateur(() -> interventions.demarrer(dossier, true));
 
-        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(admin).with(csrf())
                         .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("message", containsString("Aucune facture complémentaire")));
@@ -284,7 +337,7 @@ class FactureAtelierIT extends SocleIntegration {
         // Une heure à 1,00 HTVA reste sous le seuil RM-15 : l'ajout est accepté d'office.
         ajouter(dossier, prestation("1.00", UnitePrestation.HEURE), "1");
 
-        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf()))
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(admin).with(csrf()))
                 .andExpect(status().is3xxRedirection());
 
         assertThat(new BigDecimal(factureDe(dossier, "montant_tvac"))).isEqualByComparingTo("1.21");
@@ -303,7 +356,7 @@ class FactureAtelierIT extends SocleIntegration {
     void listeEtExport() throws Exception {
         UUID dossier = entreeDirecteEnCours(vehicule(membre(true)));
         ajouter(dossier, prestation("49.00", UnitePrestation.FORFAIT), "1");
-        enAdministrateur(() -> interventions.terminer(dossier));
+        enAdministrateur(() -> interventions.terminer(dossier, RelevesDeTest.complet()));
         String numeroIntervention = jdbc.queryForObject("SELECT numero FROM intervention WHERE reference = ?",
                 String.class, dossier);
 
@@ -323,7 +376,7 @@ class FactureAtelierIT extends SocleIntegration {
     private UUID factureAtelierEmise(Utilisateur membre) {
         UUID dossier = entreeDirecteEnCours(vehicule(membre));
         ajouter(dossier, prestation("49.00", UnitePrestation.FORFAIT), "1");
-        enAdministrateur(() -> interventions.terminer(dossier));
+        enAdministrateur(() -> interventions.terminer(dossier, RelevesDeTest.complet()));
         return dossier;
     }
 
@@ -437,7 +490,7 @@ class FactureAtelierIT extends SocleIntegration {
                     .getReference();
             enAdministrateur(() -> interventions.demarrer(dossier, true));
             ajouter(dossier, prestation("1.00", UnitePrestation.HEURE), "1");
-            enAdministrateur(() -> interventions.terminer(dossier));
+            enAdministrateur(() -> interventions.terminer(dossier, RelevesDeTest.complet()));
 
             annuler(dossier, "Ajout facturé par erreur").andExpect(flash().attribute("message", containsString("AV-")));
 
@@ -498,7 +551,7 @@ class FactureAtelierIT extends SocleIntegration {
         UUID dossier = entreeDirecteEnCours(vehicule(membre));
         jdbc.update("UPDATE intervention SET montant_devis_htva = 10000 WHERE reference = ?", dossier);
         ajouter(dossier, prestation(prixHtva, UnitePrestation.FORFAIT), "1");
-        enAdministrateur(() -> interventions.terminer(dossier));
+        enAdministrateur(() -> interventions.terminer(dossier, RelevesDeTest.complet()));
         return dossier;
     }
 

@@ -174,7 +174,7 @@ class PiecesInclusesTest {
 
             it.fixerPieceIncluse(ligne, joint, 1);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plusSeconds(3600));
+            it.terminer(DEBUT.plusSeconds(3600), 120_000);
 
             assertThatThrownBy(() -> it.fixerPieceIncluse(ligne, joint, 2))
                     .isInstanceOfSatisfying(PieceIncluseRefuseeException.class,

@@ -118,7 +118,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         // conserve, le seul champ qui change est le statut).
         Intervention it = interventions.findByReference(reference).orElseThrow();
         it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
-        it.terminer(java.time.Instant.parse("2026-12-01T10:00:00Z"));
+        it.terminer(java.time.Instant.parse("2026-12-01T10:00:00Z"), 120_000);
         interventions.saveAndFlush(it);
 
         mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))

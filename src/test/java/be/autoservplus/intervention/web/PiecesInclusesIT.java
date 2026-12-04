@@ -155,7 +155,7 @@ class PiecesInclusesIT extends SocleIntegration {
      * contexte du fil : un appel direct au service n'aurait plus d'administrateur.
      */
     private void cloturer(UUID intervention) throws Exception {
-        mvc.perform(post("/admin/interventions/{ref}/terminer", intervention).with(csrf()).locale(Locale.FRENCH))
+        mvc.perform(post("/admin/interventions/{ref}/terminer", intervention).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(csrf()).locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("message"));
         finDeRequete();

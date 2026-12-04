@@ -5,6 +5,7 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.web.PagesBackOffice;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.service.InterventionService;
+import be.autoservplus.intervention.service.ReleveDeCloture;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,7 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -171,7 +173,7 @@ class AdminInterventionControllerTest {
         @DisplayName("transition interdite (IllegalState) -> flash erreur")
         void transitionInterdite() throws Exception {
             doThrow(new IllegalStateException("Transition d intervention interdite : PLANIFIEE vers TERMINEE."))
-                    .when(service).terminer(REF);
+                    .when(service).terminer(eq(REF), any());
 
             mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf()))
                     .andExpect(status().is3xxRedirection())
@@ -183,7 +185,7 @@ class AdminInterventionControllerTest {
         @DisplayName("clôture : la confirmation nomme les pièces ramenées à zéro (Q-H-31)")
         void clotureAvecPlancher() throws Exception {
             doReturn(new ClotureIntervention("INT-2026-0001", List.of("Plaquettes avant", "Disques")))
-                    .when(service).terminer(REF);
+                    .when(service).terminer(eq(REF), any());
 
             mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf()))
                     .andExpect(status().is3xxRedirection())
@@ -193,9 +195,37 @@ class AdminInterventionControllerTest {
 
         @Test
         @WithMockUser(roles = "ADMINISTRATEUR")
+        @DisplayName("clôture : le relevé saisi arrive au service, kilométrage lu et châssis normalisé")
+        void releveTransmis() throws Exception {
+            doReturn(new ClotureIntervention("INT-2026-0001", List.of())).when(service).terminer(eq(REF), any());
+
+            mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf())
+                            .param("kilometrage", "123 456").param("numeroChassis", "wvwzzz1kzaw000001"))
+                    .andExpect(status().is3xxRedirection());
+
+            verify(service).terminer(REF, new ReleveDeCloture(123_456, "WVWZZZ1KZAW000001"));
+        }
+
+        @Test
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        @DisplayName("kilométrage qui n'est pas un nombre : refus avec sa phrase, la saisie revient au formulaire")
+        void kilometrageInvalide() throws Exception {
+            mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf())
+                            .locale(java.util.Locale.FRENCH)
+                            .param("kilometrage", "beaucoup").param("numeroChassis", "WVWZZZ1KZAW000001"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attribute("erreur", containsString("nombre entier")))
+                    .andExpect(flash().attribute("kilometrageSaisi", "beaucoup"))
+                    .andExpect(flash().attribute("chassisSaisi", "WVWZZZ1KZAW000001"));
+
+            verify(service, org.mockito.Mockito.never()).terminer(any(), any());
+        }
+
+        @Test
+        @WithMockUser(roles = "ADMINISTRATEUR")
         @DisplayName("clôture sans plancher : la confirmation ne parle pas du stock")
         void clotureSansPlancher() throws Exception {
-            doReturn(new ClotureIntervention("INT-2026-0001", List.of())).when(service).terminer(REF);
+            doReturn(new ClotureIntervention("INT-2026-0001", List.of())).when(service).terminer(eq(REF), any());
 
             mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf()).locale(java.util.Locale.FRENCH))
                     .andExpect(status().is3xxRedirection())

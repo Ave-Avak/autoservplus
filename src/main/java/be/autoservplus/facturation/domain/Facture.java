@@ -125,6 +125,19 @@ public class Facture {
     @Column(name = "langue_document", nullable = false, updatable = false, length = 2)
     private Langue langueDocument;
 
+    // Véhicule d'une facture d'atelier, figé à l'émission (V89_2) : plaque, numéro de châssis
+    // et kilométrage relevé à la clôture. Nuls pour la facture d'une commande, dont chaque
+    // ligne de prestation nomme son véhicule, et pour une facture d'atelier d'avant V89_2
+    // dont le véhicule était déjà anonymisé.
+    @Column(name = "vehicule_plaque", updatable = false, length = 15)
+    private String vehiculePlaque;
+
+    @Column(name = "vehicule_chassis", updatable = false, length = 20)
+    private String vehiculeChassis;
+
+    @Column(name = "vehicule_kilometrage", updatable = false)
+    private Integer vehiculeKilometrage;
+
     /** Chemin du PDF archivé, posé à la première génération (à la demande). */
     @Column(name = "chemin_pdf", length = 255)
     private String cheminPdf;
@@ -199,8 +212,14 @@ public class Facture {
      * titulaire, la langue celle de l'intervention (V66). À régler à l'atelier : l'échéance
      * est le jour d'émission au garage, une facture d'atelier ne se vend pas à terme.
      *
+     * <p>Le véhicule est celui de l'intervention, lu une fois : sa plaque, son numéro de
+     * châssis et le kilométrage relevé à la clôture. Une facture de travaux doit porter les
+     * deux derniers (arrêté royal du 30 septembre 2004, art. 1) : sans eux, pas de facture.
+     * La clôture les a exigés avant d'arriver ici.</p>
+     *
      * @param montantHtva     total des bases de la ventilation des lignes facturées
      * @param tauxTvaApplique le taux unique, ou {@code null} si la facture est multi-taux
+     * @throws IllegalStateException numéro de châssis ou kilométrage relevé absent
      */
     public static Facture pourIntervention(String numero, short exercice, int sequenceAnnuelle,
                                            Intervention intervention, Utilisateur titulaire,
@@ -214,6 +233,13 @@ public class Facture {
         facture.sequenceAnnuelle = sequenceAnnuelle;
         facture.intervention = Objects.requireNonNull(intervention, "intervention");
         facture.membre = Objects.requireNonNull(titulaire, "titulaire");
+        facture.vehiculePlaque = intervention.getVehicule().getPlaque();
+        facture.vehiculeChassis = intervention.getVehicule().getNumeroChassis();
+        facture.vehiculeKilometrage = intervention.getKilometrageReleve();
+        if (facture.vehiculeChassis == null || facture.vehiculeKilometrage == null) {
+            throw new IllegalStateException(
+                    "Une facture d'atelier porte le numéro de châssis et le kilométrage relevé du véhicule.");
+        }
         facture.clientPrenom = titulaire.getPrenom();
         facture.clientNom = titulaire.getNom();
         facture.clientRue = titulaire.getRue();
@@ -288,6 +314,9 @@ public class Facture {
     public Instant getDateEmission() { return dateEmission; }
     public LocalDate getDateEcheance() { return dateEcheance; }
     public String getCheminPdf() { return cheminPdf; }
+    public String getVehiculePlaque() { return vehiculePlaque; }
+    public String getVehiculeChassis() { return vehiculeChassis; }
+    public Integer getVehiculeKilometrage() { return vehiculeKilometrage; }
 
     @Override
     public boolean equals(Object autre) {

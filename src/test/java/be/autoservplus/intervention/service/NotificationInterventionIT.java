@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.communication.service.DetailsInterventionTerminee;
@@ -123,7 +124,7 @@ class NotificationInterventionIT extends SocleIntegration {
     void courrielApresCommit() {
         UUID ref = interventionEnCours();
 
-        service.terminer(ref);
+        service.terminer(ref, RelevesDeTest.complet());
 
         // Le listener AFTER_COMMIT s execute de maniere synchrone au commit : la
         // verification peut suivre immediatement l appel.
@@ -145,7 +146,7 @@ class NotificationInterventionIT extends SocleIntegration {
         UUID ref = interventionEnCours();
 
         transactions.executeWithoutResult(statut -> {
-            service.terminer(ref);
+            service.terminer(ref, RelevesDeTest.complet());
             statut.setRollbackOnly();
         });
 
@@ -162,7 +163,7 @@ class NotificationInterventionIT extends SocleIntegration {
         doThrow(new RuntimeException("SMTP indisponible"))
                 .when(courriel).envoyerInterventionTerminee(any());
 
-        assertThatCode(() -> service.terminer(ref)).doesNotThrowAnyException();
+        assertThatCode(() -> service.terminer(ref, RelevesDeTest.complet())).doesNotThrowAnyException();
 
         assertThat(interventions.findByReference(ref).orElseThrow().getStatut())
                 .isEqualTo(StatutIntervention.TERMINEE);

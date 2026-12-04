@@ -1,5 +1,6 @@
 package be.autoservplus.avis.web;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.avis.domain.Avis;
 import be.autoservplus.avis.repository.AvisRepository;
 import be.autoservplus.avis.service.AdminAvisService;
@@ -113,7 +114,7 @@ class AvisIT extends SocleIntegration {
         // role ADMINISTRATEUR aux tests qui doivent justement s'en passer.
         enAdministrateur(() -> {
             interventionService.demarrer(reference, false);
-            interventionService.terminer(reference);
+            interventionService.terminer(reference, RelevesDeTest.complet());
         });
         return new Contexte(email, reference);
     }

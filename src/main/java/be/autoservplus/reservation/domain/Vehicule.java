@@ -143,6 +143,18 @@ public class Vehicule extends BaseEntity {
         this.kilometrage = nouveauKilometrage;
     }
 
+    /**
+     * Reporte le kilométrage que le garage relève à la clôture d'un dossier, s'il dépasse le
+     * dernier connu. Un relevé plus bas ne corrige pas le véhicule et n'est pas refusé non
+     * plus : le chiffre connu vient souvent du membre, qui l'a saisi de mémoire, et c'est le
+     * compteur lu à l'atelier qui s'imprime sur la facture.
+     */
+    public void reporterReleve(int kilometrageReleve) {
+        if (kilometrage == null || kilometrageReleve > kilometrage) {
+            this.kilometrage = kilometrageReleve;
+        }
+    }
+
     public void modifier(String marque, String modele, Motorisation motorisation,
                          Short annee, String numeroChassis) {
         this.marque = Objects.requireNonNull(marque, "marque").trim();

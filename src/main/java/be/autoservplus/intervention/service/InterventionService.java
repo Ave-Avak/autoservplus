@@ -35,6 +35,7 @@ import be.autoservplus.intervention.repository.LigneInterventionRepository;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.service.dto.FactureAtelierVue;
 import be.autoservplus.intervention.service.dto.PieceAjoutableVue;
+import be.autoservplus.intervention.service.dto.PreparationCloture;
 import be.autoservplus.intervention.web.dto.DemandeValidationVue;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
 import be.autoservplus.intervention.web.dto.InterventionVueMembre;
@@ -69,6 +70,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -295,6 +297,12 @@ public class InterventionService {
      * facture est à émettre (Q-H-23, art. 5 AR n° 1) : l'écran mène alors à la modification
      * du compte.</p>
      *
+     * <p>Refusée de même, quand une facture est à émettre, sans le kilométrage relevé ou sans
+     * numéro de châssis (arrêté royal du 30 septembre 2004, art. 1). Le garage a le véhicule
+     * devant lui : il saisit les deux dans le formulaire de clôture. Le châssis saisi
+     * s'enregistre sur le véhicule et remplace celui que le membre avait pu indiquer, le
+     * kilométrage s'y reporte s'il dépasse le dernier connu.</p>
+     *
      * <p>Ordre des verrous : l'intervention d'abord, prise avant toute lecture et attendue au
      * plus le délai configuré, puis les pièces, par identifiant croissant au décompte. La
      * transition est écrite avant le décompte, dans {@link #ecrire}, où un conflit de version se
@@ -302,27 +310,47 @@ public class InterventionService {
      * requête du décompte, hors de cette traduction : une écriture concurrente du dossier
      * finissait en page d'erreur, et le décompte avait lu des lignes déjà périmées.</p>
      *
-     * @throws ClotureRefuseeException     titulaire absent, ou adresse incomplète
+     * @param releve kilométrage et numéro de châssis lus sur le véhicule
+     * @throws ClotureRefuseeException     titulaire absent, adresse incomplète, kilométrage ou
+     *                                     numéro de châssis manquant
      * @throws ConflitConcurrenceException dossier verrouillé au-delà du délai, ou modifié depuis
      *                                     sa lecture dans la transaction
      */
     @Transactional
-    public ClotureIntervention terminer(UUID reference) {
+    public ClotureIntervention terminer(UUID reference, ReleveDeCloture releve) {
+        Objects.requireNonNull(releve, "releve");
         Intervention it = verrouiller(reference);
         if (!it.getStatut().peutPasserA(StatutIntervention.TERMINEE)) {
             // La machine à états refuse d'abord : une intervention planifiée ne se clôt pas,
             // quelle que soit l'adresse de son client.
-            it.terminer(horloge.instant());
+            it.terminer(horloge.instant(), releve.kilometrage());
         }
         Utilisateur titulaire = it.titulaire();
         if (titulaire == null) {
             throw ClotureRefuseeException.sansTitulaire();
         }
-        if (!it.lignesAFacturer().isEmpty() && !titulaire.adressePostaleComplete()) {
-            throw ClotureRefuseeException.adresseIncomplete(titulaire.getReference());
+        Vehicule vehicule = it.getVehicule();
+        String chassis = releve.numeroChassis() != null ? releve.numeroChassis() : vehicule.getNumeroChassis();
+        if (!it.lignesAFacturer().isEmpty()) {
+            if (!titulaire.adressePostaleComplete()) {
+                throw ClotureRefuseeException.adresseIncomplete(titulaire.getReference());
+            }
+            if (releve.kilometrage() == null) {
+                throw ClotureRefuseeException.kilometrageManquant();
+            }
+            if (chassis == null) {
+                throw ClotureRefuseeException.chassisManquant();
+            }
         }
         StatutIntervention avant = it.getStatut();
-        it.terminer(horloge.instant());
+        if (releve.numeroChassis() != null && !releve.numeroChassis().equals(vehicule.getNumeroChassis())) {
+            log.info("Intervention {} : numéro de châssis du véhicule enregistré à la clôture.", it.getNumero());
+            vehicule.setNumeroChassis(releve.numeroChassis());
+        }
+        if (releve.kilometrage() != null) {
+            vehicule.reporterReleve(releve.kilometrage());
+        }
+        it.terminer(horloge.instant(), releve.kilometrage());
         historiser(it, avant, it.getStatut(), null);
         ecrire(it);
         List<String> rameneesAZero = decompterLeStock(it);
@@ -345,6 +373,14 @@ public class InterventionService {
     @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
     public Optional<FactureAtelierVue> factureAtelierDuMembre(UUID reference, String email) {
         return factures.factureDe(chargerPourMembre(reference, email)).map(this::vueFacture);
+    }
+
+    /** Ce que le formulaire de clôture montre : châssis et kilométrage connus, et s'ils seront exigés. */
+    public PreparationCloture preparationDeCloture(UUID reference) {
+        Intervention it = charger(reference);
+        Vehicule vehicule = it.getVehicule();
+        return new PreparationCloture(vehicule.getNumeroChassis(), vehicule.getKilometrage(),
+                !it.lignesAFacturer().isEmpty());
     }
 
     /**

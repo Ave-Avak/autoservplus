@@ -144,7 +144,8 @@ public class GenerateurPdfAvoir {
                     police(9, Font.NORMAL, GRIS_TEXTE)));
         }
         bloc.addCell(celluleInvisible(client, Element.ALIGN_LEFT));
-        bloc.addCell(celluleInvisible(new Paragraph(), Element.ALIGN_RIGHT));
+        bloc.addCell(celluleInvisible(StylePdf.blocVehicule(document.vehicule(), messages, document.locale()),
+                Element.ALIGN_LEFT));
         return bloc;
     }
 
