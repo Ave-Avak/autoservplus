@@ -245,10 +245,10 @@ public class RetractationService {
      * renonciation cochee sur un service pas encore commence ne prive de rien : le
      * client garde son droit tant que rien n a ete fait pour lui.</p>
      *
-     * <p><b>Critere retenu pour « pleinement execute »</b> : la commande a un dossier
-     * d atelier et il est en statut TERMINEE. Une commande ne portant qu une seule
-     * intervention (creation idempotente, F12-b), « toutes les lignes executees »
-     * revient exactement a « cette intervention est terminee ».</p>
+     * <p><b>Critère retenu pour « pleinement exécuté »</b> : le dossier né de la commande
+     * est terminé, ou chaque prestation de la commande est exécutée par un dossier terminé,
+     * né d'un de ses rendez-vous. Depuis que le rendez-vous fixé ouvre son dossier, une
+     * commande de deux véhicules en porte deux : un seul dossier terminé ne suffit pas.</p>
      *
      * <p><b>Limites du critere</b>, a assumer : il repose sur la declaration du garage,
      * qui marque lui-meme TERMINEE. Le systeme ne constate pas l execution, il
