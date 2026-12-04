@@ -484,6 +484,17 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("un rendez-vous absent ou honoré de la graine est dans le passé, quel que soit le jour du déploiement")
+    void rendezVousPassesDansLePasse() {
+        // L'absence se constate après le créneau : la graine ne montre pas un client absent
+        // à un rendez-vous qui n'a pas encore eu lieu (V917).
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv WHERE statut IN ('ABSENT', 'HONORE') "
+                + "AND fin > now()", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv WHERE statut = 'ABSENT'", Integer.class))
+                .as("la graine garde son rendez-vous absent").isPositive();
+    }
+
+    @Test
     @Order(3)
     @DisplayName("comptes de la graine : adresses dans un domaine réservé, empreintes BCrypt de coût 12")
     void comptesSansAdresseReelle() {
