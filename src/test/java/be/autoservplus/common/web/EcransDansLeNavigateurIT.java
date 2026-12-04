@@ -73,6 +73,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -294,9 +295,13 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             ? "politique de sécurité du contenu : " : "console : ") + message.text());
                 }
             });
+            Map<String, Integer> captures = new HashMap<>();
             for (String ecran : ecrans) {
                 journal.clear();
                 List<String> constats = controler(page, ecran, largeur, role, !dejaControles.contains(ecran));
+                if (ecran.startsWith("/admin") && largeur != MOYEN) {
+                    Navigateur.garder(page, nomDeCapture(ecran, captures));
+                }
                 if (!constats.isEmpty()) {
                     Navigateur.capturer(page, "defaut-" + role + "-" + largeur + "-" + ecran);
                     constats.forEach(constat -> defauts.add(ecran + " : " + constat));
@@ -319,6 +324,18 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     }
 
     /** Les défauts d'un écran, hors journal de la console, que l'appelant relève lui-même. */
+    /**
+     * Nom stable d'une capture du back-office, d'un lancement à l'autre : la référence d'un
+     * écran semé change à chaque base, ce qui empêcherait de comparer deux lancements. Elle
+     * est remplacée par un mot, et deux écrans de même forme sont numérotés dans l'ordre du
+     * balayage, qui ne change pas.
+     */
+    private static String nomDeCapture(String ecran, Map<String, Integer> dejaNommes) {
+        String forme = ecran.replaceAll("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "reference");
+        int rang = dejaNommes.merge(forme, 1, Integer::sum);
+        return rang == 1 ? forme : forme + "-" + rang;
+    }
+
     private List<String> controler(Page page, String ecran, int largeur, Role role, boolean accessibilite) {
         Response reponse = page.navigate(ecran);
         if (reponse == null || reponse.status() != 200) {
