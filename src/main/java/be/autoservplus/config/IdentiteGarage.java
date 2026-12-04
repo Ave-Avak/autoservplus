@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Identification légale du garage, telle qu'elle doit figurer sur une facture belge :
@@ -98,6 +99,19 @@ public record IdentiteGarage(
     }
 
     private static final List<Langue> LANGUES_ADMISES = List.of(Langue.fr, Langue.nl);
+
+    /**
+     * Forme de la mention du registre des personnes morales : « RPM », ou « RPR » en
+     * néerlandais, suivi du siège du tribunal de l'entreprise dans le ressort duquel la
+     * société a son siège (CSA, art. 2:20), par exemple « RPM Bruxelles » ou « RPR Gent,
+     * afdeling Gent ».
+     *
+     * <p>Contrôle de forme seulement. Une liste fermée des sièges et des divisions a été
+     * écartée : périmée à la première réforme de la carte judiciaire, elle refuserait le
+     * démarrage d'un garage en règle. Le nom du siège reste donc libre, il doit seulement
+     * être écrit.</p>
+     */
+    private static final Pattern FORME_RPM = Pattern.compile("(RPM|RPR)\\s+\\p{L}{2}.*");
 
     /**
      * Refuse au démarrage, sous tout profil, une langue de document que la loi n'admet
@@ -201,8 +215,8 @@ public record IdentiteGarage(
      * Refuse une identité qui imprimerait des factures fausses ou incomplètes.
      *
      * <p>Les onze mentions obligatoires doivent être présentes, la mention RPM dès
-     * qu'une forme juridique est donnée, et les trois numéros doivent passer leur clé
-     * de contrôle. Toutes les fautes sont nommées en une fois, par leur variable : un
+     * qu'une forme juridique est donnée et dans la forme que le Code des sociétés lui
+     * donne, et les trois numéros doivent passer leur clé de contrôle. Toutes les fautes sont nommées en une fois, par leur variable : un
      * exploitant qui corrige une variable à la fois redémarrerait autant de fois qu'il y
      * a de fautes.</p>
      *
@@ -232,6 +246,16 @@ public record IdentiteGarage(
         });
         if (aUneFormeJuridique() && !aUnRpm()) {
             fautes.add("GARAGE_RPM absente ou vide, alors que GARAGE_FORME_JURIDIQUE est renseignée");
+        }
+        // La mention s'imprime telle quelle sur chaque facture : une valeur comme
+        // « Bruxelles » ou « RPM » seul passerait le contrôle de présence et sortirait fausse.
+        if (aUnRpm() && !aLaFormeDuRpm(rpm)) {
+            fautes.add("GARAGE_RPM invalide : « RPM » ou « RPR » suivi du siège du tribunal de l'entreprise "
+                    + "attendu, par exemple « RPM Bruxelles »");
+        }
+        if (estRenseigne(nl.rpm()) && !aLaFormeDuRpm(nl.rpm())) {
+            fautes.add("GARAGE_RPM_NL invalide : « RPR » ou « RPM » suivi du siège du tribunal de l'entreprise "
+                    + "attendu, par exemple « RPR Brussel »");
         }
         if (estRenseigne(numeroBce) && !NumeroEntrepriseBelge.estValide(numeroBce)) {
             fautes.add("GARAGE_BCE invalide : dix chiffres attendus, le premier égal à 0 ou à 1, "
@@ -266,6 +290,10 @@ public record IdentiteGarage(
         champs.put("GARAGE_TELEPHONE", telephone);
         champs.put("GARAGE_COURRIEL", courriel);
         return champs;
+    }
+
+    private static boolean aLaFormeDuRpm(String mention) {
+        return FORME_RPM.matcher(mention.strip()).matches();
     }
 
     private static boolean estRenseigne(String valeur) {

@@ -100,9 +100,16 @@ chiffre les secrets du second facteur, obligatoire pour tout compte du back-offi
 La répétition tourne sous `prod`, comme une mise en service réelle, donc avec
 l'identité réelle du garage. Sous ce profil, l'application refuse de démarrer si l'une
 des onze variables obligatoires manque ou est vide, si `GARAGE_RPM` manque alors que
-`GARAGE_FORME_JURIDIQUE` est donnée, ou si le numéro d'entreprise, le numéro de TVA ou
-l'IBAN échoue à sa clé de contrôle. Le message nomme toutes les variables fautives en
-une fois. Restent facultatives `GARAGE_NOM_COMMERCIAL`, que remplace alors la raison
+`GARAGE_FORME_JURIDIQUE` est donnée, si `GARAGE_RPM` ou `GARAGE_RPM_NL` n'a pas la forme
+attendue, ou si le numéro d'entreprise, le numéro de TVA ou l'IBAN échoue à sa clé de
+contrôle. Le message nomme toutes les variables fautives en une fois.
+
+La mention du registre des personnes morales s'écrit « RPM », ou « RPR » en néerlandais,
+suivi du siège du tribunal de l'entreprise dans le ressort duquel la société a son siège
+(Code des sociétés et des associations, art. 2:20) : « RPM Bruxelles », « RPR Gent,
+afdeling Gent », « RPM Hainaut, division Charleroi ». Le contrôle porte sur cette forme,
+en majuscules, et non sur le nom du siège, qui reste libre : une liste des sièges et des
+divisions serait périmée à la première réforme de la carte judiciaire. Restent facultatives `GARAGE_NOM_COMMERCIAL`, que remplace alors la raison
 sociale, ainsi que `GARAGE_FORME_JURIDIQUE` et `GARAGE_RPM`, pour un garage tenu par une
 personne physique.
 

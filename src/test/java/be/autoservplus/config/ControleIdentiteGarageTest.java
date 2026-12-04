@@ -3,6 +3,8 @@ package be.autoservplus.config;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -109,6 +111,39 @@ class ControleIdentiteGarageTest {
                     .withPropertyValues("autoservplus.garage.rpm=")
                     .run(contexte -> assertThat(contexte.getStartupFailure()).rootCause()
                             .hasMessageContaining("GARAGE_RPM absente ou vide"));
+        }
+
+        @ParameterizedTest(name = "GARAGE_RPM=« {0} »")
+        @ValueSource(strings = {"Bruxelles", "RPM", "RPM 1000", "rpm Bruxelles", "Tribunal de l'entreprise"})
+        @DisplayName("refusé avec une mention RPM qui n'a pas la forme du Code des sociétés (art. 2:20)")
+        void rpmSansForme(String mention) {
+            sous("prod")
+                    .withPropertyValues(IDENTITE_VALIDE)
+                    .withPropertyValues("autoservplus.garage.rpm=" + mention)
+                    .run(contexte -> assertThat(contexte.getStartupFailure()).rootCause()
+                            .hasMessageContaining("GARAGE_RPM invalide"));
+        }
+
+        @Test
+        @DisplayName("refusé avec une variante néerlandaise du RPM sans forme, nommée par sa variable")
+        void rpmNeerlandaisSansForme() {
+            sous("prod")
+                    .withPropertyValues(IDENTITE_VALIDE)
+                    .withPropertyValues("autoservplus.garage.nl.rpm=Brussel")
+                    .run(contexte -> assertThat(contexte.getStartupFailure()).rootCause()
+                            .hasMessageContaining("GARAGE_RPM_NL invalide")
+                            .hasMessageNotContaining("GARAGE_RPM invalide"));
+        }
+
+        @ParameterizedTest(name = "GARAGE_RPM=« {0} »")
+        @ValueSource(strings = {"RPM Bruxelles", "RPR Gent, afdeling Gent", "RPM Hainaut, division Charleroi",
+                "RPM  Liège"})
+        @DisplayName("accepté avec « RPM » ou « RPR » suivi du siège, la division restant libre")
+        void rpmDansLaForme(String mention) {
+            sous("prod")
+                    .withPropertyValues(IDENTITE_VALIDE)
+                    .withPropertyValues("autoservplus.garage.rpm=" + mention, "autoservplus.garage.nl.rpm=RPR Brussel")
+                    .run(contexte -> assertThat(contexte).hasNotFailed());
         }
 
         @Test
