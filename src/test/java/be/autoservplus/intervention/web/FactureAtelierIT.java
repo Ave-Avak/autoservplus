@@ -270,6 +270,12 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(flash().attribute("releveAConfirmer", true));
         assertThat(jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?", String.class, second))
                 .isEqualTo("EN_COURS");
+        // La case montrée après le refus n'est pas imposée par le navigateur : le garage peut
+        // aussi corriger sa saisie, et un kilométrage qui ne recule plus passe sans elle.
+        mvc.perform(get("/admin/interventions/{ref}", second).with(admin).locale(Locale.FRENCH)
+                        .flashAttr("releveAConfirmer", true))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"confirmeReleveInferieur\" value=\"true\">")));
 
         mvc.perform(post("/admin/interventions/{ref}/terminer", second).with(admin).with(csrf())
                         .locale(Locale.FRENCH).param("kilometrage", "80000")

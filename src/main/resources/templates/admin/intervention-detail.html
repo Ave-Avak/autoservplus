@@ -174,8 +174,11 @@
                    autocapitalize="characters" spellcheck="false"
                    th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}" required>
         </div>
+        <!--/* Sans « required » : le garage peut aussi corriger le kilométrage. Le navigateur
+             exigerait la case même pour une valeur qui ne recule plus. Le serveur, lui, ne
+             la demande que si le relevé reste inférieur au précédent. */-->
         <p th:if="${releveAConfirmer}">
-            <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true" required>
+            <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true">
             <label for="confirme-releve-inferieur" th:text="#{admin.intervention.cloture.confirmer-releve}">
                 Je confirme le kilométrage relevé, inférieur au dernier relevé.</label>
         </p>
