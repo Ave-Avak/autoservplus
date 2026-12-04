@@ -89,6 +89,9 @@ public record DocumentFacture(
      *                      forfait, « 1,5 h » pour des heures de main-d'œuvre
      * @param mentionPieces clé de la mention du choix des pièces, traduite dans la langue du
      *                      document à l'impression, {@code null} sans choix proposé
+     * @param vehicule      véhicule de la prestation, figé sur la ligne à la conclusion de la
+     *                      commande, {@code null} pour une pièce et pour une ligne d'atelier,
+     *                      dont le véhicule est celui du document
      */
     public record LigneFacture(
             String libelle,
@@ -96,12 +99,35 @@ public record DocumentFacture(
             BigDecimal prixUnitaireHtva,
             BigDecimal tauxTva,
             BigDecimal totalTvac,
-            String mentionPieces) {
+            String mentionPieces,
+            VehiculeDeLaLigne vehicule) {
+
+        /** Ligne d'atelier, à la quantité déjà rédigée. */
+        public LigneFacture(String libelle, String quantite, BigDecimal prixUnitaireHtva, BigDecimal tauxTva,
+                            BigDecimal totalTvac, String mentionPieces) {
+            this(libelle, quantite, prixUnitaireHtva, tauxTva, totalTvac, mentionPieces, null);
+        }
 
         /** Ligne à quantité entière, celle d'une commande. */
         public LigneFacture(String libelle, int quantite, BigDecimal prixUnitaireHtva, BigDecimal tauxTva,
                             BigDecimal totalTvac, String mentionPieces) {
-            this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac, mentionPieces);
+            this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac, mentionPieces, null);
         }
+
+        /** Ligne de prestation d'une commande, avec le véhicule qu'elle désigne. */
+        public LigneFacture(String libelle, int quantite, BigDecimal prixUnitaireHtva, BigDecimal tauxTva,
+                            BigDecimal totalTvac, String mentionPieces, VehiculeDeLaLigne vehicule) {
+            this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac, mentionPieces,
+                    vehicule);
+        }
+    }
+
+    /**
+     * Véhicule d'une prestation commandée, tel qu'il s'imprime sous son libellé.
+     *
+     * @param plaque  plaque d'immatriculation
+     * @param chassis numéro de châssis, ou {@code null} s'il n'était pas connu à la commande
+     */
+    public record VehiculeDeLaLigne(String plaque, String chassis) {
     }
 }

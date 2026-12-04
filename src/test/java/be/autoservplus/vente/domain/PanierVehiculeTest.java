@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -119,5 +121,40 @@ class PanierVehiculeTest {
         assertThat(panier.prestationsSansVehicule(Set.of(1L, 2L))).isEmpty();
         assertThat(panier.prestationsSansVehicule(Set.of(1L))).extracting(LignePanier::getVehiculeId)
                 .containsExactly(2L);
+    }
+
+    private Commande commande() {
+        return new Commande("CMD-2026-0001", marie, new BigDecimal("90.00"), new BigDecimal("18.90"),
+                new BigDecimal("108.90"), Instant.parse("2026-09-14T09:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("à la conclusion, chaque prestation fige la plaque et le châssis de son véhicule (V89_1)")
+    void vehiculeFigeALaConclusion() {
+        LignePanier pourLaGolf = ajouter(golf, 10L);
+        LignePanier pourLaPolo = ajouter(polo, 11L);
+        // Au panier, rien n'est figé : le membre peut encore changer de véhicule.
+        assertThat(pourLaGolf.getVehiculeFige()).isEmpty();
+
+        commande().reprendreLignes(panier.getLignes(), Map.of(
+                1L, new VehiculeDesigne("1-ABC-123", "WVWZZZ1KZAW000001"),
+                2L, new VehiculeDesigne("1-ABC-124", null)));
+
+        assertThat(pourLaGolf.getVehiculeFige()).contains(new VehiculeDesigne("1-ABC-123", "WVWZZZ1KZAW000001"));
+        assertThat(pourLaPolo.getVehiculeFige()).contains(new VehiculeDesigne("1-ABC-124", null));
+    }
+
+    @Test
+    @DisplayName("véhicule désigné inconnu à la conclusion : refusé, la ligne reste au panier")
+    void vehiculeInconnuALaConclusion() {
+        LignePanier ligne = ajouter(golf, 10L);
+
+        assertThatThrownBy(() -> commande().reprendreLignes(panier.getLignes(), Map.of()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Vidange");
+
+        assertThat(ligne.getCommande()).isNull();
+        assertThat(ligne.getPanier()).isSameAs(panier);
+        assertThat(ligne.getVehiculeFige()).isEmpty();
     }
 }

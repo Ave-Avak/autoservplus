@@ -23,6 +23,7 @@ import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
 import be.autoservplus.vente.domain.StatutCommande;
+import be.autoservplus.vente.domain.VehiculeDesigne;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.repository.PanierRepository;
@@ -149,6 +150,32 @@ class CommandeServiceTest {
             assertThat(commande.getMontantTva()).isEqualByComparingTo("10.20");
             assertThat(commande.getMontantTvac()).isEqualByComparingTo("80.21");
             assertThat(commande.getDateCommande()).isEqualTo(MAINTENANT);
+        }
+
+        @Test
+        @DisplayName("prestation : la plaque et le châssis du véhicule désigné sont figés sur la ligne (V89_1)")
+        void vehiculeFigeSurLaLigne() {
+            Vehicule golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
+            ReflectionTestUtils.setField(golf, "id", 7L);
+            golf.setNumeroChassis("WVWZZZ1KZAW000001");
+            Panier panier = new Panier(marie);
+            LignePanier ligne = panier.ajouterService(new Prestation(
+                    new Categorie("ENT", "Entretien", TypeCategorie.SERVICE), "ENT-001", "Vidange",
+                    new BigDecimal("80.00"), 60), 1, null, golf);
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf));
+            FenetreExecution.Fenetre fenetre = new FenetreExecution.Fenetre(
+                    java.time.LocalDate.of(2026, 9, 15), java.time.LocalDate.of(2026, 10, 14));
+            when(fenetres.siConclueAujourdhui(true)).thenReturn(fenetre);
+            when(fenetres.creneauExiste(fenetre, 60)).thenReturn(true);
+            conversionPossible();
+
+            service.passerCommande(EMAIL, true, true, IP);
+
+            // Le véhicule change après la commande : la ligne garde ce qu'elle a désigné.
+            golf.setNumeroChassis(null);
+            assertThat(ligne.getVehiculeFige())
+                    .contains(new VehiculeDesigne("1-ABC-123", "WVWZZZ1KZAW000001"));
         }
 
         @Test

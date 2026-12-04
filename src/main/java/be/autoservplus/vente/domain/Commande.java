@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -184,10 +185,22 @@ public class Commande extends BaseEntity {
      * inexistant.
      */
     public void reprendreLignes(List<LignePanier> lignes) {
+        reprendreLignes(lignes, Map.of());
+    }
+
+    /**
+     * Même déplacement, pour un panier qui porte des prestations : chaque ligne fige en
+     * plus la plaque et le châssis du véhicule qu'elle désigne (V89_1).
+     *
+     * @param vehicules véhicules désignés par les lignes, par identifiant. Une désignation
+     *                  absente de cette table fait refuser la reprise
+     */
+    public void reprendreLignes(List<LignePanier> lignes, Map<Long, VehiculeDesigne> vehicules) {
         // Chaque ligne refige son libellé dans la langue de cette commande : voir rattacherA.
         Objects.requireNonNull(lignes, "lignes");
+        Objects.requireNonNull(vehicules, "vehicules");
         for (LignePanier ligne : lignes) {
-            ligne.rattacherA(this);
+            ligne.rattacherA(this, vehicules);
         }
     }
 

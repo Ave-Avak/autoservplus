@@ -16,6 +16,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -104,6 +105,18 @@ public class LignePanier {
      */
     @Column(name = "vehicule_id")
     private Long vehiculeId;
+
+    /**
+     * Plaque et numéro de châssis du véhicule de la prestation, recopiés à la conclusion de
+     * la commande (V89_1) et imprimés sur sa facture. Nuls pour une pièce et tant que la
+     * ligne est au panier. Le véhicule peut ensuite quitter le parc, ou perdre sa plaque à
+     * l'effacement du compte : la pièce comptable garde ce qu'elle a désigné.
+     */
+    @Column(name = "vehicule_plaque", length = 15)
+    private String vehiculePlaque;
+
+    @Column(name = "vehicule_chassis", length = 20)
+    private String vehiculeChassis;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -214,10 +227,28 @@ public class LignePanier {
      * la collection {@code Panier.lignes} dans la même session, car ce retrait la
      * marquerait orpheline et Hibernate la SUPPRIMERAIT physiquement, commande
      * comprise. Seul ce changement de FK fait foi. Le panier se recharge vide.</p>
+     *
+     * <p>Le véhicule désigné se fige ici aussi (V89_1) : la facture émise au paiement doit
+     * nommer le véhicule de chaque prestation, et ne peut pas le relire d'un parc qui
+     * change. Une désignation que {@code vehicules} ne connaît pas est refusée avant toute
+     * écriture, plutôt que de conclure une commande dont la facture tairait le véhicule.</p>
+     *
+     * @param vehicules véhicules désignés par les lignes, par identifiant
      */
-    void rattacherA(Commande commande) {
+    void rattacherA(Commande commande, Map<Long, VehiculeDesigne> vehicules) {
         exigerHorsCommande(); // définitif : une ligne ne change jamais de commande
-        this.commande = Objects.requireNonNull(commande, "commande");
+        Objects.requireNonNull(commande, "commande");
+        if (vehiculeId != null) {
+            VehiculeDesigne designe = vehicules.get(vehiculeId);
+            if (designe == null) {
+                throw new IllegalStateException(
+                        "Le véhicule désigné pour « %s » est inconnu : la commande ne peut pas le figer."
+                                .formatted(libelleFige));
+            }
+            this.vehiculePlaque = designe.plaque();
+            this.vehiculeChassis = designe.numeroChassis();
+        }
+        this.commande = commande;
         this.panier = null;
         // Écart à RM-30, qui fige tout à l'ajout au panier : le libellé est figé ici, à la
         // conclusion de la commande, dans la langue de ses documents. Les lignes d'une
@@ -277,6 +308,13 @@ public class LignePanier {
     public BigDecimal getTauxTva() { return tauxTva; }
     public Optional<ChoixPieces> getChoixPieces() { return Optional.ofNullable(choixPieces); }
     public Long getVehiculeId() { return vehiculeId; }
+
+    /** Véhicule figé à la conclusion de la commande, absent pour une pièce et au panier. */
+    public Optional<VehiculeDesigne> getVehiculeFige() {
+        return vehiculePlaque == null
+                ? Optional.empty()
+                : Optional.of(new VehiculeDesigne(vehiculePlaque, vehiculeChassis));
+    }
 
     @Override
     public boolean equals(Object autre) {

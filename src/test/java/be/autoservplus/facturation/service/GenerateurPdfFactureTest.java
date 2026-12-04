@@ -259,4 +259,43 @@ class GenerateurPdfFactureTest {
         assertThat(texte).contains("Complète la facture 2026-0042 du 02/10/2026.");
         assertThat(texte).doesNotContain("Facture acquittée", "Commande :");
     }
+
+    private static DocumentFacture deuxVidanges(Locale langue) {
+        return new DocumentFacture("2026-0044", Instant.parse("2026-08-22T14:30:00Z"), "CMD-2026-0109",
+                Instant.parse("2026-08-22T14:28:00Z"), marie(),
+                List.of(new DocumentFacture.LigneFacture("Vidange", 1, new BigDecimal("80.00"),
+                                new BigDecimal("21.00"), new BigDecimal("96.80"), null,
+                                new DocumentFacture.VehiculeDeLaLigne("1-ABC-123", "WVWZZZ1KZAW000001")),
+                        new DocumentFacture.LigneFacture("Vidange", 1, new BigDecimal("80.00"),
+                                new BigDecimal("21.00"), new BigDecimal("96.80"), null,
+                                new DocumentFacture.VehiculeDeLaLigne("1-ABC-124", null))),
+                new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("160.00"), new BigDecimal("33.60")))),
+                new BigDecimal("160.00"), new BigDecimal("33.60"), new BigDecimal("193.60"), langue);
+    }
+
+    @Test
+    @DisplayName("prestation commandée : la ligne nomme son véhicule, avec le châssis quand il est connu")
+    void vehiculeSousLaLigne() throws IOException {
+        String texte = texteDu(generateur.engendrer(deuxVidanges(Locale.FRENCH)));
+
+        assertThat(texte)
+                .contains("Véhicule : 1-ABC-123, châssis WVWZZZ1KZAW000001")
+                .contains("Véhicule : 1-ABC-124")
+                .doesNotContain("1-ABC-124, châssis");
+    }
+
+    @Test
+    @DisplayName("le véhicule de la ligne se rédige dans la langue de la facture")
+    void vehiculeSousLaLigneEnNeerlandais() throws IOException {
+        assertThat(texteDu(generateur.engendrer(deuxVidanges(Locale.forLanguageTag("nl")))))
+                .contains("Voertuig: 1-ABC-123, chassisnummer WVWZZZ1KZAW000001")
+                .contains("Voertuig: 1-ABC-124");
+    }
+
+    @Test
+    @DisplayName("une pièce commandée ne nomme aucun véhicule")
+    void pieceSansVehicule() throws Exception {
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)))).doesNotContain("Véhicule :");
+    }
 }

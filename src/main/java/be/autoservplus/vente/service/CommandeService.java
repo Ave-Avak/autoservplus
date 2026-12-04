@@ -20,6 +20,7 @@ import be.autoservplus.vente.domain.Panier;
 import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
+import be.autoservplus.vente.domain.VehiculeDesigne;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.repository.PanierRepository;
@@ -174,7 +175,10 @@ public class CommandeService {
                 // La langue des documents se décide ici, une fois : la facture et l'avoir
                 // la reprendront, et les lignes s'y figent à l'instant suivant.
                 identite.langueDuDocument(panier.getMembre().getLangue())));
-        commande.reprendreLignes(lignes);
+        // Plaque et châssis de chaque véhicule désigné, figés sur sa ligne : la facture émise
+        // au paiement les imprime, et le parc peut changer ensuite (V89_1).
+        commande.reprendreLignes(lignes, parc.values().stream().collect(Collectors.toMap(
+                Vehicule::getId, v -> new VehiculeDesigne(v.getPlaque(), v.getNumeroChassis()))));
 
         // Preuve contractuelle F24, dans la MÊME transaction : un rollback de la
         // conversion emporte la preuve, jamais de consentement orphelin.

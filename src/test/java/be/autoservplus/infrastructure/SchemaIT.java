@@ -824,4 +824,43 @@ class SchemaIT extends SocleIntegration {
                 .containsEntry("is_nullable", "YES")
                 .containsEntry("character_maximum_length", null);
     }
+
+    private static final String FIGER_LE_VEHICULE =
+            "UPDATE ligne_panier SET vehicule_plaque = ?, vehicule_chassis = ? WHERE id = ?";
+
+    @Test
+    @Transactional
+    @DisplayName("une ligne encore au panier ne porte pas de véhicule figé (V89_1)")
+    void vehiculeFigeReserveALaCommande() {
+        long[] ids = panierServiceEtVehicule();
+        long ligne = jdbc.queryForObject(LIGNE_PANIER_VEHICULE, Long.class, ids[0], ids[1], ids[2]);
+
+        assertThatThrownBy(() -> jdbc.update(FIGER_LE_VEHICULE, "SCH-V84", null, ligne))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_ligne_vehicule_fige");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("le châssis figé ne va pas sans la plaque (V89_1)")
+    void chassisFigeSansPlaque() {
+        long[] ids = panierServiceEtVehicule();
+        long ligne = jdbc.queryForObject(LIGNE_PANIER_VEHICULE, Long.class, ids[0], ids[1], ids[2]);
+
+        assertThatThrownBy(() -> jdbc.update(FIGER_LE_VEHICULE, null, "WVWZZZ1KZAW000001", ligne))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_ligne_vehicule_fige");
+    }
+
+    @Test
+    @DisplayName("plaque et châssis figés de la ligne : facultatifs, aux longueurs de ceux du véhicule (V89_1)")
+    void colonnesDuVehiculeFige() {
+        assertThat(jdbc.queryForList(
+                "SELECT column_name, is_nullable, character_maximum_length FROM information_schema.columns "
+                        + "WHERE table_name = 'ligne_panier' "
+                        + "AND column_name IN ('vehicule_plaque', 'vehicule_chassis') ORDER BY column_name"))
+                .extracting(c -> c.get("column_name") + " " + c.get("is_nullable") + " "
+                        + c.get("character_maximum_length"))
+                .containsExactly("vehicule_chassis YES 20", "vehicule_plaque YES 15");
+    }
 }

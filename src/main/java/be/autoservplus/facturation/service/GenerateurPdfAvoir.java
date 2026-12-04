@@ -165,7 +165,7 @@ public class GenerateurPdfAvoir {
                     cle.endsWith("description") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT));
         }
         for (DocumentFacture.LigneFacture ligne : document.lignes()) {
-            table.addCell(cellule(avecMention(document, ligne.libelle(), ligne.mentionPieces()), Element.ALIGN_LEFT));
+            table.addCell(cellule(description(document, ligne), Element.ALIGN_LEFT));
             table.addCell(cellule(ligne.quantite(), Element.ALIGN_RIGHT));
             table.addCell(cellule(montant(ligne.prixUnitaireHtva(), document.locale()),
                     Element.ALIGN_RIGHT));
@@ -247,6 +247,23 @@ public class GenerateurPdfAvoir {
     /** Libellé de la ligne et mention du choix des pièces, comme sur la facture annulée. */
     private String avecMention(DocumentAvoir document, String libelleLigne, String mentionPieces) {
         return mentionPieces == null ? libelleLigne : libelleLigne + "\n" + libelle(document, mentionPieces);
+    }
+
+    /**
+     * Description d'une ligne : son libellé, la mention du choix des pièces, puis le
+     * véhicule d'une prestation commandée. Le véhicule vient en dernier, sur sa propre
+     * ligne : une commande peut porter la même prestation pour deux véhicules, et c'est
+     * lui qui distingue alors deux lignes au libellé identique.
+     */
+    private String description(DocumentAvoir document, DocumentFacture.LigneFacture ligne) {
+        String texte = avecMention(document, ligne.libelle(), ligne.mentionPieces());
+        DocumentFacture.VehiculeDeLaLigne vehicule = ligne.vehicule();
+        if (vehicule == null) {
+            return texte;
+        }
+        return texte + "\n" + (vehicule.chassis() == null
+                ? libelle(document, "facture.ligne.vehicule", vehicule.plaque())
+                : libelle(document, "facture.ligne.vehicule.chassis", vehicule.plaque(), vehicule.chassis()));
     }
 
     private String libelle(DocumentAvoir document, String cle, Object... arguments) {

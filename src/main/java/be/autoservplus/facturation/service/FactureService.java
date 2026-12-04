@@ -255,7 +255,11 @@ public class FactureService {
         return commandes.toutesLesLignesDe(facture.getCommande()).stream()
                 .map(ligne -> new DocumentFacture.LigneFacture(ligne.getLibelleFige(), ligne.getQuantite(),
                         ligne.getPrixUnitaireHtva(), ligne.getTauxTva(), ligne.totalTvac(),
-                        ChoixPieces.cleMentionDe(ligne.getChoixPieces())))
+                        ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
+                        // Le véhicule figé sur la ligne, jamais celui du parc : il peut avoir changé.
+                        ligne.getVehiculeFige()
+                                .map(v -> new DocumentFacture.VehiculeDeLaLigne(v.plaque(), v.numeroChassis()))
+                                .orElse(null)))
                 .toList();
     }
 }

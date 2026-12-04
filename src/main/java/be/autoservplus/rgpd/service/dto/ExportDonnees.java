@@ -304,7 +304,9 @@ public record ExportDonnees(
             BigDecimal tauxTva,
             BigDecimal prixUnitaireTvac,
             BigDecimal totalTvac,
-            String choixPieces) {
+            String choixPieces,
+            String plaqueVehicule,
+            String chassisVehicule) {
 
         public static LigneCommandeExport de(LignePanier ligne) {
             return new LigneCommandeExport(
@@ -314,7 +316,11 @@ public record ExportDonnees(
                     ligne.getTauxTva(),
                     ligne.prixUnitaireTvac(),
                     ligne.totalTvac(),
-                    ligne.getChoixPieces().map(Enum::name).orElse(null));
+                    ligne.getChoixPieces().map(Enum::name).orElse(null),
+                    // Copie figée sur la ligne à la commande (V89_1) : une donnée du membre de
+                    // plus, tenue ailleurs que sur son véhicule.
+                    ligne.getVehiculeFige().map(v -> v.plaque()).orElse(null),
+                    ligne.getVehiculeFige().map(v -> v.numeroChassis()).orElse(null));
         }
     }
 

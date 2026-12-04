@@ -27,6 +27,8 @@ import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.junit.jupiter.api.BeforeEach;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -785,6 +787,25 @@ class RendezVousCommandeIT extends SocleIntegration {
                 """, Long.class, email);
     }
 
+    /** Texte du PDF de la facture de la commande, téléchargé par son titulaire. */
+    private String texteDeLaFacture(UUID commande, String email) throws Exception {
+        UUID facture = jdbc.queryForObject("SELECT f.reference FROM facture f "
+                + "JOIN commande c ON c.id = f.commande_id WHERE c.reference = ?", UUID.class, commande);
+        byte[] pdf = mvc.perform(get("/factures/{ref}/pdf", facture).with(user(email).roles("MEMBRE")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        PdfReader lecteur = new PdfReader(pdf);
+        try {
+            StringBuilder texte = new StringBuilder();
+            for (int page = 1; page <= lecteur.getNumberOfPages(); page++) {
+                texte.append(new PdfTextExtractor(lecteur).getTextFromPage(page)).append(' ');
+            }
+            return texte.toString().replaceAll("[ \t\r\n]+", " ");
+        } finally {
+            lecteur.close();
+        }
+    }
+
     private Long vehiculeDeLaLigne(Long ligne) {
         return jdbc.queryForObject("SELECT vehicule_id FROM ligne_panier WHERE id = ?", Long.class, ligne);
     }
@@ -835,6 +856,15 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .isInstanceOf(PrestationUniqueAuPanierException.class);
 
         UUID commande = conclureEtPayer(paul, true);
+        // Chaque ligne a figé la plaque de son véhicule à la conclusion (V89_1), et la facture
+        // émise au paiement l'imprime sous la prestation : c'est la seule facture de ces travaux.
+        String plaqueClio = jdbc.queryForObject("SELECT plaque FROM vehicule WHERE reference = ?", String.class, clio);
+        String plaquePolo = jdbc.queryForObject("SELECT plaque FROM vehicule WHERE reference = ?", String.class, polo);
+        assertThat(jdbc.queryForList("SELECT l.vehicule_plaque FROM ligne_panier l "
+                + "JOIN commande c ON c.id = l.commande_id WHERE c.reference = ? ORDER BY l.id", String.class, commande))
+                .containsExactly(plaqueClio, plaquePolo);
+        assertThat(texteDeLaFacture(commande, paul))
+                .contains("Véhicule : " + plaqueClio, "Véhicule : " + plaquePolo);
         var vue = service.aPlanifier(commande, paul);
         assertThat(vue.groupes()).extracting(RendezVousCommandeService.GroupeAPlanifier::vehicule)
                 .containsExactly(clio, polo);

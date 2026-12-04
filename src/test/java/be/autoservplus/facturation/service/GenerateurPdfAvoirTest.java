@@ -154,4 +154,22 @@ class GenerateurPdfAvoirTest {
                 .doesNotContain("Commande :")
                 .doesNotContain("moyen de paiement utilisé lors de la commande");
     }
+
+    @Test
+    @DisplayName("note de crédit d'une prestation commandée : la ligne nomme le véhicule de sa facture")
+    void vehiculeSousLaLigne() throws IOException {
+        DocumentAvoir prestation = new DocumentAvoir("AV-2026-0002", Instant.parse("2026-08-30T10:00:00Z"),
+                "2026-0044", Instant.parse("2026-08-22T14:30:00Z"), "CMD-2026-0109", "RETRACTATION_F30",
+                new DocumentFacture.ClientFacture("Marie Dupont", "Avenue Louise", "250", "1050", "Ixelles",
+                        "Belgique"),
+                List.of(new DocumentFacture.LigneFacture("Vidange", 1, new BigDecimal("80.00"),
+                        new BigDecimal("21.00"), new BigDecimal("96.80"), null,
+                        new DocumentFacture.VehiculeDeLaLigne("1-ABC-123", "WVWZZZ1KZAW000001"))),
+                new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("80.00"), new BigDecimal("16.80")))),
+                new BigDecimal("80.00"), new BigDecimal("16.80"), new BigDecimal("96.80"), Locale.FRENCH);
+
+        assertThat(texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(prestation)))
+                .contains("Véhicule : 1-ABC-123, châssis WVWZZZ1KZAW000001");
+    }
 }
