@@ -88,6 +88,7 @@ public class AdminInterventionController {
             modele.addAttribute("cloture", service.preparationDeCloture(reference));
         }
         modele.addAttribute("releve", service.releveDuDossier(reference).orElse(null));
+        modele.addAttribute("partPayeeEnLigne", service.partPayeeEnLigne(reference).orElse(null));
         modele.addAttribute("documentDeCloture", service.documentDeClotureDisponible(reference));
         modele.addAttribute("delaiExecution", service.delaiExecution(reference).orElse(null));
         modele.addAttribute("confirmationDemarrage", service.confirmationDemarrageRequise(reference));
@@ -339,6 +340,9 @@ public class AdminInterventionController {
             redirection.addFlashAttribute("message", message("admin.intervention.message.ligne-retiree"));
         } catch (ConflitConcurrenceException e) {
             redirection.addFlashAttribute("erreur", message("erreur.409.message"));
+        } catch (TransitionRefusee e) {
+            // Ligne payée en ligne : le refus porte sa propre phrase.
+            redirection.addFlashAttribute("erreur", message(e.getCleMessage()));
         } catch (IllegalStateException e) {
             redirection.addFlashAttribute("erreur", message("admin.intervention.erreur.etat"));
         }

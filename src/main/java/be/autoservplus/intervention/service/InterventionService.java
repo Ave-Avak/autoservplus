@@ -418,6 +418,25 @@ public class InterventionService {
         return chargerPourMembre(reference, email).porteSonDocumentDeCloture();
     }
 
+    /**
+     * Ce qui a déjà été payé en ligne dans le total des travaux, rédigé pour l'écran, ou vide
+     * quand aucune ligne ne vient d'une commande payée. Le back-office en déduit ce qui reste
+     * à facturer à la clôture.
+     */
+    public Optional<PartPayeeEnLigne> partPayeeEnLigne(UUID reference) {
+        Intervention it = charger(reference);
+        BigDecimal payee = it.totalPayeEnLigneTvac();
+        if (payee.signum() == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new PartPayeeEnLigne(FormatageRdv.eurosEcran(payee),
+                FormatageRdv.eurosEcran(it.totalFacturableTvac().subtract(payee))));
+    }
+
+    /** @param resteAFacturer total des travaux moins la part payée en ligne */
+    public record PartPayeeEnLigne(String dejaPayee, String resteAFacturer) {
+    }
+
     /** Relevé d'un dossier clos, pour son détail au back-office. Vide tant qu'il n'y en a pas. */
     public Optional<ReleveDuDossier> releveDuDossier(UUID reference) {
         Intervention it = charger(reference);

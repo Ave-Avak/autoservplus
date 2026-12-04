@@ -302,7 +302,9 @@
                     <td th:text="${l.prixUnitaireHtva()}">49,00 €</td>
                     <td th:text="${l.totalHtva()}">49,00 €</td>
                     <td>
-                        <form th:if="${intervention.estEditable()}"
+                        <!--/* Pas de retrait pour une ligne payée en ligne : le client l'a payée, sa
+                             facture la porte. Elle se défait par l'annulation de la commande. */-->
+                        <form th:if="${intervention.estEditable() and !l.payeeEnLigne()}"
                               th:action="@{/admin/interventions/{ref}/lignes/{id}/supprimer(ref=${intervention.reference()},id=${l.id()})}"
                               method="post">
                             <button type="submit" class="lien-bouton texte-erreur" th:text="#{admin.intervention.ligne.retirer}">Retirer</button>
@@ -365,8 +367,20 @@
                     <td></td>
                 </tr>
                 <tr>
-                    <td colspan="5"><strong th:text="#{admin.intervention.total-facturable-tvac}">Total facturable TVAC</strong></td>
+                    <td colspan="5"><strong th:text="#{admin.intervention.total-facturable-tvac}">Total des travaux TVAC</strong></td>
                     <td th:text="${intervention.totalTvac()}">59,29 €</td>
+                    <td></td>
+                </tr>
+                <!--/* Dossier né d'une commande payée : ce total compte des travaux déjà facturés
+                     par la commande. Le garage lit ici ce qui reste à facturer à la clôture. */-->
+                <tr th:if="${partPayeeEnLigne != null}">
+                    <td colspan="5" th:text="#{admin.intervention.total-paye-en-ligne}">Déjà payé en ligne</td>
+                    <td th:text="${partPayeeEnLigne.dejaPayee()}">59,29 €</td>
+                    <td></td>
+                </tr>
+                <tr th:if="${partPayeeEnLigne != null}">
+                    <td colspan="5"><strong th:text="#{admin.intervention.total-reste-a-facturer}">Reste à facturer TVAC</strong></td>
+                    <td th:text="${partPayeeEnLigne.resteAFacturer()}">0,00 €</td>
                     <td></td>
                 </tr>
             </tfoot>

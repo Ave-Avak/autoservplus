@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.domain;
 
+import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.common.ReserveAuxTests;
@@ -562,9 +563,26 @@ public class Intervention extends BaseEntity {
         return lignes.stream().anyMatch(LigneIntervention::estEnAttenteValidation);
     }
 
+    /**
+     * Retire une ligne du dossier. Une ligne payée en ligne avec la commande ne se retire
+     * pas : le client l'a payée et sa facture la porte. La défaire passe par l'annulation
+     * de la commande, qui rembourse et émet la note de crédit.
+     *
+     * @throws TransitionRefusee ligne payée en ligne
+     */
     public boolean retirerLigne(Long ligneId) {
         exigerEditable();
+        if (lignes.stream().anyMatch(l -> ligneId.equals(l.getId()) && l.estPayeeEnLigne())) {
+            throw new TransitionRefusee("admin.intervention.erreur.ligne-payee",
+                    "Une ligne payée en ligne ne se retire pas du dossier.");
+        }
         return this.lignes.removeIf(l -> ligneId.equals(l.getId()));
+    }
+
+    /** Total TVAC des lignes déjà payées en ligne avec la commande, que sa facture porte. */
+    public BigDecimal totalPayeEnLigneTvac() {
+        return lignes.stream().filter(LigneIntervention::estPayeeEnLigne)
+                .map(LigneIntervention::totalTvac).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     // --- pièces incluses (V77) -------------------------------------------------------

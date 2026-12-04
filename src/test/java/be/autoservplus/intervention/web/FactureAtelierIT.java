@@ -532,6 +532,23 @@ class FactureAtelierIT extends SocleIntegration {
         UUID dossier = enAdministrateur(() -> interventions.creerDepuisCommande(commande, golf.getReference()))
                 .getReference();
         enAdministrateur(() -> interventions.demarrer(dossier, true));
+        // La ligne payée en ligne ne se retire pas du dossier : le client l'a payée, sa facture
+        // la porte. Le bouton n'est pas proposé, et l'envoi forcé est refusé avec sa phrase.
+        Long lignePayee = jdbc.queryForObject("SELECT l.id FROM ligne_intervention l JOIN intervention i "
+                + "ON i.id = l.intervention_id WHERE i.reference = ? AND l.ligne_panier_id IS NOT NULL",
+                Long.class, dossier);
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/lignes/" + lignePayee + "/supprimer"))))
+                .andExpect(content().string(containsString("Total des travaux TVAC")))
+                .andExpect(content().string(containsString("Déjà payé en ligne")))
+                .andExpect(content().string(containsString("Reste à facturer TVAC")));
+        mvc.perform(post("/admin/interventions/{ref}/lignes/{id}/supprimer", dossier, lignePayee)
+                        .with(admin).with(csrf()).locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("erreur", containsString("payée en ligne avec la commande")));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ligne_intervention WHERE id = ?", Integer.class,
+                lignePayee)).isEqualTo(1);
         // Une heure à 1,00 HTVA reste sous le seuil RM-15 : l'ajout est accepté d'office.
         ajouter(dossier, prestation("1.00", UnitePrestation.HEURE), "1");
 
