@@ -193,7 +193,9 @@ class AdminVentesIT extends SocleIntegration {
                         .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Filtre a huile")))
-                .andExpect(content().string(containsString("/admin/factures/" + facture.getReference() + "/pdf")));
+                .andExpect(content().string(containsString("/admin/factures/" + facture.getReference() + "/pdf")))
+                // Payée et rien n'est encore remis : l'annulation aboutirait, le lien est proposé.
+                .andExpect(content().string(containsString("/admin/commandes/" + commande + "/annuler")));
 
         mvc.perform(get("/admin/factures").param("recherche", facture.getNumero())
                         .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))

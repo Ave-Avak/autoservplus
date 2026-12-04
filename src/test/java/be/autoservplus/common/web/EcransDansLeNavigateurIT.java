@@ -911,7 +911,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             page.navigate("/admin/commandes/" + commandeEntamee + "/annuler");
             assertThat(page.url()).endsWith("/admin/commandes/" + commandeEntamee);
             PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))
-                    .hasText(texte("admin.commande.annulation.refus.entamee"));
+                    .containsText(texte("admin.commande.annulation.refus.entamee"));
             assertThat(debordement(page)).as("refus de l'annulation").isNull();
             Navigateur.garder(page, "annulation-refus-commande-entamee", ETROIT, LARGE);
 

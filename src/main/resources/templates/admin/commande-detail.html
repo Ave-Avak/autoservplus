@@ -174,10 +174,14 @@
                th:text="#{admin.ventes.telecharger.avoir(${avoir.numero()})}">Télécharger NC-2026-0001 (PDF)</a></li>
     </ul>
 
-    <p class="actions-page" th:if="${commande.statut().toString() == 'PAYEE'}">
+    <!--/* Le lien seulement si l'annulation aboutirait. Sinon sa raison, sauf si le refus vient
+         d'être affiché en tête de page : un seul message par situation. */-->
+    <p class="actions-page" th:if="${commande.statut().toString() == 'PAYEE' and annulationImpossible == null}">
         <a th:href="@{/admin/commandes/{ref}/annuler(ref=${commande.reference()})}"
            th:text="#{admin.commande.annulation.lien}">Annuler et rembourser la commande</a>
     </p>
+    <p class="texte-info" th:if="${commande.statut().toString() == 'PAYEE' and annulationImpossible != null and erreur == null}"
+       th:text="${annulationImpossible}">Cette commande ne peut pas être annulée en entier.</p>
 
     <h2 th:text="#{admin.ventes.detail.retractations}">Demandes d'annulation</h2>
     <p th:if="${#lists.isEmpty(retractations)}" th:text="#{admin.ventes.detail.retractations.aucune}">Aucune demande d'annulation.</p>

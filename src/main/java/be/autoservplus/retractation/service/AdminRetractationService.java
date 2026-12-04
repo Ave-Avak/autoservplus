@@ -1,6 +1,7 @@
 package be.autoservplus.retractation.service;
 
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
+import java.util.Optional;
 import java.util.function.Function;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
@@ -199,6 +200,23 @@ public class AdminRetractationService {
      *
      * @throws RefusTraduit commande non payée, entamée, ou demande de rétractation en attente
      */
+    /**
+     * Pourquoi la commande ne peut pas être annulée par le garage, ou vide si elle le peut.
+     * Le détail de la commande ne montre le lien d'annulation que s'il aboutirait, et dit
+     * sinon pourquoi.
+     *
+     * @return clé du message de refus
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> raisonDeNePasAnnuler(UUID referenceCommande) {
+        try {
+            annulationProposee(referenceCommande);
+            return Optional.empty();
+        } catch (RefusTraduit refus) {
+            return Optional.of(refus.getCleMessage());
+        }
+    }
+
     public AnnulationProposee annulationProposee(UUID referenceCommande) {
         Commande commande = commandeAnnulable(referenceCommande);
         // Sans paiement encaissé il n'y a rien à rembourser : autant le dire avant le formulaire.
@@ -258,7 +276,9 @@ public class AdminRetractationService {
                     "Une demande de rétractation attend une décision pour cette commande.");
         }
         if (rendezVous.entamee(commande)) {
-            throw new RefusTraduit("admin.commande.annulation.refus.entamee",
+            // La phrase des prestations restantes ne s'écrit que s'il en reste à planifier.
+            throw new RefusTraduit(commandes.lignesAPlanifier(commande.getId()).isEmpty()
+                    ? "admin.commande.annulation.refus.entamee" : "admin.commande.annulation.refus.entamee.reste",
                     "Commande en partie exécutée ou remise : elle ne s'annule pas en entier.");
         }
     }
