@@ -36,6 +36,7 @@ import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.service.dto.FactureAtelierVue;
 import be.autoservplus.intervention.service.dto.PieceAjoutableVue;
 import be.autoservplus.intervention.service.dto.PreparationCloture;
+import be.autoservplus.intervention.service.dto.ReleveDuDossier;
 import be.autoservplus.intervention.web.dto.DemandeValidationVue;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
 import be.autoservplus.intervention.web.dto.InterventionVueMembre;
@@ -53,6 +54,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.AuditorAware;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -297,11 +299,16 @@ public class InterventionService {
      * facture est à émettre (Q-H-23, art. 5 AR n° 1) : l'écran mène alors à la modification
      * du compte.</p>
      *
-     * <p>Refusée de même, quand une facture est à émettre, sans le kilométrage relevé ou sans
-     * numéro de châssis (arrêté royal du 30 septembre 2004, art. 1). Le garage a le véhicule
-     * devant lui : il saisit les deux dans le formulaire de clôture. Le châssis saisi
-     * s'enregistre sur le véhicule et remplace celui que le membre avait pu indiquer, le
-     * kilométrage s'y reporte s'il dépasse le dernier connu.</p>
+     * <p>Refusée aussi, qu'une facture soit à émettre ou non, sans le kilométrage relevé ou
+     * sans numéro de châssis (arrêté royal du 30 septembre 2004, art. 1) : le document remis
+     * au client à la fin des travaux les porte, et pour un travail payé d'avance il est le
+     * seul. Le garage a le véhicule devant lui : il saisit les deux dans le formulaire de
+     * clôture. Le châssis saisi s'enregistre sur le véhicule et remplace celui que le membre
+     * avait pu indiquer, le kilométrage s'y reporte s'il dépasse le dernier connu.</p>
+     *
+     * <p>Un relevé inférieur au relevé précédent du même véhicule est refusé une première
+     * fois, avec ce relevé et sa date : un compteur ne recule pas. Confirmé, il est accepté
+     * tel quel, et le dossier garde qui l'a confirmé.</p>
      *
      * <p>Ordre des verrous : l'intervention d'abord, prise avant toute lecture et attendue au
      * plus le délai configuré, puis les pièces, par identifiant croissant au décompte. La
@@ -312,7 +319,8 @@ public class InterventionService {
      *
      * @param releve kilométrage et numéro de châssis lus sur le véhicule
      * @throws ClotureRefuseeException     titulaire absent, adresse incomplète, kilométrage ou
-     *                                     numéro de châssis manquant
+     *                                     numéro de châssis manquant, relevé inférieur au
+     *                                     précédent et non confirmé
      * @throws ConflitConcurrenceException dossier verrouillé au-delà du délai, ou modifié depuis
      *                                     sa lecture dans la transaction
      */
@@ -331,17 +339,26 @@ public class InterventionService {
         }
         Vehicule vehicule = it.getVehicule();
         String chassis = releve.numeroChassis() != null ? releve.numeroChassis() : vehicule.getNumeroChassis();
-        if (!it.lignesAFacturer().isEmpty()) {
-            if (!titulaire.adressePostaleComplete()) {
-                throw ClotureRefuseeException.adresseIncomplete(titulaire.getReference());
-            }
-            if (releve.kilometrage() == null) {
-                throw ClotureRefuseeException.kilometrageManquant();
-            }
-            if (chassis == null) {
-                throw ClotureRefuseeException.chassisManquant();
-            }
+        if (!it.lignesAFacturer().isEmpty() && !titulaire.adressePostaleComplete()) {
+            throw ClotureRefuseeException.adresseIncomplete(titulaire.getReference());
         }
+        if (releve.kilometrage() == null) {
+            throw ClotureRefuseeException.kilometrageManquant();
+        }
+        if (chassis == null) {
+            throw ClotureRefuseeException.chassisManquant();
+        }
+        boolean inferieur = interventions.relevesAnterieurs(vehicule.getId(), it.getId(), Limit.of(1)).stream()
+                .findFirst()
+                .filter(precedent -> releve.kilometrage() < precedent.kilometrage())
+                .map(precedent -> {
+                    if (!releve.inferieurConfirme()) {
+                        throw ClotureRefuseeException.releveInferieur(precedent.kilometrage(),
+                                LocalDate.ofInstant(precedent.le(), parametres.courants().zone()));
+                    }
+                    return true;
+                })
+                .orElse(false);
         StatutIntervention avant = it.getStatut();
         if (releve.numeroChassis() != null && !releve.numeroChassis().equals(vehicule.getNumeroChassis())) {
             log.info("Intervention {} : numéro de châssis du véhicule enregistré à la clôture.", it.getNumero());
@@ -351,6 +368,12 @@ public class InterventionService {
             vehicule.reporterReleve(releve.kilometrage());
         }
         it.terminer(horloge.instant(), releve.kilometrage());
+        if (inferieur) {
+            String administrateur = auteurCourant.resoudre().getEmail();
+            it.confirmerReleveInferieur(administrateur);
+            log.info("Intervention {} : relevé de {} km inférieur au relevé précédent, confirmé par {}.",
+                    it.getNumero(), releve.kilometrage(), administrateur);
+        }
         historiser(it, avant, it.getStatut(), null);
         ecrire(it);
         List<String> rameneesAZero = decompterLeStock(it);
@@ -375,12 +398,17 @@ public class InterventionService {
         return factures.factureDe(chargerPourMembre(reference, email)).map(this::vueFacture);
     }
 
-    /** Ce que le formulaire de clôture montre : châssis et kilométrage connus, et s'ils seront exigés. */
+    /** Ce que le formulaire de clôture montre : le châssis et le kilométrage déjà connus du véhicule. */
     public PreparationCloture preparationDeCloture(UUID reference) {
+        Vehicule vehicule = charger(reference).getVehicule();
+        return new PreparationCloture(vehicule.getNumeroChassis(), vehicule.getKilometrage());
+    }
+
+    /** Relevé d'un dossier clos, pour son détail au back-office. Vide tant qu'il n'y en a pas. */
+    public Optional<ReleveDuDossier> releveDuDossier(UUID reference) {
         Intervention it = charger(reference);
-        Vehicule vehicule = it.getVehicule();
-        return new PreparationCloture(vehicule.getNumeroChassis(), vehicule.getKilometrage(),
-                !it.lignesAFacturer().isEmpty());
+        return it.getKilometrageReleve() == null ? Optional.empty()
+                : Optional.of(new ReleveDuDossier(it.getKilometrageReleve(), it.getReleveInferieurConfirmePar()));
     }
 
     /**

@@ -8,14 +8,16 @@ import be.autoservplus.reservation.domain.Vehicule;
  * les deux (arrêté royal du 30 septembre 2004, art. 1, pris pour l'art. 5 de la loi du
  * 11 juin 2004).
  *
- * <p>Les deux sont facultatifs ici : c'est la clôture qui les exige, quand une ligne est à
- * facturer. Ce record ne garantit que leur forme.</p>
+ * <p>Les deux sont facultatifs ici : c'est la clôture qui les exige. Ce record ne garantit
+ * que leur forme.</p>
  *
- * @param kilometrage   kilométrage relevé, ou {@code null} s'il n'a pas été saisi
- * @param numeroChassis numéro de châssis lu sur le véhicule, sans espaces et en majuscules,
- *                      ou {@code null} : le châssis déjà connu du véhicule sert alors
+ * @param kilometrage       kilométrage relevé, ou {@code null} s'il n'a pas été saisi
+ * @param numeroChassis     numéro de châssis lu sur le véhicule, sans espaces et en majuscules,
+ *                          ou {@code null} : le châssis déjà connu du véhicule sert alors
+ * @param inferieurConfirme le garage confirme un kilométrage inférieur au relevé précédent
+ *                          du véhicule. Sans effet quand le relevé ne recule pas
  */
-public record ReleveDeCloture(Integer kilometrage, String numeroChassis) {
+public record ReleveDeCloture(Integer kilometrage, String numeroChassis, boolean inferieurConfirme) {
 
     /** Sept chiffres : aucun compteur de voiture n'en affiche davantage. */
     public static final int KILOMETRAGE_MAXIMAL = 9_999_999;
@@ -36,9 +38,9 @@ public record ReleveDeCloture(Integer kilometrage, String numeroChassis) {
         }
     }
 
-    /** Rien n'a été relevé : admis tant qu'aucune ligne n'est à facturer. */
-    public static ReleveDeCloture aucun() {
-        return new ReleveDeCloture(null, null);
+    /** Relevé sans confirmation, le cas courant : le compteur a avancé depuis la dernière fois. */
+    public ReleveDeCloture(Integer kilometrage, String numeroChassis) {
+        this(kilometrage, numeroChassis, false);
     }
 
     /**
@@ -48,8 +50,8 @@ public record ReleveDeCloture(Integer kilometrage, String numeroChassis) {
      * @throws ClotureRefuseeException kilométrage qui n'est pas un nombre entier admis, ou
      *                                 châssis trop long
      */
-    public static ReleveDeCloture saisi(String kilometrage, String numeroChassis) {
-        return new ReleveDeCloture(lire(kilometrage), numeroChassis);
+    public static ReleveDeCloture saisi(String kilometrage, String numeroChassis, boolean inferieurConfirme) {
+        return new ReleveDeCloture(lire(kilometrage), numeroChassis, inferieurConfirme);
     }
 
     private static Integer lire(String kilometrage) {

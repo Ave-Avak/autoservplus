@@ -2,21 +2,34 @@ package be.autoservplus.intervention.service;
 
 import be.autoservplus.common.exception.RefusTraduit;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
  * Clôture refusée avant toute écriture : la facture d'atelier qu'elle émet (A15, RM-17)
- * exige un client (Q-H-14), son adresse (art. 5 AR n° 1, Q-H-23), et le numéro de châssis
- * et le kilométrage du véhicule (arrêté royal du 30 septembre 2004, art. 1).
+ * exige un client (Q-H-14) et son adresse (art. 5 AR n° 1, Q-H-23), et tout document remis
+ * pour des travaux sur un véhicule porte son numéro de châssis et son kilométrage (arrêté
+ * royal du 30 septembre 2004, art. 1). Un relevé qui recule attend une confirmation.
  */
 public class ClotureRefuseeException extends RefusTraduit {
 
     /** Compte dont l'adresse manque, pour le lien de l'écran vers sa modification. */
     private final transient UUID compteACompleter;
 
+    /** Relevé précédent du véhicule quand le nouveau lui est inférieur, pour la phrase de l'écran. */
+    private final transient Integer dernierKilometrage;
+    private final transient LocalDate dernierReleveLe;
+
     private ClotureRefuseeException(String cle, String message, UUID compteACompleter) {
+        this(cle, message, compteACompleter, null, null);
+    }
+
+    private ClotureRefuseeException(String cle, String message, UUID compteACompleter,
+                                    Integer dernierKilometrage, LocalDate dernierReleveLe) {
         super(cle, message);
         this.compteACompleter = compteACompleter;
+        this.dernierKilometrage = dernierKilometrage;
+        this.dernierReleveLe = dernierReleveLe;
     }
 
     static ClotureRefuseeException sansTitulaire() {
@@ -31,7 +44,17 @@ public class ClotureRefuseeException extends RefusTraduit {
 
     static ClotureRefuseeException kilometrageManquant() {
         return new ClotureRefuseeException("admin.intervention.erreur.kilometrage-manquant",
-                "Le kilométrage relevé manque : une facture de travaux sur un véhicule le mentionne.", null);
+                "Le kilométrage relevé manque : un document de travaux sur un véhicule le mentionne.", null);
+    }
+
+    /**
+     * Le relevé est inférieur au relevé précédent du véhicule : la clôture attend que le
+     * garage le confirme, après avoir relu le compteur.
+     */
+    static ClotureRefuseeException releveInferieur(int dernierKilometrage, LocalDate dernierReleveLe) {
+        return new ClotureRefuseeException("admin.intervention.erreur.releve-inferieur",
+                "Le kilométrage relevé est inférieur au dernier relevé de %d km du %s."
+                        .formatted(dernierKilometrage, dernierReleveLe), null, dernierKilometrage, dernierReleveLe);
     }
 
     static ClotureRefuseeException kilometrageInvalide() {
@@ -41,7 +64,7 @@ public class ClotureRefuseeException extends RefusTraduit {
 
     static ClotureRefuseeException chassisManquant() {
         return new ClotureRefuseeException("admin.intervention.erreur.chassis-manquant",
-                "Le numéro de châssis manque : une facture de travaux sur un véhicule le mentionne.", null);
+                "Le numéro de châssis manque : un document de travaux sur un véhicule le mentionne.", null);
     }
 
     static ClotureRefuseeException chassisTropLong() {
@@ -52,5 +75,18 @@ public class ClotureRefuseeException extends RefusTraduit {
     /** Référence du compte à compléter, ou {@code null} quand le refus ne tient pas à l'adresse. */
     public UUID getCompteACompleter() {
         return compteACompleter;
+    }
+
+    /** Le refus attend la confirmation d'un relevé inférieur au précédent. */
+    public boolean attendUneConfirmation() {
+        return dernierKilometrage != null;
+    }
+
+    public Integer getDernierKilometrage() {
+        return dernierKilometrage;
+    }
+
+    public LocalDate getDernierReleveLe() {
+        return dernierReleveLe;
     }
 }

@@ -137,6 +137,13 @@ public class Intervention extends BaseEntity {
     @Column(name = "kilometrage_releve")
     private Integer kilometrageReleve;
 
+    /**
+     * Administrateur qui a confirmé un relevé inférieur au relevé précédent du véhicule
+     * (V89_3), nul sinon. Trace du garage : elle ne s'affiche pas au client.
+     */
+    @Column(name = "releve_inferieur_confirme_par", length = 120)
+    private String releveInferieurConfirmePar;
+
     @OneToMany(mappedBy = "intervention", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     private List<LigneIntervention> lignes = new ArrayList<>();
@@ -308,12 +315,13 @@ public class Intervention extends BaseEntity {
      * facturation (post-V1) branchera sa generation de facture sur cette
      * transition (RM-17).
      *
-     * <p>Le kilométrage relevé se pose ici et ne change plus. Il est exigé dès qu'une ligne
-     * est à facturer : la facture d'atelier émise dans la même transaction doit le porter.
-     * La machine à états refuse en premier, pour qu'un dossier qui ne peut pas se clore le
-     * dise avant de réclamer un relevé.</p>
+     * <p>Le kilométrage relevé se pose ici et ne change plus. Il est exigé de toute clôture,
+     * qu'une ligne soit à facturer ou non : le document remis au client à la fin des travaux
+     * le porte, et c'est le seul à le porter pour un travail payé d'avance. La machine à
+     * états refuse en premier, pour qu'un dossier qui ne peut pas se clore le dise avant de
+     * réclamer un relevé.</p>
      *
-     * @param kilometrageReleve kilométrage lu au compteur, ou {@code null} sans ligne à facturer
+     * @param kilometrageReleve kilométrage lu au compteur
      */
     public void terminer(Instant maintenant, Integer kilometrageReleve) {
         exigerTransition(StatutIntervention.TERMINEE);
@@ -321,9 +329,8 @@ public class Intervention extends BaseEntity {
         if (kilometrageReleve != null && kilometrageReleve < 0) {
             throw new IllegalArgumentException("Le kilométrage relevé ne peut pas être négatif.");
         }
-        if (kilometrageReleve == null && !lignesAFacturer().isEmpty()) {
-            throw new IllegalStateException(
-                    "Une intervention à facturer ne se clôt pas sans kilométrage relevé.");
+        if (kilometrageReleve == null) {
+            throw new IllegalStateException("Une intervention ne se clôt pas sans kilométrage relevé.");
         }
         transitionVers(StatutIntervention.TERMINEE);
         this.finReelle = maintenant;
@@ -333,6 +340,17 @@ public class Intervention extends BaseEntity {
     /** Annulation definitive de l intervention (avant, pendant, ou en pause). */
     public void annuler() {
         transitionVers(StatutIntervention.ANNULEE);
+    }
+
+    /**
+     * Note que le relevé de la clôture, inférieur au relevé précédent du véhicule, a été
+     * confirmé. Après la clôture seulement, et une fois : la trace ne se réécrit pas.
+     */
+    public void confirmerReleveInferieur(String administrateur) {
+        if (statut != StatutIntervention.TERMINEE || releveInferieurConfirmePar != null) {
+            throw new IllegalStateException("La confirmation d'un relevé suit sa clôture, une seule fois.");
+        }
+        this.releveInferieurConfirmePar = Objects.requireNonNull(administrateur, "administrateur");
     }
 
     private void transitionVers(StatutIntervention cible) {
@@ -708,6 +726,7 @@ public class Intervention extends BaseEntity {
     public Instant getDebutReel() { return debutReel; }
     public Instant getFinReelle() { return finReelle; }
     public Integer getKilometrageReleve() { return kilometrageReleve; }
+    public String getReleveInferieurConfirmePar() { return releveInferieurConfirmePar; }
     public BigDecimal getMontantDevisInitialHtva() { return montantDevisInitialHtva; }
     public List<LigneIntervention> getLignes() { return Collections.unmodifiableList(lignes); }
     public long getVersion() { return version; }

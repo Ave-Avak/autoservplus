@@ -4,6 +4,7 @@ import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.web.PagesBackOffice;
 import be.autoservplus.intervention.domain.Intervention;
+import be.autoservplus.intervention.service.ClotureRefuseeException;
 import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.intervention.service.ReleveDeCloture;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
@@ -204,6 +205,40 @@ class AdminInterventionControllerTest {
                     .andExpect(status().is3xxRedirection());
 
             verify(service).terminer(REF, new ReleveDeCloture(123_456, "WVWZZZ1KZAW000001"));
+        }
+
+        @Test
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        @DisplayName("relevé inférieur au précédent : la phrase nomme ce relevé et sa date, le formulaire montre la confirmation")
+        void releveInferieur() throws Exception {
+            ClotureRefuseeException refus = mock(ClotureRefuseeException.class);
+            when(refus.getCleMessage()).thenReturn("admin.intervention.erreur.releve-inferieur");
+            when(refus.attendUneConfirmation()).thenReturn(true);
+            when(refus.getDernierKilometrage()).thenReturn(987);
+            when(refus.getDernierReleveLe()).thenReturn(java.time.LocalDate.of(2026, 11, 12));
+            doThrow(refus).when(service).terminer(eq(REF), any());
+
+            mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf())
+                            .locale(java.util.Locale.FRENCH)
+                            .param("kilometrage", "900").param("numeroChassis", "WVWZZZ1KZAW000001"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attribute("erreur", containsString("dernier relevé de 987 km du 12/11/2026")))
+                    .andExpect(flash().attribute("releveAConfirmer", true))
+                    .andExpect(flash().attribute("kilometrageSaisi", "900"));
+        }
+
+        @Test
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        @DisplayName("case de confirmation cochée : elle arrive au service avec le relevé")
+        void confirmationTransmise() throws Exception {
+            doReturn(new ClotureIntervention("INT-2026-0001", List.of())).when(service).terminer(eq(REF), any());
+
+            mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf())
+                            .param("kilometrage", "900").param("numeroChassis", "WVWZZZ1KZAW000001")
+                            .param("confirmeReleveInferieur", "true"))
+                    .andExpect(status().is3xxRedirection());
+
+            verify(service).terminer(REF, new ReleveDeCloture(900, "WVWZZZ1KZAW000001", true));
         }
 
         @Test

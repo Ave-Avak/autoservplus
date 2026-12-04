@@ -881,4 +881,17 @@ class SchemaIT extends SocleIntegration {
                 "SELECT prosrc FROM pg_proc WHERE proname = 'fn_facture_immuable'", String.class))
                 .contains("vehicule_plaque", "vehicule_chassis", "vehicule_kilometrage");
     }
+
+    @Test
+    @DisplayName("la confirmation d'un relevé inférieur ne va pas sans relevé (V89_3)")
+    void confirmationDuReleveInferieur() {
+        assertThat(jdbc.queryForMap(
+                "SELECT is_nullable, character_maximum_length FROM information_schema.columns "
+                        + "WHERE table_name = 'intervention' AND column_name = 'releve_inferieur_confirme_par'"))
+                .containsEntry("is_nullable", "YES")
+                .containsEntry("character_maximum_length", 120);
+        assertThat(jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_intervention_releve_confirme'", String.class))
+                .contains("kilometrage_releve IS NOT NULL");
+    }
 }

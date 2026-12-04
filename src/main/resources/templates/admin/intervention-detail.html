@@ -59,6 +59,15 @@
                    th:text="#{admin.intervention.historique.lien}">Historique du véhicule</a>
             </dd>
         </div>
+        <div th:if="${releve != null}">
+            <dt th:text="#{admin.intervention.releve}">Kilométrage relevé</dt>
+            <dd>
+                <span th:text="#{admin.intervention.releve.valeur(${#numbers.formatInteger(releve.kilometrage(), 1, 'WHITESPACE')})}">87 654 km</span>
+                <span th:if="${releve.inferieurConfirmePar() != null}"
+                      th:text="#{admin.intervention.releve.confirme(${releve.inferieurConfirmePar()})}">
+                    Inférieur au relevé précédent, confirmé par admin@exemple.be.</span>
+            </dd>
+        </div>
         <div th:if="${intervention.rdvNumero() != null}">
             <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
             <dd th:text="${intervention.rdvNumero()}">RDV-2026-0001</dd>
@@ -134,20 +143,20 @@
     </div>
 
     <!--/* Clôture. Le kilométrage et le numéro de châssis se lisent sur le véhicule, que le
-         garage a devant lui : une facture de travaux doit porter les deux (arrêté royal du
-         30 septembre 2004, art. 1). Exigés dès qu'une ligne est à facturer, proposés sinon.
-         Le châssis connu est prérempli et reste corrigeable. */-->
+         garage a devant lui : tout document remis pour des travaux doit porter les deux
+         (arrêté royal du 30 septembre 2004, art. 1). Exigés de toute clôture. Le châssis
+         connu est prérempli et reste corrigeable. La case de confirmation n'apparaît
+         qu'après le refus d'un relevé inférieur au précédent. */-->
     <form th:if="${intervention.peutTerminer()}"
           th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
           method="post" class="formulaire" aria-labelledby="titre-admin-cloture">
         <h2 id="titre-admin-cloture" th:text="#{admin.intervention.cloture.titre}">Clôture</h2>
-        <p class="texte-info"
-           th:text="${cloture.mentionsExigees()} ? #{admin.intervention.cloture.aide.exigees} : #{admin.intervention.cloture.aide}">
-            La facture d'atelier porte le kilométrage relevé et le numéro de châssis.</p>
+        <p class="texte-info" th:text="#{admin.intervention.cloture.aide}">
+            Les documents remis au client portent le kilométrage relevé et le numéro de châssis.</p>
         <div class="champ">
             <label for="kilometrage-releve" th:text="#{admin.intervention.cloture.kilometrage}">Kilométrage relevé au compteur</label>
             <input type="text" inputmode="numeric" id="kilometrage-releve" name="kilometrage" maxlength="9"
-                   autocomplete="off" th:value="${kilometrageSaisi}" th:required="${cloture.mentionsExigees()}"
+                   autocomplete="off" th:value="${kilometrageSaisi}" required
                    th:attr="aria-describedby=${cloture.dernierKilometrage() != null} ? 'aide-kilometrage-releve'">
             <p id="aide-kilometrage-releve" class="texte-info" th:if="${cloture.dernierKilometrage() != null}"
                th:text="#{admin.intervention.cloture.kilometrage.connu(${#numbers.formatInteger(cloture.dernierKilometrage(), 1, 'WHITESPACE')})}">
@@ -157,9 +166,13 @@
             <label for="numero-chassis-releve" th:text="#{admin.intervention.cloture.chassis}">Numéro de châssis</label>
             <input type="text" id="numero-chassis-releve" name="numeroChassis" maxlength="20" autocomplete="off"
                    autocapitalize="characters" spellcheck="false"
-                   th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}"
-                   th:required="${cloture.mentionsExigees()}">
+                   th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}" required>
         </div>
+        <p th:if="${releveAConfirmer}">
+            <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true" required>
+            <label for="confirme-releve-inferieur" th:text="#{admin.intervention.cloture.confirmer-releve}">
+                Je confirme le kilométrage relevé, inférieur au dernier relevé.</label>
+        </p>
         <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.terminer}">Terminer</button>
     </form>
 

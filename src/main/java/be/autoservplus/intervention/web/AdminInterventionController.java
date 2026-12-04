@@ -32,7 +32,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -84,6 +87,7 @@ public class AdminInterventionController {
         if (vue.peutTerminer()) {
             modele.addAttribute("cloture", service.preparationDeCloture(reference));
         }
+        modele.addAttribute("releve", service.releveDuDossier(reference).orElse(null));
         modele.addAttribute("delaiExecution", service.delaiExecution(reference).orElse(null));
         modele.addAttribute("confirmationDemarrage", service.confirmationDemarrageRequise(reference));
         return "admin/intervention-detail";
@@ -126,13 +130,24 @@ public class AdminInterventionController {
                            @PathVariable UUID reference,
                            @RequestParam(required = false) String kilometrage,
                            @RequestParam(required = false) String numeroChassis,
+                           @RequestParam(defaultValue = "false") boolean confirmeReleveInferieur,
                            RedirectAttributes redirection) {
         try {
-            ReleveDeCloture releve = ReleveDeCloture.saisi(kilometrage, numeroChassis);
+            ReleveDeCloture releve = ReleveDeCloture.saisi(kilometrage, numeroChassis, confirmeReleveInferieur);
             return appliquer(reference, redirection,
                     () -> confirmationDeCloture(service.terminer(reference, releve)));
         } catch (ClotureRefuseeException refus) {
-            redirection.addFlashAttribute("erreur", message(refus.getCleMessage()));
+            if (refus.attendUneConfirmation()) {
+                // Le relevé précédent et sa date, rédigés pour l'écran : le garage relit le
+                // compteur, puis coche la confirmation que le formulaire lui montre alors.
+                Locale langue = LocaleContextHolder.getLocale();
+                redirection.addFlashAttribute("erreur", message(refus.getCleMessage(),
+                        NumberFormat.getIntegerInstance(langue).format(refus.getDernierKilometrage()),
+                        refus.getDernierReleveLe().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+                redirection.addFlashAttribute("releveAConfirmer", true);
+            } else {
+                redirection.addFlashAttribute("erreur", message(refus.getCleMessage()));
+            }
             // Le lien mène à la modification du compte, qui revient ici par la référence (Q-H-42).
             redirection.addFlashAttribute("compteACompleter", refus.getCompteACompleter());
             // La saisie revient dans le formulaire : le garage corrige un champ, pas les deux.

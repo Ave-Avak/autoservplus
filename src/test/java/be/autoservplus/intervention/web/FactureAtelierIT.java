@@ -245,6 +245,49 @@ class FactureAtelierIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("relevé inférieur au précédent du véhicule : refusé une fois, accepté confirmé, tracé sur le dossier")
+    void releveInferieurAuPrecedent() throws Exception {
+        Utilisateur marie = membre(true);
+        Vehicule golf = vehicule(marie);
+        UUID premier = entreeDirecteEnCours(golf);
+        mvc.perform(post("/admin/interventions/{ref}/terminer", premier).with(admin).with(csrf())
+                        .param("kilometrage", "87654").param("numeroChassis", "VF1RFB00X56789012"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("message"));
+
+        UUID second = entreeDirecteEnCours(golf);
+        String jour = LocalDate.now(java.time.ZoneId.of("Europe/Brussels"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        mvc.perform(post("/admin/interventions/{ref}/terminer", second).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "80000"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("erreur", containsString("654 km du " + jour)))
+                .andExpect(flash().attribute("releveAConfirmer", true));
+        assertThat(jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?", String.class, second))
+                .isEqualTo("EN_COURS");
+
+        mvc.perform(post("/admin/interventions/{ref}/terminer", second).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "80000")
+                        .param("confirmeReleveInferieur", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("message"));
+
+        // Le relevé confirmé reste tel quel sur le dossier, le véhicule ne recule pas.
+        assertThat(jdbc.queryForMap("SELECT i.kilometrage_releve, i.releve_inferieur_confirme_par, v.kilometrage "
+                + "FROM intervention i JOIN vehicule v ON v.id = i.vehicule_id WHERE i.reference = ?", second))
+                .containsEntry("kilometrage_releve", 80000)
+                .containsEntry("releve_inferieur_confirme_par", "fat-admin-" + n + "@exemple.be")
+                .containsEntry("kilometrage", 87654);
+        mvc.perform(get("/admin/interventions/{ref}", second).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("confirmé à la clôture par fat-admin-" + n + "@exemple.be")));
+        // La trace est celle du garage : le suivi du client ne la montre pas.
+        mvc.perform(get("/mes-interventions/{ref}", second).with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("confirmé à la clôture"))));
+    }
+
+    @Test
     @DisplayName("une intervention annulée n'a jamais de facture")
     void annuleeSansFacture() throws Exception {
         UUID dossier = entreeDirecteEnCours(vehicule(membre(true)));
@@ -316,6 +359,13 @@ class FactureAtelierIT extends SocleIntegration {
                 .getReference();
         // Dossier né d'une commande sans renonciation, dans le délai : le garage confirme.
         enAdministrateur(() -> interventions.demarrer(dossier, true));
+
+        // Rien n'est à facturer, et le relevé est exigé quand même : pour ce travail payé
+        // d'avance, le document remis à la clôture est le seul à porter le kilométrage.
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("erreur", containsString("kilométrage relevé manque")));
 
         mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(admin).with(csrf())
                         .locale(Locale.FRENCH))

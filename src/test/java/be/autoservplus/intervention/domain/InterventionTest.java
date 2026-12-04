@@ -283,11 +283,10 @@ class InterventionTest {
         }
 
         @Test
-        @DisplayName("ligne à facturer sans kilométrage relevé : la clôture est refusée, le dossier reste en cours")
+        @DisplayName("sans kilométrage relevé : la clôture est refusée, le dossier reste en cours")
         void clotureSansKilometrage() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            assertThat(it.lignesAFacturer()).isNotEmpty();
 
             assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), null))
                     .isInstanceOf(IllegalStateException.class)
@@ -297,6 +296,23 @@ class InterventionTest {
 
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
             assertThat(it.getFinReelle()).isNull();
+        }
+
+        @Test
+        @DisplayName("relevé inférieur confirmé : noté après la clôture, une seule fois")
+        void releveInferieurConfirme() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            // Avant la clôture, il n'y a pas de relevé à confirmer.
+            assertThatThrownBy(() -> it.confirmerReleveInferieur("admin@exemple.be"))
+                    .isInstanceOf(IllegalStateException.class);
+
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 80_000);
+            it.confirmerReleveInferieur("admin@exemple.be");
+
+            assertThat(it.getReleveInferieurConfirmePar()).isEqualTo("admin@exemple.be");
+            assertThatThrownBy(() -> it.confirmerReleveInferieur("autre@exemple.be"))
+                    .isInstanceOf(IllegalStateException.class);
         }
 
         @Test

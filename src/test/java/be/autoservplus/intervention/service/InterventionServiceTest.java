@@ -30,6 +30,7 @@ import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.repository.HistoriqueStatutInterventionRepository;
 import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.intervention.repository.ReleveAnterieur;
 import be.autoservplus.intervention.web.dto.InterventionVueMembre;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.ParametreAtelier;
@@ -850,7 +851,7 @@ class InterventionServiceTest {
         }
 
         @Test
-        @DisplayName("ligne à facturer sans kilométrage relevé : clôture refusée, rien d'écrit")
+        @DisplayName("sans kilométrage relevé : clôture refusée, rien d'écrit")
         void sansKilometrage() {
             Intervention it = enCours();
 
@@ -865,7 +866,7 @@ class InterventionServiceTest {
         }
 
         @Test
-        @DisplayName("ligne à facturer, châssis ni saisi ni connu du véhicule : clôture refusée")
+        @DisplayName("châssis ni saisi ni connu du véhicule : clôture refusée")
         void sansChassis() {
             Intervention it = enCours();
 
@@ -916,6 +917,65 @@ class InterventionServiceTest {
 
             assertThat(it.getKilometrageReleve()).isEqualTo(RelevesDeTest.KILOMETRAGE);
             assertThat(golf.getKilometrage()).isEqualTo(200_000);
+        }
+
+        private void relevePrecedent(int kilometrage) {
+            when(interventions.relevesAnterieurs(any(), any(), any())).thenReturn(List.of(
+                    new ReleveAnterieur(kilometrage, Instant.parse("2026-11-12T15:00:00Z"))));
+        }
+
+        @Test
+        @DisplayName("relevé inférieur au relevé précédent du véhicule : refusé avec ce relevé et sa date")
+        void releveInferieurSansConfirmation() {
+            Intervention it = enCours();
+            relevePrecedent(200_000);
+            // La date du relevé précédent se lit dans le fuseau de l'atelier.
+            when(parametres.courants()).thenReturn(new ParametreAtelier());
+
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
+                    .isInstanceOfSatisfying(ClotureRefuseeException.class, refus -> {
+                        assertThat(refus.getCleMessage()).isEqualTo("admin.intervention.erreur.releve-inferieur");
+                        assertThat(refus.attendUneConfirmation()).isTrue();
+                        assertThat(refus.getDernierKilometrage()).isEqualTo(200_000);
+                        assertThat(refus.getDernierReleveLe()).isEqualTo(java.time.LocalDate.of(2026, 11, 12));
+                    });
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(golf.getNumeroChassis()).isNull();
+            verifyNoInteractions(factures);
+        }
+
+        @Test
+        @DisplayName("relevé inférieur confirmé : clôture acceptée, le dossier garde qui l'a confirmé")
+        void releveInferieurConfirme() {
+            Intervention it = enCours();
+            doReturn(it).when(interventions).saveAndFlush(it);
+            relevePrecedent(200_000);
+            Utilisateur admin = new Utilisateur("admin@exemple.be", "$2a$12$h", "Garage", "Admin",
+                    TypeUtilisateur.ADMINISTRATEUR);
+            when(auteurCourant.resoudre()).thenReturn(admin);
+
+            service.terminer(it.getReference(),
+                    new ReleveDeCloture(RelevesDeTest.KILOMETRAGE, RelevesDeTest.CHASSIS, true));
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.TERMINEE);
+            assertThat(it.getKilometrageReleve()).isEqualTo(RelevesDeTest.KILOMETRAGE);
+            assertThat(it.getReleveInferieurConfirmePar()).isEqualTo("admin@exemple.be");
+        }
+
+        @Test
+        @DisplayName("relevé égal ou supérieur au précédent : aucune confirmation demandée ni notée")
+        void releveQuiAvance() {
+            Intervention it = enCours();
+            doReturn(it).when(interventions).saveAndFlush(it);
+            relevePrecedent(RelevesDeTest.KILOMETRAGE);
+
+            // Une case cochée sans raison ne laisse aucune trace : rien n'était à confirmer.
+            service.terminer(it.getReference(),
+                    new ReleveDeCloture(RelevesDeTest.KILOMETRAGE, RelevesDeTest.CHASSIS, true));
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.TERMINEE);
+            assertThat(it.getReleveInferieurConfirmePar()).isNull();
         }
 
         @Test

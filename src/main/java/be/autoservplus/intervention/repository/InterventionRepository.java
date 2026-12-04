@@ -2,6 +2,7 @@ package be.autoservplus.intervention.repository;
 
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.domain.StatutIntervention;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +23,22 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
             WHERE i.reference = :reference
             """)
     Optional<Intervention> findByReference(@Param("reference") UUID reference);
+
+    /**
+     * Relevés des autres dossiers clos du véhicule, du plus récent au plus ancien. La clôture
+     * compare son relevé au premier : un compteur ne recule pas.
+     *
+     * @param sauf dossier en cours de clôture, écarté de la recherche
+     */
+    @Query("""
+            SELECT new be.autoservplus.intervention.repository.ReleveAnterieur(i.kilometrageReleve, i.finReelle)
+            FROM Intervention i
+            WHERE i.vehicule.id = :vehicule AND i.id <> :sauf
+              AND i.kilometrageReleve IS NOT NULL AND i.finReelle IS NOT NULL
+            ORDER BY i.finReelle DESC
+            """)
+    List<ReleveAnterieur> relevesAnterieurs(@Param("vehicule") Long vehicule, @Param("sauf") Long sauf,
+                                            Limit limite);
 
     /** Sert a l idempotence de la creation depuis un RDV (un seul RDV -> une intervention). */
     Optional<Intervention> findByRdvId(Long rdvId);
