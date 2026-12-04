@@ -1,5 +1,6 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.catalogue.domain.Piece;
@@ -130,7 +131,7 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID reference = UUID.fromString(
-                redirection.replace("/commande/", "").replace("/confirmation", ""));
+                CommandesDeTest.reference(redirection, jdbc));
 
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))

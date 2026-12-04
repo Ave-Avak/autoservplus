@@ -56,6 +56,9 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
     /** Paiements dont tout appel échoue, comme pendant une panne du prestataire. */
     private final Set<String> enPanne = ConcurrentHashMap.newKeySet();
 
+    /** Création de paiement en panne, comme un prestataire injoignable au moment de payer. */
+    private volatile boolean creationEnPanne;
+
     /** Remboursements déjà accordés, indexés par clé d'idempotence. */
     private final Map<String, String> remboursements = new ConcurrentHashMap<>();
 
@@ -72,6 +75,9 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
 
     @Override
     public PaiementCree creerPaiement(DemandePaiement demande) {
+        if (creationEnPanne) {
+            throw new PrestataireIndisponibleException("Panne simulee du prestataire a la creation.");
+        }
         String reference = referenceAleatoire("tr_fictif_");
         statuts.put(reference, StatutPaiement.INITIE);
         // URL factice, locale : aucun service externe dans les profils hors prod.
@@ -190,6 +196,11 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
     }
 
     /** Fait échouer, ou non, tout appel qui porte sur ce paiement (tests). */
+    /** Met en panne ou rétablit la création de tout nouveau paiement (tests). */
+    public void programmerPanneALaCreation(boolean panne) {
+        this.creationEnPanne = panne;
+    }
+
     public void programmerPanne(String referencePrestataire, boolean panne) {
         if (panne) {
             enPanne.add(referencePrestataire);

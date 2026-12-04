@@ -1,5 +1,6 @@
 package be.autoservplus.pilotage.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Traductions;
@@ -175,7 +176,7 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
                         .with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        return UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
     private String ecran(String adresse, Locale langue) throws Exception {

@@ -1,5 +1,6 @@
 package be.autoservplus.facturation.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
@@ -111,7 +112,7 @@ class EmissionFactureIT extends SocleIntegration {
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        return UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
     /** Paie la commande jusqu au webhook confirme : c est le commit qui declenche tout. */
@@ -308,7 +309,7 @@ class EmissionFactureIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID referenceCommande = UUID.fromString(
-                redirection.replace("/commande/", "").replace("/confirmation", ""));
+                CommandesDeTest.reference(redirection, jdbc));
 
         payer(referenceCommande);
 

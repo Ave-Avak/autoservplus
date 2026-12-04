@@ -128,14 +128,45 @@ class CommandeControllerTest {
 
     @Test
     @WithMockUser(username = "marie@exemple.be")
-    @DisplayName("POST avec CGV cochees : delegation (identite, case, IP) puis PRG vers la confirmation")
-    void validationNominale() throws Exception {
+    @DisplayName("commande créée, prestataire en panne : repli sur la confirmation avec le message, la commande reste payable")
+    void commandePrestataireEnPanne() throws Exception {
         doReturn(new ConfirmationCommandeVue(REF, "CMD-2026-0001", "80,21 €", SituationPaiement.A_PAYER, true))
                 .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+        org.mockito.Mockito.doThrow(new be.autoservplus.vente.service.PrestataireIndisponibleException("panne"))
+                .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
         mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"));
+                .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
+                .andExpect(flash().attributeExists("erreur"));
+    }
+
+    @Test
+    @WithMockUser(username = "marie@exemple.be")
+    @DisplayName("second envoi d'un double clic : mène au paiement de la commande tout juste conclue, sans en créer une autre")
+    void doubleClic() throws Exception {
+        doThrow(new be.autoservplus.vente.service.PanierVideException())
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+        doReturn(java.util.Optional.of(REF)).when(service).commandeToutJusteConclue("marie@exemple.be");
+        doReturn(DepartPaiement.vers("https://paiement.exemple/tr_1"))
+                .when(paiements).initierPaiement(REF, "marie@exemple.be");
+
+        mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
+                .andExpect(redirectedUrl("https://paiement.exemple/tr_1"));
+    }
+
+    @Test
+    @WithMockUser(username = "marie@exemple.be")
+    @DisplayName("POST avec CGV cochées : délégation (identité, case, IP) puis départ direct vers le paiement (K16)")
+    void validationNominale() throws Exception {
+        doReturn(new ConfirmationCommandeVue(REF, "CMD-2026-0001", "80,21 €", SituationPaiement.A_PAYER, true))
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
+        doReturn(DepartPaiement.vers("https://paiement.exemple/tr_1"))
+                .when(paiements).initierPaiement(REF, "marie@exemple.be");
+
+        mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("https://paiement.exemple/tr_1"));
 
         verify(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1");
     }

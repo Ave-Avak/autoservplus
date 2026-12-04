@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -63,6 +64,8 @@ class AdminVentesIT extends SocleIntegration {
     private static final String ADMIN = "ventes-admin@exemple.be";
 
     @Autowired private MockMvc mvc;
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -105,7 +108,7 @@ class AdminVentesIT extends SocleIntegration {
                         .with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID reference = UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        UUID reference = UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference)
                         .with(user(acheteur.getEmail())).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))

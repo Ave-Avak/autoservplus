@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -107,7 +108,7 @@ class AdminRemiseIT extends SocleIntegration {
         String redirection = mvc.perform(post("/commande").with(user(acheteur.getEmail()))
                         .with(csrf()).param("cgv", "true"))
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID reference = UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        UUID reference = UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference)
                         .with(user(acheteur.getEmail())).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))

@@ -111,7 +111,11 @@ public class CommandeController {
         try {
             ConfirmationCommandeVue confirmation = service.passerCommande(
                     membre.getUsername(), cgv, renonciationVi53, requete.getRemoteAddr());
-            return "redirect:/commande/" + confirmation.reference() + "/confirmation";
+            // « Commande avec obligation de paiement » annonce le paiement : le membre part
+            // chez le prestataire dans la même requête. La page de confirmation reste le
+            // repli, avec les messages d'aujourd'hui, quand aucune page de paiement n'est
+            // rendue (prestataire en panne, paiement refusé).
+            return partirVersLePaiement(confirmation.reference(), membre.getUsername(), redirection);
         } catch (CgvNonAccepteesException e) {
             return recapAvecErreur(membre, modele, "erreurCgv", msg("commande.erreur.cgv"));
         } catch (StockInsuffisantException e) {
@@ -128,6 +132,13 @@ public class CommandeController {
             return recapAvecErreur(membre, modele, "erreurCreneau", msg("commande.erreur.aucun-creneau",
                     e.getVehicule(), e.getAuPlusTard().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", langue))));
         } catch (PanierVideException e) {
+            // Second envoi d'un double clic : le premier a vidé le panier en créant la
+            // commande. Le membre est mené au paiement de cette commande, dont la
+            // tentative ouverte est reprise : aucune seconde commande, aucun second paiement.
+            var toutJusteConclue = service.commandeToutJusteConclue(membre.getUsername());
+            if (toutJusteConclue.isPresent()) {
+                return partirVersLePaiement(toutJusteConclue.get(), membre.getUsername(), redirection);
+            }
             redirection.addFlashAttribute("erreur", msg("commande.erreur.panier-vide"));
             return "redirect:/panier";
         } catch (AdresseIncompleteException e) {
@@ -150,8 +161,17 @@ public class CommandeController {
     public String payer(@AuthenticationPrincipal UserDetails membre,
                         @PathVariable UUID reference,
                         RedirectAttributes redirection) {
+        return partirVersLePaiement(reference, membre.getUsername(), redirection);
+    }
+
+    /**
+     * Départ vers la page du prestataire, commun à la commande et à la reprise d'un
+     * paiement depuis la page de la commande : mêmes gardes (tentative ouverte reprise,
+     * tentative concurrente, délai dépassé), mêmes messages.
+     */
+    private String partirVersLePaiement(UUID reference, String email, RedirectAttributes redirection) {
         try {
-            DepartPaiement depart = paiements.initierPaiement(reference, membre.getUsername());
+            DepartPaiement depart = paiements.initierPaiement(reference, email);
             switch (depart.issue()) {
                 case REDIRECTION -> {
                     return "redirect:" + depart.urlRedirection();

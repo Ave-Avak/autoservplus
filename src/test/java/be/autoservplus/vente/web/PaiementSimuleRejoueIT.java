@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -47,6 +48,8 @@ class PaiementSimuleRejoueIT extends SocleIntegration {
     static final String EMAIL = "rejoue.paiement@exemple.be";
 
     @Autowired private MockMvc mvc;
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -71,7 +74,7 @@ class PaiementSimuleRejoueIT extends SocleIntegration {
         String confirmation = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID commande = UUID.fromString(confirmation.replace("/commande/", "").replace("/confirmation", ""));
+        UUID commande = UUID.fromString(CommandesDeTest.reference(confirmation, jdbc));
         String page = mvc.perform(post("/commande/{ref}/payer", commande).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
                 .andReturn().getResponse().getRedirectedUrl();

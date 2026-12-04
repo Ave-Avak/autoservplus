@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -62,6 +63,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CommandeTemplatesIT extends SocleIntegration {
 
     @Autowired private MockMvc mvc;
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -192,11 +195,14 @@ class CommandeTemplatesIT extends SocleIntegration {
     void conversionNominale() throws Exception {
         remplirLePanier();
 
-        String urlConfirmation = mvc.perform(post("/commande").with(csrf())
+        // La commande part droit au paiement. La page de confirmation reste celle du repli
+        // et du retour du prestataire : elle se lit par la référence de la commande.
+        String redirection = mvc.perform(post("/commande").with(csrf())
                         .locale(Locale.FRENCH).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("/commande/*/confirmation"))
+                .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
                 .andReturn().getResponse().getRedirectedUrl();
+        String urlConfirmation = "/commande/" + CommandesDeTest.reference(redirection, jdbc) + "/confirmation";
 
         // Artefact de test : toute la classe partage une transaction et un contexte de
         // persistance, la collection du panier resterait a jour d'avant-conversion.

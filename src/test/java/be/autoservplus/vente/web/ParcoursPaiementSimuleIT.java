@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -99,8 +100,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        return UUID.fromString(redirection
-                .replace("/commande/", "").replace("/confirmation", ""));
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
     /** Initiation. Rend l URL de paiement TELLE QUE le membre la recoit. */
@@ -459,7 +459,15 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
     @Test
     @DisplayName("retour sans tentative partie : la ligne le dit au lieu de se taire")
     void retourSansTentativeEstTraceAussi(CapturedOutput journal) throws Exception {
-        UUID reference = commander();
+        // La commande part au paiement dès sa validation : elle n'est sans tentative que si
+        // le prestataire était en panne à ce moment.
+        UUID reference;
+        prestataireFictif.programmerPanneALaCreation(true);
+        try {
+            reference = commander();
+        } finally {
+            prestataireFictif.programmerPanneALaCreation(false);
+        }
         String numero = commandes.findByReference(reference).orElseThrow().getNumero();
 
         mvc.perform(get("/commande/{ref}/retour", reference))

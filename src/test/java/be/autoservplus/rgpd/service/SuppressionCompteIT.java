@@ -1,5 +1,6 @@
 package be.autoservplus.rgpd.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 
@@ -152,7 +153,7 @@ class SuppressionCompteIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID reference = UUID.fromString(
-                redirection.replace("/commande/", "").replace("/confirmation", ""));
+                CommandesDeTest.reference(redirection, jdbc));
 
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference)
                         .with(user(acheteur.getEmail())).with(csrf()))

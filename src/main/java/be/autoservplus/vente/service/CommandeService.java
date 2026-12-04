@@ -31,6 +31,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+import java.util.Comparator;
+import java.time.Instant;
+import java.time.Duration;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -100,6 +104,22 @@ public class CommandeService {
         this.versionsDocuments = versionsDocuments;
         this.identite = identite;
         this.horloge = horloge;
+    }
+
+    /**
+     * Commande que le membre vient de conclure et qui attend son paiement, conclue depuis
+     * moins de deux minutes. Sert au second envoi d'un double clic sur « Commander » : le
+     * panier est déjà vide, et ce second envoi doit mener au paiement de la commande que le
+     * premier a créée, sans en créer une autre. Au-delà de deux minutes, un panier vide
+     * signifie autre chose, et le membre le lit sur son panier.
+     */
+    public Optional<UUID> commandeToutJusteConclue(String email) {
+        Instant depuis = horloge.instant().minus(Duration.ofMinutes(2));
+        return commandes.historiqueDuMembre(email).stream()
+                .filter(c -> c.getStatut() == StatutCommande.EN_ATTENTE_PAIEMENT)
+                .filter(c -> !c.getDateCommande().isBefore(depuis))
+                .max(Comparator.comparing(Commande::getDateCommande))
+                .map(Commande::getReference);
     }
 
     /**

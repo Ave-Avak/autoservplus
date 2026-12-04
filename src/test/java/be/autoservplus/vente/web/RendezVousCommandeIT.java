@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -140,7 +141,7 @@ class RendezVousCommandeIT extends SocleIntegration {
                         .param("cgv", "true").param("renonciationVi53", String.valueOf(renonciationVi53)))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID reference = UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        UUID reference = UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference)
                         .with(user(email).roles("MEMBRE")).with(csrf()))
                 .andExpect(status().is3xxRedirection())

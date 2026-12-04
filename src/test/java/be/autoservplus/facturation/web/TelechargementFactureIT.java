@@ -1,5 +1,6 @@
 package be.autoservplus.facturation.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -113,7 +114,7 @@ class TelechargementFactureIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID referenceCommande = UUID.fromString(
-                redirection.replace("/commande/", "").replace("/confirmation", ""));
+                CommandesDeTest.reference(redirection, jdbc));
 
         String paiement = mvc.perform(post("/commande/{ref}/payer", referenceCommande).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))

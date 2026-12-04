@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -94,7 +95,7 @@ class ConfirmationApresPaiementIT extends SocleIntegration {
         String confirmation = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID reference = UUID.fromString(confirmation.replace("/commande/", "").replace("/confirmation", ""));
+        UUID reference = UUID.fromString(CommandesDeTest.reference(confirmation, jdbc));
         String page = mvc.perform(post("/commande/{ref}/payer", reference).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))

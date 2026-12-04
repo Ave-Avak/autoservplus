@@ -1,5 +1,6 @@
 package be.autoservplus.facturation.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Traductions;
@@ -99,9 +100,9 @@ abstract class ParcoursLangueDesDocuments extends SocleIntegration {
         remplirLePanier(acheteur);
         String redirection = mvc.perform(post("/commande").with(user(acheteur.getEmail()))
                         .with(csrf()).param("cgv", "true"))
-                .andExpect(redirectedUrlPattern("/commande/*/confirmation"))
+                .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
                 .andReturn().getResponse().getRedirectedUrl();
-        return UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
     protected void payer(Utilisateur acheteur, UUID commande) throws Exception {

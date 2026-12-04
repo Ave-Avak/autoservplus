@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -38,6 +39,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
@@ -92,8 +95,50 @@ class PaiementIT extends SocleIntegration {
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        return UUID.fromString(redirection
-                .replace("/commande/", "").replace("/confirmation", ""));
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
+    }
+
+    @Test
+    @DisplayName("« Commander » part droit vers la page de paiement, sans étape par la confirmation (K16)")
+    void commandeDroitAuPaiement() throws Exception {
+        panierService.ajouterPiece("marie@exemple.be", ampoule.getReference(), 1);
+        String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
+                .andReturn().getResponse().getRedirectedUrl();
+        UUID commande = UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
+
+        // Le second envoi d'un double clic mène à la même page, sur la même tentative. La
+        // classe partage une transaction : vider le contexte rend au second envoi ce qu'une
+        // nouvelle requête lirait, un panier vide.
+        entites.flush();
+        entites.clear();
+        mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
+                .andExpect(redirectedUrl(redirection));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM commande c JOIN utilisateur u ON u.id = c.membre_id "
+                + "WHERE u.email = 'marie@exemple.be'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM paiement p JOIN commande c ON c.id = p.commande_id "
+                + "WHERE c.reference = ?", Integer.class, commande)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("prestataire en panne au moment de la commande : commande créée, confirmation avec le message et le bouton (K16)")
+    void commandePrestataireEnPanne() throws Exception {
+        panierService.ajouterPiece("marie@exemple.be", ampoule.getReference(), 1);
+        prestataireFictif.programmerPanneALaCreation(true);
+        try {
+            String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true")
+                            .locale(java.util.Locale.FRENCH))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("/commande/*/confirmation"))
+                    .andExpect(flash().attributeExists("erreur"))
+                    .andReturn().getResponse().getRedirectedUrl();
+            mvc.perform(get(redirection).locale(java.util.Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Procéder au paiement")));
+        } finally {
+            prestataireFictif.programmerPanneALaCreation(false);
+        }
     }
 
     /** Initie le paiement et retourne la reference attribuee par le prestataire fictif. */
