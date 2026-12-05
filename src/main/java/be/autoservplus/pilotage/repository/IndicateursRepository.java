@@ -151,9 +151,9 @@ public class IndicateursRepository {
      * dans un même classement additionnerait des chiffres qui ne se facturent pas de la
      * même façon : le garage lit ici ce que sa boutique a vendu.</p>
      *
-     * <p>Même assiette que {@link #chiffreAffaireParCategorie} : les lignes des commandes
-     * facturées pendant la période. Comptées à la date de commande, une commande annulée
-     * ou jamais payée entrait au classement, et son total dépassait le chiffre
+     * <p>Les lignes des commandes facturées pendant la période, la part en ligne de
+     * {@link #chiffreAffaireParCategorie}. Comptées à la date de commande, une commande
+     * annulée ou jamais payée entrait au classement, et son total dépassait le chiffre
      * d'affaires de sa catégorie.</p>
      *
      * <p>Regroupé par pièce, nommée par son libellé courant dans la langue demandée,
@@ -291,26 +291,50 @@ public class IndicateursRepository {
 
     /**
      * Chiffre d'affaires facturé hors TVA par catégorie du catalogue, du plus fort au
-     * plus faible.
+     * plus faible, sur la même assiette que le chiffre d'affaires facturé : les factures
+     * des commandes en ligne et celles de l'atelier.
      *
-     * <p>Les lignes des commandes facturées pendant la période, rangées par la catégorie
-     * de leur pièce ou de leur prestation. Requête native : une ligne porte l'une ou
-     * l'autre, et la catégorie se lit par un COALESCE sur deux jointures externes. Un
-     * article retiré du catalogue garde sa catégorie, le natif ne filtrant pas
-     * {@code deleted_at}. La catégorie porte son libellé dans la langue demandée.</p>
+     * <p>Une facture de commande compte les lignes de la commande. Une facture d'atelier
+     * compte les lignes que {@code Intervention.lignesAFacturer} retient : pour un dossier
+     * né d'un rendez-vous, les lignes du devis et les ajouts acceptés, hors lignes déjà
+     * payées en ligne. Pour un dossier né d'une commande, les seuls ajouts acceptés, le
+     * reste étant sur la facture de la commande. Sans les factures d'atelier, le tableau
+     * de bord annonçait un chiffre d'affaires et, juste en dessous, « aucune vente » par
+     * catégorie sur la même période.</p>
+     *
+     * <p>Requête native : une ligne porte une pièce ou une prestation, et la catégorie se
+     * lit par un COALESCE sur deux jointures externes. Un article retiré du catalogue garde
+     * sa catégorie, le natif ne filtrant pas {@code deleted_at}. La catégorie porte son
+     * libellé dans la langue demandée.</p>
      */
     @SuppressWarnings("unchecked")
     public List<MontantCategorie> chiffreAffaireParCategorie(Instant debut, Instant fin, String langue) {
         List<Object[]> lignes = em.createNativeQuery("""
-                        SELECT %s AS libelle, SUM(l.prix_unitaire_htva * l.quantite) AS htva
-                        FROM facture f
-                        JOIN ligne_panier l ON l.commande_id = f.commande_id
-                        LEFT JOIN piece p ON p.id = l.piece_id
-                        LEFT JOIN service s ON s.id = l.service_id
-                        JOIN categorie cat ON cat.id = COALESCE(p.categorie_id, s.categorie_id)
-                        WHERE f.date_emission >= :debut AND f.date_emission < :fin
-                        GROUP BY cat.id
-                        ORDER BY htva DESC, libelle
+                        SELECT x.libelle, SUM(x.htva) AS htva
+                        FROM (
+                            SELECT cat.id AS categorie, %1$s AS libelle, l.prix_unitaire_htva * l.quantite AS htva
+                            FROM facture f
+                            JOIN ligne_panier l ON l.commande_id = f.commande_id
+                            LEFT JOIN piece p ON p.id = l.piece_id
+                            LEFT JOIN service s ON s.id = l.service_id
+                            JOIN categorie cat ON cat.id = COALESCE(p.categorie_id, s.categorie_id)
+                            WHERE f.date_emission >= :debut AND f.date_emission < :fin
+                            UNION ALL
+                            SELECT cat.id, %1$s, l.prix_unitaire_htva * l.quantite
+                            FROM facture f
+                            JOIN intervention i ON i.id = f.intervention_id
+                            JOIN ligne_intervention l ON l.intervention_id = i.id
+                            LEFT JOIN piece p ON p.id = l.piece_id
+                            LEFT JOIN service s ON s.id = l.service_id
+                            JOIN categorie cat ON cat.id = COALESCE(p.categorie_id, s.categorie_id)
+                            WHERE f.date_emission >= :debut AND f.date_emission < :fin
+                              AND CASE WHEN i.commande_id IS NULL
+                                       THEN (NOT l.ajoutee_en_cours OR l.accord_membre IS TRUE)
+                                            AND l.ligne_panier_id IS NULL
+                                       ELSE l.ajoutee_en_cours AND l.accord_membre IS TRUE END
+                        ) x
+                        GROUP BY x.categorie, x.libelle
+                        ORDER BY htva DESC, x.libelle
                         """.formatted(libelleCourant("cat")))
                 .setParameter("langue", langue)
                 .setParameter("debut", debut)
