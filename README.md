@@ -72,7 +72,11 @@ sa facture, avis, messagerie et notifications.
 
 Les données de démonstration sont fictives : garage, clients, véhicules, articles et
 prix. Les adresses de courriel sont en `.test`, un domaine réservé aux essais qui ne
-joint personne.
+joint personne, et celles des comptes anonymisés en `.invalid`, comme l'application les
+écrit. L'historique de démonstration est fictif et couvre quinze mois. Pour qu'il le
+puisse, la graine avance sous `demo` la date d'effet des premières versions des CGV, de la
+politique cookies et du formulaire de rétractation au début de cet historique, alors que
+ces textes ont été rédigés en août 2026. Leur contenu ne change pas.
 
 Le compte administrateur n'existe que sous le profil `demo`, créé par la graine V910.
 L'administrateur d'origine de V10 (`admin@autoservplus.be`), dont le mot de passe a été

@@ -112,6 +112,12 @@ class GraineDemonstrationIT extends SocleIntegration {
     private static final String DOMAINE_RESERVE = ".test";
 
     /**
+     * Domaine des comptes anonymisés, réservé lui aussi (RFC 2606), tel que l'écrit
+     * {@code SuppressionCompteService}.
+     */
+    private static final String DOMAINE_ANONYMISE = "@supprime.invalid";
+
+    /**
      * Seule exception au domaine réservé : l'administrateur de V10, suspendu par V45 hors
      * du profil {@code demo} et par V910 sous ce profil.
      */
@@ -508,13 +514,99 @@ class GraineDemonstrationIT extends SocleIntegration {
     @DisplayName("comptes de la graine : adresses dans un domaine réservé, empreintes BCrypt de coût 12")
     void comptesSansAdresseReelle() {
         Map<String, String> empreintes = new HashMap<>();
-        jdbc.query("SELECT email, mot_de_passe_hache FROM utilisateur",
-                ligne -> { empreintes.put(ligne.getString(1), ligne.getString(2)); });
+        Set<String> anonymisees = new TreeSet<>();
+        jdbc.query("SELECT id, email, mot_de_passe_hache, anonymise_le FROM utilisateur", ligne -> {
+            empreintes.put(ligne.getString(2), ligne.getString(3));
+            if (ligne.getTimestamp(4) != null) {
+                anonymisees.add(ligne.getString(2));
+                assertThat(ligne.getString(2)).isEqualTo("anonyme-" + ligne.getLong(1) + DOMAINE_ANONYMISE);
+            }
+        });
 
+        assertThat(anonymisees).hasSize(5);
         assertThat(empreintes.keySet()).allSatisfy(adresse -> assertThat(
-                adresse.endsWith(DOMAINE_RESERVE) || adresse.equals(ADMINISTRATEUR_DE_V10))
+                adresse.endsWith(DOMAINE_RESERVE) || adresse.equals(ADMINISTRATEUR_DE_V10)
+                        || anonymisees.contains(adresse))
                 .as("adresse %s hors du domaine réservé", adresse).isTrue());
         assertThat(empreintes.values()).allSatisfy(empreinte -> assertThat(empreinte).matches(EMPREINTE_COUT_12));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("comptes en volume : statuts, journaux dans la vie du compte, preuves sur la version en vigueur")
+    void comptesEnVolume() {
+        assertThat(jdbc.queryForList("SELECT statut, count(*) FROM utilisateur WHERE created_by = ? GROUP BY statut",
+                ComptesDeLaGraine.MARQUE).stream()
+                .collect(Collectors.toMap(l -> (String) l.get("statut"), l -> (Long) l.get("count"))))
+                .isEqualTo(ComptesDeLaGraine.statuts());
+
+        // Inscriptions étalées sur quinze mois, la dernière au moins deux mois avant le lancement.
+        Map<String, Object> bornes = jdbc.queryForMap("""
+                SELECT min(created_at) < now() - interval '14 months' AS ancienne,
+                       max(created_at) < now() - interval '2 months' AS recente
+                FROM utilisateur WHERE created_by = ?""", ComptesDeLaGraine.MARQUE);
+        assertThat(bornes).containsEntry("ancienne", true).containsEntry("recente", true);
+
+        // Chaque preuve porte la version en vigueur à sa date : aucune version du même
+        // document n'a pris effet entre la version acceptée et l'acceptation.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM consentement c
+                JOIN version_document v ON v.version = c.version_acceptee AND v.langue = 'fr'
+                WHERE c.utilisateur_id IN (SELECT id FROM utilisateur WHERE created_by = ?)
+                  AND (v.date_effet > c.date_consentement
+                       OR EXISTS (SELECT 1 FROM version_document w
+                                  WHERE w.type_document = v.type_document AND w.langue = 'fr'
+                                    AND w.date_effet > v.date_effet AND w.date_effet <= c.date_consentement))
+                """, Long.class, ComptesDeLaGraine.MARQUE)).as("preuve sur une version qui n'était pas en vigueur").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM consentement c
+                LEFT JOIN version_document v ON v.version = c.version_acceptee AND v.langue = 'fr'
+                WHERE v.id IS NULL""", Long.class)).as("preuve sans texte").isZero();
+
+        // Aucune ligne de journal avant l'inscription ni après l'anonymisation.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM utilisateur u
+                JOIN (SELECT utilisateur_id, horodatage FROM historique_statut_utilisateur
+                      UNION ALL SELECT utilisateur_id, horodatage FROM historique_modification_compte
+                      UNION ALL SELECT utilisateur_id, horodatage FROM evenement_securite_compte
+                      UNION ALL SELECT utilisateur_id, date_consentement FROM consentement) j
+                  ON j.utilisateur_id = u.id
+                WHERE u.created_by = ? AND (j.horodatage < u.created_at OR j.horodatage > coalesce(u.anonymise_le, now()))
+                """, Long.class, ComptesDeLaGraine.MARQUE)).isZero();
+
+        // Un compte suspendu ne se connecte pas : aucun événement entre une suspension et la
+        // réactivation qui la suit, ni après la suspension en cours.
+        assertThat(jdbc.queryForObject("""
+                WITH suspensions AS (
+                    SELECT s.utilisateur_id, s.horodatage AS debut,
+                           coalesce((SELECT min(a.horodatage) FROM historique_statut_utilisateur a
+                                     WHERE a.utilisateur_id = s.utilisateur_id AND a.statut_avant = 'SUSPENDU'
+                                       AND a.horodatage > s.horodatage), 'infinity') AS fin
+                    FROM historique_statut_utilisateur s WHERE s.statut_apres = 'SUSPENDU')
+                SELECT count(*) FROM evenement_securite_compte e
+                JOIN suspensions s ON s.utilisateur_id = e.utilisateur_id
+                WHERE e.horodatage BETWEEN s.debut AND s.fin
+                """, Long.class)).isZero();
+
+        // La dernière valeur écrite de chaque champ est celle que porte le compte. Un compte
+        // anonymisé ne garde aucune valeur, seulement le marqueur à la place du motif.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM utilisateur u
+                JOIN LATERAL (SELECT DISTINCT ON (h.champ) h.champ, h.valeur_apres
+                              FROM historique_modification_compte h WHERE h.utilisateur_id = u.id
+                              ORDER BY h.champ, h.horodatage DESC, h.id DESC) d ON TRUE
+                WHERE u.created_by = ? AND u.anonymise_le IS NULL
+                  AND d.valeur_apres IS DISTINCT FROM CASE d.champ
+                        WHEN 'TELEPHONE' THEN u.telephone WHEN 'RUE' THEN u.rue
+                        WHEN 'NUMERO_RUE' THEN u.numero_rue WHEN 'CODE_POSTAL' THEN u.code_postal
+                        WHEN 'LOCALITE' THEN u.localite WHEN 'LANGUE' THEN u.langue
+                        WHEN 'EMAIL' THEN u.email WHEN 'NOM' THEN u.nom END
+                """, Long.class, ComptesDeLaGraine.MARQUE)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM historique_modification_compte h JOIN utilisateur u ON u.id = h.utilisateur_id
+                WHERE u.anonymise_le IS NOT NULL
+                  AND (h.valeur_avant IS NOT NULL OR h.valeur_apres IS NOT NULL OR h.motif <> 'ANONYMISE')
+                """, Long.class)).isZero();
     }
 
     private static Map<String, String> comptesPublies(List<String> readme) {
@@ -579,21 +671,21 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("compteur_intervention", 1L);
         lignes.put("compteur_rdv", 1L);
         lignes.put("composition_prestation", 32L);
-        lignes.put("consentement", 3L);
+        lignes.put("consentement", 3L + ComptesDeLaGraine.consentements());
         lignes.put("conversation", 1L);
         lignes.put("demande_annulation", 0L);
         lignes.put("devis", 0L);
         lignes.put("encaissement", 0L);
-        lignes.put("evenement_securite_compte", 0L);
+        lignes.put("evenement_securite_compte", ComptesDeLaGraine.evenementsDeSecurite());
         lignes.put("facture", 1L);
         lignes.put("historique_modification_catalogue", 0L);
         // Une ligne par création de l'API sous clé d'idempotence : la graine n'en fait aucune.
         lignes.put("idempotence_api", 0L);
         lignes.put("historique_modification_commande", 0L);
-        lignes.put("historique_modification_compte", 0L);
+        lignes.put("historique_modification_compte", ComptesDeLaGraine.modificationsDuCompte());
         lignes.put("historique_piece_incluse", 0L);
         lignes.put("historique_statut_intervention", 49L);
-        lignes.put("historique_statut_utilisateur", 3L);
+        lignes.put("historique_statut_utilisateur", 3L + ComptesDeLaGraine.historiqueDesStatuts());
         lignes.put("indisponibilite", 0L);
         lignes.put("intervention", 18L);
         lignes.put("ligne_devis", 0L);
@@ -614,7 +706,7 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("rdv_service", 2L);
         lignes.put("reservation_parking", 0L);
         lignes.put("service", 31L);
-        lignes.put("utilisateur", 15L);
+        lignes.put("utilisateur", 15L + ComptesDeLaGraine.MEMBRES);
         lignes.put("vehicule", 14L);
         lignes.put("version_document", 27L);
         return Collections.unmodifiableMap(lignes);
