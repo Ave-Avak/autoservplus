@@ -53,6 +53,15 @@
         </th:block>
     </dl>
 
+    <!--/* Commande annulée faute de paiement (RM-21) : « Annulée » seul ne disait ni quand ni
+           pourquoi (K23). Un paiement arrivé ensuite a son propre message, juste en dessous. */-->
+    <p class="alert alert-info" role="status"
+       th:if="${commande.annuleeFauteDePaiement() and !commande.paiementRecuApresAnnulation()}"
+       th:text="#{commande.detail.annulation-paiement(${#temporals.format(commande.annuleeLe(), 'EEEE d MMMM yyyy')}, ${T(be.autoservplus.vente.service.ExpirationCommandesJob).DELAI_PAIEMENT.toMinutes()})}">
+        Cette commande a été annulée le lundi 7 décembre 2026 : son paiement n'est pas arrivé dans les 30 minutes
+        qui suivaient la commande. Elle ne vous engage plus.
+    </p>
+
     <!--/* La commande reste annulée : le membre doit lire que son paiement est
            arrivé, qu'il ne vaut pas commande, et ce qu'il devient. */-->
     <p class="alert alert-info" role="status"
@@ -233,8 +242,14 @@
         </li>
     </ul>
 
-    <p><a th:href="@{/retractation/formulaire}" th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></p>
-    <p th:if="${commande.contientDesPieces()}"><a th:href="@{/garantie-legale}" th:text="#{garantie-legale.lien}">Vos droits de garantie légale</a></p>
+    <!--/* Le formulaire de rétractation tant que le droit peut s'exercer : ni pour une commande
+           jamais payée, ni après le délai, ni après l'exécution complète demandée (art. VI.53,
+           1°). La garantie légale pour des pièces vendues, pas pour une commande annulée faute
+           de paiement (K23, règle 3). */-->
+    <p th:if="${retractation != null and retractation.demandable()}"><a th:href="@{/retractation/formulaire}"
+       th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></p>
+    <p th:if="${commande.contientDesPieces() and !commande.annuleeFauteDePaiement()}"><a th:href="@{/garantie-legale}"
+       th:text="#{garantie-legale.lien}">Vos droits de garantie légale</a></p>
 </main>
 
 <th:block th:replace="~{fragments/site :: pied}"></th:block>

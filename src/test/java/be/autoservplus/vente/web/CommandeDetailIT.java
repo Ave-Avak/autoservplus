@@ -307,6 +307,25 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("commande annulée faute de paiement : la page dit quand et pourquoi, sans rétractation ni garantie (K23)")
+        void annuleeFauteDePaiement() throws Exception {
+            UUID reference = commander(MARIE, piece("Balai d'essuie-glace", "12.00"), 1);
+            // Ce que l'expiration (RM-21) écrit trente minutes après la commande.
+            jdbc.update("UPDATE commande SET statut = 'ANNULEE', motif_annulation = 'TIMEOUT_PAIEMENT', "
+                    + "date_annulation = now() WHERE reference = ?", reference);
+
+            // Le pied du site porte les mêmes liens pour tout visiteur : seul le contenu compte.
+            String tout = detail(MARIE, reference);
+            String page = tout.substring(tout.indexOf("<main"), tout.indexOf("</main>"));
+
+            assertContient(page, "Cette commande a été annulée le");
+            assertContient(page, "n&#39;est pas arrivé dans les 30 minutes qui suivaient la commande");
+            assertNeContientPas(page, "/retractation/formulaire");
+            assertNeContientPas(page, "/garantie-legale");
+            assertNeContientPas(page, "/payer");
+        }
+
+        @Test
         @DisplayName("commande payee : plus de reprise du paiement")
         void plusDeRepriseUneFoisPayee() throws Exception {
             UUID reference = commander(MARIE, piece("Amortisseur", "80.00"), 1);

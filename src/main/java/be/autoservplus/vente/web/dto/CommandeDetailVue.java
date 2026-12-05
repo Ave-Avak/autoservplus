@@ -5,14 +5,18 @@ import be.autoservplus.common.montant.CalculTva;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -65,7 +69,16 @@ public record CommandeDetailVue(
          * Traduire le libellé dans la langue de l'écran a été écarté : le détail montrerait
          * un intitulé que ni le contrat ni la facture ne portent.
          */
-        String langueContrat) {
+        String langueContrat,
+        /** Motif d'une commande annulée, ou {@code null} : la page dit pourquoi (K23). */
+        MotifAnnulationCommande motifAnnulation,
+        /** Jour et heure de l'annulation, au garage, ou {@code null}. */
+        LocalDateTime annuleeLe) {
+
+    /** Motifs d'une commande annulée parce que son paiement n'est pas arrivé (RM-21). */
+    private static final Set<MotifAnnulationCommande> FAUTE_DE_PAIEMENT = EnumSet.of(
+            MotifAnnulationCommande.TIMEOUT_PAIEMENT, MotifAnnulationCommande.ABANDON_PAIEMENT,
+            MotifAnnulationCommande.ECHEC_DEFINITIF);
 
     /**
      * Une ligne commandée. {@code quantite} est un {@code int} et non le {@code short}
@@ -137,7 +150,9 @@ public record CommandeDetailVue(
                 situation, null, null,
                 paiement == null ? null : local(paiement.getRecuApresAnnulationLe(), zone),
                 paiement == null ? null : local(paiement.getRembourseLe(), zone),
-                commande.getLangueDocument().name());
+                commande.getLangueDocument().name(),
+                commande.getMotifAnnulation(),
+                local(commande.getDateAnnulation(), zone));
     }
 
     /** TVA par taux des lignes données, par le même calcul que la facture. */
@@ -168,7 +183,15 @@ public record CommandeDetailVue(
         return new CommandeDetailVue(reference, numero, date, statut, lignes,
                 totalHtva, totalTva, tvaParTaux, totalTvac, methodePaiement, datePaiement,
                 statutPaiement, situation, referenceFacture, numeroFacture,
-                recuApresAnnulationLe, rembourseApresAnnulationLe, langueContrat);
+                recuApresAnnulationLe, rembourseApresAnnulationLe, langueContrat, motifAnnulation, annuleeLe);
+    }
+
+    /**
+     * Commande annulée parce que son paiement n'est pas arrivé à temps (RM-21) : jamais
+     * payée, elle n'ouvre ni rétractation ni garantie, et la page dit pourquoi (K23).
+     */
+    public boolean annuleeFauteDePaiement() {
+        return statut == StatutCommande.ANNULEE && FAUTE_DE_PAIEMENT.contains(motifAnnulation);
     }
 
     /**

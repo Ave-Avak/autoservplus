@@ -1269,6 +1269,35 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     }
 
     /**
+     * Une commande annulée faute de paiement (K23), à 320 et 1280 px : la page dit quand et
+     * pourquoi, et ne propose ni rétractation ni garantie pour une commande jamais payée.
+     */
+    @Test
+    @DisplayName("commande annulée faute de paiement : la raison dite, sans rétractation ni garantie (K23)")
+    void commandeAnnuleeFauteDePaiement() {
+        String email = "navigateur-membre@exemple.be";
+        UUID filtre = jdbc.queryForObject("SELECT reference FROM piece WHERE reference_fabricant = 'IT-NAV-1'", UUID.class);
+        jdbc.update("DELETE FROM ligne_panier WHERE commande_id IS NULL AND panier_id IN (SELECT p.id FROM panier p "
+                + "JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?)", email);
+        UUID[] commande = new UUID[1];
+        enTantQue(email, "ROLE_MEMBRE", () -> {
+            panierService.ajouterPiece(email, filtre, 1);
+            commande[0] = commandeService.passerCommande(email, true, false, null).reference();
+        });
+        jdbc.update("UPDATE commande SET statut = 'ANNULEE', motif_annulation = 'TIMEOUT_PAIEMENT', "
+                + "date_annulation = now() WHERE reference = ?", commande[0]);
+        navigateur.parcourir("commande-annulee-faute-de-paiement", LARGE, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/commandes/" + commande[0]);
+            PlaywrightAssertions.assertThat(page.locator("main")).containsText("Cette commande a été annulée le");
+            PlaywrightAssertions.assertThat(page.locator("main a[href='/retractation/formulaire']")).hasCount(0);
+            PlaywrightAssertions.assertThat(page.locator("main a[href='/garantie-legale']")).hasCount(0);
+            assertThat(debordement(page)).as("commande annulée faute de paiement").isNull();
+            Navigateur.garder(page, "commande-annulee-faute-de-paiement", ETROIT, LARGE);
+        });
+    }
+
+    /**
      * Les jours réservables aux trois endroits où le client choisit une date (K14), à 320 et
      * 1280 px : réservation ordinaire, récapitulatif d'une commande de prestation (case VI.53
      * avant les jours, puis cochée), choix du rendez-vous après le paiement.
