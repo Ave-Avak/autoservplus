@@ -495,14 +495,27 @@ durée de chaque étape.
    pg_restore --list demo-avant-bascule.dump | head
    ```
 
-   `$URL_BASE` est l'adresse de connexion publique de la base (sur Railway,
-   `DATABASE_PUBLIC_URL` du service PostgreSQL).
+   `$URL_BASE` est l'adresse de connexion de la base. Sur Railway, la base n'est pas
+   exposée par défaut, et les sauvegardes du service demandent l'offre Pro. Sans offre Pro,
+   la sauvegarde passe par un shell dans le conteneur de la base, qui ne l'expose pas :
+
+   ```bash
+   railway ssh --service Postgres -- pg_dump --no-owner -U postgres railway > demo-avant-bascule.sql
+   ```
+
+   Le fichier est alors du SQL, relu par `head` et restauré par `psql`. Ouvrir l'accès
+   public le temps de la sauvegarde est l'autre voie : la base reste derrière son mot de
+   passe, mais elle est joignable d'Internet pendant ce temps. Une démonstration qui n'a
+   reçu que des essais peut se passer de sauvegarde, une base qui a servi devant un tiers non.
 
 2. Arrêter l'application, pour qu'aucune requête n'écrive pendant la remise à zéro (sur
-   Railway, retirer le déploiement actif).
+   Railway, retirer le déploiement actif du service de l'application). Jamais le service
+   PostgreSQL : arrêté, il se relance par un nouveau déploiement de son image, qui garde son
+   volume et ses identifiants, mais la remise à zéro attend alors qu'il soit de nouveau prêt.
 
 3. Vider la base sans supprimer le service qui l'héberge, pour garder ses identifiants
-   et l'adresse que l'application lit :
+   et l'adresse que l'application lit. Sur Railway, l'onglet Data du service PostgreSQL
+   permet de lancer les mêmes instructions sans exposer la base :
 
    ```bash
    psql "$URL_BASE" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
@@ -541,6 +554,7 @@ base (étape 3), restaurer la sauvegarde, puis redéployer la version notée au 
 
 ```bash
 pg_restore --no-owner --dbname="$URL_BASE" demo-avant-bascule.dump
+railway ssh --service Postgres -- psql -U postgres railway < demo-avant-bascule.sql   # sauvegarde en SQL
 ```
 
 ### Sauvegarder
