@@ -54,6 +54,11 @@
     <p th:if="${commande.aPayer()}" th:text="#{commande.confirmation.paiement}">
         Votre commande sera préparée dès réception du paiement.
     </p>
+    <!--/* Créneau choisi au récapitulatif, retenu le temps du paiement (V993). Une heure
+           fixe et non un compte à rebours : elle se lit sans script et ne s'annonce qu'une fois. */-->
+    <p th:if="${retenuJusqua != null}" th:text="#{commande.confirmation.creneau-retenu(${retenuJusqua})}">
+        Créneau réservé pour vous jusqu'à 14:35.
+    </p>
     <!--/* Paiement en cours de traitement chez le prestataire : aucun bouton, le
            paiement sera constaté sans action du membre. */-->
     <p th:if="${commande.paiementEnCours()}" role="status" th:text="#{commande.paiement.en-cours}">

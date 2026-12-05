@@ -51,6 +51,10 @@
                     <a th:if="${c.resteAPlanifier()}" class="badge d-inline-block"
                        th:href="@{/admin/commandes-a-planifier/{ref}(ref=${c.reference()})}"
                        th:text="#{admin.planification.etat.a-ouvrir}">Rendez-vous à fixer</a>
+                    <!--/* Créneau choisi à la commande, pris avant que le paiement n'arrive : le
+                         client en a été prévenu, le garage le voit ici (V993). */-->
+                    <span th:if="${c.creneauChoisiPerdu()}" class="badge badge-en_attente d-inline-block"
+                          th:text="#{admin.planification.etat.creneau-perdu}">Créneau choisi perdu</span>
                 </td>
             </tr>
             </tbody>

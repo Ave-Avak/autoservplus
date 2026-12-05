@@ -116,6 +116,13 @@ autoservplus:
   interventions:
     attente-verrou: 3s
 
+  # Créneau choisi retenu pour le client le temps de payer (V993) : la plus longue vie d'un
+  # paiement ouvert chez Mollie parmi les moyens proposés (Bancontact, une heure, selon la
+  # page « Handling payment status » de Mollie lue le 5 décembre 2026), plus cinq minutes.
+  # À revoir si un moyen de paiement plus lent est proposé.
+  reservation:
+    retenue-pendant-le-paiement: 65m
+
   # Compte super-administrateur d'exploitation (CdC 5.2.3), cree au demarrage s'il
   # n'existe pas deja. Les deux valeurs vont ENSEMBLE : n'en renseigner qu'une fait
   # echouer le demarrage, plutot que de creer un compte privilegie bancal ou de se

@@ -110,7 +110,8 @@ public class PlanificationCommandeService {
                         .map(i -> new CommandeAPlanifierVue.ObjetLie(i.getReference(), i.getNumero(), null,
                                 i.getStatut().name()))
                         .toList(),
-                !commandes.lignesAPlanifier(commande.getId()).isEmpty());
+                !commandes.lignesAPlanifier(commande.getId()).isEmpty(),
+                commandes.lignesAPlanifier(commande.getId()).stream().anyMatch(l -> l.getCreneauChoisi().isPresent()));
     }
 
     /**

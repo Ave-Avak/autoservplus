@@ -62,6 +62,8 @@ public class ReservationDesCreneauxChoisis {
                     log.info("Commande {} : le créneau choisi pour un véhicule n'a pas pu être réservé ({}).",
                             aReserver.get().numero(), refus.getMessage());
                     perdus.add(vehicule.libelle());
+                    transaction.executeWithoutResult(statut ->
+                            rendezVous.rendreLaRetenue(evenement.referenceCommande(), vehicule.reference()));
                 }
             }
             if (!perdus.isEmpty()) {

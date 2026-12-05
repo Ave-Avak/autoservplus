@@ -34,7 +34,12 @@ public record CommandeAPlanifierVue(
         List<ObjetLie> rendezVous,
         List<ObjetLie> dossiers,
         /** Une prestation attend encore son rendez-vous : la liste le dit et mène à la commande. */
-        boolean resteAPlanifier) {
+        boolean resteAPlanifier,
+        /**
+         * Le client avait choisi un créneau, qui n'a pas pu devenir son rendez-vous au paiement
+         * (V993) : le garage le voit dans la liste, le client par sa notification.
+         */
+        boolean creneauChoisiPerdu) {
 
     /** Libellé du véhicule désigné par toutes les prestations, nul sans lui. */
     public String libelleVehiculeDesLignes() {

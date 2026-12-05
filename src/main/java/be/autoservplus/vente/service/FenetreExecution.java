@@ -61,10 +61,15 @@ public class FenetreExecution {
      * commande acceptera.
      */
     public List<CreneauVue> creneauxDuJour(Fenetre fenetre, LocalDate jour, int dureeMinutes) {
+        return creneauxDuJour(fenetre, jour, dureeMinutes, null);
+    }
+
+    /** Mêmes heures, les créneaux que ce client retient encore comptant comme libres (V993). */
+    public List<CreneauVue> creneauxDuJour(Fenetre fenetre, LocalDate jour, int dureeMinutes, Long membreQuiRetient) {
         if (jour == null || jour.isBefore(fenetre.aPartirDu()) || jour.isAfter(dernierJour(fenetre))) {
             return List.of();
         }
-        return rdvs.creneauxPourDuree(jour, dureeMinutes);
+        return rdvs.creneauxPourDuree(jour, dureeMinutes, membreQuiRetient);
     }
 
     /** Le créneau qui commence à cet instant est-il proposé, et libre, dans la fenêtre ? */

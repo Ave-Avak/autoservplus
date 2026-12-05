@@ -860,6 +860,8 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("rdv", 6L);
         lignes.put("rdv_service", 2L);
         lignes.put("reservation_parking", 0L);
+        // Une retenue naît du clic d'un client qui commande : la graine n'en pose aucune (V993).
+        lignes.put("retenue_creneau", 0L);
         lignes.put("service", 31L);
         lignes.put("utilisateur", 15L + ComptesDeLaGraine.MEMBRES);
         lignes.put("vehicule", 14L);

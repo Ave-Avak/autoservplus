@@ -382,11 +382,16 @@ public class RdvService {
 
     /** Heures de départ un jour donné pour une durée de travail donnée. */
     public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes) {
+        return creneauxPourDuree(jour, dureeMinutes, null);
+    }
+
+    /** Mêmes heures, les créneaux que ce client retient encore comptant comme libres (V993). */
+    public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes, Long membreQuiRetient) {
         if (jour == null || dureeMinutes <= 0) {
             return List.of();
         }
         ZoneId zone = parametres.courants().zone();
-        return disponibilites.creneauxDuJour(jour, dureeMinutes).stream()
+        return disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient).stream()
                 .map(c -> new CreneauVue(
                         c.debut().toString(),
                         FormatageRdv.heureLisible(c.debut(), zone) + " - " + FormatageRdv.heureLisible(c.fin(), zone),

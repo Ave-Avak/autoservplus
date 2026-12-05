@@ -324,6 +324,8 @@ public class CommandeController {
         modele.addAttribute("titre", msg(vue.annulee()
                 ? "commande.confirmation.annulee.titre" : "commande.confirmation.titre"));
         modele.addAttribute("commande", vue);
+        modele.addAttribute("retenuJusqua", rendezVous.creneauRetenuJusqua(reference, membre.getUsername())
+                .map(heure -> heure.format(HEURE)).orElse(null));
         return "vente/commande-confirmee";
     }
 

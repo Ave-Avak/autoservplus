@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.support.GaragesDeTest;
 import be.autoservplus.catalogue.domain.Piece;
@@ -73,6 +74,7 @@ class CommandeServiceTest {
     @Mock private VersionsDocumentsService versionsDocuments;
     @Mock private be.autoservplus.reservation.repository.VehiculeRepository vehicules;
     @Mock private FenetreExecution fenetres;
+    @Mock private RetenueCreneauService retenues;
 
     private CommandeService service;
 
@@ -84,7 +86,7 @@ class CommandeServiceTest {
     void setUp() {
         service = new CommandeService(commandes, paiements, paniers, consentements, numeros,
                 versionsDocuments, GaragesDeTest.bruxellois(), Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
-                FuseauxDeTest.bruxelles(), vehicules, fenetres);
+                FuseauxDeTest.bruxelles(), vehicules, fenetres, retenues);
 
         marie = MembresDeTest.membre(EMAIL, "$2a$12$h", "Dupont", "Marie");
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);

@@ -4,6 +4,7 @@ import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.i18n.LanguesSupportees;
+import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.RdvRepository;
@@ -29,6 +30,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,13 +70,15 @@ public class RendezVousCommandeService {
     private final MessageSource messages;
     private final ApplicationEventPublisher evenements;
     private final FenetreExecution fenetres;
+    private final RetenueCreneauService retenues;
     private final Clock horloge;
 
     public RendezVousCommandeService(CommandeRepository commandes, VehiculeRepository vehicules,
                                      RdvService rdvs, RdvRepository rendezVous, FuseauGarage fuseau,
                                      MessageSource messages, ApplicationEventPublisher evenements,
-                                     FenetreExecution fenetres, Clock horloge) {
+                                     FenetreExecution fenetres, RetenueCreneauService retenues, Clock horloge) {
         this.fenetres = fenetres;
+        this.retenues = retenues;
         this.horloge = horloge;
         this.commandes = commandes;
         this.vehicules = vehicules;
@@ -409,6 +413,10 @@ public class RendezVousCommandeService {
             return Optional.empty();
         }
         List<LignePanier> lignes = lignesAReserver(commande, vehicule, debut);
+        // Le créneau retenu au clic cède sa place au rendez-vous, dans cette transaction : un
+        // refus plus bas la rétablit, et l'écouteur du paiement la rend ensuite (V993).
+        lignes.stream().map(LignePanier::getVehiculeId).findFirst()
+                .ifPresent(id -> retenues.ceder(commande.getId(), id));
         FenetreExecution.Fenetre fenetre = fenetre(commande);
         if (!fenetres.creneauLibre(fenetre, debut, RdvService.dureeMinutes(payees(lignes)))) {
             throw new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
@@ -417,6 +425,29 @@ public class RendezVousCommandeService {
         }
         return Optional.of(dossierOuvert(rdvs.reserverLignesPayees(commande.getMembre().getEmail(), vehicule,
                 payees(lignes), debut, null)));
+    }
+
+    /**
+     * Le rendez-vous du créneau choisi n'a pas pu être créé au paiement : la retenue du
+     * véhicule est rendue, pour que le client et les autres retrouvent ce créneau libre.
+     */
+    @Transactional
+    public void rendreLaRetenue(UUID referenceCommande, UUID vehicule) {
+        Commande commande = commande(referenceCommande);
+        parcDe(commande).values().stream()
+                .filter(v -> v.getReference().equals(vehicule))
+                .findFirst()
+                .ifPresent(v -> retenues.rendreApresEchec(commande.getId(), v.getId()));
+    }
+
+    /** Fin de la retenue des créneaux de la commande du membre, s'ils lui sont encore retenus. */
+    @Transactional(readOnly = true)
+    public Optional<LocalTime> creneauRetenuJusqua(UUID reference, String email) {
+        Commande commande = commandeDuMembre(reference, email);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE_PAIEMENT) {
+            return Optional.empty();
+        }
+        return retenues.retenuJusqua(commande.getId()).map(fin -> fin.atZone(fuseau.zone()).toLocalTime());
     }
 
     /**

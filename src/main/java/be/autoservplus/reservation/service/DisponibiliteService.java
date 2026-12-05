@@ -40,6 +40,7 @@ public class DisponibiliteService {
     private final PosteAtelierRepository postes;
     private final IndisponibiliteRepository indisponibilites;
     private final RdvRepository rdvs;
+    private final RetenueCreneauRepository retenues;
     private final EcheanceReponse echeances;
     private final Clock horloge;
 
@@ -48,6 +49,7 @@ public class DisponibiliteService {
                                 PosteAtelierRepository postes,
                                 IndisponibiliteRepository indisponibilites,
                                 RdvRepository rdvs,
+                                RetenueCreneauRepository retenues,
                                 EcheanceReponse echeances,
                                 Clock horloge) {
         this.parametres = parametres;
@@ -55,14 +57,23 @@ public class DisponibiliteService {
         this.postes = postes;
         this.indisponibilites = indisponibilites;
         this.rdvs = rdvs;
+        this.retenues = retenues;
         this.echeances = echeances;
         this.horloge = horloge;
     }
 
     /** Heures de depart reservables un jour donne, pour une prestation de la duree indiquee. */
     public List<CreneauDisponible> creneauxDuJour(LocalDate jour, int dureeMinutes) {
+        return creneauxDuJour(jour, dureeMinutes, null);
+    }
+
+    /**
+     * Mêmes heures, les créneaux que ce client retient pour une commande non payée comptant
+     * comme libres : il les voit encore au récapitulatif, ceux des autres non (V993).
+     */
+    public List<CreneauDisponible> creneauxDuJour(LocalDate jour, int dureeMinutes, Long membreQuiRetient) {
         Duration duree = Rdv.dureeArrondie(dureeMinutes, parametres.courants().pas());
-        return creneaux(jour, duree, ReglesDeCreneau.MEMBRE, null);
+        return creneaux(jour, duree, ReglesDeCreneau.MEMBRE, null, membreQuiRetient);
     }
 
     /**
@@ -71,10 +82,11 @@ public class DisponibiliteService {
      * déplacement, un nouveau créneau peut donc le recouper.
      */
     public List<CreneauDisponible> creneauxPourDeplacer(Rdv deplace, LocalDate jour, ReglesDeCreneau regles) {
-        return creneaux(jour, deplace.duree(), regles, deplace);
+        return creneaux(jour, deplace.duree(), regles, deplace, null);
     }
 
-    private List<CreneauDisponible> creneaux(LocalDate jour, Duration duree, ReglesDeCreneau regles, Rdv deplace) {
+    private List<CreneauDisponible> creneaux(LocalDate jour, Duration duree, ReglesDeCreneau regles, Rdv deplace,
+                                             Long membreQuiRetient) {
         ParametreAtelier p = parametres.courants();
         ZoneId zone = p.zone();
         Instant maintenant = horloge.instant();
@@ -99,6 +111,8 @@ public class DisponibiliteService {
         List<Indisponibilite> fermetures = indisponibilites.chevauchant(debutJour, finJour);
         List<Rdv> occupes = sauf(deplace, rdvs.actifsChevauchant(
                 debutJour.minus(p.tampon()), finJour.plus(p.tampon()), STATUTS_OCCUPANTS));
+        List<RetenueCreneau> retenus = sauf(membreQuiRetient, retenues.activesChevauchant(
+                debutJour.minus(p.tampon()), finJour.plus(p.tampon()), maintenant));
 
         List<CreneauDisponible> resultat = new ArrayList<>();
         for (PlageOuverture plage : plages.findByJourSemaineAndActifTrueOrderByHeureDebut(
@@ -115,7 +129,7 @@ public class DisponibiliteService {
                 if (atelierFerme(fermetures, debut, fin)) {
                     continue;
                 }
-                List<PosteAtelier> libres = postesLibres(postesActifs, fermetures, occupes,
+                List<PosteAtelier> libres = postesLibres(postesActifs, fermetures, occupes, retenus,
                         debut, fin, p.tampon());
                 if (!libres.isEmpty()) {
                     resultat.add(new CreneauDisponible(debut, fin, libres.get(0), libres.size()));
@@ -129,6 +143,10 @@ public class DisponibiliteService {
      * Premier poste libre sur [debut, fin), ou vide. Utilise par la reservation pour
      * attribuer le poste. La contrainte d exclusion en base reste le juge final si deux
      * demandes concurrentes passent ce filtre en meme temps.
+     *
+     * <p>Le verrou de l'agenda est pris avant de lire les occupants, et tenu jusqu'à la fin
+     * de la transaction de l'appelant : un rendez-vous et une retenue demandés au même
+     * instant sur le même créneau passent l'un après l'autre (V993).</p>
      */
     public Optional<PosteAtelier> premierPosteLibre(Instant debut, Instant fin) {
         return premierPosteLibre(debut, fin, null);
@@ -136,6 +154,7 @@ public class DisponibiliteService {
 
     /** Même attribution, le rendez-vous déplacé ne comptant pas parmi les occupants. */
     public Optional<PosteAtelier> premierPosteLibre(Instant debut, Instant fin, Rdv deplace) {
+        retenues.verrouillerLAgenda();
         ParametreAtelier p = parametres.courants();
         List<Indisponibilite> fermetures = indisponibilites.chevauchant(debut, fin);
         if (atelierFerme(fermetures, debut, fin)) {
@@ -143,8 +162,10 @@ public class DisponibiliteService {
         }
         List<Rdv> occupes = sauf(deplace, rdvs.actifsChevauchant(
                 debut.minus(p.tampon()), fin.plus(p.tampon()), STATUTS_OCCUPANTS));
+        List<RetenueCreneau> retenus = retenues.activesChevauchant(
+                debut.minus(p.tampon()), fin.plus(p.tampon()), horloge.instant());
         return postesLibres(postes.findByActifTrueOrderByOrdreAscLibelleAsc(),
-                fermetures, occupes, debut, fin, p.tampon()).stream().findFirst();
+                fermetures, occupes, retenus, debut, fin, p.tampon()).stream().findFirst();
     }
 
     /** Vrai si l intervalle tombe dans les plages d ouverture et respecte delai et horizon. */
@@ -222,6 +243,13 @@ public class DisponibiliteService {
         return occupes.stream().filter(r -> !deplace.equals(r)).toList();
     }
 
+    static List<RetenueCreneau> sauf(Long membreQuiRetient, List<RetenueCreneau> retenus) {
+        if (membreQuiRetient == null) {
+            return retenus;
+        }
+        return retenus.stream().filter(r -> !membreQuiRetient.equals(r.getMembreId())).toList();
+    }
+
     static boolean atelierFerme(List<Indisponibilite> fermetures, Instant debut, Instant fin) {
         return fermetures.stream()
                 .anyMatch(i -> i.concerneToutLAtelier() && i.chevauche(debut, fin));
@@ -230,6 +258,7 @@ public class DisponibiliteService {
     static List<PosteAtelier> postesLibres(List<PosteAtelier> candidats,
                                            List<Indisponibilite> fermetures,
                                            List<Rdv> occupes,
+                                           List<RetenueCreneau> retenus,
                                            Instant debut, Instant fin, Duration tampon) {
         Instant debutElargi = debut.minus(tampon);
         Instant finElargie = fin.plus(tampon);
@@ -240,7 +269,8 @@ public class DisponibiliteService {
             boolean occupe = occupes.stream()
                     .anyMatch(r -> poste.equals(r.getPoste())
                             && r.getDebut().isBefore(finElargie) && r.getFin().isAfter(debutElargi));
-            if (!bloque && !occupe) {
+            boolean retenu = retenus.stream().anyMatch(r -> r.occupe(poste.getId(), debutElargi, finElargie));
+            if (!bloque && !occupe && !retenu) {
                 libres.add(poste);
             }
         }

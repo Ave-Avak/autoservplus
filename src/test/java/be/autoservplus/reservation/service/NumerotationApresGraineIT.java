@@ -48,8 +48,11 @@ class NumerotationApresGraineIT extends SocleIntegration {
     @Autowired private MessagerieService messagerie;
 
     private void migrerAvecLesGraines() {
+        // Hors ordre, comme le profil demo : la base de la classe porte déjà le schéma, dont
+        // les migrations postérieures à la graine (V993) dépassent ses numéros.
         Flyway.configure().dataSource(source)
                 .locations("classpath:db/migration", "classpath:db/demo")
+                .outOfOrder(true)
                 .load().migrate();
     }
 

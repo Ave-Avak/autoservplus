@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.i18n.LanguesSupportees;
@@ -83,6 +84,7 @@ public class CommandeService {
     private final FuseauGarage fuseau;
     private final VehiculeRepository vehicules;
     private final FenetreExecution fenetres;
+    private final RetenueCreneauService retenues;
 
     public CommandeService(CommandeRepository commandes,
                            PaiementRepository paiements,
@@ -94,7 +96,9 @@ public class CommandeService {
                            Clock horloge,
                            FuseauGarage fuseau,
                            VehiculeRepository vehicules,
-                           FenetreExecution fenetres) {
+                           FenetreExecution fenetres,
+                           RetenueCreneauService retenues) {
+        this.retenues = retenues;
         this.fuseau = fuseau;
         this.vehicules = vehicules;
         this.fenetres = fenetres;
@@ -208,8 +212,14 @@ public class CommandeService {
         boolean panierDeServices = panier.estPanierDeServices();
         boolean renonciationRetenue = panierDeServices && renonciationVi53;
         Map<Long, Instant> creneaux = Map.of();
+        Map<Long, Integer> durees = dureesParVehicule(panier);
         if (panierDeServices) {
             exigerUnCreneauParVehicule(panier, renonciationRetenue, parc);
+            if (!creneauxChoisis.isEmpty()) {
+                // Les retenues d'une commande précédente du client, non payée, cèdent la place :
+                // il ne se bloque pas lui-même en recommandant le même créneau (V993).
+                retenues.preparerPour(panier.getMembre().getId());
+            }
             creneaux = creneauxGardes(panier, renonciationRetenue, parc, creneauxChoisis);
         }
 
@@ -224,6 +234,16 @@ public class CommandeService {
         // au paiement les imprime, et le parc peut changer ensuite (V89_1).
         commande.reprendreLignes(lignes, parc.values().stream().collect(Collectors.toMap(
                 Vehicule::getId, v -> new VehiculeDesigne(v.getPlaque(), v.getNumeroChassis()))), creneaux);
+
+        // Chaque créneau choisi est retenu dès maintenant, le temps du paiement (V993). Tout
+        // ou rien : un créneau qu'un autre client vient de prendre annule la commande entière,
+        // retenues des autres véhicules comprises, et le client en choisit un autre.
+        for (Map.Entry<Long, Instant> choisi : creneaux.entrySet()) {
+            if (retenues.retenir(commande.getId(), choisi.getKey(), panier.getMembre().getId(), choisi.getValue(),
+                    durees.get(choisi.getKey())).isEmpty()) {
+                throw new CreneauChoisiRefuseException(parc.get(choisi.getKey()).designation(), null);
+            }
+        }
 
         // Preuve contractuelle F24, dans la MÊME transaction : un rollback de la
         // conversion emporte la preuve, jamais de consentement orphelin.
@@ -358,7 +378,10 @@ public class CommandeService {
         if (duree == null) {
             return List.of();
         }
-        return fenetres.creneauxDuJour(fenetres.siConclueAujourdhui(renonciationVi53), jour, duree);
+        // Le créneau que le client retient pour une commande précédente, non payée, lui reste
+        // proposé : la nouvelle commande remplacera cette retenue (V993).
+        return fenetres.creneauxDuJour(fenetres.siConclueAujourdhui(renonciationVi53), jour, duree,
+                panier.getMembre().getId());
     }
 
     /**
