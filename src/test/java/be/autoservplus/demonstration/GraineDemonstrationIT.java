@@ -503,6 +503,20 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("chaque suite de numéros de la graine suit l'ordre des dates, par exercice (V990)")
+    void numerosDansLOrdreDesDates() {
+        // Une facture émise après une autre ne porte jamais un numéro plus petit dans son exercice.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM (SELECT date_emission, lag(date_emission) OVER
+                    (PARTITION BY exercice ORDER BY sequence_annuelle) AS precedente FROM facture) f
+                WHERE f.precedente > f.date_emission""", Long.class)).isZero();
+        // Les notifications citent les numéros renumérotés.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n WHERE n.type IN ('COMMANDE_PAYEE', 'RETRACTATION_ACCEPTEE')
+                AND NOT EXISTS (SELECT 1 FROM commande c WHERE c.numero = n.corps)""", Long.class)).isZero();
+    }
+
+    @Test
     @DisplayName("les notifications de la graine mènent à leur objet, sauf le message de V900 dont le fil ne se retrouve pas (V918, V931)")
     void notificationsDeLaGraineAvecLeurObjet() {
         assertThat(jdbc.queryForList("SELECT type FROM notification WHERE cible_type IS NULL", String.class))
