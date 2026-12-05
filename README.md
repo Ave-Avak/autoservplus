@@ -62,11 +62,12 @@ de la liste « Before launch ».
 L'application écoute sur <http://localhost:8080>.
 
 Le profil `demo` charge quinze mois d'activité d'un garage, sur deux exercices, qui
-couvrent tous les parcours : 108 clients, 127 véhicules, 456 rendez-vous dans leurs sept
-statuts, 384 dossiers d'atelier dans leurs six états, 467 factures et 27 notes de crédit,
+couvrent tous les parcours : 116 clients, 135 véhicules, 456 rendez-vous dans leurs sept
+statuts, 384 dossiers d'atelier dans leurs six états, 477 factures et 29 notes de crédit,
 141 commandes en ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
 est tirée du rang de la ligne, sans hasard, et toute date est relative au jour du
-déploiement. La graine suppose une base vierge : une démonstration se rebascule selon
+déploiement. Ce jeu de données de démonstration (seed data) suppose une base vierge :
+une démonstration se rebascule selon
 [`docs/deploiement.md`](docs/deploiement.md#basculer-une-démonstration-sur-une-nouvelle-version).
 
 | Rôle | Adresse | Mot de passe |
@@ -78,11 +79,11 @@ Les données de démonstration sont fictives : garage, clients, véhicules, arti
 prix. Les adresses de courriel sont en `.test`, un domaine réservé aux essais qui ne
 joint personne, et celles des comptes anonymisés en `.invalid`, comme l'application les
 écrit. L'historique de démonstration est fictif et couvre quinze mois. Pour qu'il le
-puisse, la graine avance sous `demo` la date d'effet des premières versions des CGV, de la
+puisse, le jeu de données avance sous `demo` la date d'effet des premières versions des CGV, de la
 politique cookies et du formulaire de rétractation au début de cet historique, alors que
 ces textes ont été rédigés en août 2026. Leur contenu ne change pas.
 
-Le compte administrateur n'existe que sous le profil `demo`, créé par la graine V910.
+Le compte administrateur n'existe que sous le profil `demo`, créé par le jeu de données de démonstration (V910).
 L'administrateur d'origine de V10 (`admin@autoservplus.be`), dont le mot de passe a été
 publié, est suspendu sur toute base, par V45 hors du profil `demo` et par V910 sous ce
 profil, et il ne se réactive pas. Un administrateur d'exploitation se crée par lien de
@@ -147,7 +148,7 @@ d'audit du back-office, signée par le début de la clé.
 
 > Le dump publié date d'avant V36 et ne démarre plus selon la procédure ci-dessous.
 > Sans le profil `demo`, Flyway refuse les migrations V36 et suivantes, de numéro inférieur à
-> la graine V900 qu'il porte déjà. Seul le profil `demo` les accepte hors ordre, si bien
+> les données de démonstration V900 qu'il porte déjà. Seul le profil `demo` les accepte hors ordre, si bien
 > qu'une base de démonstration persistante n'a pas à être remise à zéro quand une
 > migration s'ajoute. Le dump sera régénéré au gel du code par
 > [`docs/regenerer-dump.sh`](docs/regenerer-dump.sh). D'ici là, employer la commande de
@@ -258,11 +259,11 @@ La séparation entre `migration` et `demo` a une raison. Les tests d'intégratio
 d'une base sans données transactionnelles, et plusieurs vérifient des états initiaux
 qu'un jeu de démonstration rendrait faux.
 
-Le numéro V34 est libre, et le trou est voulu. La graine de démonstration l'occupait,
-puis elle est devenue `db/demo/V900`. Flyway ne tolère une migration appliquée mais non
+Le numéro V34 est libre, et le trou est voulu. Le jeu de données de démonstration
+l'occupait, puis il est devenu `db/demo/V900`. Flyway ne tolère une migration appliquée mais non
 résolue (ce qu'est `db/demo` pour toute base démarrée sans le profil `demo`) que si son
 numéro dépasse toutes les migrations connues. En dessous, la validation échoue et
-l'application refuse de démarrer. Numérotée 34, la graine n'était tolérée que par un
+l'application refuse de démarrer. Numérotée 34, cette migration n'était tolérée que par un
 hasard de numérotation, et la migration suivante l'aurait fait échouer. Une migration ne
 se renumérote pas après coup, donc le trou reste.
 

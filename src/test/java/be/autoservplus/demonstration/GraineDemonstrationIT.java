@@ -517,6 +517,56 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("l'activité de la graine court jusqu'au jour du déploiement : factures, notes de crédit, nouveaux clients")
+    void activiteJusquAuDeploiement() {
+        // Le tableau de bord lit les trente derniers jours. Une graine dont l'historique s'arrête
+        // deux semaines avant le déploiement montre une courbe à plat le jour de la démonstration.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM facture WHERE date_emission > now()""", Long.class))
+                .as("aucune facture émise après le déploiement").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT now() - max(date_emission) <= interval '3 days' FROM facture""", Boolean.class))
+                .as("dernière facture émise au plus trois jours avant le déploiement").isTrue();
+        assertThat(jdbc.queryForList("""
+                SELECT s FROM generate_series(0, 3) AS s
+                WHERE NOT EXISTS (SELECT 1 FROM facture f
+                                  WHERE f.date_emission >= now() - make_interval(days => 7 * (s + 1))
+                                    AND f.date_emission < now() - make_interval(days => 7 * s))""", Integer.class))
+                .as("chacune des quatre semaines qui précèdent le déploiement porte du chiffre d'affaires").isEmpty();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM avoir WHERE date_emission >= now() - interval '30 days'
+                AND date_emission <= now()""", Long.class))
+                .as("au moins une note de crédit dans les trente derniers jours").isPositive();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM utilisateur WHERE type_utilisateur = 'MEMBRE'
+                AND coalesce(email_verifie_le, created_at) >= now() - interval '30 days'""", Long.class))
+                .as("au moins un nouveau client dans les trente derniers jours").isPositive();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM commande WHERE date_paiement < created_at""", Long.class))
+                .as("aucune commande payée avant d'être passée").isZero();
+        // Atelier du jour : trois à cinq dossiers ouverts, dont un en attente de pièce. Les
+        // dossiers nés d'une commande et sans rendez-vous attendent d'être planifiés, ailleurs.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM intervention WHERE statut NOT IN ('TERMINEE', 'ANNULEE')
+                AND NOT (commande_id IS NOT NULL AND rdv_id IS NULL)""", Long.class))
+                .as("dossiers ouverts à l'atelier").isBetween(3L, 5L);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM intervention WHERE statut = 'SUSPENDUE'""", Long.class))
+                .as("au moins un dossier en attente de pièce").isPositive();
+        // Une facture d'atelier se règle le jour de son émission et l'application n'a pas de
+        // relance : aucune n'est laissée impayée.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM facture f WHERE f.intervention_id IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM encaissement e WHERE e.facture_id = f.id AND e.annule_le IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM avoir a WHERE a.facture_id = f.id)""", Long.class))
+                .as("factures d'atelier impayées").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM intervention i JOIN rdv r ON r.id = i.rdv_id
+                WHERE i.statut = 'TERMINEE' AND i.fin_reelle < r.fin - interval '10 minutes'""", Long.class))
+                .as("dossier clôturé avant la fin de son rendez-vous").isZero();
+    }
+
+    @Test
     @DisplayName("les notifications de la graine mènent à leur objet, sauf le message de V900 dont le fil ne se retrouve pas (V918, V931)")
     void notificationsDeLaGraineAvecLeurObjet() {
         assertThat(jdbc.queryForList("SELECT type FROM notification WHERE cible_type IS NULL", String.class))
@@ -770,6 +820,20 @@ class GraineDemonstrationIT extends SocleIntegration {
         volume.put("rdv_service", 599L);
         volume.put("vehicule", 113L);
         volume.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
+        // V991 : activité jusqu'au jour du déploiement. Huit inscriptions avec véhicule et panier,
+        // dix dossiers clôturés avec leur facture et leur encaissement, cinq factures réglées par
+        // virement, deux notes de crédit et leurs notifications.
+        Map<String, Long> activiteRecente = new LinkedHashMap<>();
+        activiteRecente.put("avoir", 2L);
+        activiteRecente.put("consentement", 16L);
+        activiteRecente.put("encaissement", 15L);
+        activiteRecente.put("facture", 10L);
+        activiteRecente.put("historique_statut_intervention", 16L);
+        activiteRecente.put("notification", 12L);
+        activiteRecente.put("panier", 8L);
+        activiteRecente.put("utilisateur", 8L);
+        activiteRecente.put("vehicule", 8L);
+        activiteRecente.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
         // Un compteur par exercice et par document : l'historique de quinze mois couvre deux ou
         // trois exercices selon le jour du déploiement, que le test recalcule.
         long exercices = exercicesDeLaGraine();

@@ -155,7 +155,7 @@ savoir lequel des trois oblige à renseigner `MOLLIE_PROFILE_ID`.
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-La répétition part d'une base vierge, sans dump ni graine de démonstration, parce que
+La répétition part d'une base vierge, sans dump ni jeu de données de démonstration (seed data), parce que
 c'est ce qu'est une mise en service réelle : Flyway crée le schéma et ses données de
 référence à partir des seules migrations de `db/migration`. Un volume `postgres` resté
 d'une répétition précédente se vide d'abord par `down -v` (étape 6).
@@ -475,13 +475,13 @@ connexions.
 ### Basculer une démonstration sur une nouvelle version
 
 Une démonstration (Railway ou serveur sous `demo`) bascule toujours sur une base vierge,
-jamais sur une base qui a servi. La graine de `db/demo` se joue sous le seul profil
-`demo` et suppose une base où elle est seule : V923 pose des rendez-vous à venir sur des
+jamais sur une base qui a servi. Les données d'amorçage de `db/demo` se jouent sous le seul profil
+`demo` et supposent une base où elles sont seules : V923 pose des rendez-vous à venir sur des
 postes et des heures fixés d'avance, que la contrainte de non-chevauchement refuse dès
 qu'un rendez-vous réel occupe le même poste. V931 et V990 suspendent le déclencheur qui
 protège les factures émises : V990 renumérote toutes les factures de la base dans l'ordre
-de leurs dates, V931 y fige le véhicule et l'adresse du client. Sur la graine d'une base
-vierge, ces factures sont fictives et aucun client ne les a reçues. Sur une base qui a
+de leurs dates, V931 y fige le véhicule et l'adresse du client. Dans le jeu de données d'une
+base vierge, ces factures sont fictives et aucun client ne les a reçues. Sur une base qui a
 servi, ce serait réécrire des factures envoyées. En production réelle (`prod`), `db/demo`
 n'est jamais chargé et aucune migration ne touche au déclencheur.
 
@@ -526,14 +526,14 @@ durée de chaque étape.
    Mollie en mode test, `URL_PUBLIQUE`, `MFA_CLE_MAITRE`. Au démarrage, le profil `demo`
    pose le secret du second facteur publié au README.
 
-5. Déployer la nouvelle version. Au démarrage, Flyway crée le schéma et joue la graine
-   dans l'ordre des numéros, jusqu'à V990. Le journal se termine par la version du schéma
+5. Déployer la nouvelle version. Au démarrage, Flyway crée le schéma et joue le jeu de
+   données de démonstration dans l'ordre des numéros, jusqu'à V991. Le journal se termine par la version du schéma
    et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 990
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 991
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0
