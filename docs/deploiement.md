@@ -527,13 +527,13 @@ durée de chaque étape.
    pose le secret du second facteur publié au README.
 
 5. Déployer la nouvelle version. Au démarrage, Flyway crée le schéma et joue le jeu de
-   données de démonstration dans l'ordre des numéros, jusqu'à V991. Le journal se termine par la version du schéma
-   et le démarrage de l'application.
+   données de démonstration dans l'ordre des numéros, jusqu'à V992. Le journal se termine
+   par la version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 991
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 992
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0

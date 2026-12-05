@@ -503,17 +503,85 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("chaque suite de numéros de la graine suit l'ordre des dates, par exercice (V990)")
+    @DisplayName("factures et notes de crédit : une suite continue par exercice, dans l'ordre des dates (V990, V992)")
     void numerosDansLOrdreDesDates() {
         // Une facture émise après une autre ne porte jamais un numéro plus petit dans son exercice.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM (SELECT date_emission, lag(date_emission) OVER
                     (PARTITION BY exercice ORDER BY sequence_annuelle) AS precedente FROM facture) f
                 WHERE f.precedente > f.date_emission""", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM (SELECT exercice, count(*) AS n, min(sequence_annuelle) AS premier,
+                       max(sequence_annuelle) AS dernier FROM facture GROUP BY exercice) s
+                WHERE s.premier <> 1 OR s.dernier <> s.n""", Long.class)).as("factures sans trou").isZero();
+        // Même règle pour les notes de crédit, numérotées AV-AAAA-NNNN.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM (SELECT date_emission, lag(date_emission) OVER
+                    (PARTITION BY substring(numero FROM 4 FOR 4) ORDER BY substring(numero FROM 9)::int) AS precedente
+                    FROM avoir) a
+                WHERE a.precedente > a.date_emission""", Long.class)).as("notes de crédit dans l'ordre").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM (SELECT count(*) AS n, min(substring(numero FROM 9)::int) AS premier,
+                       max(substring(numero FROM 9)::int) AS dernier FROM avoir GROUP BY substring(numero FROM 4 FOR 4)) s
+                WHERE s.premier <> 1 OR s.dernier <> s.n""", Long.class)).as("notes de crédit sans trou").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n WHERE n.type = 'AVOIR_EMIS'
+                AND NOT EXISTS (SELECT 1 FROM avoir a WHERE a.numero = n.corps)""", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n WHERE n.type = 'RETRACTATION_ACCEPTEE'
+                AND NOT EXISTS (SELECT 1 FROM avoir a WHERE a.numero = n.valeur_2)""", Long.class)).isZero();
         // Les notifications citent les numéros renumérotés.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM notification n WHERE n.type IN ('COMMANDE_PAYEE', 'RETRACTATION_ACCEPTEE')
                 AND NOT EXISTS (SELECT 1 FROM commande c WHERE c.numero = n.corps)""", Long.class)).isZero();
+    }
+
+    /** Le moment {@code colonne} tombe dans une plage d'ouverture du garage, à Bruxelles. */
+    private static String ouvert(String colonne) {
+        return " " + """
+                EXISTS (SELECT 1 FROM plage_ouverture p WHERE p.actif AND p.deleted_at IS NULL
+                  AND p.jour_semaine = EXTRACT(ISODOW FROM %1$s AT TIME ZONE 'Europe/Brussels')
+                  AND (%1$s AT TIME ZONE 'Europe/Brussels')::time >= p.heure_debut
+                  AND (%1$s AT TIME ZONE 'Europe/Brussels')::time < p.heure_fin)""".formatted(colonne);
+    }
+
+    /** Le moment {@code colonne} tombe entre 7 h et 22 h, à Bruxelles. */
+    private static String heureDuClient(String colonne) {
+        return " (%1$s AT TIME ZONE 'Europe/Brussels')::time BETWEEN time '07:00' AND time '22:00'".formatted(colonne);
+    }
+
+    @Test
+    @DisplayName("gestes du garage dans ses heures d'ouverture, gestes du client entre 7 h et 22 h (V992)")
+    void heuresDesGestes() {
+        // Le garage confirme, répond, clôt et émet dans ses heures. Le client paie et écrit
+        // aussi le soir et le dimanche, jamais la nuit : la notification d'un paiement et
+        // l'échéance d'une demande suivent la même règle.
+        assertThat(jdbc.queryForList("""
+                SELECT type || ' ' || corps FROM notification
+                WHERE type NOT IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE') AND NOT """ + ouvert("date_envoi"),
+                String.class)).as("notifications d'un geste du garage hors des heures d'ouverture").isEmpty();
+        assertThat(jdbc.queryForList("""
+                SELECT type || ' ' || corps FROM notification
+                WHERE type IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE') AND NOT """ + heureDuClient("date_envoi"),
+                String.class)).as("notifications d'un geste du client la nuit").isEmpty();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM message WHERE role_expediteur = 'ADMINISTRATEUR' AND NOT """ + ouvert("date_envoi"),
+                Long.class)).as("messages du garage hors des heures d'ouverture").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM message WHERE role_expediteur = 'MEMBRE' AND NOT """ + heureDuClient("date_envoi"),
+                Long.class)).as("messages du client la nuit").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM paiement WHERE NOT (""" + heureDuClient("created_at") + ") OR NOT ("
+                + heureDuClient("coalesce(date_finalisation, created_at)") + ")",
+                Long.class)).as("paiements la nuit").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM (SELECT conversation_id, date_envoi, lag(date_envoi) OVER
+                    (PARTITION BY conversation_id ORDER BY date_envoi, id) AS precedent FROM message) m
+                WHERE m.precedent = m.date_envoi""", Long.class)).as("deux messages d'un fil à la même minute").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n JOIN rdv r ON r.numero = n.corps
+                WHERE n.type IN ('RDV_CONFIRME', 'RDV_REFUSE') AND n.date_envoi < r.created_at""", Long.class))
+                .as("rendez-vous confirmé avant d'être demandé").isZero();
     }
 
     @Test
@@ -564,6 +632,14 @@ class GraineDemonstrationIT extends SocleIntegration {
                 SELECT count(*) FROM intervention i JOIN rdv r ON r.id = i.rdv_id
                 WHERE i.statut = 'TERMINEE' AND i.fin_reelle < r.fin - interval '10 minutes'""", Long.class))
                 .as("dossier clôturé avant la fin de son rendez-vous").isZero();
+        // Une commande payée n'attend son rendez-vous ou son dossier que quelques jours.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM commande c JOIN ligne_panier l ON l.commande_id = c.id AND l.service_id IS NOT NULL
+                WHERE c.statut = 'PAYEE' AND c.date_paiement < now() - interval '7 days'
+                  AND NOT EXISTS (SELECT 1 FROM rdv_service rs JOIN rdv r ON r.id = rs.rdv_id
+                                  WHERE rs.ligne_panier_id = l.id AND r.statut IN ('EN_ATTENTE', 'CONFIRME', 'HONORE'))
+                  AND NOT EXISTS (SELECT 1 FROM intervention i WHERE i.commande_id = c.id AND i.statut <> 'PLANIFIEE')""",
+                Long.class)).as("commande payée qui attend depuis plus d'une semaine").isZero();
     }
 
     @Test
@@ -822,14 +898,15 @@ class GraineDemonstrationIT extends SocleIntegration {
         volume.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
         // V991 : activité jusqu'au jour du déploiement. Huit inscriptions avec véhicule et panier,
         // dix dossiers clôturés avec leur facture et leur encaissement, cinq factures réglées par
-        // virement, deux notes de crédit et leurs notifications.
+        // virement, deux notes de crédit et leurs notifications. V992 y ajoute la clôture des deux
+        // dossiers nés d'une commande restés planifiés, avec leur notification.
         Map<String, Long> activiteRecente = new LinkedHashMap<>();
         activiteRecente.put("avoir", 2L);
         activiteRecente.put("consentement", 16L);
         activiteRecente.put("encaissement", 15L);
         activiteRecente.put("facture", 10L);
-        activiteRecente.put("historique_statut_intervention", 16L);
-        activiteRecente.put("notification", 12L);
+        activiteRecente.put("historique_statut_intervention", 16L + 4L);
+        activiteRecente.put("notification", 12L + 2L);
         activiteRecente.put("panier", 8L);
         activiteRecente.put("utilisateur", 8L);
         activiteRecente.put("vehicule", 8L);
