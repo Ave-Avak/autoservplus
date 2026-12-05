@@ -61,9 +61,13 @@ de la liste « Before launch ».
 
 L'application écoute sur <http://localhost:8080>.
 
-Le profil `demo` charge un jeu de données qui couvre tous les parcours : rendez-vous
-dans leurs six statuts, dossiers d'atelier dans leurs six états, une commande payée et
-sa facture, avis, messagerie et notifications.
+Le profil `demo` charge quinze mois d'activité d'un garage, sur deux exercices, qui
+couvrent tous les parcours : 108 clients, 127 véhicules, 456 rendez-vous dans leurs sept
+statuts, 384 dossiers d'atelier dans leurs six états, 467 factures et 27 notes de crédit,
+141 commandes en ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
+est tirée du rang de la ligne, sans hasard, et toute date est relative au jour du
+déploiement. La graine suppose une base vierge : une démonstration se rebascule selon
+[`docs/deploiement.md`](docs/deploiement.md#basculer-une-démonstration-sur-une-nouvelle-version).
 
 | Rôle | Adresse | Mot de passe |
 |---|---|---|

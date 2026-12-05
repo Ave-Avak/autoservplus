@@ -472,6 +472,77 @@ secondes) et l'arrêt est propre : l'ordre d'arrêt atteint bien la machine virt
 Java, qui laisse ses requêtes en cours se terminer et referme proprement son pool de
 connexions.
 
+### Basculer une démonstration sur une nouvelle version
+
+Une démonstration (Railway ou serveur sous `demo`) bascule toujours sur une base vierge,
+jamais sur une base qui a servi. La graine de `db/demo` se joue sous le seul profil
+`demo` et suppose une base où elle est seule : V923 pose des rendez-vous à venir sur des
+postes et des heures fixés d'avance, que la contrainte de non-chevauchement refuse dès
+qu'un rendez-vous réel occupe le même poste. V931 et V990 suspendent le déclencheur qui
+protège les factures émises : V990 renumérote toutes les factures de la base dans l'ordre
+de leurs dates, V931 y fige le véhicule et l'adresse du client. Sur la graine d'une base
+vierge, ces factures sont fictives et aucun client ne les a reçues. Sur une base qui a
+servi, ce serait réécrire des factures envoyées. En production réelle (`prod`), `db/demo`
+n'est jamais chargé et aucune migration ne touche au déclencheur.
+
+Avant de commencer, noter le déploiement actif : c'est le point de retour. Mesurer la
+durée de chaque étape.
+
+1. Sauvegarder la base, puis vérifier que le fichier se relit :
+
+   ```bash
+   pg_dump --format=custom --no-owner --file=demo-avant-bascule.dump "$URL_BASE"
+   pg_restore --list demo-avant-bascule.dump | head
+   ```
+
+   `$URL_BASE` est l'adresse de connexion publique de la base (sur Railway,
+   `DATABASE_PUBLIC_URL` du service PostgreSQL).
+
+2. Arrêter l'application, pour qu'aucune requête n'écrive pendant la remise à zéro (sur
+   Railway, retirer le déploiement actif).
+
+3. Vider la base sans supprimer le service qui l'héberge, pour garder ses identifiants
+   et l'adresse que l'application lit :
+
+   ```bash
+   psql "$URL_BASE" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
+   psql "$URL_BASE" -c "\dt"     # aucune table
+   ```
+
+4. Relire les variables de l'application sans les changer : `SPRING_PROFILES_ACTIVE=demo`,
+   Mollie en mode test, `URL_PUBLIQUE`, `MFA_CLE_MAITRE`. Au démarrage, le profil `demo`
+   pose le secret du second facteur publié au README.
+
+5. Déployer la nouvelle version. Au démarrage, Flyway crée le schéma et joue la graine
+   dans l'ordre des numéros, jusqu'à V990. Le journal se termine par la version du schéma
+   et le démarrage de l'application.
+
+Contrôles d'après bascule :
+
+```sql
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 990
+SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
+SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
+   AND fin > now();                                                         -- 0
+SELECT count(*) FROM rdv WHERE statut IN ('EN_ATTENTE', 'CONFIRME')
+   AND debut < now();                                                       -- 0
+SELECT count(*) FROM (SELECT date_emission, lag(date_emission) OVER
+   (PARTITION BY exercice ORDER BY sequence_annuelle) AS precedente FROM facture) f
+ WHERE f.precedente > f.date_emission;                                      -- 0
+```
+
+Puis, dans le navigateur : connexion des deux comptes du README, second facteur compris,
+une réservation qui prend le numéro suivant de l'année, une facture d'atelier en PDF, une
+notification qui ouvre son objet, un paiement en mode test jusqu'au retour de Mollie, les
+photos du catalogue.
+
+Retour arrière, si le déploiement échoue ou qu'un contrôle bloque : vider de nouveau la
+base (étape 3), restaurer la sauvegarde, puis redéployer la version notée au départ.
+
+```bash
+pg_restore --no-owner --dbname="$URL_BASE" demo-avant-bascule.dump
+```
+
 ### Sauvegarder
 
 La base et l'archive des factures sont à sauvegarder. La seconde est une obligation
