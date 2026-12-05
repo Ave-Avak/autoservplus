@@ -189,7 +189,16 @@ class GraineDemonstrationIT extends SocleIntegration {
         tables.forEach(table -> lues.put(table,
                 jdbc.queryForObject("SELECT count(*) FROM \"" + table + "\"", Long.class)));
 
-        assertThat(lues).isEqualTo(LIGNES_ATTENDUES);
+        // Les notifications de V928 suivent des événements que V923 pose à heure fixe d'un jour
+        // relatif au déploiement (08:00, 13:00) : selon l'heure où la graine est jouée, un
+        // événement de la journée est passé ou à venir, et sa notification déposée ou non. Leur
+        // nombre varie d'une ou deux selon l'heure, et se compare à cette marge près. Les autres
+        // tables ne dépendent pas de l'heure.
+        long notifications = lues.remove("notification");
+        Map<String, Long> attendues = new LinkedHashMap<>(LIGNES_ATTENDUES);
+        long notificationsAttendues = attendues.remove("notification");
+        assertThat(lues).isEqualTo(attendues);
+        assertThat(notifications).isBetween(notificationsAttendues - 2, notificationsAttendues + 2);
     }
 
     /**
@@ -536,7 +545,10 @@ class GraineDemonstrationIT extends SocleIntegration {
                 AND NOT EXISTS (SELECT 1 FROM commande c WHERE c.numero = n.corps)""", Long.class)).isZero();
     }
 
-    /** Le moment {@code colonne} tombe dans une plage d'ouverture du garage, à Bruxelles. */
+    /**
+     * Le moment {@code colonne} tombe dans une plage d'ouverture du garage, à Bruxelles. La
+     * colonne se qualifie par son alias : {@code plage_ouverture} porte aussi un {@code created_at}.
+     */
     private static String ouvert(String colonne) {
         return " " + """
                 EXISTS (SELECT 1 FROM plage_ouverture p WHERE p.actif AND p.deleted_at IS NULL
@@ -558,11 +570,13 @@ class GraineDemonstrationIT extends SocleIntegration {
         // l'échéance d'une demande suivent la même règle.
         assertThat(jdbc.queryForList("""
                 SELECT type || ' ' || corps FROM notification
-                WHERE type NOT IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE') AND NOT """ + ouvert("date_envoi"),
+                WHERE type NOT IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE', 'CRENEAU_CHOISI_PRIS')
+                  AND NOT """ + ouvert("date_envoi"),
                 String.class)).as("notifications d'un geste du garage hors des heures d'ouverture").isEmpty();
         assertThat(jdbc.queryForList("""
                 SELECT type || ' ' || corps FROM notification
-                WHERE type IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE') AND NOT """ + heureDuClient("date_envoi"),
+                WHERE type IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE', 'CRENEAU_CHOISI_PRIS')
+                  AND NOT """ + heureDuClient("date_envoi"),
                 String.class)).as("notifications d'un geste du client la nuit").isEmpty();
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM message WHERE role_expediteur = 'ADMINISTRATEUR' AND NOT """ + ouvert("date_envoi"),
@@ -582,6 +596,52 @@ class GraineDemonstrationIT extends SocleIntegration {
                 SELECT count(*) FROM notification n JOIN rdv r ON r.numero = n.corps
                 WHERE n.type IN ('RDV_CONFIRME', 'RDV_REFUSE') AND n.date_envoi < r.created_at""", Long.class))
                 .as("rendez-vous confirmé avant d'être demandé").isZero();
+        // Historique des dossiers (V994) : ouverture, changements d'état et clôture par le garage
+        // dans ses heures d'ouverture, accord ou refus du client entre 7 h et 22 h.
+        assertThat(jdbc.queryForList("""
+                SELECT i.numero || ' ' || x.statut_apres FROM historique_statut_intervention x
+                JOIN intervention i ON i.id = x.intervention_id JOIN utilisateur u ON u.id = x.auteur_id
+                WHERE u.type_utilisateur = 'ADMINISTRATEUR' AND NOT """ + ouvert("x.horodatage"), String.class))
+                .as("gestes du garage hors des heures d'ouverture dans l'historique des dossiers").isEmpty();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM historique_statut_intervention x JOIN utilisateur u ON u.id = x.auteur_id
+                WHERE u.type_utilisateur = 'MEMBRE' AND NOT """ + heureDuClient("x.horodatage"), Long.class))
+                .as("accords du client la nuit").isZero();
+        assertThat(jdbc.queryForList(
+                "SELECT i.numero FROM intervention i WHERE NOT " + ouvert("i.created_at"), String.class))
+                .as("dossiers ouverts hors des heures d'ouverture").isEmpty();
+    }
+
+    @Test
+    @DisplayName("champs d'audit à la date métier, un dossier ouvert par véhicule, paiement arrivé sur incident (V994)")
+    void auditEtDossiersCredibles() {
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM historique_statut_intervention WHERE created_at <> horodatage", Long.class))
+                .as("lignes d'historique créées à un autre instant que celui qu'elles décrivent").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM intervention i WHERE i.created_at <> (SELECT min(x.horodatage)
+                    FROM historique_statut_intervention x WHERE x.intervention_id = i.id)""", Long.class))
+                .as("dossiers créés à un autre instant que leur ouverture").isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification WHERE created_at <> date_envoi""", Long.class)).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT v.plaque FROM intervention i JOIN vehicule v ON v.id = i.vehicule_id
+                WHERE i.statut NOT IN ('TERMINEE', 'ANNULEE') AND NOT (i.commande_id IS NOT NULL AND i.rdv_id IS NULL)
+                GROUP BY v.plaque HAVING count(*) > 1""", String.class))
+                .as("véhicules avec deux dossiers ouverts").isEmpty();
+        // Paiement arrivé après l'expiration de la retenue, sur un créneau repris entre-temps :
+        // la prestation reste à planifier, la cliente est prévenue.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM commande c
+                JOIN retenue_creneau r ON r.commande_id = c.id AND r.motif_liberation = 'EXPIREE'
+                JOIN ligne_panier l ON l.commande_id = c.id AND l.creneau_choisi = r.debut
+                WHERE c.statut = 'PAYEE' AND c.date_paiement > r.expire_le
+                  AND NOT EXISTS (SELECT 1 FROM rdv_service rs WHERE rs.ligne_panier_id = l.id)
+                  AND NOT EXISTS (SELECT 1 FROM intervention i WHERE i.commande_id = c.id)
+                  AND EXISTS (SELECT 1 FROM rdv x WHERE x.poste_id = r.poste_id AND x.debut = r.debut
+                              AND x.statut IN ('EN_ATTENTE', 'CONFIRME') AND x.created_at < c.date_paiement)
+                  AND EXISTS (SELECT 1 FROM notification n WHERE n.type = 'CRENEAU_CHOISI_PRIS' AND n.corps = c.numero)
+                """, Long.class)).isEqualTo(1);
     }
 
     @Test
@@ -860,7 +920,8 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("rdv", 6L);
         lignes.put("rdv_service", 2L);
         lignes.put("reservation_parking", 0L);
-        // Une retenue naît du clic d'un client qui commande : la graine n'en pose aucune (V993).
+        // Une retenue naît du clic d'un client qui commande : seule celle du paiement arrivé sur
+        // incident est posée, plus bas (V994).
         lignes.put("retenue_creneau", 0L);
         lignes.put("service", 31L);
         lignes.put("utilisateur", 15L + ComptesDeLaGraine.MEMBRES);
@@ -913,6 +974,19 @@ class GraineDemonstrationIT extends SocleIntegration {
         activiteRecente.put("utilisateur", 8L);
         activiteRecente.put("vehicule", 8L);
         activiteRecente.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
+        // V994 : deux dossiers de Marie annulés, la vidange reportée sur son rendez-vous, et la
+        // commande payée sur incident, avec sa retenue expirée, sa facture et ses deux notifications.
+        Map<String, Long> incident = new LinkedHashMap<>();
+        incident.put("commande", 1L);
+        incident.put("consentement", 2L);
+        incident.put("facture", 1L);
+        incident.put("historique_statut_intervention", 2L);
+        incident.put("ligne_panier", 1L);
+        incident.put("notification", 2L);
+        incident.put("paiement", 1L);
+        incident.put("rdv_service", 1L);
+        incident.put("retenue_creneau", 1L);
+        incident.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
         // Un compteur par exercice et par document : l'historique de quinze mois couvre deux ou
         // trois exercices selon le jour du déploiement, que le test recalcule.
         long exercices = exercicesDeLaGraine();
