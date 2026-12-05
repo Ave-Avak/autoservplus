@@ -1304,6 +1304,44 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Le véhicule d'une prestation du panier s'enregistre au changement du menu, sans bouton,
+     * à 320 et 1280 px. Sans script, le bouton « Choisir » envoie le formulaire.
+     */
+    @Test
+    @DisplayName("panier : le véhicule d'une prestation s'enregistre au changement du menu, le bouton reste sans script")
+    void vehiculeDuPanierAuChangement() {
+        String email = "navigateur-membre@exemple.be";
+        String videLePanier = "DELETE FROM ligne_panier WHERE panier_id IN (SELECT p.id FROM panier p "
+                + "JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?)";
+        jdbc.update(videLePanier, email);
+        enTantQue(email, "ROLE_MEMBRE", () -> panierService.ajouterService(email, prestation.getReference(), 1));
+        String plaque = voitureDesCommandesPayees.getPlaque();
+        try {
+            navigateur.parcourir("vehicule-du-panier", ETROIT, session(Role.MEMBRE), contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/panier");
+                PlaywrightAssertions.assertThat(page.locator("#contenu form button:has-text('Choisir')")).hasCount(0);
+                page.locator("#contenu select[name=vehicule]").first().selectOption(
+                        new com.microsoft.playwright.options.SelectOption().setLabel(voitureDesCommandesPayees.designation()));
+                PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(texte("panier.message.vehicule"));
+                assertThat(jdbc.queryForObject("SELECT v.plaque FROM ligne_panier l JOIN vehicule v ON v.id = l.vehicule_id "
+                        + "JOIN panier p ON p.id = l.panier_id JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?",
+                        String.class, email)).isEqualTo(plaque);
+                assertThat(debordement(page)).as("véhicule choisi au panier").isNull();
+                Navigateur.garder(page, "panier-vehicule-enregistre", ETROIT, LARGE);
+            });
+            navigateur.parcourir("vehicule-du-panier-sans-script", ETROIT, session(Role.MEMBRE), false, contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/panier");
+                PlaywrightAssertions.assertThat(page.locator("#contenu form button:has-text('Choisir')").first()).isVisible();
+                Navigateur.garder(page, "panier-vehicule-sans-script", ETROIT, LARGE);
+            });
+        } finally {
+            jdbc.update(videLePanier, email);
+        }
+    }
+
     /** Déroule une action du service sous l'identité de l'administrateur, dans une transaction. */
     private void enAdministrateur(Runnable action) {
         enTantQue("navigateur-admin@exemple.be", "ROLE_ADMINISTRATEUR", action);

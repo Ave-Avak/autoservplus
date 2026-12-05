@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="#{panier.titre} + ' | ' + ${garageSite.enseigne()}">Mon panier | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
@@ -58,8 +59,13 @@
                         <th:block th:if="${l.prestation()}">
                             <small class="d-block" th:if="${l.vehicule() != null and #lists.size(vehicules) == 1}"
                                    th:text="#{panier.vehicule.pour(${l.vehiculeDesignation()})}">Pour Volkswagen Golf (1-ABC-123)</small>
+                            <!--/* Le véhicule s'enregistre dès qu'il est choisi dans le menu : le
+                                 récapitulatif en a besoin pour proposer les dates. Sans script, le
+                                 bouton « Choisir » envoie le formulaire. */-->
                             <form class="panier__quantite" th:if="${#lists.size(vehicules) > 1 or (l.vehicule() == null and !#lists.isEmpty(vehicules))}"
-                                  th:action="@{/panier/lignes/{id}/vehicule(id=${l.id()})}" method="post">
+                                  th:action="@{/panier/lignes/{id}/vehicule(id=${l.id()})}" method="post"
+                                  th:hx-post="@{/panier/lignes/{id}/vehicule(id=${l.id()})}" hx-trigger="change"
+                                  hx-target="#contenu" hx-select="#contenu" hx-swap="outerHTML">
                                 <label th:for="'vehicule-' + ${l.id()}" class="visually-hidden"
                                        th:text="#{panier.vehicule.libelle}">Véhicule</label>
                                 <select class="form-select" th:id="'vehicule-' + ${l.id()}" name="vehicule" required>
@@ -68,8 +74,8 @@
                                             th:selected="${v.reference() == l.vehicule()}"
                                             th:text="${v.designation()}">Volkswagen Golf (1-ABC-123)</option>
                                 </select>
-                                <button type="submit" class="btn btn-link" th:aria-label="#{panier.vehicule.choisir.aria(${l.libelle()})}"
-                                        th:text="#{panier.vehicule.choisir}">Choisir</button>
+                                <noscript><button type="submit" class="btn btn-link" th:aria-label="#{panier.vehicule.choisir.aria(${l.libelle()})}"
+                                        th:text="#{panier.vehicule.choisir}">Choisir</button></noscript>
                             </form>
                             <span class="d-block" th:if="${#lists.isEmpty(vehicules)}">
                                 <span th:text="#{panier.vehicule.aucun}">Une prestation se fait sur un véhicule de votre parc.</span>
@@ -157,6 +163,7 @@
     </div>
 </main>
 
+<script th:src="@{/js/htmx.min.js}"></script>
 <th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>
