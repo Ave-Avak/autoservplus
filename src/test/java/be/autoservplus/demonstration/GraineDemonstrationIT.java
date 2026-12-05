@@ -41,6 +41,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.FileSystemUtils;
 
+import java.time.ZoneId;
+import java.time.LocalDate;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
@@ -417,8 +419,17 @@ class GraineDemonstrationIT extends SocleIntegration {
                 JOIN service s ON s.id = l.service_id
                 WHERE a.publie GROUP BY s.code ORDER BY s.code""").stream()
                 .collect(Collectors.toMap(l -> (String) l.get("code"), l -> (Long) l.get("count"))))
-                .containsExactlyInAnyOrderEntriesOf(Map.of("VIDANGE_STD", 3L, "REVISION_ANNUELLE", 4L,
-                        "PLAQUETTES_AV", 3L, "RECHARGE_CLIM", 2L, "MONTAGE_PNEU", 1L));
+                .containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
+                        Map.entry("AMPOULES_PHARES", 4L), Map.entry("BALAIS_ESSUIE_GLACE", 6L), Map.entry("BOUGIES", 6L),
+                        Map.entry("CHANGEMENT_ROUES", 7L), Map.entry("CONTROLE_BATTERIE", 2L), Map.entry("CONTROLE_FREINAGE", 4L),
+                        Map.entry("CREVAISON", 5L), Map.entry("DESINFECTION_CLIM", 3L), Map.entry("DIAG_ELEC", 3L),
+                        Map.entry("DISQUES_PLAQUETTES_AR", 9L), Map.entry("DISQUES_PLAQUETTES_AV", 4L), Map.entry("FILTRE_AIR", 6L),
+                        Map.entry("FILTRE_HABITACLE", 2L), Map.entry("GEOMETRIE", 4L), Map.entry("LIQUIDE_REFROIDISSEMENT", 8L),
+                        Map.entry("MONTAGE_PNEU", 6L), Map.entry("PERMUTATION_PNEUS", 8L), Map.entry("PLAQUETTES_AR", 5L),
+                        Map.entry("PLAQUETTES_AV", 8L), Map.entry("PREPARATION_CT", 4L), Map.entry("PURGE_FREIN", 4L),
+                        Map.entry("RECHARGE_CLIM", 8L), Map.entry("REMPLACEMENT_BATTERIE", 3L), Map.entry("RENOVATION_OPTIQUES", 3L),
+                        Map.entry("RETOUCHE_PEINTURE", 6L), Map.entry("REVISION_ANNUELLE", 15L), Map.entry("REVISION_COMPLETE", 59L),
+                        Map.entry("VIDANGE_STD", 24L)));
         // Chaque avis porte sur une intervention terminée de son auteur, règle de dépôt du module.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM avis a
@@ -435,11 +446,13 @@ class GraineDemonstrationIT extends SocleIntegration {
                 notes.put(carte.selectFirst(".carte-article__nom").text(), note.text());
             }
         }
-        assertThat(notes).hasSize(3).containsValues("4,7 sur 5 (3 avis)", "4,8 sur 5 (4 avis)");
+        // Chaque carte qui montre une note dit le nombre d'avis publiés de sa prestation, trois
+        // au moins : la graine en volume en porte sur presque toutes.
+        assertThat(notes).isNotEmpty().allSatisfy((nom, note) -> assertThat(note).matches("\\d(,\\d)? sur 5 \\(\\d+ avis\\)"));
 
         String accueil = mvc.perform(get("/").header("Accept-Language", "fr")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(accueil).contains("4,5 sur 5").contains("13 avis publiés.");
+        assertThat(accueil).contains("4,2 sur 5").contains("164 avis publiés.");
     }
 
     @Test
@@ -490,12 +503,14 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("les notifications de la graine mènent à leur objet, sauf le message dont le fil ne se retrouve pas (V918)")
+    @DisplayName("les notifications de la graine mènent à leur objet, sauf le message de V900 dont le fil ne se retrouve pas (V918, V931)")
     void notificationsDeLaGraineAvecLeurObjet() {
-        assertThat(jdbc.queryForList("SELECT type || ' ' || coalesce(cible_type, 'aucune') FROM notification "
-                + "ORDER BY type", String.class))
-                .containsExactly("COMMANDE_PAYEE COMMANDE", "INTERVENTION_TERMINEE INTERVENTION",
-                        "MESSAGE_RECU aucune", "RDV_CONFIRME RENDEZ_VOUS");
+        assertThat(jdbc.queryForList("SELECT type FROM notification WHERE cible_type IS NULL", String.class))
+                .containsExactly("MESSAGE_RECU");
+        // Un texte par événement : une rétractation acceptée ne se lit pas « note de crédit émise ».
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n JOIN avoir a ON a.numero = n.corps
+                JOIN demande_annulation d ON d.avoir_id = a.id WHERE n.type = 'AVOIR_EMIS'""", Long.class)).isZero();
     }
 
     @Test
@@ -709,7 +724,52 @@ class GraineDemonstrationIT extends SocleIntegration {
         lignes.put("utilisateur", 15L + ComptesDeLaGraine.MEMBRES);
         lignes.put("vehicule", 14L);
         lignes.put("version_document", 27L);
+
+        // Graine en volume, V922 à V931 : quinze mois d'activité, nombre de lignes fixe, chaque
+        // valeur tirée du rang de la ligne. Ce qu'ajoute chaque table, compté sur la graine jouée
+        // à blanc et indépendant du jour du déploiement.
+        Map<String, Long> volume = new LinkedHashMap<>();
+        volume.put("avis", 155L);
+        volume.put("avoir", 27L);
+        volume.put("commande", 140L);
+        volume.put("consentement", 163L);
+        volume.put("conversation", 110L);
+        volume.put("demande_annulation", 30L);
+        volume.put("devis", 110L);
+        volume.put("encaissement", 350L);
+        volume.put("facture", 466L);
+        volume.put("historique_modification_catalogue", 121L);
+        volume.put("historique_modification_commande", 113L);
+        volume.put("historique_piece_incluse", 1029L);
+        volume.put("historique_statut_intervention", 1421L);
+        volume.put("indisponibilite", 15L);
+        volume.put("intervention", 366L);
+        volume.put("ligne_devis", 221L);
+        volume.put("ligne_intervention", 1126L);
+        volume.put("ligne_panier", 339L);
+        volume.put("message", 385L);
+        volume.put("notification", 1114L);
+        volume.put("paiement", 159L);
+        volume.put("panier", 104L);
+        volume.put("piece_incluse", 1029L);
+        volume.put("rdv", 450L);
+        volume.put("rdv_service", 599L);
+        volume.put("vehicule", 113L);
+        volume.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
+        // Un compteur par exercice et par document : l'historique de quinze mois couvre deux ou
+        // trois exercices selon le jour du déploiement, que le test recalcule.
+        long exercices = exercicesDeLaGraine();
+        for (String compteur : List.of("compteur_avoir", "compteur_commande", "compteur_devis", "compteur_facture",
+                "compteur_fil", "compteur_intervention", "compteur_rdv")) {
+            lignes.put(compteur, exercices);
+        }
         return Collections.unmodifiableMap(lignes);
+    }
+
+    /** Exercices que couvre l'historique de la graine, de quinze mois avant aujourd'hui à aujourd'hui. */
+    private static long exercicesDeLaGraine() {
+        LocalDate aujourdhui = LocalDate.now(ZoneId.of("Europe/Brussels"));
+        return aujourdhui.getYear() - aujourdhui.minusMonths(15).getYear() + 1L;
     }
 
     private static Path dossierTemporaire() {
