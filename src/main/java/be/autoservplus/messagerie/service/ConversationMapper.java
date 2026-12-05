@@ -68,6 +68,9 @@ public class ConversationMapper {
                 fil.isCloturee(),
                 fil.nombreNonLusPar(lecteur),
                 LocalDateTime.ofInstant(fil.getUpdatedAt(), zone),
-                messagesVus);
+                messagesVus,
+                fil.getIntervention() == null ? null : fil.getIntervention().getReference(),
+                fil.getRdv() == null ? null : fil.getRdv().getReference(),
+                fil.getRdv() == null ? null : fil.getRdv().getNumero());
     }
 }

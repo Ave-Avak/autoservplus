@@ -25,12 +25,13 @@
         <div class="champ-site">
             <label class="form-label" for="corps" th:text="#{messagerie.reponse}">Votre message</label>
             <textarea class="form-control" th:errorclass="is-invalid" id="corps" th:field="*{corps}" rows="6" maxlength="4000" required
-                      aria-describedby="aide-corps"></textarea>
+                      th:aria-describedby="*{rendezVous == null} ? 'aide-corps'"></textarea>
             <p role="alert" class="invalid-feedback" th:if="${#fields.hasErrors('corps')}" th:errors="*{corps}">Message obligatoire.</p>
             <!--/* Le socle ne prévoit qu'un rattachement à une intervention. Pour une
                  question sur une commande, le membre ouvre un fil libre et cite la
                  référence dans son message. */-->
-            <p id="aide-corps" class="form-text" th:text="#{messagerie.nouveau.aide}">
+            <!--/* Sans objet quand le fil parle d'un rendez-vous : le sujet le nomme déjà. */-->
+            <p id="aide-corps" class="form-text" th:unless="*{rendezVous != null}" th:text="#{messagerie.nouveau.aide}">
                 Pour une question sur une commande, citez son numéro dans votre message.
             </p>
         </div>

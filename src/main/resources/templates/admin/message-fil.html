@@ -16,7 +16,10 @@
     <p class="carte-meta">
         <span th:text="#{messagerie.numero(${fil.numero()})}">Fil FIL-2026-0001</span>
         <span th:text="${fil.prenomMembre()}">Marie</span>
-        <span th:if="${fil.estRattachee()}" th:text="#{messagerie.rattache(${fil.numeroIntervention()})}">Travaux ITV-2026-0011</span>
+        <a th:if="${fil.estRattachee()}" th:href="@{/admin/interventions/{ref}(ref=${fil.referenceIntervention()})}"
+           th:text="#{messagerie.rattache(${fil.numeroIntervention()})}">Travaux ITV-2026-0011</a>
+        <a th:if="${fil.referenceRdv() != null}" th:href="@{/admin/rendez-vous/{ref}(ref=${fil.referenceRdv()})}"
+           th:text="#{messagerie.rattache.rendez-vous(${fil.numeroRdv()})}">Rendez-vous RDV-2026-0013</a>
     </p>
 
     <p role="status" class="message" th:if="${message}" th:text="${message}">Message envoyé.</p>
@@ -32,7 +35,7 @@
                 <li th:each="m : ${fil.messages()}" th:classappend="${m.duGarage()} ? 'du-garage' : 'du-membre'">
                     <p class="carte-meta">
                         <strong th:text="${m.auteur()}">Marie</strong>
-                        <span th:text="${#temporals.format(m.date(), 'EEEE d MMMM yyyy')}">23 août 2026</span>
+                        <span th:text="${#temporals.format(m.date(), 'EEEE d MMMM yyyy, HH:mm')}">23 août 2026, 14:05</span>
                     </p>
                     <p th:text="${m.corps()}">Bonjour, ma facture est-elle disponible ?</p>
                 </li>

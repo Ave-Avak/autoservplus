@@ -1,5 +1,6 @@
 package be.autoservplus.messagerie.domain;
 
+import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.common.entity.BaseEntity;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.intervention.domain.Intervention;
@@ -85,7 +86,7 @@ public class Conversation extends BaseEntity {
      */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rdv_id", updatable = false)
-    private be.autoservplus.reservation.domain.Rdv rdv;
+    private Rdv rdv;
 
     @Column(name = "sujet", length = LONGUEUR_SUJET, nullable = false, updatable = false)
     private String sujet;
@@ -129,7 +130,7 @@ public class Conversation extends BaseEntity {
      * @throws IllegalArgumentException sujet vide
      */
     public static Conversation duRendezVous(String numero, Utilisateur membre,
-                                            be.autoservplus.reservation.domain.Rdv rdv, String sujet) {
+                                            Rdv rdv, String sujet) {
         Conversation fil = new Conversation(numero, membre, null, sujet);
         fil.rdv = Objects.requireNonNull(rdv, "rdv");
         return fil;
@@ -202,6 +203,7 @@ public class Conversation extends BaseEntity {
     public String getNumero() { return numero; }
     public Utilisateur getMembre() { return membre; }
     public Intervention getIntervention() { return intervention; }
+    public Rdv getRdv() { return rdv; }
     public String getSujet() { return sujet; }
     public boolean isCloturee() { return cloturee; }
     public List<Message> getMessages() { return List.copyOf(messages); }

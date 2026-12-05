@@ -220,7 +220,8 @@ class RendezVousCommandeIT extends SocleIntegration {
 
         mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(marie).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Rendez-vous RDV-")));
+                .andExpect(content().string(containsString("Rendez-vous RDV-")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("citez son numéro"))));
         String redirection = mvc.perform(post("/mes-messages/nouveau").with(marie).with(csrf())
                         .param("rendezVous", rdv.toString()).param("sujet", "Rendez-vous à discuter")
                         .param("corps", "Puis-je déposer la voiture la veille ?"))
@@ -232,6 +233,10 @@ class RendezVousCommandeIT extends SocleIntegration {
 
         mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(marie))
                 .andExpect(redirectedUrl("/mes-messages/" + fil));
+        // Le fil mène à son rendez-vous, et chaque message porte son heure.
+        mvc.perform(get("/mes-messages/{ref}", fil).with(marie).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/mes-rendez-vous/" + rdv)))
+                .andExpect(content().string(org.hamcrest.Matchers.matchesPattern("(?s).*\\d{4}, \\d{2}:\\d{2}.*")));
         mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(user(JEAN).roles("MEMBRE")))
                 .andExpect(status().isNotFound());
 
@@ -258,6 +263,8 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andReturn().getResponse().getRedirectedUrl();
         UUID fil = UUID.fromString(redirection.replace("/admin/messages/", ""));
         assertThat(filsDe(fil)).isEqualTo(1);
+        mvc.perform(get("/admin/messages/{ref}", fil).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id "
                 + "WHERE u.email = ? AND n.type = 'MESSAGE_RECU' AND n.cible_reference = ?", Integer.class, MARIE, fil))
                 .isEqualTo(1);

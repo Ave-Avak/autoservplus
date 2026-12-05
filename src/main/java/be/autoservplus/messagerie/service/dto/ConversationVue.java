@@ -23,7 +23,12 @@ public record ConversationVue(
         boolean cloturee,
         long nombreNonLus,
         LocalDateTime derniereActivite,
-        List<MessageVue> messages) {
+        List<MessageVue> messages,
+        /** Dossier du fil, pour son lien, ou nul. */
+        UUID referenceIntervention,
+        /** Rendez-vous du fil tant qu'il n'a pas de dossier, pour son lien, ou nuls. */
+        UUID referenceRdv,
+        String numeroRdv) {
 
     public boolean estRattachee() {
         return numeroIntervention != null;
