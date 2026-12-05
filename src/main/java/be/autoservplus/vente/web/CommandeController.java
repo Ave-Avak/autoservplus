@@ -1,5 +1,9 @@
 package be.autoservplus.vente.web;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.time.LocalDate;
+import be.autoservplus.reservation.web.dto.JoursReservablesVue;
 import be.autoservplus.vente.service.PrixModifieException;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
@@ -107,8 +111,36 @@ public class CommandeController {
         modele.addAttribute("adresseIncomplete", !service.adresseComplete(membre.getUsername()));
         ajouterVersionCgv(modele);
         ajouterFenetre(modele, panier);
-        modele.addAttribute("vehiculesARendezVous", service.vehiculesARendezVous(membre.getUsername()));
+        ajouterRendezVous(membre, modele);
         return "vente/recapitulatif";
+    }
+
+    /**
+     * Véhicules à rendez-vous et leurs jours réservables (K14), dans la fenêtre sans la case
+     * VI.53, qui s'affiche décochée : la cocher recharge les jours de chaque véhicule.
+     */
+    private void ajouterRendezVous(UserDetails membre, Model modele) {
+        var vehicules = service.vehiculesARendezVous(membre.getUsername());
+        Map<UUID, JoursReservablesVue> jours = new LinkedHashMap<>();
+        vehicules.forEach(v -> jours.put(v.reference(), JoursReservablesVue.de(
+                service.joursAuRecapitulatif(membre.getUsername(), v.reference(), false), null,
+                LocaleContextHolder.getLocale())));
+        modele.addAttribute("vehiculesARendezVous", vehicules);
+        modele.addAttribute("joursParVehicule", jours);
+    }
+
+    /** Fragment HTMX : les jours réservables d'un véhicule, selon la case VI.53. */
+    @GetMapping("/jours")
+    public String joursAuRecapitulatif(@AuthenticationPrincipal UserDetails membre,
+                                       @RequestParam UUID vehicule,
+                                       @RequestParam(defaultValue = "false") boolean renonciationVi53,
+                                       Model modele) {
+        modele.addAttribute("nom", "jour-" + vehicule);
+        modele.addAttribute("legende", msg("commande.rendez-vous.date"));
+        modele.addAttribute("jours", JoursReservablesVue.de(
+                service.joursAuRecapitulatif(membre.getUsername(), vehicule, renonciationVi53), null,
+                LocaleContextHolder.getLocale()));
+        return "reservation/fragments/jours :: seul";
     }
 
     /**
@@ -118,12 +150,13 @@ public class CommandeController {
     @GetMapping("/creneaux")
     public String creneauxAuRecapitulatif(@AuthenticationPrincipal UserDetails membre,
                                           @RequestParam UUID vehicule,
-                                          @RequestParam(required = false)
-                                          @org.springframework.format.annotation.DateTimeFormat(
-                                                  iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
-                                          java.time.LocalDate jour,
                                           @RequestParam(defaultValue = "false") boolean renonciationVi53,
+                                          @RequestParam Map<String, String> parametres,
                                           Model modele) {
+        // Le jour vient du groupe de jours du véhicule, nommé par lui (K14) : deux véhicules ont
+        // chacun le leur. L'ancien nom, un champ de date commun, reste lu.
+        String valeur = parametres.getOrDefault("jour-" + vehicule, parametres.get("jour"));
+        LocalDate jour = valeur == null || valeur.isBlank() ? null : LocalDate.parse(valeur);
         modele.addAttribute("vehicule", vehicule);
         modele.addAttribute("jourChoisi", jour);
         modele.addAttribute("creneaux", jour == null ? java.util.List.of()
@@ -336,7 +369,7 @@ public class CommandeController {
         PanierVue panier = paniers.panierDuMembre(membre.getUsername());
         modele.addAttribute("panier", panier);
         ajouterFenetre(modele, panier);
-        modele.addAttribute("vehiculesARendezVous", service.vehiculesARendezVous(membre.getUsername()));
+        ajouterRendezVous(membre, modele);
         modele.addAttribute(attribut, message);
         ajouterVersionCgv(modele);
         return "vente/recapitulatif";

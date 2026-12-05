@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Jours réservables (K14), même composant aux trois endroits où le client choisit une date :
+     réservation ordinaire, récapitulatif de la commande, choix après le paiement. Seuls les jours
+     qui ont au moins une heure libre y figurent : le client ne cherche plus à l'aveugle.
+
+     Un groupe de boutons radio natif, et non une grille de calendrier : les flèches du clavier
+     passent d'un jour à l'autre, et le lecteur d'écran annonce le jour, sa position dans la liste
+     et la mention « Prochaine disponibilité » du premier. Les semaines ne sont que des titres :
+     les jours restent un seul groupe, par leur nom commun.
+
+     Paramètres : nom (nom des boutons radio), legende (texte de la légende), jours
+     (JoursReservablesVue). */-->
+<fieldset th:fragment="liste(nom, legende, jours)" class="jours-reservables">
+    <legend class="jours-reservables__legende" th:text="${legende}">Jour</legend>
+
+    <p class="message" th:if="${jours.aucun()}" th:text="#{rdv.jours.aucun}">
+        Aucun jour n'a d'heure libre pour ces prestations dans la période proposée.</p>
+
+    <th:block th:each="s : ${jours.premieres()}">
+        <th:block th:replace="~{reservation/fragments/jours :: semaine(${nom}, ${jours}, ${s})}"></th:block>
+    </th:block>
+    <!--/* Les semaines suivantes se déplient, sans script. Repliées, leurs jours restent dans le
+         groupe : les flèches du clavier y passent, et le jour coché ouvre sa semaine. */-->
+    <details class="jours-reservables__plus" th:unless="${#lists.isEmpty(jours.suivantes())}"
+             th:open="${jours.choisiDansLesSuivantes()}">
+        <summary th:text="#{rdv.jours.suivants}">Voir les semaines suivantes</summary>
+        <th:block th:each="s : ${jours.suivantes()}">
+            <th:block th:replace="~{reservation/fragments/jours :: semaine(${nom}, ${jours}, ${s})}"></th:block>
+        </th:block>
+    </details>
+</fieldset>
+
+<!--/* Une semaine : son titre et ses jours. */-->
+<th:block th:fragment="semaine(nom, jours, s)">
+    <p class="jours-reservables__semaine"
+       th:text="#{rdv.jours.semaine(${#temporals.format(s.lundi(), 'd MMMM')})}">Semaine du 7 décembre</p>
+    <ul class="jours-reservables__liste">
+        <li th:each="j : ${s.jours()}">
+            <label class="jour-reservable">
+                <input type="radio" th:name="${nom}" th:value="${j.valeur()}"
+                       th:checked="${j.valeur() == jours.choisi()}">
+                <span th:text="${j.libelle()}">lun. 7 déc.</span>
+                <small th:if="${j.premier()}" th:text="#{rdv.jours.prochaine}">Prochaine disponibilité</small>
+            </label>
+        </li>
+    </ul>
+</th:block>
+
+<!--/* Même liste rendue seule, pour les requêtes HTMX qui la rechargent : le modèle fournit nom,
+     legende et jours. */-->
+<th:block th:fragment="seul">
+    <fieldset th:replace="~{reservation/fragments/jours :: liste(${nom}, ${legende}, ${jours})}"></fieldset>
+</th:block>
+
+</body>
+</html>

@@ -90,6 +90,11 @@ public class FenetreExecution {
         return fenetre.auPlusTard().isBefore(dernier) ? fenetre.auPlusTard() : dernier;
     }
 
+    /** Jours de la fenêtre qui ont une heure libre pour cette durée (K14). */
+    public List<LocalDate> joursReservables(Fenetre fenetre, int dureeMinutes, Long membreQuiRetient) {
+        return rdvs.joursReservables(fenetre.aPartirDu(), dernierJour(fenetre), dureeMinutes, membreQuiRetient);
+    }
+
     /** Un créneau de cette durée existe un jour de la fenêtre, dans l'horizon de réservation. */
     public boolean creneauExiste(Fenetre fenetre, int dureeMinutes) {
         LocalDate dernier = rdvs.dernierJourReservable();

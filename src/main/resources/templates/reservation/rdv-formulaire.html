@@ -135,20 +135,26 @@
 
         <fieldset class="bloc-formulaire">
             <legend class="bloc-formulaire__titre" th:text="#{rdv.formulaire.etape.date}">3. La date</legend>
-            <!--/* La date ne passe pas par th:field, qui la formaterait à la belge : la classe
-                 d'erreur se pose donc à la main, par un drapeau local. */-->
-            <div class="champ-site" th:with="dateEnFaute=${#fields.hasErrors('date')}">
-                <label class="form-label" for="date" th:text="#{rdv.formulaire.jour}">Jour souhaité</label>
-                <input class="form-control champ-date" th:classappend="${dateEnFaute} ? 'is-invalid'"
-                       type="date" id="date" name="date"
-                       th:value="${#temporals.format(formulaire.date, 'yyyy-MM-dd')}"
-                       th:min="${#temporals.format(dateMin, 'yyyy-MM-dd')}"
-                       th:max="${#temporals.format(dateMax, 'yyyy-MM-dd')}" required
-                       aria-describedby="date-aide">
-                <p role="alert" id="date-erreur" class="invalid-feedback" th:if="${#fields.hasErrors('date')}"
-                   th:errors="*{date}">Erreur</p>
-                <p id="date-aide" class="form-text" th:text="#{rdv.formulaire.jour.aide(${#temporals.format(dateMin, 'd MMMM yyyy')})}">
-                    Réservation possible à partir du 15 septembre 2026.</p>
+            <p role="alert" id="date-erreur" class="texte-erreur" th:if="${#fields.hasErrors('date')}"
+               th:errors="*{date}">Erreur</p>
+            <!--/* Jours qui ont au moins une heure libre pour les prestations cochées (K14), au lieu
+                 d'un calendrier où le client cherchait à l'aveugle. Cocher ou décocher une prestation
+                 recharge la liste, et les heures du jour coché avec elle. Sans script, la liste
+                 rendue par le serveur reste un groupe de boutons radio ordinaire. */-->
+            <!--/* Le conteneur reste en place, seul son contenu change : les heures écoutent ses
+                 changements, qui remontent des boutons radio remplacés. */-->
+            <div id="jours"
+                 th:hx-get="@{/mes-rendez-vous/nouveau/jours}"
+                 hx-trigger="change from:input[name='prestations']"
+                 hx-include="closest form"
+                 hx-target="this"
+                 hx-swap="innerHTML">
+              <div th:fragment="jours" th:remove="tag">
+                <p class="aide" th:if="${aucunePrestation}" th:text="#{rdv.creneaux.aucune-prestation}">
+                    Cochez au moins une prestation pour voir les heures disponibles.</p>
+                <fieldset th:unless="${aucunePrestation}"
+                          th:replace="~{reservation/fragments/jours :: liste('date', #{rdv.formulaire.jour}, ${jours})}"></fieldset>
+              </div>
             </div>
         </fieldset>
 
@@ -162,7 +168,7 @@
                  rendue côté serveur et le bouton ci-dessous la rafraîchit. */-->
             <div id="creneaux"
                  th:hx-get="@{/mes-rendez-vous/nouveau/creneaux}"
-                 hx-trigger="change from:#date, change from:input[name='prestations']"
+                 hx-trigger="change from:#jours"
                  hx-include="closest form"
                  hx-target="this"
                  hx-swap="innerHTML"

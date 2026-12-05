@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.reservation.web.dto.JoursReservablesVue;
 import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.common.exception.RefusTraduit;
@@ -99,6 +100,25 @@ public class RdvController {
                 .ifPresent(reference -> formulaire.setPrestations(new ArrayList<>(List.of(reference))));
         formulaire.setDate(rdvs.premierJourReservable());
         return retourFormulaire(membre, formulaire, modele);
+    }
+
+    /**
+     * Fragment HTMX : les jours réservables pour les prestations cochées (K14). Le jour déjà
+     * choisi reste coché s'il est encore réservable, sinon le premier l'est.
+     */
+    @GetMapping("/nouveau/jours")
+    public String jours(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                        @RequestParam(required = false) List<UUID> prestations,
+                        Model modele) {
+        boolean aucune = prestations == null || prestations.isEmpty();
+        JoursReservablesVue jours = JoursReservablesVue.de(rdvs.joursReservablesPour(prestations), date,
+                LocaleContextHolder.getLocale());
+        modele.addAttribute("aucunePrestation", aucune);
+        modele.addAttribute("jours", jours);
+        // Les heures du jour coché partent avec la liste, posées hors bande dans #creneaux.
+        modele.addAttribute("creneaux", aucune || jours.jourChoisi() == null ? List.of()
+                : rdvs.creneauxPour(jours.jourChoisi(), prestations));
+        return "reservation/fragments/jours-et-heures :: reservation";
     }
 
     /** Fragment HTMX : les heures disponibles pour une date et des prestations. */
@@ -345,6 +365,14 @@ public class RdvController {
         modele.addAttribute("adresseACompleter", rdvs.adresseACompleter(membre.getUsername()));
         boolean aucune = formulaire.getPrestations() == null || formulaire.getPrestations().isEmpty();
         modele.addAttribute("aucunePrestation", aucune);
+        // Jours réservables pour ces prestations (K14) : le jour du formulaire reste s'il l'est,
+        // sinon le premier jour réservable le remplace, et ses heures s'affichent.
+        JoursReservablesVue jours = JoursReservablesVue.de(rdvs.joursReservablesPour(formulaire.getPrestations()),
+                formulaire.getDate(), LocaleContextHolder.getLocale());
+        if (jours.jourChoisi() != null) {
+            formulaire.setDate(jours.jourChoisi());
+        }
+        modele.addAttribute("jours", jours);
         modele.addAttribute("creneaux", aucune ? List.of() : rdvs.creneauxPour(formulaire.getDate(), formulaire.getPrestations()));
         return "reservation/rdv-formulaire";
     }

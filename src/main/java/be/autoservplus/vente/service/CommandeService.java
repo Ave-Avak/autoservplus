@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.Comparator;
+import java.time.LocalDate;
 import java.time.Instant;
 import java.time.Duration;
 import java.time.Clock;
@@ -358,6 +359,27 @@ public class CommandeService {
                 .filter(java.util.Objects::nonNull)
                 .map(v -> new VehiculeARendezVous(v.getReference(), v.designation()))
                 .toList();
+    }
+
+    /**
+     * Jours proposés au récapitulatif pour les prestations d'un véhicule du panier, dans la
+     * fenêtre que fixe la case VI.53 : ceux qui ont au moins une heure libre (K14).
+     */
+    @Transactional(readOnly = true)
+    public List<LocalDate> joursAuRecapitulatif(String email, UUID vehicule, boolean renonciationVi53) {
+        Panier panier = paniers.findByMembreEmail(email).orElse(null);
+        if (panier == null || !panier.estPanierDeServices() || vehicule == null) {
+            return List.of();
+        }
+        Long id = vehicules.findByMembre(email).stream()
+                .filter(v -> v.getReference().equals(vehicule))
+                .map(Vehicule::getId).findFirst().orElse(null);
+        Integer duree = dureesParVehicule(panier).get(id);
+        if (duree == null) {
+            return List.of();
+        }
+        return fenetres.joursReservables(fenetres.siConclueAujourdhui(renonciationVi53), duree,
+                panier.getMembre().getId());
     }
 
     /**

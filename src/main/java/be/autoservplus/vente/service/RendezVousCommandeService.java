@@ -328,6 +328,25 @@ public class RendezVousCommandeService {
         return creneaux(commande(reference), jour, vehicule);
     }
 
+    /**
+     * Jours où planifier les prestations payées du véhicule, du premier jour proposé au
+     * dernier jour de réservation, qui ont au moins une heure libre pour leur durée (K14).
+     */
+    @Transactional(readOnly = true)
+    public List<LocalDate> joursReservables(UUID reference, String email, UUID vehicule) {
+        Commande commande = commandeDuMembre(reference, email);
+        UUID vise = vehiculeOuSeulPossible(commande, vehicule);
+        if (vise == null || !choixEnLigne(commande, vise)) {
+            return List.of();
+        }
+        List<LignePanier> lignes = lignesDuVehicule(commande, vise);
+        if (lignes.isEmpty()) {
+            return List.of();
+        }
+        return rdvs.joursReservables(premierJour(commande), rdvs.dernierJourReservable(),
+                RdvService.dureeMinutes(payees(lignes)), null);
+    }
+
     private List<CreneauVue> creneaux(Commande commande, LocalDate jour, UUID vehicule) {
         if (jour == null || jour.isBefore(premierJour(commande))) {
             return List.of();

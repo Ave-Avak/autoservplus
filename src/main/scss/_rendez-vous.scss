@@ -90,7 +90,7 @@
 
 .grille-creneaux {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
   gap: .5rem;
   margin: 0 0 1rem;
   padding: 0;
@@ -127,6 +127,94 @@
   }
 
   // Le choix se lit au fond, blanc sur marine (11,6:1), et à la graisse, pas à la couleur seule.
+  &:has(input:checked) {
+    border-color: $marine;
+    background: $marine;
+    color: $white;
+    font-weight: 700;
+
+    small {
+      color: $white;
+    }
+  }
+
+  &:has(input:focus-visible) {
+    outline: 3px solid $orange-action;
+    outline-offset: 2px;
+  }
+}
+
+// Jours réservables (K14) : même dessin que les heures. Un seul groupe radio natif, les
+// semaines n'en sont que des titres, et le bouton reste dans le document, masqué derrière
+// son libellé, pour que les flèches passent d'un jour à l'autre.
+.jours-reservables {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.jours-reservables__legende {
+  margin-bottom: .25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.jours-reservables__plus {
+  margin-top: .75rem;
+
+  summary {
+    color: $marine;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+.jours-reservables__semaine {
+  margin: .75rem 0 .35rem;
+  color: $gray-700;
+  font-weight: 600;
+}
+
+.jours-reservables__liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jour-reservable {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border: 2px solid $gray-300;
+  border-radius: $border-radius;
+  background: $white;
+  color: $gray-900;
+  text-align: center;
+  cursor: pointer;
+
+  input[type="radio"] {
+    position: absolute;
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+
+  small {
+    color: $gray-600;
+  }
+
+  &:hover {
+    border-color: $marine;
+  }
+
+  // Comme une heure choisie : blanc sur marine (11,6:1) et graisse, pas la couleur seule.
   &:has(input:checked) {
     border-color: $marine;
     background: $marine;

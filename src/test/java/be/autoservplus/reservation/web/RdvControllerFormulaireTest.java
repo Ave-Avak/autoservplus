@@ -86,24 +86,30 @@ class RdvControllerFormulaireTest {
     }
 
     @Test
-    @DisplayName("expose min et max au format ISO yyyy-MM-dd sur l input date")
+    @DisplayName("propose les jours réservables des prestations, au format ISO yyyy-MM-dd, le premier coché (K14)")
     @WithMockUser(username = "membre@exemple.be")
-    void exposeMinMaxISO() throws Exception {
-        LocalDate min = LocalDate.of(2026, 9, 15);
-        LocalDate max = LocalDate.of(2026, 11, 14);
+    void joursReservablesProposes() throws Exception {
+        LocalDate premier = LocalDate.of(2026, 9, 15);
+        LocalDate suivant = LocalDate.of(2026, 9, 17);
+        UUID vidange = UUID.randomUUID();
 
-        when(rdvs.premierJourReservable()).thenReturn(min);
-        when(rdvs.dernierJourReservable()).thenReturn(max);
+        when(rdvs.premierJourReservable()).thenReturn(premier);
+        when(rdvs.dernierJourReservable()).thenReturn(LocalDate.of(2026, 11, 14));
         when(rdvs.prestationsProposees()).thenReturn(Map.of());
-        when(rdvs.creneauxPour(min, List.of())).thenReturn(List.of());
+        when(rdvs.prestationPreselectionnee(vidange.toString())).thenReturn(Optional.of(vidange));
+        when(rdvs.joursReservablesPour(List.of(vidange))).thenReturn(List.of(premier, suivant));
+        when(rdvs.creneauxPour(premier, List.of(vidange))).thenReturn(List.of());
         when(vehicules.vuesDuMembre("membre@exemple.be")).thenReturn(List.of(
                 new VehiculeVue(UUID.randomUUID(), "1-ABC-123", "VW", "Golf",
                         "DIESEL", (short) 2020, 100000, null, "VW Golf (1-ABC-123)")));
 
-        mvc.perform(get("/mes-rendez-vous/nouveau"))
+        mvc.perform(get("/mes-rendez-vous/nouveau").param("prestation", vidange.toString())
+                        .locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("min=\"2026-09-15\"")))
-                .andExpect(content().string(containsString("max=\"2026-11-14\"")));
+                .andExpect(content().string(containsString("value=\"2026-09-15\" checked")))
+                .andExpect(content().string(containsString("value=\"2026-09-17\"")))
+                .andExpect(content().string(containsString("Prochaine disponibilité")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("type=\"date\""))));
     }
 
     @Test

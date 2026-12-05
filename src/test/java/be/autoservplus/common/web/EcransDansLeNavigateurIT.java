@@ -783,7 +783,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     // --- 4. scripts --------------------------------------------------------------------
 
     @Test
-    @DisplayName("réservation : cocher une prestation et choisir un jour charge les créneaux par HTMX")
+    @DisplayName("réservation : cocher une prestation charge ses jours réservables et leurs heures, choisir un autre jour charge les siennes (K14)")
     void creneauxChargesParHtmx() {
         navigateur.parcourir("creneaux-htmx", LARGE, session(Role.MEMBRE), contexte -> {
             Page page = contexte.newPage();
@@ -795,16 +795,24 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 }
             });
             page.navigate("/mes-rendez-vous/nouveau");
-            page.locator("#date").fill(jourLibre.toString());
-            Response fragment = page.waitForResponse(
-                    reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/creneaux"),
+            Response jours = page.waitForResponse(
+                    reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/jours"),
                     () -> page.locator("#p-" + prestation.getReference()).check());
-            assertThat(fragment.status()).isEqualTo(200);
-            // Le bouton radio est masqué par la feuille de style, son libellé en tient lieu :
-            // c'est sa présence dans le document qui est attendue.
+            assertThat(jours.status()).isEqualTo(200);
+            // Le premier jour réservable est coché et ses heures arrivent avec la liste. Les
+            // boutons radio sont masqués par la feuille de style, leur libellé en tient lieu :
+            // c'est leur présence dans le document qui est attendue.
             page.locator("#creneaux input[name=debut]").first().waitFor(
                     new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
+            assertThat(page.locator("#jours input[name=date]:checked").count()).isEqualTo(1);
             assertThat(page.locator("#creneaux input[name=debut]").count()).isPositive();
+            Locator autreJour = page.locator("#jours input[name=date]:not(:checked)");
+            if (autreJour.count() > 0) {
+                Response heures = page.waitForResponse(
+                        reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/creneaux"),
+                        () -> autreJour.first().locator("xpath=..").click());
+                assertThat(heures.status()).isEqualTo(200);
+            }
             assertThat(erreurs).as("erreurs de script ou de politique de sécurité").isEmpty();
         });
     }
@@ -1258,6 +1266,63 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(debordement(page)).as("échange depuis le dossier").isNull();
             Navigateur.garder(page, "echange-depuis-le-dossier", ETROIT, LARGE);
         });
+    }
+
+    /**
+     * Les jours réservables aux trois endroits où le client choisit une date (K14), à 320 et
+     * 1280 px : réservation ordinaire, récapitulatif d'une commande de prestation (case VI.53
+     * avant les jours, puis cochée), choix du rendez-vous après le paiement.
+     */
+    @Test
+    @DisplayName("jours réservables : réservation, récapitulatif avec la case VI.53 avant eux, choix après paiement (K14)")
+    void joursReservablesAuxTroisEndroits() {
+        String email = "navigateur-membre@exemple.be";
+        UUID vidange = jdbc.queryForObject("SELECT reference FROM service WHERE code = 'IT-NAV-P1'", UUID.class);
+        jdbc.update("DELETE FROM ligne_panier WHERE commande_id IS NULL AND panier_id IN (SELECT p.id FROM panier p "
+                + "JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?)", email);
+        enTantQue(email, "ROLE_MEMBRE", () -> {
+            Long ligne = panierService.ajouterService(email, vidange, 1).lignes().get(0).id();
+            panierService.choisirVehicule(email, ligne, voitureDesCommandesPayees.getReference());
+        });
+        try {
+            for (int largeur : List.of(ETROIT, LARGE)) {
+                navigateur.parcourir("jours-reservables-" + largeur, largeur, session(Role.MEMBRE), contexte -> {
+                    Page page = contexte.newPage();
+
+                    page.navigate("/mes-rendez-vous/nouveau");
+                    page.waitForResponse(reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/jours"),
+                            () -> page.locator("#p-" + prestation.getReference()).check());
+                    page.locator("#creneaux input[name=debut]").first().waitFor(
+                            new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
+                    PlaywrightAssertions.assertThat(page.locator("#jours")).containsText(texte("rdv.jours.prochaine"));
+                    assertThat(debordement(page)).as("jours de la réservation").isNull();
+                    Navigateur.garder(page, "jours-reservation");
+
+                    String voiture = voitureDesCommandesPayees.getReference().toString();
+                    page.waitForResponse(reponse -> reponse.url().contains("/commande/creneaux"),
+                            () -> page.navigate("/commande"));
+                    // La case VI.53 précède les jours : elle fixe le premier jour proposé.
+                    assertThat((Boolean) page.evaluate("() => !!(document.querySelector('#renonciationVi53')"
+                            + ".compareDocumentPosition(document.querySelector('.jours-reservables')) & 4)")).isTrue();
+                    assertThat(debordement(page)).as("jours du récapitulatif").isNull();
+                    Navigateur.garder(page, "jours-recapitulatif");
+                    page.waitForResponse(reponse -> reponse.url().contains("/commande/creneaux"),
+                            () -> page.locator("#renonciationVi53").check());
+                    PlaywrightAssertions.assertThat(page.locator("#jours-" + voiture + " input:checked")).hasCount(1);
+                    Navigateur.garder(page, "jours-recapitulatif-vi53");
+
+                    page.navigate("/commandes/" + commandeUneAbsence + "/rendez-vous");
+                    page.locator("#creneaux input[name=debut]").first().waitFor(
+                            new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
+                    PlaywrightAssertions.assertThat(page.locator("#jours input[name=date]:checked")).hasCount(1);
+                    assertThat(debordement(page)).as("jours du choix après paiement").isNull();
+                    Navigateur.garder(page, "jours-apres-paiement");
+                });
+            }
+        } finally {
+            jdbc.update("DELETE FROM ligne_panier WHERE commande_id IS NULL AND panier_id IN (SELECT p.id FROM panier p "
+                    + "JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?)", email);
+        }
     }
 
     /**

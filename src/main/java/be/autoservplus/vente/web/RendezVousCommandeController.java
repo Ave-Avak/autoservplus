@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.reservation.web.dto.JoursReservablesVue;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
@@ -50,6 +51,19 @@ public class RendezVousCommandeController {
                            @ModelAttribute("formulaire") RendezVousCommandeForm formulaire,
                            Model modele, Locale langue, RedirectAttributes redirection) {
         return ecranOuDetail(membre, reference, formulaire, modele, langue, redirection);
+    }
+
+    /** Fragment HTMX : les jours réservables pour les prestations du véhicule choisi (K14). */
+    @GetMapping("/jours")
+    public String jours(@AuthenticationPrincipal UserDetails membre, @PathVariable UUID reference,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                        @RequestParam(required = false) UUID vehicule,
+                        Model modele, Locale langue) {
+        modele.addAttribute("nom", "date");
+        modele.addAttribute("legende", messages.getMessage("commande.rendez-vous.date", null, langue));
+        modele.addAttribute("jours", JoursReservablesVue.de(
+                service.joursReservables(reference, membre.getUsername(), vehicule), date, langue));
+        return "reservation/fragments/jours :: seul";
     }
 
     /** Fragment HTMX : les heures disponibles un jour donné pour ces prestations. */
@@ -117,6 +131,15 @@ public class RendezVousCommandeController {
             if (formulaire.getVehicule() == null && vue.vehicules().size() == 1) {
                 formulaire.setVehicule(vue.vehicules().get(0).reference());
             }
+            // Jours réservables du véhicule (K14) : le jour demandé reste s'il l'est, sinon le
+            // premier jour réservable le remplace.
+            JoursReservablesVue jours = JoursReservablesVue.de(
+                    service.joursReservables(reference, membre.getUsername(), formulaire.getVehicule()),
+                    formulaire.getDate(), langue);
+            if (jours.jourChoisi() != null) {
+                formulaire.setDate(jours.jourChoisi());
+            }
+            modele.addAttribute("jours", jours);
             modele.addAttribute("vue", vue);
             modele.addAttribute("formulaire", formulaire);
             modele.addAttribute("creneaux",

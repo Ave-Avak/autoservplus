@@ -53,12 +53,15 @@
                             th:selected="${formulaire.vehicule == v.reference()}" th:text="${v.libelle()}">Volkswagen Golf (1-ABC-123)</option>
                 </select>
             </div>
-            <div class="champ-site">
-                <label class="form-label" for="date" th:text="#{commande.rendez-vous.date}">Date</label>
-                <input class="form-control champ-date" type="date" id="date" name="date"
-                       th:value="${#temporals.format(formulaire.date, 'yyyy-MM-dd')}"
-                       th:min="${#temporals.format(vue.premierJour(), 'yyyy-MM-dd')}"
-                       th:max="${#temporals.format(vue.dernierJour(), 'yyyy-MM-dd')}" required>
+            <!--/* Jours qui ont une heure libre pour les prestations du véhicule choisi (K14) :
+                 changer de véhicule recharge la liste. */-->
+            <div id="jours" class="champ-site"
+                 th:hx-get="@{/commandes/{ref}/rendez-vous/jours(ref=${vue.reference()})}"
+                 hx-trigger="change from:#vehicule"
+                 hx-include="#vehicule, [name='date']"
+                 hx-target="this"
+                 hx-swap="innerHTML">
+                <fieldset th:replace="~{reservation/fragments/jours :: liste('date', #{commande.rendez-vous.date}, ${jours})}"></fieldset>
             </div>
         </div>
 
@@ -67,8 +70,8 @@
             <p role="alert" class="texte-erreur" th:if="${erreurHeure}" th:text="${erreurHeure}">Erreur</p>
             <div id="creneaux"
                  th:hx-get="@{/commandes/{ref}/rendez-vous/creneaux(ref=${vue.reference()})}"
-                 hx-trigger="change from:#date, change from:#vehicule"
-                 hx-include="#date, #vehicule"
+                 hx-trigger="change from:#jours, htmx:afterSettle from:#jours"
+                 hx-include="[name='date'], #vehicule"
                  hx-target="this"
                  hx-swap="innerHTML"
                  aria-live="polite"

@@ -419,6 +419,33 @@ public class RdvService {
      * un jour dont l'échéance de réponse ne laisse pas deux heures au garage n'a aucun
      * créneau, et l'annoncer comme premier jour possible conduisait à une liste vide.
      */
+    /**
+     * Jours de [du, au] qui ont au moins une heure libre pour cette durée (K14) : le client
+     * choisit parmi eux au lieu de chercher à l'aveugle dans un calendrier. Les créneaux que
+     * ce client retient encore comptent comme libres (V993).
+     */
+    public List<LocalDate> joursReservables(LocalDate du, LocalDate au, int dureeMinutes, Long membreQuiRetient) {
+        List<LocalDate> jours = new ArrayList<>();
+        if (du == null || au == null || dureeMinutes <= 0) {
+            return jours;
+        }
+        for (LocalDate jour = du; !jour.isAfter(au); jour = jour.plusDays(1)) {
+            if (!disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient).isEmpty()) {
+                jours.add(jour);
+            }
+        }
+        return jours;
+    }
+
+    /** Jours réservables pour ces prestations, du premier au dernier jour de réservation. */
+    public List<LocalDate> joursReservablesPour(List<UUID> prestationReferences) {
+        if (prestationReferences == null || prestationReferences.isEmpty()) {
+            return List.of();
+        }
+        int duree = prestationsActives(prestationReferences).stream().mapToInt(Prestation::getDureeMinutes).sum();
+        return joursReservables(premierJourReservable(), dernierJourReservable(), duree, null);
+    }
+
     public LocalDate premierJourReservable() {
         ParametreAtelier p = parametres.courants();
         Instant maintenant = horloge.instant();
