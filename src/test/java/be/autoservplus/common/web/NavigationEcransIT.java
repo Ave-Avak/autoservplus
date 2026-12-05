@@ -163,6 +163,7 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/mes-rendez-vous/nouveau", Acces.CONNECTE),
             new Route("/mes-rendez-vous/nouveau/creneaux", "/mes-rendez-vous/nouveau/creneaux?date=2026-01-05",
                     Acces.CONNECTE, false, 200),
+            new Route("/mes-rendez-vous/nouveau/jours", "/mes-rendez-vous/nouveau/jours", Acces.CONNECTE, false, 200),
             variable("/mes-rendez-vous/{reference}", Acces.CONNECTE),
             variable("/mes-rendez-vous/{reference}/modifier", Acces.CONNECTE),
             new Route("/mes-rendez-vous/{reference}/modifier/creneaux",
@@ -190,6 +191,7 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/mes-notifications", Acces.CONNECTE),
             // Fragment HTMX du récapitulatif : sans jour choisi, il invite à en choisir un.
             new Route("/commande/creneaux", "/commande/creneaux?vehicule=" + REF, Acces.CONNECTE, false, 200),
+            new Route("/commande/jours", "/commande/jours?vehicule=" + REF, Acces.CONNECTE, false, 200),
             // Ouvre l'objet de la notification : une notification inconnue répond 404.
             new Route("/mes-notifications/{id}/ouvrir", "/mes-notifications/999999999/ouvrir",
                     Acces.CONNECTE, false, 404),
@@ -206,6 +208,8 @@ class NavigationEcransIT extends SocleIntegration {
             variable("/commandes/{reference}/rendez-vous", Acces.CONNECTE),
             new Route("/commandes/{reference}/rendez-vous/creneaux",
                     "/commandes/" + REF + "/rendez-vous/creneaux?date=2026-01-05", Acces.CONNECTE, false, 404),
+            new Route("/commandes/{reference}/rendez-vous/jours",
+                    "/commandes/" + REF + "/rendez-vous/jours", Acces.CONNECTE, false, 404),
             new Route("/factures/{reference}/pdf", "/factures/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             ecran("/mes-devis", Acces.CONNECTE),
             ecran("/mes-documents", Acces.CONNECTE),
