@@ -20,6 +20,10 @@ public class ClotureRefuseeException extends RefusTraduit {
     private final transient Integer dernierKilometrage;
     private final transient LocalDate dernierReleveLe;
 
+    /** Châssis du véhicule et châssis saisi quand ils diffèrent, pour la phrase de l'écran. */
+    private transient String chassisConnu;
+    private transient String chassisSaisi;
+
     private ClotureRefuseeException(String cle, String message, UUID compteACompleter) {
         this(cle, message, compteACompleter, null, null);
     }
@@ -55,6 +59,31 @@ public class ClotureRefuseeException extends RefusTraduit {
         return new ClotureRefuseeException("admin.intervention.erreur.releve-inferieur",
                 "Le kilométrage relevé est inférieur au dernier relevé de %d km du %s."
                         .formatted(dernierKilometrage, dernierReleveLe), null, dernierKilometrage, dernierReleveLe);
+    }
+
+    /**
+     * Le numéro de châssis saisi diffère de celui du véhicule : la clôture attend que le
+     * garage confirme le remplacement, après avoir relu la plaque du constructeur.
+     */
+    static ClotureRefuseeException chassisDifferent(String connu, String saisi) {
+        ClotureRefuseeException refus = new ClotureRefuseeException("admin.intervention.erreur.chassis-different",
+                "Le numéro de châssis saisi diffère de celui du véhicule.", null);
+        refus.chassisConnu = connu;
+        refus.chassisSaisi = saisi;
+        return refus;
+    }
+
+    /** Le refus attend la confirmation du remplacement du numéro de châssis. */
+    public boolean chassisAConfirmer() {
+        return chassisConnu != null;
+    }
+
+    public String getChassisConnu() {
+        return chassisConnu;
+    }
+
+    public String getChassisSaisi() {
+        return chassisSaisi;
     }
 
     static ClotureRefuseeException kilometrageInvalide() {

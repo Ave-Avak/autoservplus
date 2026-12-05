@@ -892,17 +892,36 @@ class InterventionServiceTest {
         }
 
         @Test
-        @DisplayName("le relevé se pose sur le dossier, le châssis saisi et le kilométrage se reportent sur le véhicule")
+        @DisplayName("châssis saisi différent de celui du véhicule : la clôture attend la confirmation du garage")
+        void chassisDifferentSansConfirmation() {
+            Intervention it = enCours();
+            golf.setNumeroChassis("SAISIPARLEMEMBRE");
+
+            assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
+                    .isInstanceOfSatisfying(ClotureRefuseeException.class, refus -> {
+                        assertThat(refus.getCleMessage()).isEqualTo("admin.intervention.erreur.chassis-different");
+                        assertThat(refus.chassisAConfirmer()).isTrue();
+                        assertThat(refus.getChassisConnu()).isEqualTo("SAISIPARLEMEMBRE");
+                    });
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(golf.getNumeroChassis()).isEqualTo("SAISIPARLEMEMBRE");
+        }
+
+        @Test
+        @DisplayName("le relevé se pose sur le dossier, le châssis confirmé remplace celui du véhicule et l'ancien reste sur le dossier")
         void releveEnregistre() {
             Intervention it = enCours();
             doReturn(it).when(interventions).saveAndFlush(it);
             golf.setNumeroChassis("SAISIPARLEMEMBRE");
 
-            service.terminer(it.getReference(), RelevesDeTest.complet());
+            service.terminer(it.getReference(),
+                    new ReleveDeCloture(RelevesDeTest.KILOMETRAGE, RelevesDeTest.CHASSIS, false, true));
 
             assertThat(it.getKilometrageReleve()).isEqualTo(RelevesDeTest.KILOMETRAGE);
-            // Le garage lit le châssis sur le véhicule : sa saisie remplace celle du membre.
+            // Le garage lit le châssis sur le véhicule : sa saisie confirmée remplace celle du
+            // membre, gardée sur le dossier (V89_8).
             assertThat(golf.getNumeroChassis()).isEqualTo(RelevesDeTest.CHASSIS);
+            assertThat(it.getChassisRemplace()).isEqualTo("SAISIPARLEMEMBRE");
             assertThat(golf.getKilometrage()).isEqualTo(RelevesDeTest.KILOMETRAGE);
         }
 

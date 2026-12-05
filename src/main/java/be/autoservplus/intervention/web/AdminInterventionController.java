@@ -160,9 +160,11 @@ public class AdminInterventionController {
                            @RequestParam(required = false) String kilometrage,
                            @RequestParam(required = false) String numeroChassis,
                            @RequestParam(defaultValue = "false") boolean confirmeReleveInferieur,
+                           @RequestParam(defaultValue = "false") boolean confirmeChassisRemplace,
                            RedirectAttributes redirection) {
         try {
-            ReleveDeCloture releve = ReleveDeCloture.saisi(kilometrage, numeroChassis, confirmeReleveInferieur);
+            ReleveDeCloture releve = ReleveDeCloture.saisi(kilometrage, numeroChassis, confirmeReleveInferieur,
+                    confirmeChassisRemplace);
             return appliquer(reference, redirection,
                     () -> confirmationDeCloture(service.terminer(reference, releve)));
         } catch (ClotureRefuseeException refus) {
@@ -174,6 +176,12 @@ public class AdminInterventionController {
                         NumberFormat.getIntegerInstance(langue).format(refus.getDernierKilometrage()),
                         refus.getDernierReleveLe().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
                 redirection.addFlashAttribute("releveAConfirmer", true);
+            } else if (refus.chassisAConfirmer()) {
+                // Les deux numéros, pour que le garage relise la plaque du constructeur avant de
+                // cocher le remplacement que le formulaire lui montre alors.
+                redirection.addFlashAttribute("erreur", message(refus.getCleMessage(),
+                        refus.getChassisConnu(), refus.getChassisSaisi()));
+                redirection.addFlashAttribute("chassisAConfirmer", refus.getChassisConnu());
             } else {
                 redirection.addFlashAttribute("erreur", message(refus.getCleMessage()));
             }

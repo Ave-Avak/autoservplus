@@ -6,6 +6,8 @@ package be.autoservplus.intervention.service.dto;
  * @param kilometrage          kilométrage relevé à la clôture
  * @param inferieurConfirmePar administrateur qui a confirmé un relevé inférieur au précédent,
  *                             ou {@code null}
+ * @param chassisRemplace      numéro de châssis du véhicule remplacé par celui saisi à la
+ *                             clôture, confirmé par le garage, ou {@code null}
  */
-public record ReleveDuDossier(Integer kilometrage, String inferieurConfirmePar) {
+public record ReleveDuDossier(Integer kilometrage, String inferieurConfirmePar, String chassisRemplace) {
 }

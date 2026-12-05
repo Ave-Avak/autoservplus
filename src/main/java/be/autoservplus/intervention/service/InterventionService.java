@@ -415,6 +415,14 @@ public class InterventionService {
         if (chassis == null) {
             throw ClotureRefuseeException.chassisManquant();
         }
+        // Un numéro saisi qui diffère de celui du véhicule le remplace : le garage le confirme,
+        // comme un relevé qui recule, et l'ancien reste sur le dossier (V89_8).
+        String chassisConnu = vehicule.getNumeroChassis();
+        boolean chassisRemplace = releve.numeroChassis() != null && chassisConnu != null
+                && !releve.numeroChassis().equals(chassisConnu);
+        if (chassisRemplace && !releve.chassisRemplaceConfirme()) {
+            throw ClotureRefuseeException.chassisDifferent(chassisConnu, releve.numeroChassis());
+        }
         boolean inferieur = interventions.relevesAnterieurs(vehicule.getId(), it.getId(), Limit.of(1)).stream()
                 .findFirst()
                 .filter(precedent -> releve.kilometrage() < precedent.kilometrage())
@@ -429,6 +437,9 @@ public class InterventionService {
         StatutIntervention avant = it.getStatut();
         if (releve.numeroChassis() != null && !releve.numeroChassis().equals(vehicule.getNumeroChassis())) {
             log.info("Intervention {} : numéro de châssis du véhicule enregistré à la clôture.", it.getNumero());
+            if (chassisRemplace) {
+                it.garderChassisRemplace(chassisConnu);
+            }
             vehicule.setNumeroChassis(releve.numeroChassis());
         }
         if (releve.kilometrage() != null) {
@@ -508,7 +519,8 @@ public class InterventionService {
     public Optional<ReleveDuDossier> releveDuDossier(UUID reference) {
         Intervention it = charger(reference);
         return it.getKilometrageReleve() == null ? Optional.empty()
-                : Optional.of(new ReleveDuDossier(it.getKilometrageReleve(), it.getReleveInferieurConfirmePar()));
+                : Optional.of(new ReleveDuDossier(it.getKilometrageReleve(), it.getReleveInferieurConfirmePar(),
+                        it.getChassisRemplace()));
     }
 
     /**

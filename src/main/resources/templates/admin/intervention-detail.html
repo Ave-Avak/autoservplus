@@ -67,6 +67,11 @@
                       th:text="#{admin.intervention.releve.confirme(${releve.inferieurConfirmePar()})}">
                     Inférieur au relevé précédent, confirmé par admin@exemple.be.</span>
             </dd>
+            <th:block th:if="${releve.chassisRemplace() != null}">
+                <dt th:text="#{admin.intervention.releve.chassis-remplace}">Numéro de châssis remplacé</dt>
+                <dd th:text="#{admin.intervention.releve.chassis-remplace.valeur(${releve.chassisRemplace()})}">
+                    WVWZZZ1KZ12345678, remplacé à la clôture par le numéro relevé.</dd>
+            </th:block>
         </div>
         <!--/* Le document remis au client à la clôture, que le garage peut réimprimer au comptoir. */-->
         <div th:if="${documentDeCloture}">
@@ -182,6 +187,14 @@
             <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true">
             <label for="confirme-releve-inferieur" th:text="#{admin.intervention.cloture.confirmer-releve}">
                 Je confirme le kilométrage relevé, inférieur au dernier relevé.</label>
+        </p>
+        <!--/* Même règle pour un numéro de châssis qui remplace celui du véhicule : la case ne
+             s'affiche qu'après le refus qui la demande, et le serveur seul l'exige. */-->
+        <p th:if="${chassisAConfirmer != null}">
+            <input type="checkbox" id="confirme-chassis-remplace" name="confirmeChassisRemplace" value="true">
+            <label for="confirme-chassis-remplace"
+                   th:text="#{admin.intervention.cloture.confirmer-chassis(${chassisAConfirmer})}">
+                Je confirme remplacer le numéro de châssis WVWZZZ1KZ12345678 du véhicule par celui saisi.</label>
         </p>
         <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.terminer}">Terminer</button>
     </form>

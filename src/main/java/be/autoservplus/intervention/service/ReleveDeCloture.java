@@ -17,7 +17,8 @@ import be.autoservplus.reservation.domain.Vehicule;
  * @param inferieurConfirme le garage confirme un kilométrage inférieur au relevé précédent
  *                          du véhicule. Sans effet quand le relevé ne recule pas
  */
-public record ReleveDeCloture(Integer kilometrage, String numeroChassis, boolean inferieurConfirme) {
+public record ReleveDeCloture(Integer kilometrage, String numeroChassis, boolean inferieurConfirme,
+                              boolean chassisRemplaceConfirme) {
 
     /** Sept chiffres : aucun compteur de voiture n'en affiche davantage. */
     public static final int KILOMETRAGE_MAXIMAL = 9_999_999;
@@ -40,7 +41,12 @@ public record ReleveDeCloture(Integer kilometrage, String numeroChassis, boolean
 
     /** Relevé sans confirmation, le cas courant : le compteur a avancé depuis la dernière fois. */
     public ReleveDeCloture(Integer kilometrage, String numeroChassis) {
-        this(kilometrage, numeroChassis, false);
+        this(kilometrage, numeroChassis, false, false);
+    }
+
+    /** Relevé dont seul le kilométrage inférieur au précédent est confirmé. */
+    public ReleveDeCloture(Integer kilometrage, String numeroChassis, boolean inferieurConfirme) {
+        this(kilometrage, numeroChassis, inferieurConfirme, false);
     }
 
     /**
@@ -51,7 +57,13 @@ public record ReleveDeCloture(Integer kilometrage, String numeroChassis, boolean
      *                                 châssis trop long
      */
     public static ReleveDeCloture saisi(String kilometrage, String numeroChassis, boolean inferieurConfirme) {
-        return new ReleveDeCloture(lire(kilometrage), numeroChassis, inferieurConfirme);
+        return saisi(kilometrage, numeroChassis, inferieurConfirme, false);
+    }
+
+    /** Même relevé, avec la confirmation du remplacement du numéro de châssis du véhicule. */
+    public static ReleveDeCloture saisi(String kilometrage, String numeroChassis, boolean inferieurConfirme,
+                                        boolean chassisRemplaceConfirme) {
+        return new ReleveDeCloture(lire(kilometrage), numeroChassis, inferieurConfirme, chassisRemplaceConfirme);
     }
 
     private static Integer lire(String kilometrage) {

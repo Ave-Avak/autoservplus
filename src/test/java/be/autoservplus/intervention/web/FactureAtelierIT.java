@@ -198,6 +198,36 @@ class FactureAtelierIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("châssis relevé différent de celui du véhicule : refusé sans confirmation, puis remplacé, l'ancien gardé sur le dossier")
+    void chassisRemplaceConfirme() throws Exception {
+        Utilisateur marie = membre(true);
+        Vehicule golf = vehicule(marie);
+        jdbc.update("UPDATE vehicule SET numero_chassis = 'WVWZZZ1KZAW000001' WHERE reference = ?", golf.getReference());
+        UUID dossier = entreeDirecteEnCours(golf);
+        ajouter(dossier, prestation("65.00", UnitePrestation.HEURE), "1");
+
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "87 654").param("numeroChassis", "VF1RFB00X56789012"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("erreur", containsString("diffère de celui du véhicule, WVWZZZ1KZAW000001")))
+                .andExpect(flash().attribute("chassisAConfirmer", "WVWZZZ1KZAW000001"));
+        assertThat(factureDe(dossier, "numero")).isNull();
+
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
+                        .locale(Locale.FRENCH).param("kilometrage", "87 654").param("numeroChassis", "VF1RFB00X56789012")
+                        .param("confirmeChassisRemplace", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("message", containsString("Facture " + factureDe(dossier, "numero"))));
+        assertThat(jdbc.queryForMap("SELECT i.chassis_remplace, i.chassis_cloture, v.numero_chassis "
+                + "FROM intervention i JOIN vehicule v ON v.id = i.vehicule_id WHERE i.reference = ?", dossier))
+                .containsEntry("chassis_remplace", "WVWZZZ1KZAW000001")
+                .containsEntry("chassis_cloture", "VF1RFB00X56789012")
+                .containsEntry("numero_chassis", "VF1RFB00X56789012");
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("WVWZZZ1KZAW000001, remplacé à la clôture")));
+    }
+
+    @Test
     @DisplayName("ligne à facturer sans relevé : clôture refusée, puis la facture porte plaque, châssis et kilométrage")
     void clotureAvecReleve() throws Exception {
         Utilisateur marie = membre(true);

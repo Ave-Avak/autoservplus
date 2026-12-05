@@ -150,6 +150,10 @@ public class Intervention extends BaseEntity {
     @Column(name = "chassis_cloture", length = 20)
     private String chassisCloture;
 
+    /** Châssis du véhicule remplacé par celui saisi à la clôture, confirmé par le garage (V89_8). */
+    @Column(name = "chassis_remplace", length = 20)
+    private String chassisRemplace;
+
     /**
      * Administrateur qui a confirmé un relevé inférieur au relevé précédent du véhicule
      * (V89_3), nul sinon. Trace du garage : elle ne s'affiche pas au client.
@@ -790,6 +794,15 @@ public class Intervention extends BaseEntity {
     public String getReleveInferieurConfirmePar() { return releveInferieurConfirmePar; }
     public String getPlaqueCloture() { return plaqueCloture; }
     public String getChassisCloture() { return chassisCloture; }
+    public String getChassisRemplace() { return chassisRemplace; }
+
+    /**
+     * Garde le numéro de châssis que le relevé de clôture remplace, confirmé par le garage :
+     * le document de fin de travaux porte le nouveau, le dossier garde la trace de l'ancien.
+     */
+    public void garderChassisRemplace(String ancien) {
+        this.chassisRemplace = Objects.requireNonNull(ancien, "ancien");
+    }
 
     /**
      * Le dossier porte-t-il de quoi délivrer son document de fin de travaux : clos, avec la
