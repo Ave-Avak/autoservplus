@@ -268,7 +268,7 @@ class HistoriqueEntretienIT extends SocleIntegration {
         void annuleeSansTotal() throws Exception {
             mvc.perform(get("/admin/vehicules/{ref}/historique", golf).with(admin()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Total facturable")));
+                    .andExpect(content().string(containsString("Total des travaux TVAC")));
 
             Intervention it = interventions.findByReference(intervention).orElseThrow();
             it.annuler();
@@ -277,7 +277,7 @@ class HistoriqueEntretienIT extends SocleIntegration {
             mvc.perform(get("/admin/vehicules/{ref}/historique", golf).with(admin()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(numero)))
-                    .andExpect(content().string(not(containsString("Total facturable"))));
+                    .andExpect(content().string(not(containsString("Total des travaux TVAC"))));
             mvc.perform(get("/mes-vehicules/{ref}/historique", golf).with(marie()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Annulée")))
