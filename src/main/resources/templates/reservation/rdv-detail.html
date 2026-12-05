@@ -45,9 +45,19 @@
                 </ul>
             </dd>
         </div>
-        <div>
+        <div th:if="${rdv.payeEnLigne() == null}">
             <dt th:text="#{rdv.detail.montant}">Montant estimé TVAC</dt>
             <dd class="chiffres fiche-rdv__montant" th:text="${rdv.montantTvac()}">59,29 €</dd>
+        </div>
+        <!--/* Prestation payée avec une commande : les mots du dossier d'atelier, ce qui est payé
+             et ce qui reste à régler, pas un « montant estimé ». */-->
+        <div th:if="${rdv.payeEnLigne() != null}">
+            <dt th:text="#{rdv.detail.paye-en-ligne}">Payé en ligne</dt>
+            <dd class="chiffres" th:text="${rdv.payeEnLigne()}">70,00 €</dd>
+        </div>
+        <div th:if="${rdv.payeEnLigne() != null}">
+            <dt th:text="#{rdv.detail.reste-atelier}">À régler à l'atelier</dt>
+            <dd class="chiffres fiche-rdv__montant" th:text="${rdv.resteAtelier()}">0,00 €</dd>
         </div>
         <div th:if="${rdv.commentaire()}">
             <dt th:text="#{rdv.detail.commentaire}">Votre commentaire</dt>

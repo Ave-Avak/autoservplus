@@ -564,6 +564,12 @@ public class Rdv extends BaseEntity {
         return lignes.stream().map(LigneRdv::totalTvac).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** Part du montant déjà payée en ligne avec une commande. */
+    public BigDecimal montantPayeEnLigneTvac() {
+        return lignes.stream().filter(LigneRdv::estPayeeEnLigne).map(LigneRdv::totalTvac)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     public boolean appartientA(Utilisateur candidat) {
         return membre != null && candidat != null
                 && membre.getEmail().equals(candidat.getEmail());

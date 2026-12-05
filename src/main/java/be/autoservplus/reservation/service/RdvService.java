@@ -461,7 +461,10 @@ public class RdvService {
                 rdv.getCommentaire(),
                 rdv.getMotifRefus(),
                 peutEtreAnnule(rdv),
-                rdv.peutEtreModifieParLeMembre(horloge.instant(), parametres.courants().delaiAnnulation()));
+                rdv.peutEtreModifieParLeMembre(horloge.instant(), parametres.courants().delaiAnnulation()),
+                rdv.executeDesLignesPayees() ? FormatageRdv.eurosEcran(rdv.montantPayeEnLigneTvac()) : null,
+                rdv.executeDesLignesPayees()
+                        ? FormatageRdv.eurosEcran(rdv.montantTvac().subtract(rdv.montantPayeEnLigneTvac())) : null);
     }
 
     /**

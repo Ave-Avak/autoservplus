@@ -25,7 +25,13 @@ public record RdvVue(
         String commentaire,
         String motifRefus,
         boolean annulable,
-        boolean modifiable) {
+        boolean modifiable,
+        /**
+         * Montant déjà payé en ligne et reste à régler à l'atelier, nuls quand aucune prestation
+         * n'est payée en ligne : la page dit alors le montant estimé, comme avant.
+         */
+        String payeEnLigne,
+        String resteAtelier) {
 
     public boolean estActif() {
         return "EN_ATTENTE".equals(statut) || "CONFIRME".equals(statut);

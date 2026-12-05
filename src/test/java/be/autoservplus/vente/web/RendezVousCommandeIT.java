@@ -294,6 +294,11 @@ class RendezVousCommandeIT extends SocleIntegration {
 
         UUID dossier = dossierDuRendezVous(rdv);
         assertThat(dossier).isNotNull();
+        // La page du rendez-vous dit ce qui est payé et ce qui reste, dans les mots du dossier.
+        mvc.perform(get("/mes-rendez-vous/{ref}", rdv).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Payé en ligne")))
+                .andExpect(content().string(containsString("À régler à l&#39;atelier")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Montant estimé TVAC"))));
         assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
         // La liste des prestations à planifier lit ce dossier et y mène.
         mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
