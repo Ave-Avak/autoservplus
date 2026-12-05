@@ -497,16 +497,44 @@ durée de chaque étape.
 
    `$URL_BASE` est l'adresse de connexion de la base. Sur Railway, la base n'est pas
    exposée par défaut, et les sauvegardes du service demandent l'offre Pro. Sans offre Pro,
-   la sauvegarde passe par un shell dans le conteneur de la base, qui ne l'expose pas :
+   la sauvegarde passe par SSH dans le conteneur de la base, qui ne l'expose pas. Il faut
+   une clé enregistrée sur le compte Railway, une seule fois :
 
    ```bash
-   railway ssh --service Postgres -- pg_dump --no-owner -U postgres railway > demo-avant-bascule.sql
+   ssh-keygen -t ed25519 -f ~/.ssh/railway_ed25519
+   railway ssh keys add
+   railway link                  # projet et environnement de la démonstration
    ```
 
-   Le fichier est alors du SQL, relu par `head` et restauré par `psql`. Ouvrir l'accès
-   public le temps de la sauvegarde est l'autre voie : la base reste derrière son mot de
-   passe, mais elle est joignable d'Internet pendant ce temps. Une démonstration qui n'a
-   reçu que des essais peut se passer de sauvegarde, une base qui a servi devant un tiers non.
+   `railway ssh` seul échoue au premier accès (« Host key verification failed ») : il ne
+   peut pas faire confirmer la clé du serveur `ssh.railway.com`. Railway ne publie pas
+   l'empreinte de cette clé et indique qu'elle peut changer. La comparer à celle relevée le
+   5 décembre 2026, avant la première connexion :
+
+   ```bash
+   ssh-keyscan -t ed25519 ssh.railway.com | ssh-keygen -lf -
+   # 256 SHA256:+S1xg92FrnHz6pY3bpkmh1OGtWQGNANXilPzlxA7B1g ssh.railway.com (ED25519)
+   ```
+
+   Si elle diffère, s'arrêter et passer par l'accès public décrit plus bas. Sinon, écrire le
+   bloc de connexion du service dans un fichier à part, et accepter la clé du serveur dans
+   un fichier à part aussi, sans toucher au `known_hosts` du poste :
+
+   ```bash
+   railway ssh config --service <service PostgreSQL> -i ~/.ssh/railway_ed25519 \
+       --path ./ssh_config_railway
+   ssh -F ./ssh_config_railway -o StrictHostKeyChecking=accept-new \
+       -o UserKnownHostsFile=./known_hosts_railway railway-<service en minuscules> \
+       'pg_dump --format=custom --no-owner -U "$PGUSER" -d "$PGDATABASE"' > demo-avant-bascule.dump
+   pg_restore --list demo-avant-bascule.dump | head
+   ```
+
+   Éprouvé le 5 décembre 2026 sur « recette » : une seconde, 684 194 octets, 760 entrées
+   lues par `pg_restore --list`, et une restauration à blanc qui retrouve le schéma et ses
+   lignes. Ouvrir l'accès public de la base le temps de la sauvegarde est l'autre voie :
+   la base reste derrière son mot de passe, mais elle est joignable d'Internet pendant ce
+   temps. Une démonstration qui n'a reçu que des essais peut se passer de sauvegarde, une
+   base qui a servi devant un tiers non.
 
 2. Arrêter l'application, pour qu'aucune requête n'écrive pendant la remise à zéro (sur
    Railway, retirer le déploiement actif du service de l'application). Jamais le service
@@ -526,9 +554,11 @@ durée de chaque étape.
    Mollie en mode test, `URL_PUBLIQUE`, `MFA_CLE_MAITRE`. Au démarrage, le profil `demo`
    pose le secret du second facteur publié au README.
 
-5. Déployer la nouvelle version. Au démarrage, Flyway crée le schéma et joue le jeu de
-   données de démonstration dans l'ordre des numéros, jusqu'à V992. Le journal se termine
-   par la version du schéma et le démarrage de l'application.
+5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
+   branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
+   l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
+   démonstration dans l'ordre des numéros, jusqu'à V992. Le journal se termine par la
+   version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
@@ -554,7 +584,18 @@ base (étape 3), restaurer la sauvegarde, puis redéployer la version notée au 
 
 ```bash
 pg_restore --no-owner --dbname="$URL_BASE" demo-avant-bascule.dump
-railway ssh --service Postgres -- psql -U postgres railway < demo-avant-bascule.sql   # sauvegarde en SQL
+# sans accès public, par le même bloc de connexion que la sauvegarde :
+ssh -F ./ssh_config_railway -o UserKnownHostsFile=./known_hosts_railway \
+    railway-<service en minuscules> \
+    'pg_restore --no-owner -U "$PGUSER" -d "$PGDATABASE"' < demo-avant-bascule.dump
+```
+
+Après la dernière bascule de la démonstration (celle du jury, le 12 décembre 2026), retirer
+la clé du compte Railway et effacer les deux fichiers de connexion :
+
+```bash
+railway ssh keys remove
+rm ./ssh_config_railway ./known_hosts_railway
 ```
 
 ### Sauvegarder
