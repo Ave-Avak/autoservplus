@@ -176,6 +176,23 @@ class RendezVousCommandeIT extends SocleIntegration {
         }
     }
 
+    @Test
+    @DisplayName("rétractation d'une prestation dont l'exécution est demandée : la page dit la part due et la fin du droit")
+    void retractationDitLaLimiteDuDroit() throws Exception {
+        UUID avecDemande = commandePayee(prestation("Vidange avec demande"), true);
+        // Le paiement passe par MockMvc, qui vide le contexte de sécurité du test : Marie le retrouve.
+        List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority("ROLE_MEMBRE"));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new User(MARIE, "n/a", roles), "n/a", roles));
+        UUID sansDemande = commandePayee(prestation("Vidange sans demande d'exécution"), false);
+        var marie = user(MARIE).roles("MEMBRE");
+        mvc.perform(get("/commandes/{ref}/annulation", avecDemande).with(marie).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("vous devez au garage un montant proportionnel")))
+                .andExpect(content().string(containsString("CDE, art. VI.51, § 3")));
+        mvc.perform(get("/commandes/{ref}/annulation", sansDemande).with(marie).locale(Locale.FRENCH))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("montant proportionnel"))));
+    }
+
     /** Rendez-vous ordinaire de Marie, sans paiement ni dossier, au premier créneau libre. */
     private UUID rendezVousOrdinaire(String nom) {
         UUID prestation = prestation(nom).getReference();

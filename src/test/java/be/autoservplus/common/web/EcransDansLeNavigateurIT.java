@@ -1288,6 +1288,22 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         }
     }
 
+    /**
+     * La rétractation d'une prestation dont le client a demandé l'exécution pendant le délai,
+     * à 320 et 1280 px : la page dit la part due après le début des travaux et la fin du droit.
+     */
+    @Test
+    @DisplayName("rétractation après une demande d'exécution : la limite du droit est dite, articles cités")
+    void retractationAvecDemandeDExecution() {
+        navigateur.parcourir("retractation-execution-demandee", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/commandes/" + commandeSansRendezVous + "/annulation");
+            PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText("CDE, art. VI.51, § 3");
+            assertThat(debordement(page)).as("rétractation avec demande d'exécution").isNull();
+            Navigateur.garder(page, "retractation-execution-demandee", ETROIT, LARGE);
+        });
+    }
+
     /** Déroule une action du service sous l'identité de l'administrateur, dans une transaction. */
     private void enAdministrateur(Runnable action) {
         enTantQue("navigateur-admin@exemple.be", "ROLE_ADMINISTRATEUR", action);

@@ -110,7 +110,7 @@ public class RetractationService {
         Utilisateur membre = commande.getMembre();
         return new DeclarationRetractationVue(commande.getReference(), commande.getNumero(),
                 FormatageRdv.eurosEcran(commande.getMontantTvac()), membre.nomComplet(),
-                membre.getEmail());
+                membre.getEmail(), commande.isRenonciationVi53() && !commandes.lignesServiceDe(commande).isEmpty());
     }
 
     /**

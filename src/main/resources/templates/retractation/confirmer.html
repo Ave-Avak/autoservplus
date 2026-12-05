@@ -40,6 +40,13 @@
     <p class="form-text" th:text="#{retractation.confirmer.effet}">
         Votre rétractation est enregistrée dès que vous la confirmez.
     </p>
+    <!--/* Le droit dit aussi sa limite : demandée pendant le délai, l'exécution commencée est
+         due en proportion, et une prestation entièrement exécutée ne se rétracte plus. Texte
+         de la loi, comme l'article 7 des CGV. L'application rembourse pourtant en entier : la
+         retenue proportionnelle est une évolution (note de crédit partielle). */-->
+    <p class="form-text" th:if="${declaration.executionDemandee()}" th:text="#{retractation.execution-demandee}">
+        Vous avez demandé que la prestation commence pendant le délai de rétractation.
+    </p>
 
     <!--/* Fonction de confirmation (CDE, art. VI.61/2, §3) : son seul libellé est
            « Confirmer la rétractation ». Le motif voyage dans un champ caché, la
