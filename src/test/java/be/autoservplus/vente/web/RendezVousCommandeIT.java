@@ -588,7 +588,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("retour payé : le membre arrive sur le choix du créneau, et « Mes rendez-vous » montre la commande à planifier")
+    @DisplayName("retour payé : le membre arrive sur le choix du créneau, « Mes rendez-vous » montre la commande à planifier, puis le rendez-vous à venir, puis passé une fois annulé (K24)")
     void retourPayeVersLeChoixDuCreneau() throws Exception {
         UUID commande = commandePayee(prestation("Vidange à planifier"), true);
 
@@ -603,10 +603,22 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(content().string(containsString("Commande " + numero)))
                 .andExpect(content().string(containsString("/commandes/" + commande + "/rendez-vous")));
 
-        // Rendez-vous pris : plus rien à planifier, la section disparaît.
-        planifier(commande);
-        mvc.perform(get("/mes-rendez-vous").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Commande " + numero + " :"))));
+        // Rendez-vous pris : plus rien à planifier, la section disparaît, et le rendez-vous est
+        // à venir (K24).
+        UUID rdv = planifier(commande);
+        String page = mvc.perform(get("/mes-rendez-vous").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Commande " + numero + " :"))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page.indexOf("/mes-rendez-vous/" + rdv)).isGreaterThan(page.indexOf("id=\"titre-a-venir\""));
+        assertThat(page.indexOf("id=\"titre-a-venir\"")).isPositive();
+
+        // Annulé : il passe dans les rendez-vous passés.
+        mvc.perform(post("/mes-rendez-vous/{ref}/annuler", rdv).with(user(MARIE).roles("MEMBRE")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        page = mvc.perform(get("/mes-rendez-vous").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page.indexOf("/mes-rendez-vous/" + rdv)).isGreaterThan(page.indexOf("id=\"titre-passes\""));
+        assertThat(page.indexOf("id=\"titre-passes\"")).isPositive();
     }
 
     @Test

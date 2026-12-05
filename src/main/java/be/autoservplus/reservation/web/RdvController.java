@@ -69,7 +69,9 @@ public class RdvController {
 
     @GetMapping
     public String lister(@AuthenticationPrincipal UserDetails membre, Model modele) {
-        modele.addAttribute("rendezVous", rdvs.vuesDuMembre(membre.getUsername()));
+        var rendezVous = rdvs.rendezVousDuMembre(membre.getUsername());
+        modele.addAttribute("aVenir", rendezVous.aVenir());
+        modele.addAttribute("passes", rendezVous.passes());
         modele.addAttribute("aPlanifier", commandesAPlanifier.commandesAPlanifier(membre.getUsername()));
         return "reservation/rdv-liste";
     }

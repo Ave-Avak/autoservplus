@@ -34,6 +34,7 @@ import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.reservation.web.dto.ModificationRdvVue;
 import be.autoservplus.reservation.web.dto.RdvVue;
+import java.util.function.Predicate;
 import java.text.Collator;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -467,6 +468,26 @@ public class RdvService {
 
     public List<RdvVue> vuesDuMembre(String email) {
         return rdvsDuMembre(email).stream().map(this::versVue).toList();
+    }
+
+    /** Rendez-vous du membre en deux temps, pour « Mes rendez-vous » (K24). */
+    public record RendezVousDuMembre(List<RdvVue> aVenir, List<RdvVue> passes) {
+    }
+
+    /**
+     * Les rendez-vous à venir, demandés ou confirmés et pas encore finis, du plus proche au plus
+     * lointain, puis les autres, du plus récent au plus ancien. Comme les rendez-vous « à venir »
+     * et « passés » de Doctolib ou de Calendly : le membre vient d'abord voir le prochain.
+     */
+    public RendezVousDuMembre rendezVousDuMembre(String email) {
+        Instant maintenant = horloge.instant();
+        List<Rdv> tous = rdvsDuMembre(email);
+        Predicate<Rdv> aVenir = r -> (r.getStatut() == StatutRdv.EN_ATTENTE
+                || r.getStatut() == StatutRdv.CONFIRME) && r.getFin().isAfter(maintenant);
+        return new RendezVousDuMembre(
+                tous.stream().filter(aVenir).sorted(Comparator.comparing(Rdv::getDebut)).map(this::versVue).toList(),
+                tous.stream().filter(aVenir.negate()).sorted(Comparator.comparing(Rdv::getDebut).reversed())
+                        .map(this::versVue).toList());
     }
 
     public RdvVue vueDuMembre(UUID reference, String email) {

@@ -57,7 +57,9 @@
                         <!--/* V84 : une prestation se fait sur un véhicule, désigné d'office quand le
                              membre n'en a qu'un, sinon choisi ici. */-->
                         <th:block th:if="${l.prestation()}">
-                            <small class="d-block" th:if="${l.vehicule() != null and #lists.size(vehicules) == 1}"
+                            <!--/* Le véhicule choisi s'écrit en entier, même quand le menu permet d'en changer :
+                                 à 320 px, la colonne de l'article réduisait le menu à « Peuge ». */-->
+                            <small class="d-block" th:if="${l.vehicule() != null}"
                                    th:text="#{panier.vehicule.pour(${l.vehiculeDesignation()})}">Pour Volkswagen Golf (1-ABC-123)</small>
                             <!--/* Le véhicule s'enregistre dès qu'il est choisi dans le menu : le
                                  récapitulatif en a besoin pour proposer les dates. Sans script, le

@@ -34,34 +34,26 @@
         </ul>
     </section>
 
-    <p th:if="${rendezVous.isEmpty() and #lists.isEmpty(aPlanifier)}" class="page-membre__vide" th:text="#{rdv.liste.vide}">
-        Vous n'avez pas encore de rendez-vous.</p>
+    <p th:if="${#lists.isEmpty(aVenir) and #lists.isEmpty(passes) and #lists.isEmpty(aPlanifier)}"
+       class="page-membre__vide" th:text="#{rdv.liste.vide}">Vous n'avez pas encore de rendez-vous.</p>
 
-    <!--/* Le jour et l'heure d'abord, puis l'état : c'est ce que le membre vient vérifier
-         (NN/g, suivi d'état). L'état se lit en mots, la couleur ne fait que l'appuyer. */-->
-    <ul class="liste-rdv" th:unless="${rendezVous.isEmpty()}">
-        <li class="carte-rdv" th:each="r : ${rendezVous}">
-            <div class="carte-rdv__tete">
-                <h2 class="carte-rdv__quand">
-                    <span th:text="${#strings.capitalize(#temporals.format(r.jour(), 'EEEE d MMMM yyyy'))}">Mercredi 16 septembre 2026</span>
-                    <span class="carte-rdv__heure chiffres" th:text="${r.heureDebut()} + ' - ' + ${r.heureFin()}">10:00 - 11:00</span>
-                </h2>
-                <span class="badge statut-rdv" th:data-statut="${r.statut()}"
-                      th:text="#{'rdv.membre.statut.' + ${r.statut()}}">En attente de confirmation</span>
-            </div>
-            <p class="carte-rdv__vehicule" th:text="${r.vehicule()}">VW Golf (1-ABC-123)</p>
-            <p class="carte-rdv__prestations" th:text="${#strings.listJoin(r.prestations(), ', ')}">Vidange, Plaquettes</p>
-            <div class="carte-rdv__actions">
-                <a th:href="@{/mes-rendez-vous/{ref}(ref=${r.reference()})}"
-                   th:aria-label="#{rdv.liste.detail.aria(${r.numero()})}"
-                   th:text="#{rdv.liste.detail}">Détail</a>
-                <a th:if="${r.statut()} == 'HONORE'"
-                   th:href="@{/mes-interventions/depuis-rdv/{ref}(ref=${r.reference()})}"
-                   th:aria-label="#{rdv.liste.suivre.aria(${r.numero()})}"
-                   th:text="#{rdv.liste.suivre}">Suivre la réparation</a>
-            </div>
-        </li>
-    </ul>
+    <!--/* Trois temps (K24), comme les rendez-vous « à venir » et « passés » de Doctolib ou de
+         Calendly : ce qui reste à planifier, au-dessus, puis les rendez-vous à venir, le plus proche
+         d'abord, enfin les passés, le plus récent d'abord. Le membre vient d'abord voir le prochain. */-->
+    <section th:unless="${#lists.isEmpty(aVenir)}" aria-labelledby="titre-a-venir">
+        <h2 id="titre-a-venir" class="titre-section" th:text="#{rdv.liste.a-venir}">À venir</h2>
+        <ul class="liste-rdv">
+            <li class="carte-rdv" th:each="r : ${aVenir}" th:insert="~{reservation/fragments/carte-rdv :: carte(${r})}"></li>
+        </ul>
+    </section>
+
+    <section th:unless="${#lists.isEmpty(passes)}" aria-labelledby="titre-passes">
+        <h2 id="titre-passes" class="titre-section" th:text="#{rdv.liste.passes}">Passés</h2>
+        <ul class="liste-rdv">
+            <li class="carte-rdv" th:each="r : ${passes}" th:insert="~{reservation/fragments/carte-rdv :: carte(${r})}"></li>
+        </ul>
+    </section>
+
 
     <p><a th:href="@{/mes-rendez-vous/abonnement}" th:text="#{rdv.liste.abonnement}">Abonner mon agenda à mes rendez-vous</a></p>
 
