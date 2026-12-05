@@ -518,7 +518,10 @@ durée de chaque étape.
 
    Si elle diffère, s'arrêter et passer par l'accès public décrit plus bas. Sinon, écrire le
    bloc de connexion du service dans un fichier à part, et accepter la clé du serveur dans
-   un fichier à part aussi, sans toucher au `known_hosts` du poste :
+   un fichier à part aussi, sans toucher au `known_hosts` du poste. Ces commandes se lancent
+   depuis Git Bash, jamais depuis Windows PowerShell : la barre oblique inverse n'y continue
+   pas la ligne, et la redirection `>` y réencode la sortie en UTF-16, ce qui corrompt le
+   fichier de sauvegarde.
 
    ```bash
    railway ssh config --service <service PostgreSQL> -i ~/.ssh/railway_ed25519 \
@@ -589,6 +592,12 @@ ssh -F ./ssh_config_railway -o UserKnownHostsFile=./known_hosts_railway \
     railway-<service en minuscules> \
     'pg_restore --no-owner -U "$PGUSER" -d "$PGDATABASE"' < demo-avant-bascule.dump
 ```
+
+Éprouvé le 5 décembre 2026 sans toucher à la base de l'application : la sauvegarde prise
+avant la deuxième répétition, restaurée par ce bloc SSH dans une base temporaire du même
+conteneur (`CREATE DATABASE`, `pg_restore -d <base temporaire>`), retrouve en six secondes
+le schéma à V990, 110 comptes, 467 factures, 27 notes de crédit et 456 rendez-vous. La
+base temporaire est ensuite supprimée.
 
 Après la dernière bascule de la démonstration (celle du jury, le 12 décembre 2026), retirer
 la clé du compte Railway et effacer les deux fichiers de connexion :
