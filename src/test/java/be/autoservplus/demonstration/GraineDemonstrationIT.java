@@ -8,6 +8,7 @@ import be.autoservplus.facturation.service.GenerateurNumeroAvoir;
 import be.autoservplus.facturation.service.GenerateurNumeroFacture;
 import be.autoservplus.facturation.service.PdfAvoirService;
 import be.autoservplus.facturation.service.PdfFactureService;
+import be.autoservplus.avis.service.dto.SyntheseAvis;
 import be.autoservplus.galerie.service.dto.PhotoVue;
 import be.autoservplus.identite.mfa.Base32;
 import be.autoservplus.identite.mfa.Totp;
@@ -420,25 +421,22 @@ class GraineDemonstrationIT extends SocleIntegration {
 
     @Test
     @Order(13)
-    @DisplayName("avis de la graine : note sur les cartes à partir de trois avis, moyenne de 4,5 à l'accueil")
+    @DisplayName("avis de la graine : note sur les cartes à partir de trois avis, moyenne de 4,2 à l'accueil")
     void avisDeLaGraine() throws Exception {
-        assertThat(jdbc.queryForList("""
-                SELECT s.code, count(*) FROM avis a
-                JOIN ligne_intervention l ON l.intervention_id = a.intervention_id
-                JOIN service s ON s.id = l.service_id
-                WHERE a.publie GROUP BY s.code ORDER BY s.code""").stream()
-                .collect(Collectors.toMap(l -> (String) l.get("code"), l -> (Long) l.get("count"))))
-                .containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
-                        Map.entry("AMPOULES_PHARES", 4L), Map.entry("BALAIS_ESSUIE_GLACE", 6L), Map.entry("BOUGIES", 6L),
-                        Map.entry("CHANGEMENT_ROUES", 7L), Map.entry("CONTROLE_BATTERIE", 2L), Map.entry("CONTROLE_FREINAGE", 4L),
-                        Map.entry("CREVAISON", 5L), Map.entry("DESINFECTION_CLIM", 3L), Map.entry("DIAG_ELEC", 3L),
-                        Map.entry("DISQUES_PLAQUETTES_AR", 9L), Map.entry("DISQUES_PLAQUETTES_AV", 4L), Map.entry("FILTRE_AIR", 6L),
-                        Map.entry("FILTRE_HABITACLE", 2L), Map.entry("GEOMETRIE", 4L), Map.entry("LIQUIDE_REFROIDISSEMENT", 8L),
-                        Map.entry("MONTAGE_PNEU", 6L), Map.entry("PERMUTATION_PNEUS", 8L), Map.entry("PLAQUETTES_AR", 5L),
-                        Map.entry("PLAQUETTES_AV", 8L), Map.entry("PREPARATION_CT", 4L), Map.entry("PURGE_FREIN", 4L),
-                        Map.entry("RECHARGE_CLIM", 8L), Map.entry("REMPLACEMENT_BATTERIE", 3L), Map.entry("RENOVATION_OPTIQUES", 3L),
-                        Map.entry("RETOUCHE_PEINTURE", 6L), Map.entry("REVISION_ANNUELLE", 15L), Map.entry("REVISION_COMPLETE", 59L),
-                        Map.entry("VIDANGE_STD", 24L)));
+        // Le nombre d'avis par prestation dépend de l'heure où la graine est jouée, pas leur
+        // total. V924 range les rendez-vous de V923 par leur début avant now(), et V923 les pose
+        // à heure fixe d'un jour relatif au déploiement : jouée à 2 h ou à 15 h, la graine compte
+        // un rendez-vous du jour de plus ou de moins parmi les passés, et tous les rangs glissent.
+        // V929 retient les dossiers par rang, donc pas les mêmes, ni les mêmes prestations. Leur
+        // nombre, la note et la publication suivent le rang de dépôt et ne changent pas : 164
+        // avis publiés, 4,2 de moyenne. Le test vérifie ce que les cartes tirent des avis de la
+        // base, et non une répartition figée, trouvée fausse un dimanche à 2 h.
+        Map<String, Long> avisParPrestation = jdbc.queryForList("""
+                SELECT s.libelle, count(*) AS nombre FROM avis a JOIN service s
+                    ON EXISTS (SELECT 1 FROM ligne_intervention l WHERE l.intervention_id = a.intervention_id
+                               AND l.service_id = s.id)
+                WHERE a.publie GROUP BY s.libelle""").stream()
+                .collect(Collectors.toMap(l -> (String) l.get("libelle"), l -> (Long) l.get("nombre")));
         // Chaque avis porte sur une intervention terminée de son auteur, règle de dépôt du module.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM avis a
@@ -455,9 +453,18 @@ class GraineDemonstrationIT extends SocleIntegration {
                 notes.put(carte.selectFirst(".carte-article__nom").text(), note.text());
             }
         }
-        // Chaque carte qui montre une note dit le nombre d'avis publiés de sa prestation, trois
-        // au moins : la graine en volume en porte sur presque toutes.
-        assertThat(notes).isNotEmpty().allSatisfy((nom, note) -> assertThat(note).matches("\\d(,\\d)? sur 5 \\(\\d+ avis\\)"));
+        // Une carte montre la note de sa prestation à partir de trois avis publiés, avec leur
+        // nombre, et seulement alors. La graine en volume en porte sur presque toutes.
+        for (Element carte : liste.select(".carte-article")) {
+            String nom = carte.selectFirst(".carte-article__nom").text();
+            long nombre = avisParPrestation.getOrDefault(nom, 0L);
+            if (nombre >= SyntheseAvis.SEUIL_DE_LA_NOTE) {
+                assertThat(notes.get(nom)).as(nom).matches("\\d(,\\d)? sur 5 \\(" + nombre + " avis\\)");
+            } else {
+                assertThat(notes).as(nom).doesNotContainKey(nom);
+            }
+        }
+        assertThat(notes).hasSizeGreaterThanOrEqualTo(20);
 
         String accueil = mvc.perform(get("/").header("Accept-Language", "fr")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
