@@ -59,10 +59,18 @@ public class AdminInterventionDepuisCommandeController {
         this.rendezVous = rendezVous;
     }
 
+    /**
+     * Par défaut, les seules commandes dont une prestation reste à planifier : la liste portait
+     * toutes les commandes payées sous un titre « à planifier » (K36). « Toutes » les rend, pour
+     * vérifier qu'aucune n'a été oubliée.
+     */
     @GetMapping
-    public String liste(Model modele) {
+    public String liste(@RequestParam(defaultValue = "false") boolean toutes, Model modele) {
         modele.addAttribute("titre", msg("admin.planification.titre"));
-        modele.addAttribute("commandes", planification.commandesAPlanifier());
+        modele.addAttribute("toutes", toutes);
+        modele.addAttribute("commandes", planification.commandesAPlanifier().stream()
+                .filter(commande -> toutes || commande.resteAPlanifier())
+                .toList());
         return "admin/commandes-a-planifier";
     }
 

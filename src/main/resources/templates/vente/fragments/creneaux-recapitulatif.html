@@ -21,8 +21,6 @@
             <label class="creneau">
                 <input type="radio" th:name="${'creneau-' + vehicule}" th:value="${c.valeur()}">
                 <span class="chiffres" th:text="${c.libelle()}">10:00 - 11:00</span>
-                <small th:if="${c.postesLibres() > 1}"
-                       th:text="#{rdv.creneaux.places(${c.postesLibres()})}">2 places</small>
             </label>
         </li>
     </ul>

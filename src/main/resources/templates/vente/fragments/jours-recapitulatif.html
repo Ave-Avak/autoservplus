@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Réponse HTMX du récapitulatif quand la case VI.53 change : les jours du véhicule, et hors
+     bande la date de la phrase « à partir du », calculée comme la liste (K32). Sans elle, la
+     phrase gardait la date sans la demande d'exécution alors que la liste partait plus tôt. */-->
+<th:block th:fragment="seul">
+    <fieldset th:replace="~{reservation/fragments/jours :: liste(${nom}, ${legende}, ${jours})}"></fieldset>
+    <span id="recap-a-partir-du" hx-swap-oob="true"
+          th:text="${#temporals.format(premierJour, 'EEEE d MMMM yyyy')}">lundi 7 décembre 2026</span>
+</th:block>
+
+</body>
+</html>

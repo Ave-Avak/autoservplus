@@ -58,7 +58,14 @@ public record InterventionVueAdmin(
         /** Note de l'atelier (A16). Vue du garage seulement, comme ce record. */
         String noteInterne,
         /** Rendez-vous d'origine, pour le lien du dossier vers sa page. Nul sans rendez-vous. */
-        UUID rdvReference) {
+        UUID rdvReference,
+        /** Commande d'origine, pour le lien du dossier vers sa page (règle 10). Nulle sans commande. */
+        UUID commandeReference,
+        /**
+         * Ouverture du dossier, à l'heure du garage : la liste est rangée par elle, la plus récente
+         * d'abord. Les numéros, attribués à l'enregistrement, n'en suivent pas toujours l'ordre.
+         */
+        LocalDateTime ouvertLe) {
 
     public static InterventionVueAdmin de(Intervention it, ZoneId zone) {
         return de(it, zone, Set.of());
@@ -107,7 +114,9 @@ public record InterventionVueAdmin(
                 FormatageRdv.eurosEcran(it.totalProposeHtva()),
                 vehicule.getReference(),
                 it.getNoteInterne(),
-                rdv == null ? null : rdv.getReference());
+                rdv == null ? null : rdv.getReference(),
+                commande == null ? null : commande.getReference(),
+                it.getCreatedAt() == null ? null : LocalDateTime.ofInstant(it.getCreatedAt(), zone));
     }
 
     /**

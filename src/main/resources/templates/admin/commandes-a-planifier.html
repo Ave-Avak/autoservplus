@@ -18,13 +18,25 @@
 
     <p role="status" class="message" th:if="${message}" th:text="${message}">Dossier ouvert.</p>
 
-    <p th:if="${#lists.isEmpty(commandes)}" th:text="#{admin.planification.aucune}">
-        Aucune prestation vendue en ligne pour l'instant.
+    <!--/* Par défaut, ce qui reste à planifier. « Toutes » rend aussi les commandes déjà planifiées. */-->
+    <nav class="filtres" th:attr="aria-label=#{admin.planification.filtre.libelle}">
+        <a class="filtre" th:href="@{/admin/commandes-a-planifier}" th:classappend="${!toutes} ? 'filtre-actif'"
+           th:attr="aria-current=${!toutes} ? 'true' : null"
+           th:text="#{admin.planification.filtre.a-planifier}">Reste à planifier</a>
+        <a class="filtre" th:href="@{/admin/commandes-a-planifier(toutes=true)}" th:classappend="${toutes} ? 'filtre-actif'"
+           th:attr="aria-current=${toutes} ? 'true' : null"
+           th:text="#{admin.planification.filtre.toutes}">Toutes les commandes payées</a>
+    </nav>
+
+    <p th:if="${#lists.isEmpty(commandes)}"
+       th:text="${toutes} ? #{admin.planification.aucune} : #{admin.planification.aucune-a-planifier}">
+        Aucune prestation ne reste à planifier.
     </p>
 
     <div class="defilement" th:unless="${#lists.isEmpty(commandes)}" tabindex="0" role="region" aria-labelledby="legende-admin-commandes-a-planifier">
         <table class="tableau">
-            <caption id="legende-admin-commandes-a-planifier" th:text="#{admin.planification.legende}">Commandes de prestations payées, de la plus récente à la plus ancienne.</caption>
+            <caption id="legende-admin-commandes-a-planifier"
+                     th:text="${toutes} ? #{admin.planification.legende} : #{admin.planification.legende.a-planifier}">Commandes de prestations payées, de la plus récente à la plus ancienne.</caption>
             <thead>
             <tr>
                 <th scope="col" th:text="#{admin.planification.colonne.commande}">Commande</th>

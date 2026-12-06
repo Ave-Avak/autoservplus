@@ -115,7 +115,11 @@
          jour annoncé est le premier de la liste des jours, jamais un jour fermé ou complet. */-->
     <section th:if="${fenetreSansDemande != null}" aria-labelledby="titre-execution">
         <h2 class="titre-section" id="titre-execution" th:text="#{commande.recap.execution.titre}">Exécution</h2>
-        <p th:text="#{commande.recap.execution.fenetre(${#temporals.format(premierJourSansDemande, 'EEEE d MMMM yyyy')}, ${#temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy')}, ${minutesDeRetenue})}">
+        <!--/* La date suit la case VI.53 : la réponse HTMX des jours la remplace hors bande. Le texte
+             passé au message n'est qu'une date mise en forme, sans saisie. */-->
+        <p th:utext="${#messages.msg('commande.recap.execution.fenetre',
+                         '<span id=&quot;recap-a-partir-du&quot;>' + #temporals.format(premierJourSansDemande, 'EEEE d MMMM yyyy') + '</span>',
+                         #temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy'), minutesDeRetenue)}">
             Vous choisirez votre rendez-vous après le paiement, à partir du mardi 22 décembre 2026. Le garage s'engage à exécuter ces prestations au plus tard le lundi 4 janvier 2027.</p>
         <p th:text="#{commande.recap.execution.avec-demande(${#temporals.format(premierJourAvecDemande, 'EEEE d MMMM yyyy')})}">
             Si vous demandez l'exécution pendant le délai de rétractation, le premier rendez-vous possible est le jeudi 3 décembre 2026.</p>

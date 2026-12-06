@@ -98,7 +98,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     void origineRendezVous() throws Exception {
         mvc.perform(get("/admin/interventions").locale(java.util.Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("RDV : RDV-INT-0001")))
+                .andExpect(content().string(containsString("RDV : <span class=\"identifiant\">RDV-INT-0001</span>")))
                 .andExpect(content().string(not(containsString("Entrée directe"))));
     }
 

@@ -60,6 +60,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -301,12 +302,29 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(content().string(containsString("À régler à l&#39;atelier")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Montant estimé TVAC"))));
         assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
-        // La liste des prestations à planifier lit ce dossier et y mène.
-        mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+        // La liste des prestations à planifier lit ce dossier et y mène, sous « Toutes » : par
+        // défaut, elle ne montre que ce qui reste à planifier (K36).
+        mvc.perform(get("/admin/commandes-a-planifier").param("toutes", "true")
+                        .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
+        mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                .andExpect(content().string(not(containsString("/admin/commandes-a-planifier/" + commande))));
         // Ouvrir n'est pas démarrer : le garage peut toujours annuler la commande.
         mvc.perform(get("/admin/commandes/{ref}", commande).with(user(ADMIN).roles("ADMINISTRATEUR")))
                 .andExpect(content().string(containsString("/admin/commandes/" + commande + "/annuler")));
+    }
+
+    @Test
+    @DisplayName("prestations à planifier : le garage lit le libellé dans la langue de son écran, pas celui figé pour le client (K36)")
+    void libelleDansLaLangueDuGarage() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange du garage francophone"), false);
+        // Figé à l'ajout au panier dans la langue du client, néerlandophone ici.
+        jdbc.update("UPDATE ligne_panier SET libelle_fige = 'Olieverversing van de klant' "
+                + "WHERE commande_id = (SELECT id FROM commande WHERE reference = ?)", commande);
+
+        mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Vidange du garage francophone")))
+                .andExpect(content().string(not(containsString("Olieverversing van de klant"))));
     }
 
     @Test
@@ -388,6 +406,13 @@ class RendezVousCommandeIT extends SocleIntegration {
         UUID dossier = UUID.fromString(redirection.replace("/admin/interventions/", ""));
         mvc.perform(get("/admin/commandes-a-planifier/{ref}", commande).with(admin).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
+        // Le numéro de la commande d'origine mène à sa page, dans la liste des dossiers comme sur
+        // le dossier, et la liste dit quand chaque dossier a été ouvert.
+        mvc.perform(get("/admin/interventions").with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")))
+                .andExpect(content().string(containsString("Ouvert le ")));
+        mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")));
     }
 
     /** Ouvre le dossier sans rendez-vous, comme le garage au back-office, et rend sa référence. */
@@ -1236,7 +1261,7 @@ class RendezVousCommandeIT extends SocleIntegration {
                 () -> commandeService.premierJourAuRecapitulatif(MARIE, false)).orElseThrow();
         assertThat(premierJour).isAfterOrEqualTo(DelaiRetractation.dernierJour(aujourdhui).plusDays(1));
         assertThat(page).contains("Exécution des prestations")
-                .contains("à partir du " + premierJour.format(format))
+                .contains("à partir du <span id=\"recap-a-partir-du\">" + premierJour.format(format))
                 .contains(aujourdhui.plusDays(engagement).format(format));
         mvc.perform(post("/panier/vider").with(user(MARIE).roles("MEMBRE")).with(csrf()));
     }

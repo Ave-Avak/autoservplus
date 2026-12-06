@@ -215,6 +215,7 @@ public class AdminRdvController {
                                       Model modele) {
         modele.addAttribute("creneaux", adminRdvs.creneauxPourDeplacer(reference, date));
         modele.addAttribute("aucunePrestation", false);
+        modele.addAttribute("afficherPlaces", true);
         return "reservation/fragments/creneaux :: liste";
     }
 
@@ -278,6 +279,7 @@ public class AdminRdvController {
         modele.addAttribute("formulaire", formulaire);
         modele.addAttribute("dateMin", aujourdhui);
         modele.addAttribute("creneaux", adminRdvs.creneauxPourDeplacer(reference, formulaire.getDate()));
+        modele.addAttribute("afficherPlaces", true);
         modele.addAttribute("aucunePrestation", false);
         return "admin/rendez-vous-deplacer";
     }

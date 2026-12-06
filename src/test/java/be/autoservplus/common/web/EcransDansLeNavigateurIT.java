@@ -71,7 +71,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -1184,11 +1186,30 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         navigateur.parcourir("refonte-garage", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
             Page page = contexte.newPage();
 
+            // Par défaut, ce qui reste à planifier. La commande déjà planifiée ne se lit que sous
+            // « Toutes les commandes payées » (K36).
             page.navigate("/admin/commandes-a-planifier");
-            PlaywrightAssertions.assertThat(page.locator("#contenu a[href$='/admin/interventions/" + dossier + "']"))
-                    .isVisible();
             assertThat(debordement(page)).as("liste des prestations à planifier").isNull();
             Navigateur.garder(page, "planification-liste", ETROIT, LARGE);
+            page.navigate("/admin/commandes-a-planifier?toutes=true");
+            PlaywrightAssertions.assertThat(page.locator("#contenu a[href$='/admin/interventions/" + dossier + "']"))
+                    .isVisible();
+            assertThat(debordement(page)).as("toutes les commandes payées").isNull();
+            Navigateur.garder(page, "planification-liste-toutes", ETROIT, LARGE);
+
+            // Une fermeture de l'atelier le jour d'un rendez-vous : avant d'écrire, le garage voit
+            // ce qu'elle touche et doit confirmer. Rien n'est validé ici.
+            LocalDate jourDuRdv = jdbc.queryForObject("SELECT debut FROM rdv WHERE reference = ?", Timestamp.class,
+                    rdvDeLaCommandePlanifiee).toInstant().atZone(ZoneId.of("Europe/Brussels")).toLocalDate();
+            page.navigate("/admin/planning/indisponibilites/nouvelle");
+            page.locator("#debut").fill(jourDuRdv + "T07:00");
+            page.locator("#fin").fill(jourDuRdv + "T19:00");
+            page.locator("#motif").fill("Coupure d'électricité annoncée");
+            page.locator("form.formulaire button[type=submit]").click();
+            PlaywrightAssertions.assertThat(page.locator("#titre-impact")).isVisible();
+            PlaywrightAssertions.assertThat(page.locator("#confirme-impact")).isVisible();
+            assertThat(debordement(page)).as("avertissement avant une fermeture").isNull();
+            Navigateur.garder(page, "planning-avertissement-fermeture", ETROIT, LARGE);
 
             page.navigate("/admin/commandes-a-planifier/" + commandeSansRendezVous);
             PlaywrightAssertions.assertThat(page.locator("#titre-sans-rdv")).isVisible();

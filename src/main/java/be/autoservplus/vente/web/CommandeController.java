@@ -152,7 +152,10 @@ public class CommandeController {
         modele.addAttribute("jours", JoursReservablesVue.de(
                 service.joursAuRecapitulatif(membre.getUsername(), vehicule, renonciationVi53), null,
                 LocaleContextHolder.getLocale()));
-        return "reservation/fragments/jours :: seul";
+        // La phrase « à partir du » suit la case comme la liste, par le même calcul (K32).
+        modele.addAttribute("premierJour", service.premierJourAuRecapitulatif(membre.getUsername(), renonciationVi53)
+                .orElse(fenetres.siConclueAujourdhui(renonciationVi53).aPartirDu()));
+        return "vente/fragments/jours-recapitulatif :: seul";
     }
 
     /**

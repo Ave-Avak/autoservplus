@@ -92,7 +92,8 @@
         </div>
         <div th:if="${intervention.commandeNumero() != null}">
             <dt th:text="#{admin.intervention.commande-origine}">Commande d'origine</dt>
-            <dd th:text="${intervention.commandeNumero()}">CMD-2026-0001</dd>
+            <dd><a th:href="@{/admin/commandes/{ref}(ref=${intervention.commandeReference()})}"
+                   th:text="${intervention.commandeNumero()}">CMD-2026-0001</a></dd>
         </div>
         <div th:if="${intervention.debutReel() != null}">
             <dt th:text="#{intervention.suivi.demarree}">Démarrée le</dt>

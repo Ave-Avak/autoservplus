@@ -56,11 +56,19 @@
             <p th:text="${i.vehicule()}">VW Golf (1-ABC-123)</p>
             <!--/* L'origine se lit sur l'intervention, pas sur la présence d'un membre : une
                  intervention née d'une commande, ou entrée directement, a aussi un titulaire. */-->
-            <p th:if="${i.rdvNumero() != null}" th:text="#{admin.interventions.rdv(${i.rdvNumero()})}">
-                RDV : RDV-2026-0001
+            <!--/* Chaque numéro mène à la page de son objet (règle 10). La liste est rangée par
+                 date d'ouverture, la plus récente d'abord : la date est affichée, les numéros ne
+                 suivant pas toujours cet ordre. */-->
+            <p th:if="${i.ouvertLe() != null}"
+               th:text="#{admin.interventions.ouvert-le(${#temporals.format(i.ouvertLe(), 'dd/MM/yyyy HH:mm')})}">
+                Ouvert le 04/12/2026 10:15</p>
+            <p th:if="${i.rdvNumero() != null}">
+                <a th:href="@{/admin/rendez-vous/{ref}(ref=${i.rdvReference()})}"
+                   th:utext="${identifiants.html(#messages.msg('admin.interventions.rdv', i.rdvNumero()))}">RDV : RDV-2026-0001</a>
             </p>
-            <p th:if="${i.commandeNumero() != null}" th:text="#{admin.interventions.commande(${i.commandeNumero()})}">
-                Commande : CMD-2026-0001
+            <p th:if="${i.commandeNumero() != null}">
+                <a th:href="@{/admin/commandes/{ref}(ref=${i.commandeReference()})}"
+                   th:utext="${identifiants.html(#messages.msg('admin.interventions.commande', i.commandeNumero()))}">Commande : CMD-2026-0001</a>
             </p>
             <p th:if="${i.rdvNumero() == null and i.commandeNumero() == null}">
                 <em th:text="#{admin.interventions.entree-directe}">Entrée directe</em>

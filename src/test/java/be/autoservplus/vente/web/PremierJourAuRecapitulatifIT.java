@@ -208,6 +208,12 @@ class PremierJourAuRecapitulatifIT extends SocleIntegration {
         assertThat(recapitulatif())
                 .contains("le premier rendez-vous possible est le " + jours.get(0).format(JOUR))
                 .doesNotContain(dimanche.format(JOUR));
+
+        // K32 : quand le client coche la case, la phrase « à partir du » suit la liste des jours.
+        assertThat(mvc.perform(get("/commande/jours").param("vehicule", vehicule.toString())
+                                .param("renonciationVi53", "true").with(user(PAUL).roles("MEMBRE")).locale(Locale.FRENCH))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("id=\"recap-a-partir-du\" hx-swap-oob=\"true\">" + jours.get(0).format(JOUR) + "</span>");
     }
 
     @Test
@@ -219,7 +225,7 @@ class PremierJourAuRecapitulatifIT extends SocleIntegration {
         assertThat(jours).isNotEmpty().doesNotContain(ferie);
         assertThat(jours.get(0)).isAfter(ferie);
         assertThat(recapitulatif())
-                .contains("à partir du " + jours.get(0).format(JOUR))
+                .contains("à partir du <span id=\"recap-a-partir-du\">" + jours.get(0).format(JOUR))
                 .doesNotContain(ferie.format(JOUR));
     }
 }

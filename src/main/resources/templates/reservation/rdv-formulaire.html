@@ -152,8 +152,11 @@
               <div th:fragment="jours" th:remove="tag">
                 <p class="aide" th:if="${aucunePrestation}" th:text="#{rdv.creneaux.aucune-prestation}">
                     Cochez au moins une prestation pour voir les heures disponibles.</p>
-                <fieldset th:unless="${aucunePrestation}"
-                          th:replace="~{reservation/fragments/jours :: liste('date', #{rdv.formulaire.jour}, ${jours})}"></fieldset>
+                <!--/* La condition entoure l'inclusion : posée sur le même élément, elle passait après
+                     th:replace, et « aucun jour » s'affichait avant tout choix de prestation (K31). */-->
+                <th:block th:unless="${aucunePrestation}">
+                    <fieldset th:replace="~{reservation/fragments/jours :: liste('date', #{rdv.formulaire.jour}, ${jours})}"></fieldset>
+                </th:block>
               </div>
             </div>
         </fieldset>

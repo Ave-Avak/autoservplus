@@ -130,6 +130,16 @@ class RendezVousMultilingueIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("formulaire de réservation : avant tout choix de prestation, l'invitation à cocher, et aucun « aucun jour » (K31)")
+    void aucunJourSeulementApresLeChoix() throws Exception {
+        String page = pageDuMembre("/mes-rendez-vous/nouveau", "fr");
+
+        assertThat(page).contains("Cochez au moins une prestation")
+                .doesNotContain("Aucun jour n")
+                .doesNotContain("n&#39;&#39;a");
+    }
+
+    @Test
     @DisplayName("back-office : détail et agenda dans la langue de l'administrateur")
     void ecransDuGarage() throws Exception {
         assertThat(pageDuGarage("/admin/rendez-vous/" + rdv.getReference(), "nl"))

@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.i18n.LanguesSupportees;
 import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.intervention.repository.InterventionRepository;
@@ -81,10 +82,10 @@ public class PlanificationCommandeService {
                 LocalDateTime.ofInstant(commande.getDateCommande(), zone),
                 commande.getMembre().getPrenom() + " " + commande.getMembre().getNom(),
                 commandes.lignesServiceDe(commande).stream()
-                        .map(LignePanier::getLibelleFige)
+                        .map(PlanificationCommandeService::libelleAuGarage)
                         .toList(),
                 commandes.lignesServiceDe(commande).stream()
-                        .map(l -> PrestationRetenueVue.de(l.getLibelleFige(), l.getChoixPieces()))
+                        .map(l -> PrestationRetenueVue.de(libelleAuGarage(l), l.getChoixPieces()))
                         .toList(),
                 vehicules.findByMembre(commande.getMembre().getEmail()).stream()
                         .map(v -> new CommandeAPlanifierVue.VehiculeChoisissable(
@@ -112,6 +113,18 @@ public class PlanificationCommandeService {
                         .toList(),
                 !commandes.lignesAPlanifier(commande.getId()).isEmpty(),
                 commandes.lignesAPlanifier(commande.getId()).stream().anyMatch(l -> l.getCreneauChoisi().isPresent()));
+    }
+
+    /**
+     * Libellé de la prestation dans la langue de l'écran du garage. Le libellé figé l'est dans
+     * la langue du client à l'ajout au panier : un client néerlandophone faisait lire au garage
+     * francophone « Olieverversing, olie en filter » (K36). Le libellé figé reste celui des
+     * documents remis au client.
+     */
+    private static String libelleAuGarage(LignePanier ligne) {
+        return ligne.getPrestation() != null
+                ? ligne.getPrestation().libelle(LanguesSupportees.deLEcran()).texte()
+                : ligne.getLibelleFige();
     }
 
     /**
