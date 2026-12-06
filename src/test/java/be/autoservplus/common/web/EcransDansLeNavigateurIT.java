@@ -1231,6 +1231,13 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     .containsText(texte("admin.intervention.releve.chassis-remplace.valeur", "VF30A9HP0EJ123456"));
             PlaywrightAssertions.assertThat(page.locator("#contenu dd:text-is('" + RelevesDeTest.CHASSIS + "')")).isVisible();
             assertThat(debordement(page)).as("châssis remplacé au dossier").isNull();
+            for (int largeur : List.of(ETROIT, LARGE)) {
+                page.setViewportSize(largeur, page.viewportSize().height);
+                for (String identifiant : List.of(RelevesDeTest.CHASSIS, "VF30A9HP0EJ123456", voitureDesCommandesPayees.getPlaque())) {
+                    assertThat(identifiantSurUneLigne(page, identifiant)).as("%s entier à %d px", identifiant, largeur).isTrue();
+                }
+            }
+            page.setViewportSize(ETROIT, page.viewportSize().height);
             Navigateur.garder(page, "cloture-chassis-remplace", ETROIT, LARGE);
         });
         navigateur.parcourir("refonte-garage-cloture", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
@@ -1379,6 +1386,33 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             jdbc.update("DELETE FROM ligne_panier WHERE commande_id IS NULL AND panier_id IN (SELECT p.id FROM panier p "
                     + "JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?)", email);
         }
+    }
+
+    /**
+     * L'identifiant, numéro de châssis ou plaque, se lit d'un seul tenant dans chaque valeur du
+     * dossier qui le porte : la portion de texte qu'il occupe ne fait qu'un rectangle, donc
+     * qu'une ligne.
+     */
+    private static boolean identifiantSurUneLigne(Page page, String identifiant) {
+        return (Boolean) page.evaluate("""
+                identifiant => {
+                  const textes = [];
+                  document.querySelectorAll('#contenu dd').forEach(dd => {
+                    const parcours = document.createTreeWalker(dd, NodeFilter.SHOW_TEXT);
+                    for (let n = parcours.nextNode(); n; n = parcours.nextNode()) {
+                      if (n.textContent.includes(identifiant)) {
+                        textes.push(n);
+                      }
+                    }
+                  });
+                  return textes.length > 0 && textes.every(texte => {
+                    const debut = texte.textContent.indexOf(identifiant);
+                    const portion = document.createRange();
+                    portion.setStart(texte, debut);
+                    portion.setEnd(texte, debut + identifiant.length);
+                    return portion.getClientRects().length === 1;
+                  });
+                }""", identifiant);
     }
 
     private static final String HEURES = "#creneaux .creneau .chiffres";

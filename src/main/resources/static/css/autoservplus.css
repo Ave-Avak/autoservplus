@@ -593,6 +593,10 @@ main section h2 {
    à 320 px. min-width laisse la colonne rétrécir sous la largeur de son contenu. */
 .vehicule-details > div { min-width: 0; }
 .vehicule-details dd { margin: 0; font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }
+/* Un identifiant ne se coupe pas : dans une colonne de 7rem, le numéro de châssis passait
+   en partie à la ligne et la plaque se coupait à son tiret. Sur deux colonnes, chacun tient
+   sur une ligne, et overflow-wrap ne coupe un mot que s'il ne tient sur aucune ligne. */
+.vehicule-details__large { grid-column: span 2; }
 
 .carte-actions {
     display: flex;

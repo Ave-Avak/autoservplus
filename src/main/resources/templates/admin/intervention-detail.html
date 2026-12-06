@@ -50,7 +50,7 @@
                     th:text="${intervention.membreEmail()}">marie@exemple.be</a>)
             </dd>
         </div>
-        <div>
+        <div class="vehicule-details__large">
             <dt th:text="#{admin.rdv.colonne.vehicule}">Véhicule</dt>
             <dd>
                 <span th:text="${intervention.vehicule()}">VW Golf (1-ABC-123)</span>
@@ -59,7 +59,9 @@
                    th:text="#{admin.intervention.historique.lien}">Historique du véhicule</a>
             </dd>
         </div>
-        <div th:if="${releve != null}">
+        <!--/* Deux colonnes ici et au véhicule : le numéro de châssis et la plaque y tiennent sur une
+             ligne, sans coupure. */-->
+        <div th:if="${releve != null}" class="vehicule-details__large">
             <dt th:text="#{admin.intervention.releve}">Kilométrage relevé</dt>
             <dd>
                 <span th:text="#{admin.intervention.releve.valeur(${#numbers.formatInteger(releve.kilometrage(), 1, 'WHITESPACE')})}">87 654 km</span>
