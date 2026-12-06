@@ -11,6 +11,7 @@ import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import be.autoservplus.reservation.service.RdvService;
+import be.autoservplus.reservation.service.ReglesDeCreneau;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.identite.domain.Utilisateur;
@@ -344,7 +345,7 @@ public class RendezVousCommandeService {
             return List.of();
         }
         return rdvs.joursReservables(premierJour(commande), rdvs.dernierJourReservable(),
-                RdvService.dureeMinutes(payees(lignes)), null);
+                RdvService.dureeMinutes(payees(lignes)), null, ReglesDeCreneau.PRESTATION_PAYEE);
     }
 
     private List<CreneauVue> creneaux(Commande commande, LocalDate jour, UUID vehicule) {
@@ -355,7 +356,8 @@ public class RendezVousCommandeService {
         if (lignes.isEmpty()) {
             return List.of();
         }
-        return rdvs.creneauxPourDuree(jour, RdvService.dureeMinutes(payees(lignes)));
+        return rdvs.creneauxPourDuree(jour, RdvService.dureeMinutes(payees(lignes)), null,
+                ReglesDeCreneau.PRESTATION_PAYEE);
     }
 
     /**
@@ -410,13 +412,13 @@ public class RendezVousCommandeService {
 
     /**
      * Crée, au paiement reçu, le rendez-vous des prestations du véhicule sur le créneau choisi
-     * au récapitulatif, aux conditions d'une planification par le membre : commande sous verrou,
-     * lignes encore à planifier, créneau dans la fenêtre d'exécution et encore proposé. Le
+     * au récapitulatif : commande sous verrou, lignes encore à planifier, créneau que le garage
+     * n'a ni fermé ni rendu impossible depuis la commande. Le
      * retour du membre et la notification du prestataire passent tous deux à PAYEE, mais
      * l'événement du paiement n'est publié qu'une fois, et une ligne déjà planifiée n'est plus
      * à planifier : jamais deux rendez-vous.
      *
-     * @throws CreneauIndisponibleException créneau sorti de la fenêtre, fermé ou pris depuis
+     * @throws CreneauIndisponibleException créneau fermé par le garage, ou sans poste libre, depuis
      *                                      la commande
      */
     @Transactional
@@ -436,14 +438,12 @@ public class RendezVousCommandeService {
         // refus plus bas la rétablit, et l'écouteur du paiement la rend ensuite (V993).
         lignes.stream().map(LignePanier::getVehiculeId).findFirst()
                 .ifPresent(id -> retenues.ceder(commande.getId(), id));
-        FenetreExecution.Fenetre fenetre = fenetre(commande);
-        if (!fenetres.creneauLibre(fenetre, debut, RdvService.dureeMinutes(payees(lignes)))) {
-            throw new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
-                    "Le créneau choisi pour la commande " + commande.getNumero()
-                            + " n'est plus libre, ou il est sorti de la fenêtre d'exécution.");
-        }
-        return Optional.of(dossierOuvert(rdvs.reserverLignesPayees(commande.getMembre().getEmail(), vehicule,
-                payees(lignes), debut, null)));
+        // Les règles du temps (délai minimal, fenêtre d'exécution) ont été jugées quand le
+        // créneau a été retenu, à la commande : seul compte ici ce que le garage a pu fermer
+        // depuis. Revérifier le délai minimal faisait perdre un créneau choisi près de sa limite
+        // à un client qui payait quelques minutes plus tard.
+        return Optional.of(dossierOuvert(rdvs.reserverLignesPayeesAuPaiement(commande.getMembre().getEmail(),
+                vehicule, payees(lignes), debut)));
     }
 
     /**

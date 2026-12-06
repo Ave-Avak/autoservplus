@@ -188,9 +188,34 @@ public class RdvService {
                 .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
         Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
         Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
-        PosteAtelier poste = posteLibre(debut, fin);
+        PosteAtelier poste = posteLibre(debut, fin, ReglesDeCreneau.PRESTATION_PAYEE);
         Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
                 payees, commentaire);
+        return enregistrerDemande(rdv, p, poste, debut, fin);
+    }
+
+    /**
+     * Rendez-vous du créneau choisi en commandant, posé au paiement reçu (V993). Le créneau a
+     * été jugé aux règles du client quand il a été retenu : ici ne compte que ce qu'un geste du
+     * garage a pu changer depuis ({@link DisponibiliteService#posteTenuAuPaiement}). Même
+     * transaction obligatoire et même verrou de l'appelant que {@link #reserverLignesPayees}.
+     *
+     * @throws CreneauIndisponibleException le garage a fermé ce créneau, ou plus aucun poste
+     *                                      n'y est libre
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Rdv reserverLignesPayeesAuPaiement(String email, UUID vehiculeReference, List<Rdv.LignePayee> payees,
+                                              Instant debut) {
+        ParametreAtelier p = parametres.courants();
+        Utilisateur membre = membres.findByEmail(email)
+                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
+        Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
+        PosteAtelier poste = disponibilites.posteTenuAuPaiement(debut, fin)
+                .orElseThrow(() -> new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
+                        "Le créneau choisi n'est plus disponible au paiement."));
+        Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
+                payees, null);
         return enregistrerDemande(rdv, p, poste, debut, fin);
     }
 
@@ -230,7 +255,11 @@ public class RdvService {
     }
 
     private PosteAtelier posteLibre(Instant debut, Instant fin) {
-        if (!disponibilites.estReservable(debut, fin)) {
+        return posteLibre(debut, fin, ReglesDeCreneau.MEMBRE);
+    }
+
+    private PosteAtelier posteLibre(Instant debut, Instant fin, ReglesDeCreneau regles) {
+        if (!disponibilites.estReservable(debut, fin, regles)) {
             throw new CreneauIndisponibleException(CreneauIndisponibleException.NON_OUVERT,
                     "Ce créneau n'est pas ouvert à la réservation.");
         }
@@ -388,11 +417,17 @@ public class RdvService {
 
     /** Mêmes heures, les créneaux que ce client retient encore comptant comme libres (V993). */
     public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes, Long membreQuiRetient) {
+        return creneauxPourDuree(jour, dureeMinutes, membreQuiRetient, ReglesDeCreneau.MEMBRE);
+    }
+
+    /** Mêmes heures, selon qui choisit (voir {@link ReglesDeCreneau}). */
+    public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes, Long membreQuiRetient,
+                                              ReglesDeCreneau regles) {
         if (jour == null || dureeMinutes <= 0) {
             return List.of();
         }
         ZoneId zone = parametres.courants().zone();
-        return disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient).stream()
+        return disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient, regles).stream()
                 .map(c -> new CreneauVue(
                         c.debut().toString(),
                         FormatageRdv.heureLisible(c.debut(), zone) + " - " + FormatageRdv.heureLisible(c.fin(), zone),
@@ -426,12 +461,18 @@ public class RdvService {
      * ce client retient encore comptent comme libres (V993).
      */
     public List<LocalDate> joursReservables(LocalDate du, LocalDate au, int dureeMinutes, Long membreQuiRetient) {
+        return joursReservables(du, au, dureeMinutes, membreQuiRetient, ReglesDeCreneau.MEMBRE);
+    }
+
+    /** Mêmes jours, selon qui choisit (voir {@link ReglesDeCreneau}). */
+    public List<LocalDate> joursReservables(LocalDate du, LocalDate au, int dureeMinutes, Long membreQuiRetient,
+                                            ReglesDeCreneau regles) {
         List<LocalDate> jours = new ArrayList<>();
         if (du == null || au == null || dureeMinutes <= 0) {
             return jours;
         }
         for (LocalDate jour = du; !jour.isAfter(au); jour = jour.plusDays(1)) {
-            if (!disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient).isEmpty()) {
+            if (!disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient, regles).isEmpty()) {
                 jours.add(jour);
             }
         }
@@ -448,10 +489,18 @@ public class RdvService {
     }
 
     public LocalDate premierJourReservable() {
+        return premierJourReservable(ReglesDeCreneau.MEMBRE);
+    }
+
+    /**
+     * Même premier jour, selon qui choisit. Pour une prestation payée, le temps de réponse du
+     * mode manuel ne compte pas : son rendez-vous est confirmé d'office (K25).
+     */
+    public LocalDate premierJourReservable(ReglesDeCreneau regles) {
         ParametreAtelier p = parametres.courants();
         Instant maintenant = horloge.instant();
         LocalDate jour = maintenant.plus(p.delaiMinimal()).atZone(p.zone()).toLocalDate();
-        if (p.isConfirmationAutomatique()) {
+        if (p.isConfirmationAutomatique() || regles != ReglesDeCreneau.MEMBRE) {
             return jour;
         }
         LocalDate dernier = dernierJourReservable();

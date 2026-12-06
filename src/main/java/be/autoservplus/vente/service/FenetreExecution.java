@@ -5,6 +5,7 @@ import java.time.Instant;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
+import be.autoservplus.reservation.service.ReglesDeCreneau;
 import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.vente.domain.DelaiRetractation;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,9 @@ import java.time.LocalDate;
  * le délai de rétractation (art. VI.46, § 8), sinon le lendemain de la fin de ce délai (art.
  * VI.51, § 4, 1°, b), et jamais avant le premier jour ouvert à la réservation. La seconde
  * borne suit le délai d'engagement du garage, compté depuis la conclusion.</p>
+ *
+ * <p>Les créneaux suivent les règles d'une prestation payée ({@link ReglesDeCreneau#PRESTATION_PAYEE}) :
+ * délai minimal et horizon, sans le temps de réponse du mode manuel.</p>
  */
 @Component
 public class FenetreExecution {
@@ -44,7 +48,7 @@ public class FenetreExecution {
         LocalDate permis = renonciationVi53
                 ? conclusion.plusDays(1)
                 : DelaiRetractation.dernierJour(conclusion).plusDays(1);
-        LocalDate reservable = rdvs.premierJourReservable();
+        LocalDate reservable = rdvs.premierJourReservable(ReglesDeCreneau.PRESTATION_PAYEE);
         LocalDate aPartirDu = permis.isAfter(reservable) ? permis : reservable;
         LocalDate engagement = conclusion.plusDays(parametres.courants().getDelaiEngagementJours());
         return new Fenetre(aPartirDu, engagement.isBefore(aPartirDu) ? aPartirDu : engagement);
@@ -69,7 +73,7 @@ public class FenetreExecution {
         if (jour == null || jour.isBefore(fenetre.aPartirDu()) || jour.isAfter(dernierJour(fenetre))) {
             return List.of();
         }
-        return rdvs.creneauxPourDuree(jour, dureeMinutes, membreQuiRetient);
+        return rdvs.creneauxPourDuree(jour, dureeMinutes, membreQuiRetient, ReglesDeCreneau.PRESTATION_PAYEE);
     }
 
     /** Le créneau qui commence à cet instant est-il proposé, et libre, dans la fenêtre ? */
@@ -92,7 +96,8 @@ public class FenetreExecution {
 
     /** Jours de la fenêtre qui ont une heure libre pour cette durée (K14). */
     public List<LocalDate> joursReservables(Fenetre fenetre, int dureeMinutes, Long membreQuiRetient) {
-        return rdvs.joursReservables(fenetre.aPartirDu(), dernierJour(fenetre), dureeMinutes, membreQuiRetient);
+        return rdvs.joursReservables(fenetre.aPartirDu(), dernierJour(fenetre), dureeMinutes, membreQuiRetient,
+                ReglesDeCreneau.PRESTATION_PAYEE);
     }
 
     /** Un créneau de cette durée existe un jour de la fenêtre, dans l'horizon de réservation. */
@@ -100,7 +105,7 @@ public class FenetreExecution {
         LocalDate dernier = rdvs.dernierJourReservable();
         LocalDate fin = fenetre.auPlusTard().isBefore(dernier) ? fenetre.auPlusTard() : dernier;
         for (LocalDate jour = fenetre.aPartirDu(); !jour.isAfter(fin); jour = jour.plusDays(1)) {
-            if (!rdvs.creneauxPourDuree(jour, dureeMinutes).isEmpty()) {
+            if (!rdvs.creneauxPourDuree(jour, dureeMinutes, null, ReglesDeCreneau.PRESTATION_PAYEE).isEmpty()) {
                 return true;
             }
         }

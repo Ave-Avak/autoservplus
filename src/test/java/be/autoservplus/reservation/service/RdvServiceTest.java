@@ -35,6 +35,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
@@ -88,7 +89,8 @@ class RdvServiceTest {
         when(membres.findByEmail(EMAIL)).thenReturn(Optional.of(marie));
         when(vehicules.vehiculeDuMembre(golfReference, EMAIL)).thenReturn(golf);
         when(prestations.findByReference(vidangeReference)).thenReturn(Optional.of(vidange));
-        when(disponibilites.estReservable(any(), any())).thenReturn(true);
+        lenient().when(disponibilites.estReservable(any(), any())).thenReturn(true);
+        lenient().when(disponibilites.estReservable(any(), any(), any())).thenReturn(true);
         when(disponibilites.premierPosteLibre(any(), any())).thenReturn(Optional.of(new PosteAtelier("Pont 1")));
         when(numeros.prochain()).thenReturn("RDV-2026-0001");
     }

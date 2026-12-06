@@ -72,8 +72,14 @@ public class DisponibiliteService {
      * comme libres : il les voit encore au récapitulatif, ceux des autres non (V993).
      */
     public List<CreneauDisponible> creneauxDuJour(LocalDate jour, int dureeMinutes, Long membreQuiRetient) {
+        return creneauxDuJour(jour, dureeMinutes, membreQuiRetient, ReglesDeCreneau.MEMBRE);
+    }
+
+    /** Mêmes heures, selon qui choisit : le membre pour une demande ou pour une prestation payée. */
+    public List<CreneauDisponible> creneauxDuJour(LocalDate jour, int dureeMinutes, Long membreQuiRetient,
+                                                 ReglesDeCreneau regles) {
         Duration duree = Rdv.dureeArrondie(dureeMinutes, parametres.courants().pas());
-        return creneaux(jour, duree, ReglesDeCreneau.MEMBRE, null, membreQuiRetient);
+        return creneaux(jour, duree, regles, null, membreQuiRetient);
     }
 
     /**
@@ -96,6 +102,8 @@ public class DisponibiliteService {
         if (JoursFeries.estFerie(jour) || !jourDansLaFenetre(regles, p, maintenant, debutJour, finJour)) {
             return List.of();
         }
+        // Le temps de réponse du mode manuel ne vaut que pour une demande, que le garage doit
+        // encore accepter. Une prestation payée est confirmée d'office (K25).
         if (regles == ReglesDeCreneau.MEMBRE && !p.isConfirmationAutomatique()
                 && !echeances.laisseLeTempsDeRepondre(jour, maintenant, p)) {
             return List.of();
@@ -168,6 +176,40 @@ public class DisponibiliteService {
                 fermetures, occupes, retenus, debut, fin, p.tampon()).stream().findFirst();
     }
 
+    /**
+     * Créneau choisi en commandant, revérifié au paiement (V993) : seulement ce qui dépend d'un
+     * geste du garage, créneau encore à venir, jour non férié, contenu dans une plage d'ouverture,
+     * atelier non fermé, un poste libre. Les règles du temps (délai minimal, temps de réponse) ont
+     * été jugées à la prise de la retenue : un paiement de quelques minutes ne doit pas faire
+     * sortir le créneau du délai minimal. Le pas et le tampon décident des créneaux proposés aux
+     * prochains clients, pas de ceux déjà retenus : un changement de grille entre la commande et
+     * le paiement ne le fait pas perdre. Le verrou de l'agenda est pris comme pour toute
+     * attribution de poste.
+     */
+    public Optional<PosteAtelier> posteTenuAuPaiement(Instant debut, Instant fin) {
+        retenues.verrouillerLAgenda();
+        ParametreAtelier p = parametres.courants();
+        ZonedDateTime local = debut.atZone(p.zone());
+        LocalDate jour = local.toLocalDate();
+        if (!debut.isAfter(horloge.instant()) || JoursFeries.estFerie(jour)
+                || !fin.atZone(p.zone()).toLocalDate().equals(jour)) {
+            return Optional.empty();
+        }
+        LocalTime heureDebut = local.toLocalTime();
+        LocalTime heureFin = fin.atZone(p.zone()).toLocalTime();
+        boolean ouvert = plages.findByJourSemaineAndActifTrueOrderByHeureDebut((short) jour.getDayOfWeek().getValue())
+                .stream()
+                .anyMatch(pl -> !heureDebut.isBefore(pl.getHeureDebut()) && !heureFin.isAfter(pl.getHeureFin()));
+        List<Indisponibilite> fermetures = indisponibilites.chevauchant(debut, fin);
+        if (!ouvert || atelierFerme(fermetures, debut, fin)) {
+            return Optional.empty();
+        }
+        List<Rdv> occupes = rdvs.actifsChevauchant(debut, fin, STATUTS_OCCUPANTS);
+        List<RetenueCreneau> retenus = retenues.activesChevauchant(debut, fin, horloge.instant());
+        return postesLibres(postes.findByActifTrueOrderByOrdreAscLibelleAsc(), fermetures, occupes, retenus,
+                debut, fin, Duration.ZERO).stream().findFirst();
+    }
+
     /** Vrai si l intervalle tombe dans les plages d ouverture et respecte delai et horizon. */
     public boolean estReservable(Instant debut, Instant fin) {
         return estReservable(debut, fin, ReglesDeCreneau.MEMBRE);
@@ -220,7 +262,7 @@ public class DisponibiliteService {
     static boolean dansLaFenetre(ReglesDeCreneau regles, ParametreAtelier p, Instant maintenant,
                                  Instant debut, Instant fin) {
         return switch (regles) {
-            case MEMBRE -> !debut.isBefore(maintenant.plus(p.delaiMinimal()))
+            case MEMBRE, PRESTATION_PAYEE -> !debut.isBefore(maintenant.plus(p.delaiMinimal()))
                     && !fin.isAfter(maintenant.plus(p.horizon()));
             case GARAGE -> debut.isAfter(maintenant);
         };
@@ -230,7 +272,7 @@ public class DisponibiliteService {
     private static boolean jourDansLaFenetre(ReglesDeCreneau regles, ParametreAtelier p, Instant maintenant,
                                              Instant debutJour, Instant finJour) {
         return switch (regles) {
-            case MEMBRE -> finJour.isAfter(maintenant.plus(p.delaiMinimal()))
+            case MEMBRE, PRESTATION_PAYEE -> finJour.isAfter(maintenant.plus(p.delaiMinimal()))
                     && debutJour.isBefore(maintenant.plus(p.horizon()));
             case GARAGE -> finJour.isAfter(maintenant);
         };
