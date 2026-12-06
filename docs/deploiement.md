@@ -560,13 +560,13 @@ durée de chaque étape.
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
    l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
-   démonstration dans l'ordre des numéros, jusqu'à V992. Le journal se termine par la
+   démonstration dans l'ordre des numéros, jusqu'à V999. Le journal se termine par la
    version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 992
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 999
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0
@@ -599,8 +599,19 @@ conteneur (`CREATE DATABASE`, `pg_restore -d <base temporaire>`), retrouve en si
 le schéma à V990, 110 comptes, 467 factures, 27 notes de crédit et 456 rendez-vous. La
 base temporaire est ensuite supprimée.
 
-Après la dernière bascule de la démonstration (celle du jury, le 12 décembre 2026), retirer
-la clé du compte Railway et effacer les deux fichiers de connexion :
+Une migration de `db/demo` ne se joue jamais seule sur une base déjà amorcée. Chacune lit le
+jeu de données tel que les précédentes l'ont laissé au jour du déploiement et date ses lignes
+par rapport à lui. Le 6 décembre 2026, le déploiement de nouvelles migrations de
+démonstration sur la base de « recette », amorcée la veille, a échoué dans V994 (« aucun
+rendez-vous pour le paiement arrivé sur incident »). La base a été vidée et la démonstration
+rebasculée en entier. Sur base vierge, les 139 migrations sont passées sans échec.
+
+Après la bascule du jury, le 12 décembre 2026, aucune nouvelle migration de démonstration ne
+part sur son instance. Une correction du jeu de démonstration demande une nouvelle bascule
+complète, sur base vierge, avec la sauvegarde et les contrôles ci-dessus.
+
+Après la dernière bascule de la démonstration (celle du jury), retirer la clé du compte
+Railway et effacer les deux fichiers de connexion :
 
 ```bash
 railway ssh keys remove
