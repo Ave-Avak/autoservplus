@@ -23,11 +23,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Notifications in-app du membre (BL-6) : depot par les evenements metier, lecture et
@@ -203,9 +206,23 @@ public class NotificationService {
         return new NotificationVue(
                 notification.getId(),
                 messages.getMessage(type.cleTitre(), null, langue),
-                messages.getMessage(type.cleCorps(lecteur), notification.valeurs().toArray(), langue),
+                messages.getMessage(type.cleCorps(lecteur), valeursAffichees(notification, langue), langue),
                 !notification.estNonLue(),
                 LocalDateTime.ofInstant(notification.getDateEnvoi(), zone),
                 notification.cible().isPresent());
+    }
+
+    private static final Pattern DATE_ISO = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /**
+     * Une date se garde au format ISO et s'écrit à la lecture dans la langue du lecteur, comme
+     * le texte : écrite au dépôt, elle resterait dans la langue de l'événement. Même forme que
+     * le détail de la commande. Aucun numéro métier n'a cette forme.
+     */
+    private static Object[] valeursAffichees(Notification notification, Locale langue) {
+        DateTimeFormatter jour = DateTimeFormatter.ofPattern("d MMMM yyyy", langue);
+        return notification.valeurs().stream()
+                .map(valeur -> DATE_ISO.matcher(valeur).matches() ? LocalDate.parse(valeur).format(jour) : valeur)
+                .toArray();
     }
 }

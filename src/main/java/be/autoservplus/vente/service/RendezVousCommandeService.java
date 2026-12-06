@@ -502,6 +502,22 @@ public class RendezVousCommandeService {
     }
 
     /**
+     * Dernier jour où le membre peut se rétracter de la commande entière et être remboursé en
+     * entier, vide pour une commande entamée ou hors délai. Un créneau choisi perdu propose ce
+     * second choix à cette condition seulement, la même que le détail de la commande.
+     */
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> retractationPossibleJusquAu(UUID referenceCommande) {
+        return Optional.ofNullable(retractationJusquAu(commande(referenceCommande)));
+    }
+
+    /** Même jour, pour le membre qui revient du paiement. */
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> retractationPossibleJusquAu(UUID reference, String email) {
+        return Optional.ofNullable(retractationJusquAu(commandeDuMembre(reference, email)));
+    }
+
+    /**
      * Le garage fixe le rendez-vous des prestations du véhicule, aux mêmes conditions que le
      * membre : pas avant le premier jour de la fenêtre, sur un créneau libre. Le rendez-vous
      * est confirmé et le membre prévenu par courriel et dans son espace.

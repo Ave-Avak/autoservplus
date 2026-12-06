@@ -49,6 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -508,7 +509,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("créneau pris avant le paiement : la prestation reste payée, le membre choisit une autre date et en est prévenu")
+    @DisplayName("créneau pris avant le paiement : la prestation reste payée, le membre choisit une autre date ou se rétracte tant que rien n'est entamé")
     void creneauChoisiPrisAvantLePaiement() throws Exception {
         panierService.ajouterService(MARIE, prestation("Vidange au créneau perdu").getReference(), 1);
         String creneau = premierCreneauAuRecapitulatif(true);
@@ -523,10 +524,27 @@ class RendezVousCommandeIT extends SocleIntegration {
             assertThat(rendezVousQuiExecutent(commande)).isZero();
             assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
                     .isEqualTo("PAYEE");
-            assertThat(notificationsSur(commande)).contains("CRENEAU_CHOISI_PRIS " + jdbc.queryForObject(
+            // Rien n'est entamé : la notification et le retour disent les deux choix, avec le
+            // dernier jour de la rétractation.
+            assertThat(notificationsSur(commande)).contains("CRENEAU_PRIS_AVEC_RETRACTATION " + jdbc.queryForObject(
                     "SELECT numero FROM commande WHERE reference = ?", String.class, commande));
+            LocalDate dernierJour = DelaiRetractation.dernierJour(fuseau.jour(jdbc.queryForObject(
+                    "SELECT date_commande FROM commande WHERE reference = ?", java.sql.Timestamp.class, commande)
+                    .toInstant()));
+            String jusquAu = "jusqu'au " + dernierJour.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH))
+                    + " inclus : rien n'ayant été exécuté, elle vous est remboursée en entier.";
+            mvc.perform(get("/mes-notifications").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                    .andExpect(content().string(containsString(jusquAu.replace("'", "&#39;"))));
             mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                    .andExpect(flash().attribute("erreur", containsString("le créneau choisi a été pris entre-temps")));
+                    .andExpect(flash().attribute("erreur", containsString("le créneau choisi a été pris entre-temps")))
+                    .andExpect(flash().attribute("erreur", containsString(jusquAu)));
+
+            // Pièces remises entre-temps : la commande est entamée, le retour ne propose plus
+            // que la nouvelle date, comme la notification dans ce cas.
+            jdbc.update("UPDATE commande SET date_remise = current_date WHERE reference = ?", commande);
+            mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
+                    .andExpect(flash().attribute("erreur", "Votre paiement a bien été reçu, mais le créneau choisi a "
+                            + "été pris entre-temps. Choisissez une autre date, la prestation reste payée."));
         } finally {
             jdbc.update("DELETE FROM indisponibilite WHERE motif = 'Créneau perdu'");
         }

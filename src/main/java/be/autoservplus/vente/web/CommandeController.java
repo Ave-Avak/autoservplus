@@ -323,10 +323,17 @@ public class CommandeController {
         if (situation == SituationPaiement.PAYEE
                 && rendezVous.creneauAChoisir(reference, membre.getUsername())) {
             // Le créneau choisi au récapitulatif a été pris avant le paiement reçu : la page
-            // le dit, à l'endroit où le membre en choisit un autre.
-            boolean perdu = rendezVous.creneauChoisiPerdu(reference, membre.getUsername());
-            redirection.addFlashAttribute(perdu ? "erreur" : "succes",
-                    msg(perdu ? "commande.retour.paye.creneau-pris" : "commande.retour.paye.creneau"));
+            // le dit, à l'endroit où le membre en choisit un autre, avec les mots de la
+            // notification. La rétractation n'est proposée que si rien n'est entamé.
+            if (rendezVous.creneauChoisiPerdu(reference, membre.getUsername())) {
+                redirection.addFlashAttribute("erreur", rendezVous
+                        .retractationPossibleJusquAu(reference, membre.getUsername())
+                        .map(dernierJour -> msg("commande.retour.paye.creneau-pris.retractation", dernierJour
+                                .format(DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleContextHolder.getLocale()))))
+                        .orElseGet(() -> msg("commande.retour.paye.creneau-pris")));
+            } else {
+                redirection.addFlashAttribute("succes", msg("commande.retour.paye.creneau"));
+            }
             return "redirect:/commandes/" + reference + "/rendez-vous";
         }
         if (situation == SituationPaiement.PAYEE

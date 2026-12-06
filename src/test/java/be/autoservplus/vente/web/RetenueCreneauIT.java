@@ -355,7 +355,7 @@ class RetenueCreneauIT extends SocleIntegration {
                 .isEqualTo("PAYEE");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id
-                WHERE u.email = ? AND n.type = 'CRENEAU_CHOISI_PRIS' AND n.corps = (SELECT numero FROM commande WHERE reference = ?)""",
+                WHERE u.email = ? AND n.type = 'CRENEAU_PRIS_AVEC_RETRACTATION' AND n.corps = (SELECT numero FROM commande WHERE reference = ?)""",
                 Integer.class, MARIE, commande)).isEqualTo(1);
         mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())

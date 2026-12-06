@@ -26,8 +26,9 @@ import java.util.List;
  * <p>Une transaction par véhicule. Un créneau pris depuis la commande lève un refus dans
  * sa propre transaction, qui s'annule seule : les autres véhicules gardent le leur. Le
  * membre l'apprend au retour du paiement, qui le mène au choix d'une autre date, et par une
- * notification qui nomme le véhicule. Rien n'est remboursé : la prestation reste payée et à
- * planifier dans la fenêtre que le garage s'est engagé à tenir.</p>
+ * notification qui nomme le véhicule. Rien n'est remboursé d'office : la prestation reste payée
+ * et à planifier dans la fenêtre que le garage s'est engagé à tenir, et le membre qui le préfère
+ * se rétracte de la commande tant que rien n'en est entamé (CGV, article 6).</p>
  */
 @Component
 public class ReservationDesCreneauxChoisis {
@@ -67,9 +68,7 @@ public class ReservationDesCreneauxChoisis {
                 }
             }
             if (!perdus.isEmpty()) {
-                transaction.executeWithoutResult(statut -> notifications.deposer(aReserver.get().membre(),
-                        TypeNotification.CRENEAU_CHOISI_PRIS, CibleNotification.commande(evenement.referenceCommande()),
-                        aReserver.get().numero(), String.join(", ", perdus)));
+                transaction.executeWithoutResult(statut -> notifierLaPerte(aReserver.get(), evenement, perdus));
             }
         } catch (RuntimeException e) {
             // Le paiement est acquis : la prestation reste à planifier, le membre la retrouve
@@ -77,5 +76,21 @@ public class ReservationDesCreneauxChoisis {
             log.error("Réservation des créneaux choisis impossible pour la commande {}.",
                     evenement.referenceCommande(), e);
         }
+    }
+
+    /**
+     * La rétractation de la commande entière n'est proposée que si rien n'en est entamé et que
+     * le délai court encore (CDE, art. VI.47). Sinon la notification propose seulement une
+     * autre date et mène à la commande.
+     */
+    private void notifierLaPerte(RendezVousCommandeService.CreneauxAReserver commande,
+                                 CommandePayeeEvent evenement, List<String> perdus) {
+        CibleNotification cible = CibleNotification.commande(evenement.referenceCommande());
+        String vehicules = String.join(", ", perdus);
+        rendezVous.retractationPossibleJusquAu(evenement.referenceCommande()).ifPresentOrElse(
+                dernierJour -> notifications.deposer(commande.membre(), TypeNotification.CRENEAU_PRIS_AVEC_RETRACTATION,
+                        cible, commande.numero(), vehicules, dernierJour.toString()),
+                () -> notifications.deposer(commande.membre(), TypeNotification.CRENEAU_CHOISI_PRIS,
+                        cible, commande.numero(), vehicules));
     }
 }

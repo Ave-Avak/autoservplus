@@ -72,6 +72,10 @@ class NotificationServiceTest {
                 "Rendez-vous confirmé");
         messages.addMessage("notification.type.RDV_CONFIRME.corps", Locale.FRENCH,
                 "Le garage a confirmé votre rendez-vous {0}.");
+        messages.addMessage("notification.type.CRENEAU_PRIS_AVEC_RETRACTATION.titre", Locale.FRENCH,
+                "Créneau choisi indisponible");
+        messages.addMessage("notification.type.CRENEAU_PRIS_AVEC_RETRACTATION.corps", Locale.FRENCH,
+                "Commande {0}, {1}, rétractation jusqu''au {2} inclus.");
 
         marie = new Utilisateur(MARIE, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         paul = new Utilisateur(PAUL, "$2a$12$h", "Martin", "Paul", TypeUtilisateur.MEMBRE);
@@ -146,6 +150,18 @@ class NotificationServiceTest {
                     .as("l argument metier est injecte dans le message")
                     .isEqualTo("Le garage a confirmé votre rendez-vous RDV-2026-0007.");
             assertThat(vues.getFirst().lue()).isFalse();
+        }
+
+        @Test
+        @DisplayName("une date gardée au format ISO s'écrit dans la langue du lecteur, les numéros restent tels quels")
+        void dateDansLaLangueDuLecteur() {
+            Notification creneauPris = new Notification(marie, TypeNotification.CRENEAU_PRIS_AVEC_RETRACTATION,
+                    "trace", null, List.of("CMD-2026-0012", "Golf 1-ABC-123", "2026-12-20"), MAINTENANT);
+            when(notifications.findByMembreOrderByDateEnvoiDescIdDesc(eq(marie), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(creneauPris)));
+
+            assertThat(service.mesNotifications(MARIE, 0).getContent().getFirst().corps())
+                    .isEqualTo("Commande CMD-2026-0012, Golf 1-ABC-123, rétractation jusqu'au 20 décembre 2026 inclus.");
         }
 
         @Test
