@@ -17,6 +17,7 @@ import be.autoservplus.intervention.service.GenerateurNumeroIntervention;
 import be.autoservplus.reservation.service.GenerateurNumeroRdv;
 import be.autoservplus.stockage.service.DimensionsImage;
 import be.autoservplus.support.SocleIntegration;
+import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.service.GenerateurNumeroCommande;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -42,6 +43,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.FileSystemUtils;
 
+import java.sql.Timestamp;
 import java.time.ZoneId;
 import java.time.LocalDate;
 import java.io.IOException;
@@ -577,12 +579,14 @@ class GraineDemonstrationIT extends SocleIntegration {
         // l'échéance d'une demande suivent la même règle.
         assertThat(jdbc.queryForList("""
                 SELECT type || ' ' || corps FROM notification
-                WHERE type NOT IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE', 'CRENEAU_CHOISI_PRIS')
+                WHERE type NOT IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE', 'CRENEAU_CHOISI_PRIS',
+                               'CRENEAU_PRIS_AVEC_RETRACTATION')
                   AND NOT """ + ouvert("date_envoi"),
                 String.class)).as("notifications d'un geste du garage hors des heures d'ouverture").isEmpty();
         assertThat(jdbc.queryForList("""
                 SELECT type || ' ' || corps FROM notification
-                WHERE type IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE', 'CRENEAU_CHOISI_PRIS')
+                WHERE type IN ('COMMANDE_PAYEE', 'COMMANDE_EXPIREE', 'RDV_EXPIRE', 'CRENEAU_CHOISI_PRIS',
+                               'CRENEAU_PRIS_AVEC_RETRACTATION')
                   AND NOT """ + heureDuClient("date_envoi"),
                 String.class)).as("notifications d'un geste du client la nuit").isEmpty();
         assertThat(jdbc.queryForObject("""
@@ -637,7 +641,8 @@ class GraineDemonstrationIT extends SocleIntegration {
                 GROUP BY v.plaque HAVING count(*) > 1""", String.class))
                 .as("véhicules avec deux dossiers ouverts").isEmpty();
         // Paiement arrivé après l'expiration de la retenue, sur un créneau repris entre-temps :
-        // la prestation reste à planifier, la cliente est prévenue.
+        // la prestation reste à planifier, la cliente est prévenue. Rien n'est entamé et le délai
+        // court : la notification propose aussi la rétractation jusqu'à son dernier jour (V995).
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM commande c
                 JOIN retenue_creneau r ON r.commande_id = c.id AND r.motif_liberation = 'EXPIREE'
@@ -647,8 +652,15 @@ class GraineDemonstrationIT extends SocleIntegration {
                   AND NOT EXISTS (SELECT 1 FROM intervention i WHERE i.commande_id = c.id)
                   AND EXISTS (SELECT 1 FROM rdv x WHERE x.poste_id = r.poste_id AND x.debut = r.debut
                               AND x.statut IN ('EN_ATTENTE', 'CONFIRME') AND x.created_at < c.date_paiement)
-                  AND EXISTS (SELECT 1 FROM notification n WHERE n.type = 'CRENEAU_CHOISI_PRIS' AND n.corps = c.numero)
+                  AND EXISTS (SELECT 1 FROM notification n WHERE n.type = 'CRENEAU_PRIS_AVEC_RETRACTATION'
+                              AND n.corps = c.numero)
                 """, Long.class)).isEqualTo(1);
+        Map<String, Object> creneauPerdu = jdbc.queryForMap("""
+                SELECT n.valeur_3, c.date_commande FROM notification n JOIN commande c ON c.numero = n.corps
+                WHERE n.type = 'CRENEAU_PRIS_AVEC_RETRACTATION'""");
+        LocalDate commandee = ((Timestamp) creneauPerdu.get("date_commande")).toInstant()
+                .atZone(ZoneId.of("Europe/Brussels")).toLocalDate();
+        assertThat(creneauPerdu.get("valeur_3")).isEqualTo(DelaiRetractation.dernierJour(commandee).toString());
     }
 
     @Test
