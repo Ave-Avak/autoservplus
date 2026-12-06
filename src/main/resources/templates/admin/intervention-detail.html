@@ -67,6 +67,10 @@
                       th:text="#{admin.intervention.releve.confirme(${releve.inferieurConfirmePar()})}">
                     Inférieur au relevé précédent, confirmé par admin@exemple.be.</span>
             </dd>
+            <th:block th:if="${releve.chassis() != null}">
+                <dt th:text="#{admin.intervention.releve.chassis}">Numéro de châssis relevé</dt>
+                <dd th:text="${releve.chassis()}">WVWZZZ1KZ12345678</dd>
+            </th:block>
             <th:block th:if="${releve.chassisRemplace() != null}">
                 <dt th:text="#{admin.intervention.releve.chassis-remplace}">Numéro de châssis remplacé</dt>
                 <dd th:text="#{admin.intervention.releve.chassis-remplace.valeur(${releve.chassisRemplace()})}">

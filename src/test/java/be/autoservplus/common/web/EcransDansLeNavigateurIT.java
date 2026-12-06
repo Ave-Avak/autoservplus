@@ -26,6 +26,7 @@ import be.autoservplus.reservation.service.dto.CreneauDisponible;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.Navigateur;
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.CommandeService;
@@ -1208,9 +1209,29 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             Navigateur.garder(page, "dossier-ouvert-au-rendez-vous", ETROIT, LARGE);
         });
 
-        enAdministrateur(() -> {
-            dossiers.demarrer(dossier, true);
-            dossiers.terminer(dossier, be.autoservplus.support.RelevesDeTest.complet());
+        // Clôture au navigateur, avec un numéro de châssis qui diffère de celui du véhicule : la
+        // confirmation demandée, puis l'ancien numéro gardé au dossier.
+        enAdministrateur(() -> dossiers.demarrer(dossier, true));
+        jdbc.update("UPDATE vehicule SET numero_chassis = 'VF30A9HP0EJ123456' "
+                + "WHERE id = (SELECT vehicule_id FROM intervention WHERE reference = ?)", dossier);
+        navigateur.parcourir("refonte-garage-cloture-chassis", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/interventions/" + dossier);
+            page.locator("#kilometrage-releve").fill(String.valueOf(RelevesDeTest.KILOMETRAGE));
+            page.locator("#numero-chassis-releve").fill(RelevesDeTest.CHASSIS);
+            page.locator("form[action$='/terminer'] button[type=submit]").click();
+            PlaywrightAssertions.assertThat(page.locator("#confirme-chassis-remplace")).isVisible();
+            PlaywrightAssertions.assertThat(page.locator("#numero-chassis-releve")).hasValue(RelevesDeTest.CHASSIS);
+            assertThat(debordement(page)).as("châssis à confirmer à la clôture").isNull();
+            Navigateur.garder(page, "cloture-chassis-a-confirmer", ETROIT, LARGE);
+
+            page.locator("#confirme-chassis-remplace").check();
+            page.locator("form[action$='/terminer'] button[type=submit]").click();
+            PlaywrightAssertions.assertThat(page.locator("#contenu"))
+                    .containsText(texte("admin.intervention.releve.chassis-remplace.valeur", "VF30A9HP0EJ123456"));
+            PlaywrightAssertions.assertThat(page.locator("#contenu dd:text-is('" + RelevesDeTest.CHASSIS + "')")).isVisible();
+            assertThat(debordement(page)).as("châssis remplacé au dossier").isNull();
+            Navigateur.garder(page, "cloture-chassis-remplace", ETROIT, LARGE);
         });
         navigateur.parcourir("refonte-garage-cloture", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
             Page page = contexte.newPage();

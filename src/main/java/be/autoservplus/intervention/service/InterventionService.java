@@ -520,7 +520,7 @@ public class InterventionService {
         Intervention it = charger(reference);
         return it.getKilometrageReleve() == null ? Optional.empty()
                 : Optional.of(new ReleveDuDossier(it.getKilometrageReleve(), it.getReleveInferieurConfirmePar(),
-                        it.getChassisRemplace()));
+                        it.getChassisCloture(), it.getChassisRemplace()));
     }
 
     /**
