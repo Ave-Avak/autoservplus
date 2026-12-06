@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.vente.service.UneCommandeEnAttente;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.vente.domain.SituationPaiement;
@@ -74,6 +75,7 @@ class CommandeControllerTest {
     @MockitoBean private VersionsDocumentsService versionsDocuments;
     @MockitoBean private be.autoservplus.vente.service.FenetreExecution fenetres;
     @MockitoBean private be.autoservplus.common.temps.FuseauGarage fuseau;
+    @MockitoBean private UneCommandeEnAttente commandeEnAttente;
 
     @TestConfiguration
     static class SecuriteTest {

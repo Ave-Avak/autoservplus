@@ -286,8 +286,7 @@ class DisponibiliteServiceTest {
         }
 
         private RetenueCreneau retenuePar(long membre, PosteAtelier poste, Instant debut) {
-            return new RetenueCreneau(7L, 9L, membre, poste.getId(), debut, debut.plus(Duration.ofHours(1)),
-                    MAINTENANT, Duration.ofMinutes(65));
+            return new RetenueCreneau(7L, 9L, membre, poste.getId(), debut, debut.plus(Duration.ofHours(1)));
         }
 
         @Test
@@ -295,7 +294,7 @@ class DisponibiliteServiceTest {
         void retenueDUnAutre() {
             ouvertLeMercrediDe8a12();
             when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1));
-            when(retenues.activesChevauchant(any(), any(), any()))
+            when(retenues.activesChevauchant(any(), any()))
                     .thenReturn(List.of(retenuePar(JEAN, pont1, local(MERCREDI, 8, 0))));
 
             assertThat(debuts(service.creneauxDuJour(MERCREDI, 60, MARIE)))
@@ -308,7 +307,7 @@ class DisponibiliteServiceTest {
         void retenueDuClient() {
             ouvertLeMercrediDe8a12();
             when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1));
-            when(retenues.activesChevauchant(any(), any(), any()))
+            when(retenues.activesChevauchant(any(), any()))
                     .thenReturn(List.of(retenuePar(MARIE, pont1, local(MERCREDI, 8, 0))));
 
             assertThat(debuts(service.creneauxDuJour(MERCREDI, 60, MARIE))).first().isEqualTo(local(MERCREDI, 8, 0));
@@ -319,7 +318,7 @@ class DisponibiliteServiceTest {
         @DisplayName("l'attribution d'un poste verrouille l'agenda, puis saute le poste retenu")
         void attributionSousVerrou() {
             when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1, pont2));
-            when(retenues.activesChevauchant(any(), any(), any()))
+            when(retenues.activesChevauchant(any(), any()))
                     .thenReturn(List.of(retenuePar(JEAN, pont1, local(MERCREDI, 8, 0))));
 
             assertThat(service.premierPosteLibre(local(MERCREDI, 8, 0), local(MERCREDI, 9, 0))).contains(pont2);

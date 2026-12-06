@@ -27,4 +27,29 @@ public final class CommandesDeTest {
         }
         return redirection.replace("/commande/", "").replace("/confirmation", "");
     }
+
+    /**
+     * Solde les commandes que ces clients ont laissées en attente de paiement, comme l'échéance
+     * le ferait : annulées, leurs tentatives expirées, leurs créneaux libérés. Une seule commande
+     * attend son paiement par client : sans ce solde, la commande suivante d'un test serait
+     * refusée, la précédente gardant un paiement ouvert.
+     */
+    public static void solderLesCommandesEnAttente(JdbcTemplate jdbc, String... emails) {
+        for (String email : emails) {
+            jdbc.update("""
+                    UPDATE retenue_creneau r SET liberee_le = now(), motif_liberation = 'EXPIREE'
+                      FROM commande c JOIN utilisateur u ON u.id = c.membre_id
+                     WHERE r.commande_id = c.id AND r.liberee_le IS NULL AND u.email = ?
+                       AND c.statut = 'EN_ATTENTE_PAIEMENT'""", email);
+            jdbc.update("""
+                    UPDATE paiement p SET statut = 'EXPIRE', date_finalisation = now()
+                      FROM commande c JOIN utilisateur u ON u.id = c.membre_id
+                     WHERE p.commande_id = c.id AND u.email = ? AND c.statut = 'EN_ATTENTE_PAIEMENT'
+                       AND p.statut IN ('INITIE', 'EN_COURS')""", email);
+            jdbc.update("""
+                    UPDATE commande c SET statut = 'ANNULEE', motif_annulation = 'TIMEOUT_PAIEMENT', date_annulation = now()
+                      FROM utilisateur u WHERE u.id = c.membre_id AND u.email = ? AND c.statut = 'EN_ATTENTE_PAIEMENT'""",
+                    email);
+        }
+    }
 }

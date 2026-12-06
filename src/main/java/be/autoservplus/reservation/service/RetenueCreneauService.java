@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
@@ -19,13 +18,12 @@ import java.util.List;
 /**
  * Retenue du créneau choisi pendant le paiement d'une prestation (V993).
  *
- * <p>La retenue suit la commande et n'a pas de durée propre : elle compte tant que la
- * commande attend son paiement, est libérée quand la commande est annulée faute de paiement
- * et devient le rendez-vous au paiement. Un paiement commencé avant l'échéance et encore en
- * cours chez le prestataire retrouve donc toujours son créneau. Sa date d'expiration n'est
- * qu'une borne, la limite haute de l'attente, que l'appelant fixe : au-delà, la commande est
- * annulée de toute façon. Durée propre écartée : à 65 minutes, elle annonçait au client un
- * second délai, différent de celui de la commande.</p>
+ * <p>La retenue suit la commande et n'a pas de minuterie : elle compte tant que la commande
+ * attend son paiement, est libérée dans la transaction qui annule la commande et devient le
+ * rendez-vous au paiement. Un paiement commencé avant l'échéance et encore en cours chez le
+ * prestataire retrouve donc toujours son créneau. Durée propre écartée : à 65 minutes, elle
+ * annonçait un second délai au client, et entre son expiration et l'annulation de la commande
+ * un autre client pouvait prendre le créneau d'une commande encore payable.</p>
  */
 @Service
 public class RetenueCreneauService {
@@ -44,36 +42,30 @@ public class RetenueCreneauService {
     }
 
     /**
-     * Avant de retenir les créneaux d'une nouvelle commande : verrou de l'agenda, retenues
-     * expirées libérées pour la contrainte d'exclusion, et celles d'une commande précédente
-     * du même client, non payée, remplacées. Le client ne se bloque jamais lui-même.
+     * Avant de retenir les créneaux d'une nouvelle commande : verrou de l'agenda. Les retenues
+     * d'une commande précédente du client ont été libérées avec son annulation, une seule
+     * commande attendant son paiement par client.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void preparerPour(Long membre) {
+    public void preparerPour() {
         retenues.verrouillerLAgenda();
-        Instant maintenant = horloge.instant();
-        retenues.libererLesExpirees(maintenant);
-        retenues.nonLibereesDuMembre(membre).forEach(r -> r.liberer(MotifLiberation.REMPLACEE, maintenant));
-        retenues.flush();
     }
 
     /**
      * Retient le créneau pour un véhicule de la commande, sur le premier poste libre. Vide si
      * aucun poste n'est libre : un autre client l'a retenu ou réservé depuis l'affichage.
      * Dans la transaction de la commande : un refus l'annule entière, retenues comprises.
-     *
-     * @param limite borne de la retenue, la plus longue attente possible de la commande
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<RetenueCreneau> retenir(Long commande, Long vehicule, Long membre, Instant debut,
-                                            int dureeMinutes, Duration limite) {
+                                            int dureeMinutes) {
         Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes, parametres.courants().pas()));
         Optional<PosteAtelier> poste = disponibilites.premierPosteLibre(debut, fin);
         if (poste.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(retenues.saveAndFlush(new RetenueCreneau(commande, vehicule, membre,
-                poste.get().getId(), debut, fin, horloge.instant(), limite)));
+                poste.get().getId(), debut, fin)));
     }
 
     /** Le paiement est arrivé : la retenue cède la place au rendez-vous, dans la même transaction. */
@@ -91,18 +83,32 @@ public class RetenueCreneauService {
         retenues.nonLibereeDe(commande, vehicule).ifPresent(r -> r.liberer(MotifLiberation.ECHOUEE, horloge.instant()));
     }
 
-    /** La commande annulée faute de paiement rend ses créneaux, dans la transaction de l'annulation. */
+    /**
+     * La commande annulée rend ses créneaux, dans la transaction de l'annulation : faute de
+     * paiement (EXPIREE) ou remplacée par une nouvelle commande du client (REMPLACEE).
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void libererALAnnulation(Long commande) {
+    public void libererALAnnulation(Long commande, MotifLiberation motif) {
         Instant maintenant = horloge.instant();
         List<RetenueCreneau> aLiberer = retenues.nonLibereesDeLaCommande(commande);
-        aLiberer.forEach(r -> r.liberer(MotifLiberation.EXPIREE, maintenant));
+        aLiberer.forEach(r -> r.liberer(motif, maintenant));
         retenues.flush();
+    }
+
+    /**
+     * Filet fondé sur l'état : libère toute retenue dont la commande n'attend plus son
+     * paiement, laissée par un échec entre le paiement et le rendez-vous, par exemple.
+     *
+     * @return nombre de retenues libérées
+     */
+    @Transactional
+    public int libererCellesDesCommandesTerminees() {
+        return retenues.libererCellesDesCommandesTerminees(horloge.instant());
     }
 
     /** Un créneau est-il encore retenu pour la commande ? */
     @Transactional(readOnly = true)
     public boolean retientEncore(Long commande) {
-        return !retenues.activesDeLaCommande(commande, horloge.instant()).isEmpty();
+        return !retenues.nonLibereesDeLaCommande(commande).isEmpty();
     }
 }

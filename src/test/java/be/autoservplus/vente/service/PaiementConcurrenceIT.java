@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -74,6 +76,7 @@ class PaiementConcurrenceIT extends SocleIntegration {
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
     @Autowired private TransactionTemplate transaction;
+    @Autowired private JdbcTemplate jdbc;
     @MockitoSpyBean private PrestatairePaiementFictif prestataire;
 
     private Piece filtre;
@@ -100,6 +103,8 @@ class PaiementConcurrenceIT extends SocleIntegration {
 
     /** Commande neuve en attente de paiement, validée pour de bon. */
     private UUID commande() {
+        // Une seule commande attend son paiement par client : celle du test précédent est soldée.
+        CommandesDeTest.solderLesCommandesEnAttente(jdbc, EMAIL);
         panierService.ajouterPiece(EMAIL, filtre.getReference(), 1);
         return commandeService.passerCommande(EMAIL, true, false, "127.0.0.1").reference();
     }

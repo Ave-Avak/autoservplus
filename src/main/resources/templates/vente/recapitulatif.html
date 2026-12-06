@@ -21,6 +21,15 @@
     <div class="alert alert-danger" th:if="${erreurLignes}" role="alert"
          th:text="${erreurLignes}">Erreur</div>
 
+    <!--/* Une seule commande attend son paiement par client : la précédente a un paiement
+         ouvert, ou le prestataire ne dit pas où il en est. Le panier reste intact, le client
+         reprend le paiement de la précédente ou réessaie. */-->
+    <div class="alert alert-danger" th:if="${erreurCommandeEnAttente}" role="alert">
+        <p class="mb-1" th:text="${erreurCommandeEnAttente}">Votre commande CMD-2026-0001 attend encore son paiement.</p>
+        <a th:href="@{/commandes/{ref}(ref=${commandeEnAttente})}"
+           th:utext="${identifiants.html(#messages.msg('commande.erreur.commande-en-attente.lien', commandeEnAttenteNumero))}">Reprendre le paiement de CMD-2026-0001</a>
+    </div>
+
     <!--/* Aucun créneau dans la fenêtre annoncée (Q-v11-20) : la commande n'est pas passée, et
          les deux sorties sont proposées ici, sans retour au panier pour les chercher. */-->
     <!--/* Prix repris du catalogue à l'affichage : le membre voit chaque changement avant de

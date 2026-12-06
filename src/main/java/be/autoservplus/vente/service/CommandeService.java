@@ -13,10 +13,12 @@ import be.autoservplus.identite.domain.TypeDocumentConsentement;
 import be.autoservplus.identite.repository.ConsentementRepository;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
+import be.autoservplus.reservation.domain.RetenueCreneau;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.Panier;
 import be.autoservplus.vente.domain.SituationPaiement;
@@ -35,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.time.LocalDate;
 import java.time.Instant;
 import java.time.Duration;
@@ -216,10 +219,14 @@ public class CommandeService {
         Map<Long, Integer> durees = dureesParVehicule(panier);
         if (panierDeServices) {
             exigerUnCreneauParVehicule(panier, renonciationRetenue, parc);
+        }
+        // Avant la vérification des créneaux choisis : la commande précédente du client libère
+        // les siens, qu'il peut rechoisir.
+        annulerLaCommandeEnAttente(email);
+        if (panierDeServices) {
             if (!creneauxChoisis.isEmpty()) {
-                // Les retenues d'une commande précédente du client, non payée, cèdent la place :
-                // il ne se bloque pas lui-même en recommandant le même créneau (V993).
-                retenues.preparerPour(panier.getMembre().getId());
+                // Verrou de l'agenda avant de retenir.
+                retenues.preparerPour();
             }
             creneaux = creneauxGardes(panier, renonciationRetenue, parc, creneauxChoisis);
         }
@@ -242,7 +249,7 @@ public class CommandeService {
         // choisit un autre.
         for (Map.Entry<Long, Instant> choisi : creneaux.entrySet()) {
             if (retenues.retenir(commande.getId(), choisi.getKey(), panier.getMembre().getId(), choisi.getValue(),
-                    durees.get(choisi.getKey()), ExpirationCommandesJob.LIMITE_HAUTE).isEmpty()) {
+                    durees.get(choisi.getKey())).isEmpty()) {
                 throw new CreneauChoisiRefuseException(parc.get(choisi.getKey()).designation(), null);
             }
         }
@@ -340,6 +347,37 @@ public class CommandeService {
                 .map(revu -> new PrixRevuVue(revu.ligne().libelleAffiche(ecran),
                         FormatageRdv.eurosEcran(revu.ancienTvac()), FormatageRdv.eurosEcran(revu.nouveauTvac())))
                 .toList();
+    }
+
+    /**
+     * Une seule commande attend son paiement par client : la précédente est annulée dans la
+     * transaction qui crée la nouvelle, et ses créneaux retenus libérés (REMPLACEE).
+     * {@link UneCommandeEnAttente} a relu ses tentatives chez le prestataire avant cette
+     * transaction. Une tentative partie chez le prestataire et encore ouverte ici, née depuis
+     * cette lecture, la protège : la nouvelle commande est refusée, un paiement commencé n'est
+     * jamais coupé.
+     */
+    private void annulerLaCommandeEnAttente(String email) {
+        Instant maintenant = horloge.instant();
+        for (Commande lue : commandes.historiqueDuMembre(email)) {
+            if (lue.getStatut() != StatutCommande.EN_ATTENTE_PAIEMENT) {
+                continue;
+            }
+            Commande ancienne = commandes.verrouillerParId(lue.getId()).orElse(null);
+            if (ancienne == null || ancienne.getStatut() != StatutCommande.EN_ATTENTE_PAIEMENT) {
+                continue;
+            }
+            List<Paiement> ouvertes = paiements.findByCommandeAndStatutIn(ancienne,
+                    EnumSet.of(StatutPaiement.INITIE, StatutPaiement.EN_COURS));
+            if (ouvertes.stream().anyMatch(paiement -> paiement.getReferenceMollie() != null
+                    && !paiement.getReferenceMollie().isBlank())) {
+                throw new CommandeEnAttenteException(ancienne.getNumero(), ancienne.getReference(), false);
+            }
+            ouvertes.forEach(paiement -> paiement.expirer(maintenant));
+            ancienne.annuler(MotifAnnulationCommande.ANNULATION_MEMBRE, maintenant);
+            commandes.saveAndFlush(ancienne);
+            retenues.libererALAnnulation(ancienne.getId(), RetenueCreneau.MotifLiberation.REMPLACEE);
+        }
     }
 
     /** Véhicule des prestations du panier, pour le choix de leur créneau au récapitulatif. */

@@ -115,11 +115,12 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         // autre libellé que celles de la première.
         jdbc.update("UPDATE utilisateur SET langue = 'nl' WHERE email = ?", acheteur.getEmail());
         commandePayee(acheteur, piece);
-        // Ni l'une ni l'autre n'est facturée : elles n'entrent dans aucune vente.
-        commander(acheteur, piece);
+        // Ni l'une ni l'autre n'est facturée : elles n'entrent dans aucune vente. L'annulée
+        // d'abord, une seule commande attendant son paiement par client.
         UUID annulee = commander(acheteur, piece);
         jdbc.update("UPDATE commande SET statut = 'ANNULEE', motif_annulation = 'TIMEOUT_PAIEMENT', "
                 + "date_annulation = now() WHERE reference = ?", annulee);
+        commander(acheteur, piece);
 
         membre("pilotage-verifie@exemple.be", true, Timestamp.from(minuit.plusSeconds(60)), Timestamp.from(minuit.minusSeconds(86_400L * 3)));
         membre("pilotage-sans-date@exemple.be", true, null, Timestamp.from(minuit.plusSeconds(120)));

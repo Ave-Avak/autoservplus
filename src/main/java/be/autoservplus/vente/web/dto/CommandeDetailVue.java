@@ -195,6 +195,14 @@ public record CommandeDetailVue(
     }
 
     /**
+     * Annulée par le client, qui a passé une autre commande sans avoir payé celle-ci : une seule
+     * commande attend son paiement ({@code UneCommandeEnAttente}).
+     */
+    public boolean annuleeParUneNouvelleCommande() {
+        return statut == StatutCommande.ANNULEE && motifAnnulation == MotifAnnulationCommande.ANNULATION_MEMBRE;
+    }
+
+    /**
      * Au moins une pièce : la notice sur la garantie légale ne vise que les biens. Le détail
      * porte aussi les prestations ({@code CommandeRepository.toutesLesLignesDe}), une ligne
      * quelconque ne suffit donc pas.

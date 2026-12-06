@@ -93,8 +93,12 @@ class StockPaiementsConcurrenceIT extends SocleIntegration {
         Piece filtre = new Piece(moteur, "SPC-" + suffixe, "Filtre concurrence", new BigDecimal("12.50"));
         filtre.setQuantiteStock(5);
         Long idPiece = pieces.save(filtre).getId();
+        // Deux clients : une seule commande attend son paiement par client.
+        String autre = "stock-vente-" + suffixe + "-2@exemple.be";
+        utilisateurs.save(MembresDeTest.membre(autre, "$2a$12$h", "Martin", "Jean"));
         String premier = paiementOuvert(email, filtre);
-        String second = paiementOuvert(email, filtre);
+        authentifier(autre);
+        String second = paiementOuvert(autre, filtre);
 
         CountDownLatch lues = new CountDownLatch(2);
         ExecutorService pool = Executors.newFixedThreadPool(2);

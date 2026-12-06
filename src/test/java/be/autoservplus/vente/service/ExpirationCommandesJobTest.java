@@ -2,6 +2,7 @@ package be.autoservplus.vente.service;
 
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.reservation.domain.RetenueCreneau.MotifLiberation;
 import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
@@ -131,7 +132,7 @@ class ExpirationCommandesJobTest {
         assertThat(commande.getDateAnnulation()).isEqualTo(MAINTENANT);
         verify(evenements).publishEvent(new CommandeExpireeEvent(commande.getReference()));
         // Les créneaux retenus tant que la commande attendait sont rendus avec elle.
-        verify(retenues).libererALAnnulation(10L);
+        verify(retenues).libererALAnnulation(10L, MotifLiberation.EXPIREE);
     }
 
     @Test
@@ -199,7 +200,7 @@ class ExpirationCommandesJobTest {
         verify(prestataire, never()).annuler(anyString());
         assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.INITIE);
         assertThat(commande.getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
-        verify(retenues, never()).libererALAnnulation(any());
+        verify(retenues, never()).libererALAnnulation(any(), any());
     }
 
     @Test

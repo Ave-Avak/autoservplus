@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.domain.RetenueCreneau.MotifLiberation;
 import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
@@ -117,6 +118,13 @@ public class ExpirationCommandesJob {
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     public void annulerLesCommandesExpirees() {
+        // Filet fondé sur l'état : une retenue dont la commande n'attend plus son paiement
+        // aurait dû prendre fin avec elle. Un échec entre le paiement et le rendez-vous la
+        // laisserait occuper le créneau sans fin, la retenue n'ayant pas de minuterie.
+        int laissees = retenues.libererCellesDesCommandesTerminees();
+        if (laissees > 0) {
+            log.warn("{} retenue(s) de créneau libérée(s) : leur commande n'attendait plus son paiement.", laissees);
+        }
         Instant limite = horloge.instant().minus(DELAI_PAIEMENT);
         List<Long> candidates = transaction.execute(statut -> commandes
                 .parStatutAnterieuresA(StatutCommande.EN_ATTENTE_PAIEMENT, limite).stream()
@@ -214,7 +222,7 @@ public class ExpirationCommandesJob {
         }
         commande.annuler(MotifAnnulationCommande.TIMEOUT_PAIEMENT, maintenant);
         commandes.saveAndFlush(commande);
-        retenues.libererALAnnulation(commande.getId());
+        retenues.libererALAnnulation(commande.getId(), MotifLiberation.EXPIREE);
         evenements.publishEvent(new CommandeExpireeEvent(commande.getReference()));
         if (limiteAtteinte) {
             log.warn("Commande {} annulée à la limite haute de {} minutes (RM-21) : un paiement y était "

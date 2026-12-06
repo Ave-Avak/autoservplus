@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -94,6 +95,8 @@ class ExpirationCommandesIT extends SocleIntegration {
     }
 
     private UUID commande() {
+        // Une seule commande attend son paiement par client : celle du test précédent est soldée.
+        CommandesDeTest.solderLesCommandesEnAttente(jdbc, EMAIL);
         panierService.ajouterPiece(EMAIL, filtre.getReference(), 1);
         return commandeService.passerCommande(EMAIL, true, false, "127.0.0.1").reference();
     }

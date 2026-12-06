@@ -62,6 +62,15 @@
         qui suivaient la commande. Elle ne vous engage plus.
     </p>
 
+    <!--/* Annulée par le client lui-même, qui a passé une autre commande sans avoir payé celle-ci :
+           une seule commande attend son paiement. */-->
+    <p class="alert alert-info" role="status"
+       th:if="${commande.annuleeParUneNouvelleCommande() and !commande.paiementRecuApresAnnulation()}"
+       th:text="#{commande.detail.annulation-remplacee(${#temporals.format(commande.annuleeLe(), 'EEEE d MMMM yyyy')})}">
+        Cette commande a été annulée le lundi 7 décembre 2026, sans paiement, quand vous en avez passé une autre.
+        Elle ne vous engage plus.
+    </p>
+
     <!--/* La commande reste annulée : le membre doit lire que son paiement est
            arrivé, qu'il ne vaut pas commande, et ce qu'il devient. */-->
     <p class="alert alert-info" role="status"

@@ -120,7 +120,7 @@ public class DisponibiliteService {
         List<Rdv> occupes = sauf(deplace, rdvs.actifsChevauchant(
                 debutJour.minus(p.tampon()), finJour.plus(p.tampon()), STATUTS_OCCUPANTS));
         List<RetenueCreneau> retenus = sauf(membreQuiRetient, retenues.activesChevauchant(
-                debutJour.minus(p.tampon()), finJour.plus(p.tampon()), maintenant));
+                debutJour.minus(p.tampon()), finJour.plus(p.tampon())));
 
         List<CreneauDisponible> resultat = new ArrayList<>();
         for (PlageOuverture plage : plages.findByJourSemaineAndActifTrueOrderByHeureDebut(
@@ -171,7 +171,7 @@ public class DisponibiliteService {
         List<Rdv> occupes = sauf(deplace, rdvs.actifsChevauchant(
                 debut.minus(p.tampon()), fin.plus(p.tampon()), STATUTS_OCCUPANTS));
         List<RetenueCreneau> retenus = retenues.activesChevauchant(
-                debut.minus(p.tampon()), fin.plus(p.tampon()), horloge.instant());
+                debut.minus(p.tampon()), fin.plus(p.tampon()));
         return postesLibres(postes.findByActifTrueOrderByOrdreAscLibelleAsc(),
                 fermetures, occupes, retenus, debut, fin, p.tampon()).stream().findFirst();
     }
@@ -205,7 +205,7 @@ public class DisponibiliteService {
             return Optional.empty();
         }
         List<Rdv> occupes = rdvs.actifsChevauchant(debut, fin, STATUTS_OCCUPANTS);
-        List<RetenueCreneau> retenus = retenues.activesChevauchant(debut, fin, horloge.instant());
+        List<RetenueCreneau> retenus = retenues.activesChevauchant(debut, fin);
         return postesLibres(postes.findByActifTrueOrderByOrdreAscLibelleAsc(), fermetures, occupes, retenus,
                 debut, fin, Duration.ZERO).stream().findFirst();
     }

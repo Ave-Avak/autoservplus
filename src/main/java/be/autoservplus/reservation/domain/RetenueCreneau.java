@@ -11,7 +11,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.SQLRestriction;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -20,10 +19,11 @@ import java.util.UUID;
  * Créneau retenu pour un client le temps de payer sa commande (V993).
  *
  * <p>Née au clic sur « Commande avec obligation de paiement », la retenue sort le créneau
- * des disponibilités des autres clients. Elle devient le rendez-vous au paiement reçu, ou
- * cesse de compter à son expiration. Sa durée couvre la plus longue vie d'un paiement ouvert
- * chez Mollie parmi les moyens proposés : un client qui paie dans le délai de Mollie
- * retrouve toujours son créneau.</p>
+ * des disponibilités des autres clients. Elle n'a pas de minuterie : elle prend fin avec sa
+ * commande, dans la même transaction. Payée, elle devient le rendez-vous. Annulée, faute de
+ * paiement à l'échéance, à la limite haute ou remplacée par une nouvelle commande du client,
+ * elle est libérée. Minuterie propre écartée : entre son expiration et l'annulation de la
+ * commande, un autre client pouvait prendre le créneau d'une commande encore payable.</p>
  *
  * <p>Commande, véhicule, client et poste sont tenus par leur identifiant et non par une
  * association : la retenue ne se lit qu'avec les rendez-vous, pour calculer les postes
@@ -38,9 +38,9 @@ public class RetenueCreneau extends BaseEntity {
     public enum MotifLiberation {
         /** Le paiement est arrivé, le rendez-vous a pris sa place. */
         PAYEE,
-        /** Le délai est passé sans paiement : la commande est annulée, ou la limite haute atteinte. */
+        /** Le délai est passé sans paiement : la commande est annulée, à l'échéance ou à la limite haute. */
         EXPIREE,
-        /** Le client a passé une nouvelle commande avant de payer celle-ci. */
+        /** Le client a passé une nouvelle commande, qui annule celle-ci restée sans paiement. */
         REMPLACEE,
         /** Le paiement est arrivé mais le rendez-vous n'a pas pu être créé. */
         ECHOUEE
@@ -71,9 +71,6 @@ public class RetenueCreneau extends BaseEntity {
     @Column(name = "fin", nullable = false, updatable = false)
     private Instant fin;
 
-    @Column(name = "expire_le", nullable = false, updatable = false)
-    private Instant expireLe;
-
     @Column(name = "liberee_le")
     private Instant libereeLe;
 
@@ -86,7 +83,7 @@ public class RetenueCreneau extends BaseEntity {
     }
 
     public RetenueCreneau(Long commandeId, Long vehiculeId, Long membreId, Long posteId,
-                          Instant debut, Instant fin, Instant maintenant, Duration duree) {
+                          Instant debut, Instant fin) {
         this.reference = UUID.randomUUID();
         this.commandeId = Objects.requireNonNull(commandeId, "commandeId");
         this.vehiculeId = Objects.requireNonNull(vehiculeId, "vehiculeId");
@@ -97,15 +94,11 @@ public class RetenueCreneau extends BaseEntity {
         if (!fin.isAfter(debut)) {
             throw new IllegalArgumentException("La fin doit suivre le début.");
         }
-        if (duree.isNegative() || duree.isZero()) {
-            throw new IllegalArgumentException("Une retenue dure un temps positif.");
-        }
-        this.expireLe = maintenant.plus(duree);
     }
 
-    /** La retenue compte encore : ni libérée, ni expirée. */
-    public boolean active(Instant maintenant) {
-        return libereeLe == null && expireLe.isAfter(maintenant);
+    /** La retenue compte encore : sa commande attend son paiement. */
+    public boolean active() {
+        return libereeLe == null;
     }
 
     /** Libère la retenue. Une retenue déjà libérée garde sa première raison. */
@@ -130,7 +123,6 @@ public class RetenueCreneau extends BaseEntity {
     public Long getPosteId() { return posteId; }
     public Instant getDebut() { return debut; }
     public Instant getFin() { return fin; }
-    public Instant getExpireLe() { return expireLe; }
     public Instant getLibereeLe() { return libereeLe; }
     public MotifLiberation getMotifLiberation() { return motifLiberation; }
 

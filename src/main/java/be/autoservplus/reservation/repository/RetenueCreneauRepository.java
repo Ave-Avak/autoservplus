@@ -25,47 +25,42 @@ public interface RetenueCreneauRepository extends JpaRepository<RetenueCreneau, 
     @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(7262761)", nativeQuery = true)
     Integer verrouillerLAgenda();
 
-    /** Retenues qui comptent à cet instant et chevauchent [debut, fin). */
+    /**
+     * Retenues qui comptent et chevauchent [debut, fin). Une retenue compte tant qu'elle n'est
+     * pas libérée : elle n'a pas de minuterie, elle prend fin avec sa commande.
+     */
     @Query("""
             SELECT r FROM RetenueCreneau r
-            WHERE r.libereeLe IS NULL AND r.expireLe > :maintenant
-              AND r.debut < :fin AND r.fin > :debut
+            WHERE r.libereeLe IS NULL AND r.debut < :fin AND r.fin > :debut
             """)
-    List<RetenueCreneau> activesChevauchant(@Param("debut") Instant debut, @Param("fin") Instant fin,
-                                            @Param("maintenant") Instant maintenant);
+    List<RetenueCreneau> activesChevauchant(@Param("debut") Instant debut, @Param("fin") Instant fin);
 
-    /** Retenue encore libérable d'un véhicule de la commande, expirée ou non. */
+    /** Retenue encore active d'un véhicule de la commande. */
     @Query("""
             SELECT r FROM RetenueCreneau r
             WHERE r.commandeId = :commande AND r.vehiculeId = :vehicule AND r.libereeLe IS NULL
             """)
     Optional<RetenueCreneau> nonLibereeDe(@Param("commande") Long commande, @Param("vehicule") Long vehicule);
 
-    /** Retenues non libérées de la commande, expirées ou non. */
+    /** Retenues encore actives de la commande. */
     @Query("SELECT r FROM RetenueCreneau r WHERE r.commandeId = :commande AND r.libereeLe IS NULL")
     List<RetenueCreneau> nonLibereesDeLaCommande(@Param("commande") Long commande);
 
-    /** Retenues de la commande qui comptent encore. */
-    @Query("""
-            SELECT r FROM RetenueCreneau r
-            WHERE r.commandeId = :commande AND r.libereeLe IS NULL AND r.expireLe > :maintenant
-            ORDER BY r.debut
-            """)
-    List<RetenueCreneau> activesDeLaCommande(@Param("commande") Long commande, @Param("maintenant") Instant maintenant);
-
-    /** Retenues non libérées du client, expirées ou non. */
-    @Query("SELECT r FROM RetenueCreneau r WHERE r.membreId = :membre AND r.libereeLe IS NULL")
-    List<RetenueCreneau> nonLibereesDuMembre(@Param("membre") Long membre);
-
     /**
-     * Libère les retenues expirées : la contrainte d'exclusion, qui ne lit pas l'heure, les
-     * compte tant que leur ligne reste active.
+     * Filet de la tâche d'échéance, fondé sur l'état et non sur l'heure : libère toute retenue
+     * dont la commande n'attend plus son paiement. Payée, sa retenue aurait dû devenir le
+     * rendez-vous ou être rendue par l'écouteur du paiement (ECHOUEE). Annulée, elle aurait dû
+     * être libérée avec elle (EXPIREE). Requête native : la commande appartient au module vente,
+     * que le module de réservation ne connaît pas.
      */
     @Modifying(flushAutomatically = true)
-    @Query("""
-            UPDATE RetenueCreneau r SET r.libereeLe = :maintenant, r.updatedAt = :maintenant,
-                   r.motifLiberation = be.autoservplus.reservation.domain.RetenueCreneau.MotifLiberation.EXPIREE
-            WHERE r.libereeLe IS NULL AND r.expireLe <= :maintenant
-            """)
-    int libererLesExpirees(@Param("maintenant") Instant maintenant);
+    @Query(value = """
+            UPDATE retenue_creneau r
+               SET liberee_le = :maintenant, updated_at = :maintenant,
+                   motif_liberation = CASE WHEN c.statut = 'PAYEE' THEN 'ECHOUEE' ELSE 'EXPIREE' END
+              FROM commande c
+             WHERE c.id = r.commande_id AND r.liberee_le IS NULL AND r.deleted_at IS NULL
+               AND c.statut <> 'EN_ATTENTE_PAIEMENT'
+            """, nativeQuery = true)
+    int libererCellesDesCommandesTerminees(@Param("maintenant") Instant maintenant);
 }

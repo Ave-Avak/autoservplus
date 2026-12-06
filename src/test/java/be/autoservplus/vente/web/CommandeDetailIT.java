@@ -104,6 +104,8 @@ class CommandeDetailIT extends SocleIntegration {
 
     /** Panier converti en commande, pour le membre indique. Rend sa reference. */
     private UUID commander(String email, Piece piece, int quantite) throws Exception {
+        // Une seule commande attend son paiement par client : la précédente du test est soldée.
+        CommandesDeTest.solderLesCommandesEnAttente(jdbc, email);
         panierService.ajouterPiece(email, piece.getReference(), quantite);
         String redirection = mvc.perform(post("/commande").with(user(email).roles("MEMBRE"))
                         .with(csrf()).param("cgv", "true"))

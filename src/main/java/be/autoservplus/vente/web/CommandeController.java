@@ -11,7 +11,9 @@ import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.service.AdresseIncompleteException;
 import be.autoservplus.vente.service.CgvNonAccepteesException;
+import be.autoservplus.vente.service.CommandeEnAttenteException;
 import be.autoservplus.vente.service.CommandeService;
+import be.autoservplus.vente.service.UneCommandeEnAttente;
 import be.autoservplus.vente.service.FenetreExecution;
 import be.autoservplus.vente.service.DepartPaiement;
 import be.autoservplus.vente.service.CreneauChoisiRefuseException;
@@ -45,6 +47,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -76,15 +79,24 @@ public class CommandeController {
     private final FenetreExecution fenetres;
     private final FuseauGarage fuseau;
     private final RendezVousCommandeService rendezVous;
+    private final UneCommandeEnAttente commandeEnAttente;
 
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm");
+
+    /**
+     * Numéro de la commande annulée par la nouvelle, gardé en session le temps du détour par le
+     * prestataire : un message flash posé avant la redirection vers sa page ne survit pas au
+     * retour, il vise l'adresse du prestataire. Le retour du paiement le dit au client.
+     */
+    static final String COMMANDE_REMPLACEE = "commandeRemplacee";
 
     public CommandeController(CommandeService service, PanierService paniers,
                               PaiementService paiements, MessageSource messages,
                               VersionsDocumentsService versionsDocuments,
                               FenetreExecution fenetres, FuseauGarage fuseau,
-                              RendezVousCommandeService rendezVous) {
+                              RendezVousCommandeService rendezVous, UneCommandeEnAttente commandeEnAttente) {
         this.rendezVous = rendezVous;
+        this.commandeEnAttente = commandeEnAttente;
         this.fenetres = fenetres;
         this.fuseau = fuseau;
         this.service = service;
@@ -173,9 +185,13 @@ public class CommandeController {
                           Model modele,
                           RedirectAttributes redirection) {
         try {
+            // Une seule commande attend son paiement : la précédente, relue chez le prestataire,
+            // sera annulée avec la création de celle-ci, ou la refuse si son paiement est ouvert.
+            Optional<String> remplacee = commandeEnAttente.verifierAvantUneNouvelle(membre.getUsername());
             ConfirmationCommandeVue confirmation = service.passerCommande(
                     membre.getUsername(), cgv, renonciationVi53, requete.getRemoteAddr(),
                     creneauxChoisis(parametres));
+            remplacee.ifPresent(numero -> requete.getSession().setAttribute(COMMANDE_REMPLACEE, numero));
             // « Commande avec obligation de paiement » annonce le paiement : le membre part
             // chez le prestataire dans la même requête. La page de confirmation reste le
             // repli, avec les messages d'aujourd'hui, quand aucune page de paiement n'est
@@ -220,6 +236,14 @@ public class CommandeController {
         } catch (AdresseIncompleteException e) {
             modele.addAttribute("adresseIncomplete", true);
             return recapAvecErreur(membre, modele, "erreurAdresse", msg("commande.erreur.adresse"));
+        } catch (CommandeEnAttenteException e) {
+            // Rien n'est converti : le panier reste tel quel, avec le lien vers la commande qui
+            // attend son paiement.
+            modele.addAttribute("commandeEnAttente", e.getReference());
+            modele.addAttribute("commandeEnAttenteNumero", e.getNumero());
+            return recapAvecErreur(membre, modele, "erreurCommandeEnAttente", msg(e.isPrestataireInjoignable()
+                    ? "commande.erreur.commande-en-attente.injoignable" : "commande.erreur.commande-en-attente",
+                    e.getNumero()));
         }
     }
 
@@ -302,7 +326,9 @@ public class CommandeController {
     @GetMapping("/{reference}/retour")
     public String retourDePaiement(@AuthenticationPrincipal UserDetails membre,
                                    @PathVariable UUID reference,
+                                   HttpServletRequest requete,
                                    RedirectAttributes redirection) {
+        String remplacee = commandeRemplacee(requete);
         SituationPaiement situation;
         try {
             situation = paiements.constaterRetour(reference, membre.getUsername());
@@ -315,7 +341,7 @@ public class CommandeController {
             // l'écran reste volontairement muet sur la cause.
             JOURNAL.warn("Prestataire de paiement indisponible pour la commande {} : {}",
                     reference, e.getMessage(), e);
-            redirection.addFlashAttribute("erreur", msg("commande.retour.indisponible"));
+            redirection.addFlashAttribute("erreur", annonce(remplacee, msg("commande.retour.indisponible")));
             return "redirect:/commande/" + reference + "/confirmation";
         }
         // Paiement réussi d'une prestation : le membre est mené au choix de son créneau, la
@@ -326,34 +352,56 @@ public class CommandeController {
             // le dit, à l'endroit où le membre en choisit un autre, avec les mots de la
             // notification. La rétractation n'est proposée que si rien n'est entamé.
             if (rendezVous.creneauChoisiPerdu(reference, membre.getUsername())) {
-                redirection.addFlashAttribute("erreur", rendezVous
+                redirection.addFlashAttribute("erreur", annonce(remplacee, rendezVous
                         .retractationPossibleJusquAu(reference, membre.getUsername())
                         .map(dernierJour -> msg("commande.retour.paye.creneau-pris.retractation", dernierJour
                                 .format(DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleContextHolder.getLocale()))))
-                        .orElseGet(() -> msg("commande.retour.paye.creneau-pris")));
+                        .orElseGet(() -> msg("commande.retour.paye.creneau-pris"))));
             } else {
-                redirection.addFlashAttribute("succes", msg("commande.retour.paye.creneau"));
+                redirection.addFlashAttribute("succes", annonce(remplacee, msg("commande.retour.paye.creneau")));
             }
             return "redirect:/commandes/" + reference + "/rendez-vous";
         }
         if (situation == SituationPaiement.PAYEE
                 && rendezVous.rendezVousReserveAuPaiement(reference, membre.getUsername())) {
             // Créneau choisi au récapitulatif, réservé au paiement : le membre voit son rendez-vous.
-            redirection.addFlashAttribute("message", msg("commande.retour.paye.rendez-vous"));
+            redirection.addFlashAttribute("message", annonce(remplacee, msg("commande.retour.paye.rendez-vous")));
             return "redirect:/mes-rendez-vous";
         }
         switch (situation) {
-            case PAYEE -> redirection.addFlashAttribute("succes", msg("commande.retour.paye"));
+            case PAYEE -> redirection.addFlashAttribute("succes", annonce(remplacee, msg("commande.retour.paye")));
             // Abandon sur la page du prestataire : la tentative reste ouverte, le membre
             // peut la reprendre.
-            case A_PAYER -> redirection.addFlashAttribute("erreur", msg("commande.retour.en-attente"));
+            case A_PAYER -> redirection.addFlashAttribute("erreur", annonce(remplacee, msg("commande.retour.en-attente")));
             // Paiement en cours de traitement ou échoué : la page de confirmation le dit
             // elle-même. Un message de plus inviterait à reprendre un paiement en cours.
             // Échéance passée : la page porte le message, à la place du bouton.
             case EN_COURS, ECHOUE, DELAI_DEPASSE, CLOSE -> {
+                if (remplacee != null) {
+                    redirection.addFlashAttribute("succes", msg("commande.remplacee", remplacee));
+                }
             }
         }
         return "redirect:/commande/" + reference + "/confirmation";
+    }
+
+    /** Le numéro de la commande que la nouvelle a annulée, lu une fois puis oublié. */
+    private static String commandeRemplacee(HttpServletRequest requete) {
+        var session = requete.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        Object numero = session.getAttribute(COMMANDE_REMPLACEE);
+        session.removeAttribute(COMMANDE_REMPLACEE);
+        return numero instanceof String texte ? texte : null;
+    }
+
+    /**
+     * Le message du retour, précédé de l'annulation de la commande que la nouvelle a remplacée :
+     * un seul message, à l'endroit où le client revient.
+     */
+    private String annonce(String remplacee, String message) {
+        return remplacee == null ? message : msg("commande.remplacee", remplacee) + " " + message;
     }
 
     @GetMapping("/{reference}/confirmation")
