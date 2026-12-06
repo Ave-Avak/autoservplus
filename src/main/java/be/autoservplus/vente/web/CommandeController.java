@@ -110,7 +110,7 @@ public class CommandeController {
         modele.addAttribute("panier", panier);
         modele.addAttribute("adresseIncomplete", !service.adresseComplete(membre.getUsername()));
         ajouterVersionCgv(modele);
-        ajouterFenetre(modele, panier);
+        ajouterFenetre(membre, modele, panier);
         ajouterRendezVous(membre, modele);
         return "vente/recapitulatif";
     }
@@ -375,7 +375,7 @@ public class CommandeController {
         modele.addAttribute("titre", msg("commande.recap.titre"));
         PanierVue panier = paniers.panierDuMembre(membre.getUsername());
         modele.addAttribute("panier", panier);
-        ajouterFenetre(modele, panier);
+        ajouterFenetre(membre, modele, panier);
         ajouterRendezVous(membre, modele);
         modele.addAttribute(attribut, message);
         ajouterVersionCgv(modele);
@@ -393,12 +393,18 @@ public class CommandeController {
     /**
      * Les deux bornes d'exécution d'un panier de prestations (CDE, art. VI.45, § 1er, 7°) :
      * l'une avec la demande d'exécution pendant le délai de rétractation, l'autre sans, la
-     * case se cochant sur la même page.
+     * case se cochant sur la même page. Le premier jour annoncé est celui de la liste des
+     * jours, un jour qui a encore une heure libre, et la borne de la fenêtre à défaut.
      */
-    private void ajouterFenetre(Model modele, PanierVue panier) {
+    private void ajouterFenetre(UserDetails membre, Model modele, PanierVue panier) {
         if (panier.contientService()) {
-            modele.addAttribute("fenetreSansDemande", fenetres.siConclueAujourdhui(false));
-            modele.addAttribute("fenetreAvecDemande", fenetres.siConclueAujourdhui(true));
+            FenetreExecution.Fenetre sansDemande = fenetres.siConclueAujourdhui(false);
+            FenetreExecution.Fenetre avecDemande = fenetres.siConclueAujourdhui(true);
+            modele.addAttribute("fenetreSansDemande", sansDemande);
+            modele.addAttribute("premierJourSansDemande", service
+                    .premierJourAuRecapitulatif(membre.getUsername(), false).orElse(sansDemande.aPartirDu()));
+            modele.addAttribute("premierJourAvecDemande", service
+                    .premierJourAuRecapitulatif(membre.getUsername(), true).orElse(avecDemande.aPartirDu()));
             modele.addAttribute("minutesDeRetenue", rendezVous.minutesDeRetenue());
         }
     }

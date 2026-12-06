@@ -101,13 +101,14 @@
     </div>
 
     <!--/* Date d'exécution annoncée avant l'engagement (CDE, art. VI.45, § 1er, 7°). La date
-         de chaque rendez-vous se choisit dans le formulaire, dans la fenêtre dite ici, et se
-         reste retenue au client le temps du paiement, durée lue dans la configuration. */-->
+         de chaque rendez-vous se choisit dans le formulaire, dans la fenêtre dite ici, et
+         reste retenue au client le temps du paiement, durée lue dans la configuration. Le premier
+         jour annoncé est le premier de la liste des jours, jamais un jour fermé ou complet. */-->
     <section th:if="${fenetreSansDemande != null}" aria-labelledby="titre-execution">
         <h2 class="titre-section" id="titre-execution" th:text="#{commande.recap.execution.titre}">Exécution</h2>
-        <p th:text="#{commande.recap.execution.fenetre(${#temporals.format(fenetreSansDemande.aPartirDu(), 'EEEE d MMMM yyyy')}, ${#temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy')}, ${minutesDeRetenue})}">
+        <p th:text="#{commande.recap.execution.fenetre(${#temporals.format(premierJourSansDemande, 'EEEE d MMMM yyyy')}, ${#temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy')}, ${minutesDeRetenue})}">
             Vous choisirez votre rendez-vous après le paiement, à partir du mardi 22 décembre 2026. Le garage s'engage à exécuter ces prestations au plus tard le lundi 4 janvier 2027.</p>
-        <p th:text="#{commande.recap.execution.avec-demande(${#temporals.format(fenetreAvecDemande.aPartirDu(), 'EEEE d MMMM yyyy')})}">
+        <p th:text="#{commande.recap.execution.avec-demande(${#temporals.format(premierJourAvecDemande, 'EEEE d MMMM yyyy')})}">
             Si vous demandez l'exécution pendant le délai de rétractation, le premier rendez-vous possible est le jeudi 3 décembre 2026.</p>
     </section>
 

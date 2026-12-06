@@ -1230,8 +1230,13 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
+        // Le premier jour annoncé est le premier de la liste des jours : le lendemain du délai,
+        // ou plus tard s'il est fermé ou complet.
+        LocalDate premierJour = executerEn(MARIE, "ROLE_MEMBRE",
+                () -> commandeService.premierJourAuRecapitulatif(MARIE, false)).orElseThrow();
+        assertThat(premierJour).isAfterOrEqualTo(DelaiRetractation.dernierJour(aujourdhui).plusDays(1));
         assertThat(page).contains("Exécution des prestations")
-                .contains(DelaiRetractation.dernierJour(aujourdhui).plusDays(1).format(format))
+                .contains("à partir du " + premierJour.format(format))
                 .contains(aujourdhui.plusDays(engagement).format(format));
         mvc.perform(post("/panier/vider").with(user(MARIE).roles("MEMBRE")).with(csrf()));
     }

@@ -383,6 +383,19 @@ public class CommandeService {
     }
 
     /**
+     * Premier jour proposé au récapitulatif, tous véhicules du panier confondus : le même
+     * calcul que la liste des jours, pour que la phrase qui l'annonce ne nomme pas un jour
+     * fermé, férié ou complet. Le lendemain du délai de rétractation, écarté, tombait un
+     * dimanche. Vide quand aucun véhicule n'a de jour proposé.
+     */
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> premierJourAuRecapitulatif(String email, boolean renonciationVi53) {
+        return vehiculesARendezVous(email).stream()
+                .flatMap(v -> joursAuRecapitulatif(email, v.reference(), renonciationVi53).stream())
+                .min(Comparator.naturalOrder());
+    }
+
+    /**
      * Heures proposées au récapitulatif pour les prestations d'un véhicule du panier, un jour
      * donné, dans la fenêtre que fixe la case VI.53. Rien pour un véhicule hors du panier.
      */
