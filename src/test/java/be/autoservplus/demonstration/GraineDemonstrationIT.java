@@ -543,6 +543,16 @@ class GraineDemonstrationIT extends SocleIntegration {
                 SELECT count(*) FROM (SELECT count(*) AS n, min(substring(numero FROM 9)::int) AS premier,
                        max(substring(numero FROM 9)::int) AS dernier FROM avoir GROUP BY substring(numero FROM 4 FOR 4)) s
                 WHERE s.premier <> 1 OR s.dernier <> s.n""", Long.class)).as("notes de crédit sans trou").isZero();
+        // Et pour les commandes, CMD-AAAA-NNNN, que V998 peut faire reculer.
+        assertThat(jdbc.queryForList("""
+                SELECT c.numero FROM (SELECT numero, date_commande, lag(date_commande) OVER
+                    (PARTITION BY substring(numero FROM 5 FOR 4) ORDER BY substring(numero FROM 10)::int) AS precedente
+                    FROM commande) c
+                WHERE c.precedente > c.date_commande""", String.class)).as("commandes dans l'ordre").isEmpty();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM (SELECT count(*) AS n, min(substring(numero FROM 10)::int) AS premier,
+                       max(substring(numero FROM 10)::int) AS dernier FROM commande GROUP BY substring(numero FROM 5 FOR 4)) s
+                WHERE s.premier <> 1 OR s.dernier <> s.n""", Long.class)).as("commandes sans trou").isZero();
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM notification n WHERE n.type = 'AVOIR_EMIS'
                 AND NOT EXISTS (SELECT 1 FROM avoir a WHERE a.numero = n.corps)""", Long.class)).isZero();
@@ -622,6 +632,48 @@ class GraineDemonstrationIT extends SocleIntegration {
         assertThat(jdbc.queryForList(
                 "SELECT i.numero FROM intervention i WHERE NOT " + ouvert("i.created_at"), String.class))
                 .as("dossiers ouverts hors des heures d'ouverture").isEmpty();
+        // Une fermeture se pose au back-office, pendant les heures du garage (V998, V999).
+        assertThat(jdbc.queryForList("SELECT i.motif || ' ' || i.created_at FROM indisponibilite i "
+                + "WHERE i.deleted_at IS NULL AND NOT " + ouvert("i.created_at"), String.class))
+                .as("fermetures posées hors des heures d'ouverture").isEmpty();
+    }
+
+    /**
+     * Colonnes qui disent un moment à venir par nature : début et fin d'un rendez-vous, d'une
+     * fermeture ou d'un créneau retenu, échéance d'un jeton, d'un verrou ou de la réponse du garage
+     * à une demande, créneau choisi à la commande, entrée en vigueur d'une version de document
+     * annoncée à l'avance.
+     */
+    private static final Set<String> HORODATAGES_A_VENIR = Set.of("debut", "fin", "debut_prevu", "fin_prevue",
+            "creneau_choisi", "expire_le", "date_expiration", "verrouille_jusqu_a", "jeton_expiration",
+            "jeton_reinitialisation_expiration", "jeton_definition_expiration", "jeton_changement_expiration",
+            "echeance_reponse", "date_effet");
+
+    @Test
+    @DisplayName("aucun horodatage dans le futur, toutes tables confondues, hors début, fin et échéances (V999)")
+    void aucunHorodatageDansLeFutur() {
+        // Un déploiement un dimanche a montré une fermeture créée le lundi suivant (V923). Toute
+        // colonne horodatée du schéma est lue, une colonne ajoutée plus tard comprise.
+        List<Map<String, Object>> colonnes = jdbc.queryForList("""
+                SELECT table_name, column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND data_type LIKE 'timestamp%'
+                  AND table_name <> 'flyway_schema_history'
+                ORDER BY table_name, column_name""");
+        List<String> futurs = new ArrayList<>();
+        for (Map<String, Object> c : colonnes) {
+            String table = (String) c.get("table_name");
+            String colonne = (String) c.get("column_name");
+            if (HORODATAGES_A_VENIR.contains(colonne)) {
+                continue;
+            }
+            Long n = jdbc.queryForObject("SELECT count(*) FROM \"%s\" WHERE \"%s\" > now()".formatted(table, colonne),
+                    Long.class);
+            if (n != null && n > 0) {
+                futurs.add(table + "." + colonne + " (" + n + ")");
+            }
+        }
+        assertThat(colonnes).as("colonnes horodatées lues").hasSizeGreaterThan(100);
+        assertThat(futurs).as("horodatages dans le futur").isEmpty();
     }
 
     @Test
