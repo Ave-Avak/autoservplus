@@ -560,13 +560,13 @@ durée de chaque étape.
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
    l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
-   démonstration dans l'ordre des numéros, jusqu'à V999. Le journal se termine par la
-   version du schéma et le démarrage de l'application.
+   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000, dernière migration du
+   schéma. Le journal se termine par la version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 999
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1000
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0
@@ -606,8 +606,11 @@ démonstration sur la base de « recette », amorcée la veille, a échoué dans
 rendez-vous pour le paiement arrivé sur incident »). La base a été vidée et la démonstration
 rebasculée en entier. Sur base vierge, les 139 migrations sont passées sans échec.
 
-Après la bascule du jury, le 12 décembre 2026, aucune nouvelle migration de démonstration ne
-part sur son instance. Une correction du jeu de démonstration demande une nouvelle bascule
+La bascule du jury est prévue le samedi 12 décembre 2026 à 10:00. Le jeu de démonstration
+dépend de l'heure où il est joué, et cette heure est l'une des six où `GraineAHeureDecaleeIT`
+le joue à chaque build, sous une horloge de base décalée.
+
+Après la bascule du jury, aucune nouvelle migration de démonstration ne part sur son instance. Une correction du jeu de démonstration demande une nouvelle bascule
 complète, sur base vierge, avec la sauvegarde et les contrôles ci-dessus.
 
 Après la dernière bascule de la démonstration (celle du jury), retirer la clé du compte
