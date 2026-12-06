@@ -133,4 +133,22 @@ public class RetenueCreneau extends BaseEntity {
     public Instant getExpireLe() { return expireLe; }
     public Instant getLibereeLe() { return libereeLe; }
     public MotifLiberation getMotifLiberation() { return motifLiberation; }
+
+    /**
+     * Égalité par l'identifiant, lu par l'accesseur et non par le champ : un mandataire
+     * Hibernate garde ses champs nuls (voir {@code PosteAtelier.equals}). Une retenue pas
+     * encore enregistrée n'est égale qu'à elle-même.
+     */
+    @Override
+    public boolean equals(Object autre) {
+        if (this == autre) return true;
+        if (!(autre instanceof RetenueCreneau retenue)) return false;
+        return getId() != null && getId().equals(retenue.getId());
+    }
+
+    /** Constant, pour la raison de {@code PosteAtelier.hashCode} : l'identifiant naît à l'enregistrement. */
+    @Override
+    public int hashCode() {
+        return RetenueCreneau.class.hashCode();
+    }
 }
