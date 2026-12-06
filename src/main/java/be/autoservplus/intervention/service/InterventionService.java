@@ -28,6 +28,7 @@ import be.autoservplus.intervention.domain.HistoriqueStatutIntervention;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.domain.LigneIntervention;
 import be.autoservplus.intervention.domain.PieceIncluse;
+import be.autoservplus.intervention.domain.MoyenDeReponse;
 import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.repository.HistoriqueStatutInterventionRepository;
 import be.autoservplus.intervention.repository.InterventionRepository;
@@ -94,6 +95,13 @@ import java.util.UUID;
 public class InterventionService {
 
     private static final Logger log = LoggerFactory.getLogger(InterventionService.class);
+
+    /**
+     * Motif de la reprise d'un dossier dont le garage a retiré les travaux qui attendaient
+     * l'accord du client. Écrit en code, comme ceux de la réponse enregistrée par le garage
+     * (ACCORD_TELEPHONE, REFUS_COMPTOIR...) : le journal le lit dans la langue de l'écran.
+     */
+    static final String MOTIF_SUPPLEMENT_RETIRE = "SUPPLEMENT_RETIRE";
 
     private final InterventionRepository interventions;
     private final LigneInterventionRepository lignes;
@@ -782,17 +790,32 @@ public class InterventionService {
         }
     }
 
-    /** Retire la ligne et ses pièces incluses, que le journal garde comme retirées. */
+    /**
+     * Retire la ligne et ses pièces incluses, que le journal garde comme retirées. Le retrait
+     * de la dernière ligne qui attendait l'accord du client fait reprendre le dossier : la
+     * chronologie le dit, et le client apprend que sa réponse n'est plus demandée.
+     *
+     * @return vrai si le retrait a fait reprendre le dossier
+     */
     @Transactional
-    public void retirerLigne(UUID interventionRef, Long ligneId) {
+    public boolean retirerLigne(UUID interventionRef, Long ligneId) {
         Intervention it = verrouiller(interventionRef);
         List<ChangementPieceIncluse> retraits = it.ligne(ligneId)
                 .map(LigneIntervention::retraitAvecLaLigne).orElse(List.of());
+        StatutIntervention avant = it.getStatut();
         if (!it.retirerLigne(ligneId)) {
             throw new RessourceIntrouvableException("LigneIntervention", ligneId);
         }
         journalPiecesIncluses.ecrire(it, retraits);
-        ecrire(it);
+        boolean repris = it.getStatut() != avant;
+        if (repris) {
+            historiser(it, avant, it.getStatut(), MOTIF_SUPPLEMENT_RETIRE);
+        }
+        Intervention enregistre = ecrire(it);
+        if (repris) {
+            evenements.publishEvent(new DepassementRetireEvent(enregistre.getReference()));
+        }
+        return repris;
     }
 
     /**
@@ -959,6 +982,31 @@ public class InterventionService {
         it.refuserDepassement();
         historiser(it, avant, it.getStatut(), null);
         return ecrire(it);
+    }
+
+    /**
+     * Le garage enregistre la réponse que le client lui a donnée par téléphone ou au comptoir
+     * (RM-15). Même effet que la réponse du client dans son espace. La chronologie garde
+     * l'administrateur qui l'a saisie, l'heure et le moyen, et le client en reçoit la trace :
+     * c'est au garage de prouver l'accord en cas de litige, et le client voit une réponse
+     * qu'il n'aurait pas donnée. Réservée au garage par la classe.
+     *
+     * @param accord vrai si le client accepte les travaux ajoutés
+     */
+    @Transactional
+    public Intervention enregistrerReponseDuClient(UUID reference, boolean accord, MoyenDeReponse moyen) {
+        Objects.requireNonNull(moyen, "moyen");
+        Intervention it = charger(reference);
+        StatutIntervention avant = it.getStatut();
+        if (accord) {
+            it.validerDepassement();
+        } else {
+            it.refuserDepassement();
+        }
+        historiser(it, avant, it.getStatut(), (accord ? "ACCORD_" : "REFUS_") + moyen.name());
+        Intervention enregistre = ecrire(it);
+        evenements.publishEvent(new ReponseAuDepassementEnregistreeEvent(enregistre.getReference(), accord, moyen));
+        return enregistre;
     }
 
     /**

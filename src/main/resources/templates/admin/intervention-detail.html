@@ -118,6 +118,37 @@
         </p>
     </div>
 
+    <!--/* RM-15 : le client peut répondre au garage hors du site. Le garage enregistre alors sa
+         réponse et le moyen : la chronologie garde l'auteur et l'heure, le client en reçoit la
+         trace dans son espace. Les deux champs sont toujours obligatoires. */-->
+    <form th:if="${intervention.enAttenteValidationMembre()}"
+          th:action="@{/admin/interventions/{ref}/reponse-du-client(ref=${intervention.reference()})}"
+          method="post" class="formulaire" aria-labelledby="titre-reponse-du-client">
+        <h2 id="titre-reponse-du-client" th:text="#{admin.intervention.reponse.titre}">Réponse du client donnée hors du site</h2>
+        <p class="texte-info" th:text="#{admin.intervention.reponse.aide}">
+            Le client vous a répondu par téléphone ou au comptoir.</p>
+        <fieldset class="choix-reponse">
+            <legend th:text="#{admin.intervention.reponse.legende}">Réponse du client</legend>
+            <div class="choix-reponse-option">
+                <input type="radio" id="reponse-accord" name="reponse" value="ACCORD" required>
+                <label for="reponse-accord" th:text="#{admin.intervention.reponse.accord}">Il accepte les travaux ajoutés</label>
+            </div>
+            <div class="choix-reponse-option">
+                <input type="radio" id="reponse-refus" name="reponse" value="REFUS">
+                <label for="reponse-refus" th:text="#{admin.intervention.reponse.refus}">Il refuse les travaux ajoutés</label>
+            </div>
+        </fieldset>
+        <div class="champ">
+            <label for="moyen-reponse" th:text="#{admin.intervention.reponse.moyen}">Réponse donnée</label>
+            <select id="moyen-reponse" name="moyen" required>
+                <option value="" th:text="#{admin.intervention.reponse.moyen.choisir}">Choisir</option>
+                <option value="TELEPHONE" th:text="#{admin.intervention.reponse.moyen.TELEPHONE}">Par téléphone</option>
+                <option value="COMPTOIR" th:text="#{admin.intervention.reponse.moyen.COMPTOIR}">Au comptoir</option>
+            </select>
+        </div>
+        <button type="submit" class="btn-cta" th:text="#{admin.intervention.reponse.enregistrer}">Enregistrer la réponse du client</button>
+    </form>
+
     <!--/* Transitions : boutons conditionnés par les drapeaux calculés depuis la machine à
          états. La confirmation de l'annulation passe par confirmation.js : un gestionnaire
          onsubmit écrit dans l'attribut serait bloqué par la politique de sécurité du

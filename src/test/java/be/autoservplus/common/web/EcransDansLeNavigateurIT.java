@@ -1335,6 +1335,53 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     }
 
     /**
+     * Travaux ajoutés en attente de l'accord du client (RM-15), à 320 et 1280 px : le garage
+     * enregistre la réponse donnée par téléphone, le dossier reprend, et le client lit la trace
+     * de sa réponse dans ses notifications.
+     */
+    @Test
+    @DisplayName("réponse du client enregistrée par le garage : formulaire, dossier repris, notification du client")
+    void reponseDuClientHorsLigne() {
+        Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, modele, "
+                + "motorisation) SELECT gen_random_uuid(), id, '1-NAV-REP', 'Peugeot', '308', 'ESSENCE' "
+                + "FROM utilisateur WHERE email = 'navigateur-membre@exemple.be' RETURNING id", Long.class);
+        UUID dossier = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva) "
+                + "VALUES ('INT-NAV-REP', ?, 'PLANIFIEE', 0) RETURNING reference", UUID.class, vehicule);
+        UUID piece = jdbc.queryForObject("SELECT reference FROM piece WHERE reference_fabricant = 'IT-NAV-1'", UUID.class);
+        enAdministrateur(() -> {
+            dossiers.demarrer(dossier, false);
+            dossiers.ajouterLignePiece(dossier, piece, 1);
+        });
+
+        navigateur.parcourir("reponse-du-client", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/interventions/" + dossier);
+            PlaywrightAssertions.assertThat(page.locator("#titre-reponse-du-client")).isVisible();
+            assertThat(debordement(page)).as("dossier en attente de la réponse du client").isNull();
+            Navigateur.garder(page, "dossier-attente-reponse-du-client", ETROIT, LARGE);
+
+            page.locator("#reponse-accord").check();
+            page.locator("#moyen-reponse").selectOption("TELEPHONE");
+            page.locator("form[action$='/reponse-du-client'] button[type=submit]").click();
+            page.waitForURL("**/admin/interventions/" + dossier);
+            PlaywrightAssertions.assertThat(page.locator("#contenu"))
+                    .containsText(texte("admin.intervention.message.accord-enregistre", "INT-NAV-REP",
+                            texte("admin.intervention.reponse.moyen-phrase.TELEPHONE")));
+            PlaywrightAssertions.assertThat(page.locator("#titre-reponse-du-client")).hasCount(0);
+            assertThat(debordement(page)).as("réponse du client enregistrée").isNull();
+            Navigateur.garder(page, "reponse-du-client-enregistree", ETROIT, LARGE);
+        });
+        navigateur.parcourir("reponse-du-client-membre", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mes-notifications");
+            PlaywrightAssertions.assertThat(page.locator("#contenu"))
+                    .containsText(texte("notification.type.DEPASSEMENT_ACCEPTE_PAR_TELEPHONE.corps", "INT-NAV-REP"));
+            assertThat(debordement(page)).as("trace de la réponse chez le client").isNull();
+            Navigateur.garder(page, "notification-accord-enregistre-membre", ETROIT, LARGE);
+        });
+    }
+
+    /**
      * Une commande annulée faute de paiement (K23), à 320 et 1280 px : la page dit quand et
      * pourquoi, et ne propose ni rétractation ni garantie pour une commande jamais payée.
      */

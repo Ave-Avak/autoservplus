@@ -46,6 +46,17 @@ public enum TypeNotification {
     INTERVENTION_TERMINEE,
     /** Travaux supplémentaires soumis à l'accord du titulaire de l'intervention (RM-15). */
     DEPASSEMENT_A_VALIDER,
+    /** Travaux supplémentaires retirés par le garage avant la réponse du titulaire : son accord n'est plus demandé. */
+    DEPASSEMENT_RETIRE,
+    /**
+     * Réponse du titulaire sur des travaux supplémentaires, donnée par téléphone ou au comptoir
+     * et enregistrée par le garage : un type par réponse et par moyen, pour que le texte se lise
+     * dans la langue du titulaire. Sa trace écrite, s'il n'a pas répondu ainsi.
+     */
+    DEPASSEMENT_ACCEPTE_PAR_TELEPHONE,
+    DEPASSEMENT_ACCEPTE_AU_COMPTOIR,
+    DEPASSEMENT_REFUSE_PAR_TELEPHONE,
+    DEPASSEMENT_REFUSE_AU_COMPTOIR,
     /**
      * Note de crédit émise, sans dire pourquoi. Gardé pour les notifications déposées avant
      * V89_6, qui servait à la rétractation acceptée comme à l'annulation par le garage :

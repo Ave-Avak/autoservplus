@@ -1,7 +1,9 @@
 package be.autoservplus.notification.service;
 
 import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.intervention.service.DepassementRetireEvent;
 import be.autoservplus.intervention.service.DepassementSoumisEvent;
+import be.autoservplus.intervention.service.ReponseAuDepassementEnregistreeEvent;
 import be.autoservplus.intervention.service.InterventionTermineeEvent;
 import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.TypeNotification;
@@ -237,6 +239,36 @@ public class NotificationEvenementListener {
                 return false;
             }
             notifications.deposer(titulaire, TypeNotification.DEPASSEMENT_A_VALIDER,
+                    CibleNotification.intervention(intervention.getReference()), intervention.getNumero());
+            return true;
+        });
+    }
+
+    /** Travaux ajoutés retirés par le garage avant la réponse du titulaire (RM-15). */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void surDepassementRetire(DepassementRetireEvent evenement) {
+        deposerAuTitulaire("depassement retire", evenement.referenceIntervention(), TypeNotification.DEPASSEMENT_RETIRE);
+    }
+
+    /** Réponse du titulaire donnée hors du site et enregistrée par le garage (RM-15). */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void surReponseAuDepassementEnregistree(ReponseAuDepassementEnregistreeEvent evenement) {
+        TypeNotification type = switch (evenement.moyen()) {
+            case TELEPHONE -> evenement.accord() ? TypeNotification.DEPASSEMENT_ACCEPTE_PAR_TELEPHONE
+                    : TypeNotification.DEPASSEMENT_REFUSE_PAR_TELEPHONE;
+            case COMPTOIR -> evenement.accord() ? TypeNotification.DEPASSEMENT_ACCEPTE_AU_COMPTOIR
+                    : TypeNotification.DEPASSEMENT_REFUSE_AU_COMPTOIR;
+        };
+        deposerAuTitulaire("reponse enregistree", evenement.referenceIntervention(), type);
+    }
+
+    private void deposerAuTitulaire(String objet, UUID referenceIntervention, TypeNotification type) {
+        deposer(objet, referenceIntervention, () -> {
+            var intervention = interventions.findByReference(referenceIntervention).orElse(null);
+            if (intervention == null || intervention.titulaire() == null) {
+                return false;
+            }
+            notifications.deposer(intervention.titulaire(), type,
                     CibleNotification.intervention(intervention.getReference()), intervention.getNumero());
             return true;
         });

@@ -167,8 +167,14 @@ public class JournalService {
         if (EntreeJournal.TYPE_CATALOGUE.equals(type)) {
             return "%s : %s".formatted(champ, transition);
         }
-        return motif == null || motif.isBlank()
-                ? transition
-                : messages.getMessage("admin.journal.transition-motif", new Object[]{transition, motif}, langue);
+        if (motif == null || motif.isBlank()) {
+            return transition;
+        }
+        // Les motifs d'une transition de dossier sont des codes (réponse du client enregistrée
+        // par le garage, travaux ajoutés retirés) : ils se lisent dans la langue de l'écran.
+        String motifLu = EntreeJournal.TYPE_INTERVENTION.equals(type)
+                ? messages.getMessage("admin.journal.motif-intervention." + motif, null, motif, langue)
+                : motif;
+        return messages.getMessage("admin.journal.transition-motif", new Object[]{transition, motifLu}, langue);
     }
 }

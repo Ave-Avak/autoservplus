@@ -10,6 +10,7 @@ import be.autoservplus.common.web.PagesBackOffice;
 import be.autoservplus.common.web.PaginationVue;
 import be.autoservplus.facturation.domain.MoyenEncaissement;
 import be.autoservplus.intervention.domain.Intervention;
+import be.autoservplus.intervention.domain.MoyenDeReponse;
 import be.autoservplus.intervention.domain.PieceIncluseRefuseeException;
 import be.autoservplus.intervention.domain.QuantiteLigneRefuseeException;
 import be.autoservplus.intervention.domain.StatutIntervention;
@@ -35,6 +36,7 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -147,6 +149,29 @@ public class AdminInterventionController {
                             RedirectAttributes redirection) {
         return appliquerTransition(reference, redirection,
                 () -> service.reprendre(reference), "admin.intervention.message.reprise");
+    }
+
+    /**
+     * Réponse du client sur des travaux ajoutés, donnée par téléphone ou au comptoir et
+     * enregistrée par le garage (RM-15). Les deux champs se vérifient ici : une saisie
+     * incomplète revient au dossier avec sa phrase, sans rien changer.
+     */
+    @PostMapping("/{reference}/reponse-du-client")
+    public String enregistrerReponseDuClient(@PathVariable UUID reference,
+                                             @RequestParam(required = false) String reponse,
+                                             @RequestParam(required = false) String moyen,
+                                             RedirectAttributes redirection) {
+        MoyenDeReponse moyenLu = Arrays.stream(MoyenDeReponse.values())
+                .filter(m -> m.name().equals(moyen)).findFirst().orElse(null);
+        if (moyenLu == null || !("ACCORD".equals(reponse) || "REFUS".equals(reponse))) {
+            redirection.addFlashAttribute("erreur", message("admin.intervention.reponse.incomplete"));
+            return "redirect:/admin/interventions/" + reference;
+        }
+        boolean accord = "ACCORD".equals(reponse);
+        return appliquer(reference, redirection, () -> message(
+                accord ? "admin.intervention.message.accord-enregistre" : "admin.intervention.message.refus-enregistre",
+                service.enregistrerReponseDuClient(reference, accord, moyenLu).getNumero(),
+                message("admin.intervention.reponse.moyen-phrase." + moyenLu.name())));
     }
 
     /**
@@ -371,8 +396,9 @@ public class AdminInterventionController {
                                  @PathVariable Long ligneId,
                                  RedirectAttributes redirection) {
         try {
-            service.retirerLigne(reference, ligneId);
-            redirection.addFlashAttribute("message", message("admin.intervention.message.ligne-retiree"));
+            boolean repris = service.retirerLigne(reference, ligneId);
+            redirection.addFlashAttribute("message", message(repris
+                    ? "admin.intervention.message.supplement-retire" : "admin.intervention.message.ligne-retiree"));
         } catch (ConflitConcurrenceException e) {
             redirection.addFlashAttribute("erreur", message("erreur.409.message"));
         } catch (TransitionRefusee e) {

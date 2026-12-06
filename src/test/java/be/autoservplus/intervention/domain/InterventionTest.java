@@ -725,6 +725,34 @@ class InterventionTest {
         }
 
         @Test
+        @DisplayName("le garage retire les travaux en attente : la question tombe, le dossier reprend")
+        void retraitDuSupplementFaitReprendre() {
+            Intervention it = enCoursAvecDevisDe49();
+            LigneIntervention ligne = ajouter(it, "89.00");
+            ReflectionTestUtils.setField(ligne, "id", 99L);
+
+            assertThat(it.retirerLigne(99L)).isTrue();
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(it.aDesLignesEnAttente()).isFalse();
+            assertThat(it.totalProposeHtva()).isEqualByComparingTo("49.00");
+        }
+
+        @Test
+        @DisplayName("retirer une autre ligne laisse le dossier en attente tant qu'un ajout attend la réponse")
+        void retraitDUneAutreLigneGardeLAttente() {
+            Intervention it = enCoursAvecDevisDe49();
+            LigneIntervention petite = ajouter(it, "2.00");
+            ReflectionTestUtils.setField(petite, "id", 98L);
+            ajouter(it, "89.00");
+
+            it.retirerLigne(98L);
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.ATTENTE_VALIDATION_MEMBRE);
+            assertThat(it.aDesLignesEnAttente()).isTrue();
+        }
+
+        @Test
         @DisplayName("le garage ne peut pas reprendre tant que le membre n'a pas repondu")
         void garageBloquePendantAttente() {
             Intervention it = enCoursAvecDevisDe49();

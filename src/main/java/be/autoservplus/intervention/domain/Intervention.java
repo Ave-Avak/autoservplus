@@ -572,6 +572,11 @@ public class Intervention extends BaseEntity {
      * pas : le client l'a payée et sa facture la porte. La défaire passe par l'annulation
      * de la commande, qui rembourse et émet la note de crédit.
      *
+     * <p>Le retrait de la dernière ligne qui attend l'accord du client fait reprendre le
+     * dossier : la question posée au client n'a plus d'objet (RM-15). Sans cette reprise, le
+     * dossier restait en attente d'une réponse que rien ne demandait plus, et seule
+     * l'annulation l'en sortait.</p>
+     *
      * @throws TransitionRefusee ligne payée en ligne
      */
     public boolean retirerLigne(Long ligneId) {
@@ -580,7 +585,11 @@ public class Intervention extends BaseEntity {
             throw new TransitionRefusee("admin.intervention.erreur.ligne-payee",
                     "Une ligne payée en ligne ne se retire pas du dossier.");
         }
-        return this.lignes.removeIf(l -> ligneId.equals(l.getId()));
+        boolean retiree = this.lignes.removeIf(l -> ligneId.equals(l.getId()));
+        if (retiree && statut == StatutIntervention.ATTENTE_VALIDATION_MEMBRE && !aDesLignesEnAttente()) {
+            transitionVers(StatutIntervention.EN_COURS);
+        }
+        return retiree;
     }
 
     /** Total TVAC des lignes déjà payées en ligne avec la commande, que sa facture porte. */

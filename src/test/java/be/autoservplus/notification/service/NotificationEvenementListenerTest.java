@@ -4,7 +4,10 @@ import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.intervention.domain.MoyenDeReponse;
+import be.autoservplus.intervention.service.DepassementRetireEvent;
 import be.autoservplus.intervention.service.DepassementSoumisEvent;
+import be.autoservplus.intervention.service.ReponseAuDepassementEnregistreeEvent;
 import be.autoservplus.intervention.service.InterventionTermineeEvent;
 import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.TypeNotification;
@@ -221,6 +224,42 @@ class NotificationEvenementListenerTest {
             listener.surDepassementSoumis(new DepassementSoumisEvent(REFERENCE));
 
             verifyNoInteractions(notifications);
+        }
+
+        @Test
+        @DisplayName("travaux ajoutés retirés par le garage : le titulaire apprend que son accord n'est plus demandé")
+        void depassementRetire() {
+            interventionDeMarie("INT-2026-0007");
+
+            listener.surDepassementRetire(new DepassementRetireEvent(REFERENCE));
+
+            verify(notifications).deposer(marie, TypeNotification.DEPASSEMENT_RETIRE,
+                    CibleNotification.intervention(REFERENCE), "INT-2026-0007");
+        }
+
+        @Test
+        @DisplayName("réponse enregistrée par le garage : un texte par réponse et par moyen, au titulaire")
+        void reponseEnregistree() {
+            interventionDeMarie("INT-2026-0008");
+
+            listener.surReponseAuDepassementEnregistree(
+                    new ReponseAuDepassementEnregistreeEvent(REFERENCE, true, MoyenDeReponse.TELEPHONE));
+            listener.surReponseAuDepassementEnregistree(
+                    new ReponseAuDepassementEnregistreeEvent(REFERENCE, false, MoyenDeReponse.COMPTOIR));
+
+            verify(notifications).deposer(marie, TypeNotification.DEPASSEMENT_ACCEPTE_PAR_TELEPHONE,
+                    CibleNotification.intervention(REFERENCE), "INT-2026-0008");
+            verify(notifications).deposer(marie, TypeNotification.DEPASSEMENT_REFUSE_AU_COMPTOIR,
+                    CibleNotification.intervention(REFERENCE), "INT-2026-0008");
+        }
+
+        private Intervention interventionDeMarie(String numero) {
+            Intervention intervention = mock(Intervention.class);
+            when(intervention.titulaire()).thenReturn(marie);
+            when(intervention.getNumero()).thenReturn(numero);
+            when(intervention.getReference()).thenReturn(REFERENCE);
+            when(interventions.findByReference(REFERENCE)).thenReturn(Optional.of(intervention));
+            return intervention;
         }
 
         @Test
