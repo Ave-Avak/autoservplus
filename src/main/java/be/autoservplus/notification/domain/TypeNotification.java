@@ -88,9 +88,10 @@ public enum TypeNotification {
      */
     PAIEMENT_A_REMBOURSER,
     /**
-     * Créneau choisi au récapitulatif pris avant le paiement reçu (V89_7) : la prestation est
-     * payée et reste à planifier. Adressée au membre, avec la commande et le véhicule. Sert quand
-     * la rétractation n'est plus possible, commande entamée ou délai passé.
+     * Créneau choisi au récapitulatif devenu indisponible avant la confirmation du paiement
+     * (V89_7, V993), par une fermeture que le garage a posée entre-temps le plus souvent : la
+     * prestation est payée et reste à planifier. Adressée au membre, avec la commande et le
+     * véhicule. Sert quand la rétractation n'est plus possible, commande entamée ou délai passé.
      */
     CRENEAU_CHOISI_PRIS,
     /**

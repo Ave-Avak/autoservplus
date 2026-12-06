@@ -322,7 +322,7 @@ public class CommandeController {
         // suite logique, au lieu de la page de la commande.
         if (situation == SituationPaiement.PAYEE
                 && rendezVous.creneauAChoisir(reference, membre.getUsername())) {
-            // Le créneau choisi au récapitulatif a été pris avant le paiement reçu : la page
+            // Le créneau choisi au récapitulatif n'est plus disponible au paiement reçu : la page
             // le dit, à l'endroit où le membre en choisit un autre, avec les mots de la
             // notification. La rétractation n'est proposée que si rien n'est entamé.
             if (rendezVous.creneauChoisiPerdu(reference, membre.getUsername())) {

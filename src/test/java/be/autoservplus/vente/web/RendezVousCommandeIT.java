@@ -536,15 +536,15 @@ class RendezVousCommandeIT extends SocleIntegration {
             mvc.perform(get("/mes-notifications").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString(jusquAu.replace("'", "&#39;"))));
             mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                    .andExpect(flash().attribute("erreur", containsString("le créneau choisi a été pris entre-temps")))
+                    .andExpect(flash().attribute("erreur", containsString("le créneau choisi n'est plus disponible")))
                     .andExpect(flash().attribute("erreur", containsString(jusquAu)));
 
             // Pièces remises entre-temps : la commande est entamée, le retour ne propose plus
             // que la nouvelle date, comme la notification dans ce cas.
             jdbc.update("UPDATE commande SET date_remise = current_date WHERE reference = ?", commande);
             mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                    .andExpect(flash().attribute("erreur", "Votre paiement a bien été reçu, mais le créneau choisi a "
-                            + "été pris entre-temps. Choisissez une autre date, la prestation reste payée."));
+                    .andExpect(flash().attribute("erreur", "Votre paiement a bien été reçu, mais le créneau choisi n'est "
+                            + "plus disponible. Choisissez une autre date, la prestation reste payée."));
         } finally {
             jdbc.update("DELETE FROM indisponibilite WHERE motif = 'Créneau perdu'");
         }

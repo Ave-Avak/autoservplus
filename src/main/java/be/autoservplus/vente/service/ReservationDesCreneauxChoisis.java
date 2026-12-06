@@ -23,8 +23,8 @@ import java.util.List;
  * même passage à PAYEE, publié une seule fois, et c'est le premier des deux qui déclenche
  * la réservation.</p>
  *
- * <p>Une transaction par véhicule. Un créneau pris depuis la commande lève un refus dans
- * sa propre transaction, qui s'annule seule : les autres véhicules gardent le leur. Le
+ * <p>Une transaction par véhicule. Un créneau devenu indisponible depuis la commande lève un
+ * refus dans sa propre transaction, qui s'annule seule : les autres véhicules gardent le leur. Le
  * membre l'apprend au retour du paiement, qui le mène au choix d'une autre date, et par une
  * notification qui nomme le véhicule. Rien n'est remboursé d'office : la prestation reste payée
  * et à planifier dans la fenêtre que le garage s'est engagé à tenir, et le membre qui le préfère
