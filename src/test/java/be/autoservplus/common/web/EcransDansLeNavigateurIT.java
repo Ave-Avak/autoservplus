@@ -402,11 +402,27 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         Map<String, Object> mesure = (Map<String, Object>) page.evaluate(MESURE_DU_DEBORDEMENT);
         int largeurPage = ((Number) mesure.get("page")).intValue();
         int largeurFenetre = ((Number) mesure.get("fenetre")).intValue();
-        return largeurPage > largeurFenetre
-                ? "débordement horizontal, page de " + largeurPage + " px pour " + largeurFenetre
-                        + " px de fenêtre, élément le plus à droite : " + mesure.get("coupable")
-                : null;
+        if (largeurPage > largeurFenetre) {
+            return "débordement horizontal, page de " + largeurPage + " px pour " + largeurFenetre
+                    + " px de fenêtre, élément le plus à droite : " + mesure.get("coupable");
+        }
+        // Une légende de tableau défilant déborde dans son conteneur, sans élargir la page :
+        // la mesure du document ne la voit pas, et son texte sortait de l'écran à 320 px.
+        Object legende = page.evaluate(LEGENDE_COUPEE);
+        return legende == null ? null : "légende de tableau coupée par son conteneur défilant : « " + legende + " »";
     }
+
+    private static final String LEGENDE_COUPEE = """
+            () => {
+                for (const legende of document.querySelectorAll('.defilement caption')) {
+                    const conteneur = legende.closest('.defilement').getBoundingClientRect();
+                    const cadre = legende.getBoundingClientRect();
+                    if (cadre.width > 0 && (cadre.right > conteneur.right + 0.5 || cadre.left < conteneur.left - 0.5)) {
+                        return legende.textContent.trim();
+                    }
+                }
+                return null;
+            }""";
 
     /**
      * La mesure, et l'élément dont le bord droit va le plus loin : un échec doit se lire

@@ -195,6 +195,12 @@ h1 { color: var(--bleu-marine); margin-top: 0; }
    en-têtes de colonne. */
 .tableau { width: 100%; border-collapse: collapse; margin-bottom: var(--espace-l); }
 .tableau caption { text-align: left; font-weight: 600; padding-bottom: var(--espace-s); }
+/* Dans un tableau qui défile, la légende prenait la largeur du tableau et sortait de l'écran
+   à 320 px. Elle se limite à la largeur visible du conteneur (requête de conteneur) et reste
+   collée à gauche pendant le défilement. Le conteneur ne dépend pas de la largeur de son
+   contenu : il occupe celle de la page, ce que la mesure de conteneur exige. */
+.defilement { container-type: inline-size; }
+.defilement > .tableau > caption { position: sticky; left: 0; max-width: 100cqi; }
 .tableau th, .tableau td {
     padding: var(--espace-s);
     text-align: left;
