@@ -470,6 +470,14 @@ public class RendezVousCommandeService {
     }
 
     /**
+     * Durée de la retenue en minutes, annoncée au récapitulatif : le client ne voit l'heure
+     * limite qu'au retour du paiement, il apprend donc la durée avant de partir payer.
+     */
+    public long minutesDeRetenue() {
+        return retenues.duree().toMinutes();
+    }
+
+    /**
      * Un créneau choisi au récapitulatif a été réservé au paiement : une ligne de la commande
      * porte un choix et un rendez-vous l'exécute. Le retour du paiement mène alors aux rendez-vous.
      */

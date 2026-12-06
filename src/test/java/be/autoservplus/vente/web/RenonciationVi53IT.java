@@ -209,7 +209,11 @@ class RenonciationVi53IT extends SocleIntegration {
                     // vaudrait consentement implicite, et chercher « checked » n importe
                     // ou dans la page rendrait le test dependant du reste du gabarit.
                     .andExpect(content().string(containsString(
-                            "name=\"renonciationVi53\" value=\"true\">")));
+                            "name=\"renonciationVi53\" value=\"true\">")))
+                    // Le client ne voit l'heure limite qu'au retour du paiement : la durée de la
+                    // retenue, lue dans la configuration, est dite avant qu'il valide. La page suit
+                    // la langue de la JVM : « 65 minutes », « 65 minuten ».
+                    .andExpect(content().string(containsString(" 65 minut")));
         }
 
         @Test

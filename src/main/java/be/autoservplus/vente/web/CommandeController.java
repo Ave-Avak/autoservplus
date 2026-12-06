@@ -392,6 +392,7 @@ public class CommandeController {
         if (panier.contientService()) {
             modele.addAttribute("fenetreSansDemande", fenetres.siConclueAujourdhui(false));
             modele.addAttribute("fenetreAvecDemande", fenetres.siConclueAujourdhui(true));
+            modele.addAttribute("minutesDeRetenue", rendezVous.minutesDeRetenue());
         }
     }
 
