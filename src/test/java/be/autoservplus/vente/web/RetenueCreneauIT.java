@@ -333,6 +333,15 @@ class RetenueCreneauIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("la retenue n'a plus de colonne d'échéance : elle finit avec sa commande (V1000)")
+    void retenueSansEcheance() {
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'retenue_creneau'
+                  AND column_name = 'expire_le'""", Long.class)).isZero();
+    }
+
+    @Test
     @DisplayName("filet : une retenue laissée par un échec après le paiement est libérée au passage suivant de l'échéance")
     void filetDesRetenuesLaissees() throws Exception {
         auPanier(MARIE, "Vidange au rendez-vous manqué", golfDeMarie);

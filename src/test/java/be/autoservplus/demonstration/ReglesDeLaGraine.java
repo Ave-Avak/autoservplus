@@ -40,7 +40,7 @@ final class ReglesDeLaGraine {
      * annoncée à l'avance.
      */
     private static final Set<String> HORODATAGES_A_VENIR = Set.of("debut", "fin", "debut_prevu", "fin_prevue",
-            "creneau_choisi", "expire_le", "date_expiration", "verrouille_jusqu_a", "jeton_expiration",
+            "creneau_choisi", "date_expiration", "verrouille_jusqu_a", "jeton_expiration",
             "jeton_reinitialisation_expiration", "jeton_definition_expiration", "jeton_changement_expiration",
             "echeance_reponse", "date_effet");
 

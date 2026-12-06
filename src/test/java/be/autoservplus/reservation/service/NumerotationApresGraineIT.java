@@ -8,7 +8,6 @@ import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.support.SocleIntegration;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +15,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 
-import javax.sql.DataSource;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,37 +27,30 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Une base de démonstration porte des rendez-vous numérotés par la graine. La première
  * réservation faite par l'application doit recevoir un numéro libre, du premier coup.
  *
- * <p>Les graines de {@code db/demo} ne sont jouées par aucun démarrage de test. Elles
- * sont appliquées ici par Flyway, comme sous le profil {@code demo}, sur la base propre
- * à cette classe : un script lu par {@code ResourceDatabasePopulator} ne saurait pas
- * découper les blocs {@code DO $$} de V900.</p>
+ * <p>Les graines de {@code db/demo} sont jouées au démarrage du contexte, avec les réglages
+ * de Flyway du profil {@code demo}, sur la base vierge propre à cette classe : dans l'ordre
+ * des numéros, comme à une bascule de la démonstration. Les jouer après coup, hors ordre, sur
+ * une base déjà migrée ferait passer V994 après V1000, qui supprime une colonne qu'elle écrit.
+ * Aucune procédure ne le fait : une démonstration part toujours d'une base vierge
+ * ({@code docs/deploiement.md}).</p>
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.flyway.locations=classpath:db/migration,classpath:db/demo",
+        "spring.flyway.out-of-order=true"})
 @DisplayName("Numérotation des rendez-vous après la graine de démonstration (intégration)")
 class NumerotationApresGraineIT extends SocleIntegration {
 
     private static final String MARIE = "marie.dupont@demo.test";
 
-    @Autowired private DataSource source;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RdvService reservations;
     @Autowired private VehiculeRepository vehicules;
     @Autowired private PrestationRepository prestations;
     @Autowired private MessagerieService messagerie;
 
-    private void migrerAvecLesGraines() {
-        // Hors ordre, comme le profil demo : la base de la classe porte déjà le schéma, dont
-        // les migrations postérieures à la graine (V993) dépassent ses numéros.
-        Flyway.configure().dataSource(source)
-                .locations("classpath:db/migration", "classpath:db/demo")
-                .outOfOrder(true)
-                .load().migrate();
-    }
-
     @Test
     @DisplayName("base migrée avec les graines : une réservation passe du premier coup")
     void reservationApresGraine() {
-        migrerAvecLesGraines();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv", Long.class))
                 .as("la graine porte des rendez-vous").isPositive();
 
@@ -78,7 +69,6 @@ class NumerotationApresGraineIT extends SocleIntegration {
     @WithMockUser(username = MARIE)
     @DisplayName("base migrée avec les graines : le fil de la graine est numéroté, le suivant sans collision")
     void filApresGraine() {
-        migrerAvecLesGraines();
         List<String> numerosDeLaGraine = jdbc.queryForList(
                 "SELECT numero FROM conversation WHERE created_by = 'demo'", String.class);
         assertThat(numerosDeLaGraine).isNotEmpty().allMatch(numero -> numero.matches("FIL-\\d{4}-\\d{4}"));
@@ -95,7 +85,6 @@ class NumerotationApresGraineIT extends SocleIntegration {
     @Test
     @DisplayName("base migrée avec les graines : les lignes de pièce de la graine sont en PIECE, les autres au forfait")
     void unitesDesLignesDeLaGraine() {
-        migrerAvecLesGraines();
 
         // V900 et V915 insèrent leurs lignes sans unité, que V897 pose. Les lignes se
         // comptent par leur intervention et non par un total écrit ici : chaque graine
@@ -118,7 +107,6 @@ class NumerotationApresGraineIT extends SocleIntegration {
     @Test
     @DisplayName("base migrée avec les graines : la main-d'œuvre de démonstration est à l'heure, 65,00 HTVA, une heure")
     void prestationHoraireDeDemonstration() {
-        migrerAvecLesGraines();
 
         var prestation = jdbc.queryForMap("SELECT unite, prix_htva, duree_minutes, actif FROM service "
                 + "WHERE code = 'MAIN_OEUVRE_HEURE'");
