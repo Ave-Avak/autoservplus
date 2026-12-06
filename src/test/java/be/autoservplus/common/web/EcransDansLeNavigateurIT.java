@@ -1346,7 +1346,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
                     PlaywrightAssertions.assertThat(page.locator("#jours")).containsText(texte("rdv.jours.prochaine"));
                     assertThat(debordement(page)).as("jours de la réservation").isNull();
-                    assertThat(heuresSurUneLigne(page)).as("heures de la réservation").isTrue();
+                    assertThat(surUneLigne(page, HEURES)).as("heures de la réservation").isTrue();
+                    assertThat(surUneLigne(page, JOURS)).as("jours de la réservation sur une ligne").isTrue();
                     Navigateur.garder(page, "jours-reservation");
 
                     String voiture = voitureDesCommandesPayees.getReference().toString();
@@ -1356,10 +1357,12 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     assertThat((Boolean) page.evaluate("() => !!(document.querySelector('#renonciationVi53')"
                             + ".compareDocumentPosition(document.querySelector('.jours-reservables')) & 4)")).isTrue();
                     assertThat(debordement(page)).as("jours du récapitulatif").isNull();
+                    assertThat(surUneLigne(page, JOURS)).as("jours du récapitulatif sur une ligne").isTrue();
                     Navigateur.garder(page, "jours-recapitulatif");
                     page.waitForResponse(reponse -> reponse.url().contains("/commande/creneaux"),
                             () -> page.locator("#renonciationVi53").check());
                     PlaywrightAssertions.assertThat(page.locator("#jours-" + voiture + " input:checked")).hasCount(1);
+                    assertThat(surUneLigne(page, JOURS)).as("jours avec la case VI.53 sur une ligne").isTrue();
                     Navigateur.garder(page, "jours-recapitulatif-vi53");
 
                     page.navigate("/commandes/" + commandeUneAbsence + "/rendez-vous");
@@ -1367,7 +1370,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
                     PlaywrightAssertions.assertThat(page.locator("#jours input[name=date]:checked")).hasCount(1);
                     assertThat(debordement(page)).as("jours du choix après paiement").isNull();
-                    assertThat(heuresSurUneLigne(page)).as("heures du choix après paiement").isTrue();
+                    assertThat(surUneLigne(page, HEURES)).as("heures du choix après paiement").isTrue();
+                    assertThat(surUneLigne(page, JOURS)).as("jours du choix après paiement sur une ligne").isTrue();
                     Navigateur.garder(page, "jours-apres-paiement");
                 });
             }
@@ -1377,21 +1381,25 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         }
     }
 
+    private static final String HEURES = "#creneaux .creneau .chiffres";
+    private static final String JOURS = ".jour-reservable > span";
+
     /**
-     * Chaque heure proposée tient sur une ligne, dans sa case : « 09:00 - 09:30 » coupé après
-     * le tiret se lisait comme deux heures, à 320 comme à 1280 px.
+     * Chaque libellé visible tient sur une ligne, dans sa case : « 09:00 - 09:30 » coupé après
+     * le tiret se lisait comme deux heures, et « mar. 22 / déc. » passait à la ligne à 1280 px.
+     * Les jours d'une semaine repliée, sans dimension, ne comptent pas.
      */
-    private static boolean heuresSurUneLigne(Page page) {
+    private static boolean surUneLigne(Page page, String libelles) {
         return (Boolean) page.evaluate("""
-                () => {
-                  const heures = [...document.querySelectorAll('#creneaux .creneau .chiffres')];
-                  return heures.length > 0 && heures.every(h => {
-                    const taille = parseFloat(getComputedStyle(h).fontSize);
-                    const heure = h.getBoundingClientRect();
-                    const caseEntiere = h.parentElement.getBoundingClientRect();
-                    return heure.height < 2 * taille && heure.left >= caseEntiere.left && heure.right <= caseEntiere.right;
+                selecteur => {
+                  const visibles = [...document.querySelectorAll(selecteur)].filter(l => l.getClientRects().length > 0);
+                  return visibles.length > 0 && visibles.every(l => {
+                    const taille = parseFloat(getComputedStyle(l).fontSize);
+                    const libelle = l.getBoundingClientRect();
+                    const caseEntiere = l.parentElement.getBoundingClientRect();
+                    return libelle.height < 2 * taille && libelle.left >= caseEntiere.left && libelle.right <= caseEntiere.right;
                   });
-                }""");
+                }""", libelles);
     }
 
     /**
