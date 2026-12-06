@@ -19,7 +19,7 @@
         <a th:href="@{/admin/rendez-vous}" th:text="#{admin.rdv.detail.retour-liste}">Rendez-vous à traiter</a>
     </p>
 
-    <h1 th:text="#{admin.rdv.detail.titre(${rdv.numero()})}">Rendez-vous RDV-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('admin.rdv.detail.titre', rdv.numero()))}">Rendez-vous RDV-2026-0001</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>

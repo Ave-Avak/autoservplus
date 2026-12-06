@@ -14,7 +14,7 @@
 <header th:replace="~{fragments/back-office :: entete}"></header>
 
 <main id="contenu">
-    <h1 th:text="#{admin.ventes.detail.titre(${commande.numero()})}">Commande CMD-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('admin.ventes.detail.titre', commande.numero()))}">Commande CMD-2026-0001</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Enregistré.</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Refus.</div>

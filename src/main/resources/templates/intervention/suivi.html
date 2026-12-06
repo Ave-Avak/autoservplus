@@ -22,7 +22,7 @@
         <a th:unless="${retourDocuments}" th:href="@{/mes-rendez-vous}" th:text="#{rdv.detail.retour}">Retour à mes rendez-vous</a>
     </p>
 
-    <h1 class="page-membre__titre" th:text="#{intervention.suivi.intervention(${intervention.numero()})}">Intervention INT-2026-0001</h1>
+    <h1 class="page-membre__titre" th:utext="${identifiants.html(#messages.msg('intervention.suivi.intervention', intervention.numero()))}">Intervention INT-2026-0001</h1>
     <p class="suivi__vehicule" th:text="${intervention.vehicule()}">VW Golf (1-ABC-123)</p>
 
     <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Message</div>

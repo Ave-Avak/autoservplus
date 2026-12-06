@@ -15,7 +15,7 @@
         <a th:href="@{/commandes}" th:text="#{commande.detail.retour}">Retour à mes commandes</a>
     </p>
 
-    <h1 class="page-membre__titre" th:text="#{commande.detail.titre(${commande.numero()})}">Commande CMD-2026-0001</h1>
+    <h1 class="page-membre__titre" th:utext="${identifiants.html(#messages.msg('commande.detail.titre', commande.numero()))}">Commande CMD-2026-0001</h1>
     <p class="alert alert-danger" role="alert" th:if="${erreur}" th:text="${erreur}">Refus</p>
 
     <dl class="fiche-rdv">

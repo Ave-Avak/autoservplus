@@ -598,6 +598,10 @@ main section h2 {
    sur une ligne, et overflow-wrap ne coupe un mot que s'il ne tient sur aucune ligne. */
 .vehicule-details__large { grid-column: span 2; }
 
+/* Un identifiant (numéro de commande, de dossier, de rendez-vous, plaque) ne se coupe pas à
+   son tiret dans un titre. Posé par IdentifiantsInsecables. */
+.identifiant { white-space: nowrap; }
+
 .carte-actions {
     display: flex;
     gap: var(--espace-m);

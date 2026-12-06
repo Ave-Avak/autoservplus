@@ -33,7 +33,7 @@
                     Depuis 3 jour(s)
                 </span>
             </p>
-            <h2 th:text="${d.numeroCommande()}">CMD-2026-0001</h2>
+            <h2 th:utext="${identifiants.html(d.numeroCommande())}">CMD-2026-0001</h2>
 
             <dl class="vehicule-details">
                 <div>

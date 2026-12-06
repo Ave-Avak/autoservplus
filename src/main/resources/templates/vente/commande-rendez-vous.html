@@ -17,7 +17,7 @@
     <p class="page-membre__precedent"><a th:href="@{/commandes/{ref}(ref=${vue.reference()})}"
           th:text="#{commande.rendez-vous.retour}">Retour à la commande</a></p>
 
-    <h1 class="page-formulaire__titre" th:text="#{commande.rendez-vous.titre(${vue.numero()})}">Choisir mon rendez-vous pour la commande CMD-2026-0001</h1>
+    <h1 class="page-formulaire__titre" th:utext="${identifiants.html(#messages.msg('commande.rendez-vous.titre', vue.numero()))}">Choisir mon rendez-vous pour la commande CMD-2026-0001</h1>
 
     <div class="page-formulaire__intro">
         <p th:text="#{commande.rendez-vous.intro}">Ces prestations sont payées : rien n'est à régler au rendez-vous.</p>

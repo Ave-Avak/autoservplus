@@ -11,7 +11,7 @@
 <a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 <header th:replace="~{fragments/back-office :: entete}"></header>
 <main id="contenu">
-    <h1 th:text="${titre}">Ouvrir un dossier d'atelier</h1>
+    <h1 th:utext="${identifiants.html(titre)}">Ouvrir un dossier d'atelier</h1>
 
     <p role="alert" class="message message-erreur" th:if="${erreur}" th:text="${erreur}">Erreur.</p>
 

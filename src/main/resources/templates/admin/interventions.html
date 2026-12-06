@@ -45,7 +45,7 @@
                 <span th:class="'badge badge-' + ${#strings.toLowerCase(i.statut())}"
                       th:text="#{'admin.historique.statut.' + ${i.statut()}}">Planifiée</span>
             </p>
-            <h2 th:text="${i.numero()}">INT-2026-0001</h2>
+            <h2 th:utext="${identifiants.html(i.numero())}">INT-2026-0001</h2>
             <p>
                 <strong th:if="${i.membreNom() != null}" th:text="${i.membreNom()}">Marie Dupont</strong>
                 <br th:if="${i.membreNom() != null}">

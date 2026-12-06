@@ -17,7 +17,7 @@
 <main id="contenu">
     <p><a th:href="@{/admin/interventions}" th:text="#{admin.historique.retour}">Retour aux interventions</a></p>
 
-    <h1 th:text="#{intervention.suivi.intervention(${intervention.numero()})}">Intervention INT-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('intervention.suivi.intervention', intervention.numero()))}">Intervention INT-2026-0001</h1>
     <p><a th:href="@{/admin/galerie/interventions/{ref}(ref=${intervention.reference()})}"
           th:text="#{admin.galerie.lien}">Galerie d'images</a></p>
 

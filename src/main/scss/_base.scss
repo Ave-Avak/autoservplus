@@ -43,3 +43,10 @@ h3 {
   overflow-wrap: break-word;
   hyphens: manual;
 }
+
+// Un identifiant (numéro de commande, de dossier, de rendez-vous, plaque) ne se coupe pas à
+// son tiret : « CMD- » et « 2026-0001 » sur deux lignes se lisaient comme deux valeurs.
+// Posé par IdentifiantsInsecables dans les titres.
+.identifiant {
+  white-space: nowrap;
+}

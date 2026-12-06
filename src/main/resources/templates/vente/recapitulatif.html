@@ -158,7 +158,7 @@
         <th:block th:if="${panier.contientService()}">
         <fieldset class="bloc-formulaire" th:each="v : ${vehiculesARendezVous}">
             <legend class="bloc-formulaire__titre"
-                    th:text="#{commande.recap.creneau.pour(${v.designation()})}">Rendez-vous pour Volkswagen Golf (1-ABC-123)</legend>
+                    th:utext="${identifiants.html(#messages.msg('commande.recap.creneau.pour', v.designation()))}">Rendez-vous pour Volkswagen Golf (1-ABC-123)</legend>
             <div class="champ-site" th:id="${'jours-' + v.reference()}"
                  th:hx-get="@{/commande/jours(vehicule=${v.reference()})}"
                  hx-trigger="change from:#renonciationVi53"

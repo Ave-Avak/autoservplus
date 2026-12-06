@@ -1236,6 +1236,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 for (String identifiant : List.of(RelevesDeTest.CHASSIS, "VF30A9HP0EJ123456", voitureDesCommandesPayees.getPlaque())) {
                     assertThat(identifiantSurUneLigne(page, identifiant)).as("%s entier à %d px", identifiant, largeur).isTrue();
                 }
+                assertThat(identifiantsEntiers(page)).as("numéro du dossier dans le titre à %d px", largeur).isTrue();
             }
             page.setViewportSize(ETROIT, page.viewportSize().height);
             Navigateur.garder(page, "cloture-chassis-remplace", ETROIT, LARGE);
@@ -1365,6 +1366,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             + ".compareDocumentPosition(document.querySelector('.jours-reservables')) & 4)")).isTrue();
                     assertThat(debordement(page)).as("jours du récapitulatif").isNull();
                     assertThat(surUneLigne(page, JOURS)).as("jours du récapitulatif sur une ligne").isTrue();
+                    assertThat(identifiantsEntiers(page)).as("plaque de la légende entière").isTrue();
                     Navigateur.garder(page, "jours-recapitulatif");
                     page.waitForResponse(reponse -> reponse.url().contains("/commande/creneaux"),
                             () -> page.locator("#renonciationVi53").check());
@@ -1379,6 +1381,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     assertThat(debordement(page)).as("jours du choix après paiement").isNull();
                     assertThat(surUneLigne(page, HEURES)).as("heures du choix après paiement").isTrue();
                     assertThat(surUneLigne(page, JOURS)).as("jours du choix après paiement sur une ligne").isTrue();
+                    assertThat(identifiantsEntiers(page)).as("numéro de commande du titre entier").isTrue();
                     // Le titre se coupait en « com-mande » à 1280 px : aucun titre n'a de césure automatique.
                     assertThat((Boolean) page.evaluate("() => [...document.querySelectorAll('h1, h2, h3')]"
                             + ".every(t => getComputedStyle(t).hyphens !== 'auto')")).as("titres sans césure").isTrue();
@@ -1416,6 +1419,19 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     return portion.getClientRects().length === 1;
                   });
                 }""", identifiant);
+    }
+
+    /**
+     * Chaque identifiant posé par {@code IdentifiantsInsecables} dans un titre ou une légende
+     * tient sur une ligne : « CMD- » et « 2026-0001 » se coupaient à 320 px. Il y en a au moins un.
+     */
+    private static boolean identifiantsEntiers(Page page) {
+        return (Boolean) page.evaluate("""
+                () => {
+                  const identifiants = [...document.querySelectorAll('h1 .identifiant, h2 .identifiant, legend .identifiant')]
+                    .filter(i => i.getClientRects().length > 0);
+                  return identifiants.length > 0 && identifiants.every(i => i.getClientRects().length === 1);
+                }""");
     }
 
     private static final String HEURES = "#creneaux .creneau .chiffres";

@@ -14,7 +14,7 @@
     <p class="page-membre__precedent"><a th:href="@{/mes-rendez-vous}" th:text="#{rdv.detail.retour}">Retour à mes rendez-vous</a></p>
 
     <div class="page-membre__tete">
-        <h1 class="page-membre__titre" th:text="#{rdv.detail.titre(${rdv.numero()})}">Rendez-vous RDV-2026-0001</h1>
+        <h1 class="page-membre__titre" th:utext="${identifiants.html(#messages.msg('rdv.detail.titre', rdv.numero()))}">Rendez-vous RDV-2026-0001</h1>
         <span class="badge statut-rdv" th:data-statut="${rdv.statut()}"
               th:text="#{'rdv.membre.statut.' + ${rdv.statut()}}">En attente de confirmation</span>
     </div>
