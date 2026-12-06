@@ -68,6 +68,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -624,8 +625,8 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("champs d'audit à la date métier, un dossier ouvert par véhicule, paiement arrivé sur incident (V994)")
-    void auditEtDossiersCredibles() {
+    @DisplayName("champs d'audit à la date métier, un dossier ouvert par véhicule, créneau fermé pendant le paiement (V994, V996)")
+    void auditEtDossiersCredibles() throws Exception {
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM historique_statut_intervention WHERE created_at <> horodatage", Long.class))
                 .as("lignes d'historique créées à un autre instant que celui qu'elles décrivent").isZero();
@@ -640,21 +641,34 @@ class GraineDemonstrationIT extends SocleIntegration {
                 WHERE i.statut NOT IN ('TERMINEE', 'ANNULEE') AND NOT (i.commande_id IS NOT NULL AND i.rdv_id IS NULL)
                 GROUP BY v.plaque HAVING count(*) > 1""", String.class))
                 .as("véhicules avec deux dossiers ouverts").isEmpty();
-        // Paiement arrivé après l'expiration de la retenue, sur un créneau repris entre-temps :
-        // la prestation reste à planifier, la cliente est prévenue. Rien n'est entamé et le délai
-        // court : la notification propose aussi la rétractation jusqu'à son dernier jour (V995).
+        // Créneau choisi fermé par le garage pendant le paiement (V996, à la place du cas de
+        // V994 que la limite haute de 95 minutes rend impossible) : paiement reçu dans le délai,
+        // retenue rendue au paiement faute de pouvoir poser le rendez-vous, fermeture posée entre
+        // la commande et le paiement, aucun autre client sur ce créneau. La prestation reste à
+        // planifier, la cliente est prévenue. Rien n'est entamé et le délai court : la
+        // notification propose aussi la rétractation jusqu'à son dernier jour (V995).
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM commande c
-                JOIN retenue_creneau r ON r.commande_id = c.id AND r.motif_liberation = 'EXPIREE'
+                JOIN retenue_creneau r ON r.commande_id = c.id AND r.motif_liberation = 'ECHOUEE'
+                                      AND r.liberee_le = c.date_paiement
                 JOIN ligne_panier l ON l.commande_id = c.id AND l.creneau_choisi = r.debut
-                WHERE c.statut = 'PAYEE' AND c.date_paiement > r.expire_le
+                WHERE c.statut = 'PAYEE' AND c.date_paiement <= c.date_commande + interval '30 minutes'
                   AND NOT EXISTS (SELECT 1 FROM rdv_service rs WHERE rs.ligne_panier_id = l.id)
                   AND NOT EXISTS (SELECT 1 FROM intervention i WHERE i.commande_id = c.id)
-                  AND EXISTS (SELECT 1 FROM rdv x WHERE x.poste_id = r.poste_id AND x.debut = r.debut
-                              AND x.statut IN ('EN_ATTENTE', 'CONFIRME') AND x.created_at < c.date_paiement)
+                  AND EXISTS (SELECT 1 FROM indisponibilite i WHERE i.poste_id IS NULL AND i.deleted_at IS NULL
+                              AND i.debut <= r.debut AND i.fin >= r.fin
+                              AND i.created_at > c.date_commande AND i.created_at < c.date_paiement)
+                  AND NOT EXISTS (SELECT 1 FROM rdv x WHERE x.deleted_at IS NULL AND x.debut < r.fin
+                                  AND x.fin > r.debut AND x.statut IN ('EN_ATTENTE', 'CONFIRME'))
                   AND EXISTS (SELECT 1 FROM notification n WHERE n.type = 'CRENEAU_PRIS_AVEC_RETRACTATION'
                               AND n.corps = c.numero)
                 """, Long.class)).isEqualTo(1);
+        String aPlanifier = mvc.perform(get("/admin/commandes-a-planifier")
+                        .with(user(ADMINISTRATEUR_DE_LA_GRAINE).roles("ADMINISTRATEUR")).header("Accept-Language", "fr"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(aPlanifier).contains("Créneau choisi perdu")
+                .contains(jdbc.queryForObject("SELECT numero FROM commande WHERE created_by = 'demo-v994'", String.class));
         Map<String, Object> creneauPerdu = jdbc.queryForMap("""
                 SELECT n.valeur_3, c.date_commande FROM notification n JOIN commande c ON c.numero = n.corps
                 WHERE n.type = 'CRENEAU_PRIS_AVEC_RETRACTATION'""");
@@ -964,7 +978,7 @@ class GraineDemonstrationIT extends SocleIntegration {
         volume.put("historique_modification_commande", 113L);
         volume.put("historique_piece_incluse", 1029L);
         volume.put("historique_statut_intervention", 1421L);
-        volume.put("indisponibilite", 15L);
+        volume.put("indisponibilite", 16L); // dont la fermeture posée pendant un paiement (V996)
         volume.put("intervention", 366L);
         volume.put("ligne_devis", 221L);
         volume.put("ligne_intervention", 1126L);
