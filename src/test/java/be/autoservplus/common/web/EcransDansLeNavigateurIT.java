@@ -1325,6 +1325,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
                     PlaywrightAssertions.assertThat(page.locator("#jours")).containsText(texte("rdv.jours.prochaine"));
                     assertThat(debordement(page)).as("jours de la réservation").isNull();
+                    assertThat(heuresSurUneLigne(page)).as("heures de la réservation").isTrue();
                     Navigateur.garder(page, "jours-reservation");
 
                     String voiture = voitureDesCommandesPayees.getReference().toString();
@@ -1345,6 +1346,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
                     PlaywrightAssertions.assertThat(page.locator("#jours input[name=date]:checked")).hasCount(1);
                     assertThat(debordement(page)).as("jours du choix après paiement").isNull();
+                    assertThat(heuresSurUneLigne(page)).as("heures du choix après paiement").isTrue();
                     Navigateur.garder(page, "jours-apres-paiement");
                 });
             }
@@ -1352,6 +1354,23 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             jdbc.update("DELETE FROM ligne_panier WHERE commande_id IS NULL AND panier_id IN (SELECT p.id FROM panier p "
                     + "JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?)", email);
         }
+    }
+
+    /**
+     * Chaque heure proposée tient sur une ligne, dans sa case : « 09:00 - 09:30 » coupé après
+     * le tiret se lisait comme deux heures, à 320 comme à 1280 px.
+     */
+    private static boolean heuresSurUneLigne(Page page) {
+        return (Boolean) page.evaluate("""
+                () => {
+                  const heures = [...document.querySelectorAll('#creneaux .creneau .chiffres')];
+                  return heures.length > 0 && heures.every(h => {
+                    const taille = parseFloat(getComputedStyle(h).fontSize);
+                    const heure = h.getBoundingClientRect();
+                    const caseEntiere = h.parentElement.getBoundingClientRect();
+                    return heure.height < 2 * taille && heure.left >= caseEntiere.left && heure.right <= caseEntiere.right;
+                  });
+                }""");
     }
 
     /**
