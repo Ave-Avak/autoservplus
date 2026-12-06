@@ -2,6 +2,7 @@ package be.autoservplus.vente.service;
 
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
@@ -61,6 +62,7 @@ class ExpirationCommandesJobTest {
     @Mock private PrestatairePaiement prestataire;
     @Mock private PaiementService paiementService;
     @Mock private ApplicationEventPublisher evenements;
+    @Mock private RetenueCreneauService retenues;
 
     private ExpirationCommandesJob job;
     private Commande commande;
@@ -68,25 +70,12 @@ class ExpirationCommandesJobTest {
 
     @BeforeEach
     void setUp() {
-        job = new ExpirationCommandesJob(commandes, paiements, prestataire, paiementService,
+        job = new ExpirationCommandesJob(commandes, paiements, prestataire, paiementService, retenues,
                 TransactionOperations.withoutTransaction(), evenements,
                 Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
 
-        Utilisateur marie = new Utilisateur(
-                "marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         // Créée il y a 31 minutes : au-delà du délai RM-21 de 30 minutes.
-        commande = new Commande("CMD-2026-0001", marie,
-                new BigDecimal("70.01"), new BigDecimal("10.20"), new BigDecimal("80.21"),
-                MAINTENANT.minus(Duration.ofMinutes(31)));
-        ReflectionTestUtils.setField(commande, "id", 10L);
-
-        when(commandes.parStatutAnterieuresA(eq(StatutCommande.EN_ATTENTE_PAIEMENT), any()))
-                .thenReturn(List.of(commande));
-        when(commandes.findById(10L)).thenReturn(Optional.of(commande));
-        when(commandes.verrouillerParId(10L)).thenReturn(Optional.of(commande));
-        when(paiements.findByCommandeAndStatutIn(eq(commande), anyCollection()))
-                .thenAnswer(appel -> tentatives.stream()
-                        .filter(paiement -> !paiement.estTermine()).toList());
+        conclueIlYA(Duration.ofMinutes(31));
         // Ce que PaiementService.constater écrit sur la tentative, sans le reste.
         when(paiementService.constater(anyString(), any())).thenAnswer(appel -> {
             EtatPaiement etat = appel.getArgument(1);
@@ -104,6 +93,23 @@ class ExpirationCommandesJobTest {
             }
             return null;
         });
+    }
+
+    /** La commande du test, conclue il y a {@code age}, telle que la base la rend au job. */
+    private void conclueIlYA(Duration age) {
+        Utilisateur marie = new Utilisateur(
+                "marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        commande = new Commande("CMD-2026-0001", marie,
+                new BigDecimal("70.01"), new BigDecimal("10.20"), new BigDecimal("80.21"),
+                MAINTENANT.minus(age));
+        ReflectionTestUtils.setField(commande, "id", 10L);
+        when(commandes.parStatutAnterieuresA(eq(StatutCommande.EN_ATTENTE_PAIEMENT), any()))
+                .thenReturn(List.of(commande));
+        when(commandes.findById(10L)).thenReturn(Optional.of(commande));
+        when(commandes.verrouillerParId(10L)).thenReturn(Optional.of(commande));
+        when(paiements.findByCommandeAndStatutIn(eq(commande), anyCollection()))
+                .thenAnswer(appel -> tentatives.stream()
+                        .filter(paiement -> !paiement.estTermine()).toList());
     }
 
     /** Tentative partie chez le prestataire, créée il y a {@code age}. */
@@ -124,6 +130,8 @@ class ExpirationCommandesJobTest {
         assertThat(commande.getMotifAnnulation()).isEqualTo(MotifAnnulationCommande.TIMEOUT_PAIEMENT);
         assertThat(commande.getDateAnnulation()).isEqualTo(MAINTENANT);
         verify(evenements).publishEvent(new CommandeExpireeEvent(commande.getReference()));
+        // Les créneaux retenus tant que la commande attendait sont rendus avec elle.
+        verify(retenues).libererALAnnulation(10L);
     }
 
     @Test
@@ -191,6 +199,7 @@ class ExpirationCommandesJobTest {
         verify(prestataire, never()).annuler(anyString());
         assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.INITIE);
         assertThat(commande.getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+        verify(retenues, never()).libererALAnnulation(any());
     }
 
     @Test
@@ -248,28 +257,49 @@ class ExpirationCommandesJobTest {
     }
 
     @Test
-    @DisplayName("sans statut définitif après deux heures : une alerte, une seule, et rien d'autre")
-    void alerteApresDeuxHeures(CapturedOutput sortie) {
-        tentative(Duration.ofMinutes(121));
-        prestataireLit(StatutPaiement.INITIE, false);
-
-        job.annulerLesCommandesExpirees();
-        job.annulerLesCommandesExpirees();
-
-        assertThat(commande.getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
-        assertThat(sortie.getOut().split("aucun statut définitif", -1)).hasSize(2);
-        assertThat(sortie.getOut()).contains(REFERENCE);
+    @DisplayName("limite haute : 30 minutes d'échéance, une heure de Bancontact, 5 minutes de marge")
+    void limiteHaute() {
+        assertThat(ExpirationCommandesJob.LIMITE_HAUTE).isEqualTo(Duration.ofMinutes(95));
     }
 
     @Test
-    @DisplayName("attente de moins de deux heures : aucune alerte")
-    void pasDAlerteAvantLePlafond(CapturedOutput sortie) {
-        tentative(Duration.ofMinutes(119));
+    @DisplayName("limite haute atteinte, paiement non annulable sans statut définitif : commande annulée, trace au journal")
+    void limiteHauteAtteinte(CapturedOutput sortie) {
+        conclueIlYA(Duration.ofMinutes(96));
+        Paiement paiement = tentative(Duration.ofMinutes(65));
         prestataireLit(StatutPaiement.INITIE, false);
 
         job.annulerLesCommandesExpirees();
 
-        assertThat(sortie.getOut()).doesNotContain("aucun statut définitif");
+        assertAnnuleePourDelaiDepasse();
+        // Restée ouverte de notre côté : un règlement tardif est reconnu et signalé (V64).
+        assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.INITIE);
+        assertThat(sortie.getOut()).contains("WARN").contains("limite haute de 95 minutes");
+    }
+
+    @Test
+    @DisplayName("limite haute pas encore atteinte : la commande attend, aucune trace")
+    void avantLaLimiteHaute(CapturedOutput sortie) {
+        conclueIlYA(Duration.ofMinutes(94));
+        tentative(Duration.ofMinutes(65));
+        prestataireLit(StatutPaiement.INITIE, false);
+
+        job.annulerLesCommandesExpirees();
+
+        assertThat(commande.getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+        assertThat(sortie.getOut()).doesNotContain("limite haute");
+    }
+
+    @Test
+    @DisplayName("prestataire injoignable au-delà de la limite haute : la commande est annulée quand même")
+    void panneAuDelaDeLaLimite() {
+        conclueIlYA(Duration.ofMinutes(96));
+        tentative(Duration.ofMinutes(65));
+        when(prestataire.lireEtat(REFERENCE)).thenThrow(new PrestataireIndisponibleException("panne"));
+
+        job.annulerLesCommandesExpirees();
+
+        assertAnnuleePourDelaiDepasse();
     }
 
     /**

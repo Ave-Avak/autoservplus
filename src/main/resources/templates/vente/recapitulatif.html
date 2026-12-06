@@ -102,7 +102,7 @@
 
     <!--/* Date d'exécution annoncée avant l'engagement (CDE, art. VI.45, § 1er, 7°). La date
          de chaque rendez-vous se choisit dans le formulaire, dans la fenêtre dite ici, et
-         reste retenue au client le temps du paiement, durée lue dans la configuration. Le premier
+         reste retenue au client tant que la commande attend son paiement : l'échéance RM-21, le seul délai annoncé. Le premier
          jour annoncé est le premier de la liste des jours, jamais un jour fermé ou complet. */-->
     <section th:if="${fenetreSansDemande != null}" aria-labelledby="titre-execution">
         <h2 class="titre-section" id="titre-execution" th:text="#{commande.recap.execution.titre}">Exécution</h2>

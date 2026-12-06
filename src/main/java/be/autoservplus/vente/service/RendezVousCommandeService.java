@@ -459,22 +459,28 @@ public class RendezVousCommandeService {
                 .ifPresent(v -> retenues.rendreApresEchec(commande.getId(), v.getId()));
     }
 
-    /** Fin de la retenue des créneaux de la commande du membre, s'ils lui sont encore retenus. */
+    /**
+     * Heure annoncée au client pour ses créneaux retenus : l'échéance de la commande (RM-21),
+     * le seul délai qu'il lit. La retenue dure au-delà si un paiement commencé est encore en
+     * cours chez le prestataire, sans que la page l'annonce.
+     */
     @Transactional(readOnly = true)
     public Optional<LocalTime> creneauRetenuJusqua(UUID reference, String email) {
         Commande commande = commandeDuMembre(reference, email);
-        if (commande.getStatut() != StatutCommande.EN_ATTENTE_PAIEMENT) {
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE_PAIEMENT || !retenues.retientEncore(commande.getId())) {
             return Optional.empty();
         }
-        return retenues.retenuJusqua(commande.getId()).map(fin -> fin.atZone(fuseau.zone()).toLocalTime());
+        return Optional.of(commande.getDateCommande().plus(ExpirationCommandesJob.DELAI_PAIEMENT)
+                .atZone(fuseau.zone()).toLocalTime());
     }
 
     /**
-     * Durée de la retenue en minutes, annoncée au récapitulatif : le client ne voit l'heure
-     * limite qu'au retour du paiement, il apprend donc la durée avant de partir payer.
+     * Durée de la retenue en minutes, annoncée au récapitulatif : l'échéance de la commande
+     * (RM-21). Le client ne voit l'heure limite qu'au retour du paiement, il apprend donc la
+     * durée avant de partir payer.
      */
     public long minutesDeRetenue() {
-        return retenues.duree().toMinutes();
+        return ExpirationCommandesJob.DELAI_PAIEMENT.toMinutes();
     }
 
     /**

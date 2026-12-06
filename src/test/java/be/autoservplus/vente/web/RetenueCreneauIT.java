@@ -17,6 +17,7 @@ import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.CommandeService;
+import be.autoservplus.vente.service.ExpirationCommandesJob;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +40,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -63,8 +65,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Retenue du créneau choisi pendant le paiement (V993) : prise au clic, tout ou rien,
- * une seule pour deux clients simultanés, cédée au rendez-vous au paiement, et le cas
- * d'incident où le paiement arrive après l'expiration sur un créneau pris entre-temps.
+ * une seule pour deux clients simultanés, gardée tant que la commande attend son paiement,
+ * y compris après l'échéance RM-21 quand un paiement commencé est encore en cours, libérée
+ * avec la commande annulée, cédée au rendez-vous au paiement, et le cas d'incident où le
+ * paiement arrive après l'expiration sur un créneau pris entre-temps.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -84,6 +88,7 @@ class RetenueCreneauIT extends SocleIntegration {
     @Autowired private PanierService panierService;
     @Autowired private CommandeService commandeService;
     @Autowired private PrestatairePaiementFictif prestataireFictif;
+    @Autowired private ExpirationCommandesJob echeance;
     @Autowired private FuseauGarage fuseau;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
@@ -232,7 +237,7 @@ class RetenueCreneauIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("au clic, le créneau est retenu pour le client : il sort des disponibilités des autres, la page dit jusqu'à quand")
+    @DisplayName("au clic, le créneau est retenu pour le client : il sort des disponibilités des autres, la page dit l'échéance de 30 minutes")
     void retenuAuClic() throws Exception {
         auPanier(MARIE, "Vidange retenue au clic", golfDeMarie);
         CreneauVue choisi = premierCreneau(MARIE, golfDeMarie);
@@ -242,16 +247,20 @@ class RetenueCreneauIT extends SocleIntegration {
         UUID commande = referenceDe(conclure(MARIE, golfDeMarie.toString(), choisi.valeur()));
 
         assertThat(retenuesDe(commande)).containsExactly("ACTIVE");
-        // Une heure de Bancontact chez Mollie, plus cinq minutes de marge.
+        // Sa date d'expiration n'est qu'une borne, la limite haute de 95 minutes : la retenue
+        // suit la commande, que l'échéance ou la limite annulent.
         assertThat(jdbc.queryForObject("""
                 SELECT extract(epoch FROM r.expire_le - now()) / 60 FROM retenue_creneau r
                 JOIN commande c ON c.id = r.commande_id WHERE c.reference = ?""", Double.class, commande))
-                .isBetween(63.0, 65.0);
+                .isBetween(93.0, 95.0);
         List<CreneauVue> pourJean = proposesA(JEAN, poloDeJean, choisi.valeur());
         assertThat(pourJean.isEmpty() ? 0 : pourJean.get(0).postesLibres()).isEqualTo(placesPourJean - 1);
         mvc.perform(get("/commande/{ref}/confirmation", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Créneau réservé pour vous jusqu&#39;à")));
+                .andExpect(content().string(containsString("Créneau réservé pour vous jusqu&#39;à "
+                        + jdbc.queryForObject("SELECT date_commande FROM commande WHERE reference = ?", Timestamp.class, commande)
+                        .toInstant().plus(ExpirationCommandesJob.DELAI_PAIEMENT).atZone(fuseau.zone())
+                        .format(DateTimeFormatter.ofPattern("HH:mm")))));
     }
 
     @Test
@@ -360,6 +369,112 @@ class RetenueCreneauIT extends SocleIntegration {
         mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Créneau choisi perdu")));
+    }
+
+    /** La commande a été conclue il y a {@code minutes} minutes : l'échéance ou la limite haute sont passées. */
+    private void concluIlYA(UUID commande, int minutes) {
+        jdbc.update("UPDATE commande SET date_commande = now() - make_interval(mins => ?) WHERE reference = ?",
+                minutes, commande);
+    }
+
+    private String chezLePrestataire(UUID commande) {
+        return jdbc.queryForObject("SELECT p.reference_mollie FROM paiement p JOIN commande c "
+                + "ON c.id = p.commande_id WHERE c.reference = ?", String.class, commande);
+    }
+
+    private String statutDe(UUID commande) {
+        return jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande);
+    }
+
+    @Test
+    @DisplayName("paiement non annulable commencé avant l'échéance, réglé après : le rendez-vous prend le créneau retenu")
+    void nonAnnulableRegleApresLEcheance() throws Exception {
+        unSeulPoste();
+        auPanier(MARIE, "Vidange réglée à la 45e minute", golfDeMarie);
+        CreneauVue choisi = premierCreneau(MARIE, golfDeMarie);
+        UUID commande = referenceDe(conclure(MARIE, golfDeMarie.toString(), choisi.valeur()));
+        prestataireFictif.programmerAnnulable(chezLePrestataire(commande), false);
+        concluIlYA(commande, 45);
+
+        echeance.annulerLesCommandesExpirees();
+
+        // L'échéance est passée, mais le paiement commencé est honoré : la commande attend,
+        // et le créneau reste retenu, hors des disponibilités des autres.
+        assertThat(statutDe(commande)).isEqualTo("EN_ATTENTE_PAIEMENT");
+        assertThat(retenuesDe(commande)).containsExactly("ACTIVE");
+        auPanier(JEAN, "Vidange de Jean pendant l'attente", poloDeJean);
+        assertThat(proposesA(JEAN, poloDeJean, choisi.valeur())).isEmpty();
+
+        payer(commande);
+
+        assertThat(statutDe(commande)).isEqualTo("PAYEE");
+        assertThat(rendezVousDe(commande)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT r.debut FROM rdv r JOIN rdv_service rs ON rs.rdv_id = r.id
+                JOIN ligne_panier l ON l.id = rs.ligne_panier_id JOIN commande c ON c.id = l.commande_id
+                WHERE c.reference = ?""", Timestamp.class, commande).toInstant()).isEqualTo(Instant.parse(choisi.valeur()));
+        assertThat(retenuesDe(commande)).containsExactly("PAYEE");
+    }
+
+    @Test
+    @DisplayName("paiement non annulable qui expire chez le prestataire après l'échéance : commande annulée, créneau libéré")
+    void nonAnnulableQuiExpire() throws Exception {
+        unSeulPoste();
+        auPanier(MARIE, "Vidange au paiement expiré", golfDeMarie);
+        CreneauVue choisi = premierCreneau(MARIE, golfDeMarie);
+        UUID commande = referenceDe(conclure(MARIE, golfDeMarie.toString(), choisi.valeur()));
+        String tentative = chezLePrestataire(commande);
+        prestataireFictif.programmerAnnulable(tentative, false);
+        concluIlYA(commande, 31);
+        echeance.annulerLesCommandesExpirees();
+        assertThat(retenuesDe(commande)).containsExactly("ACTIVE");
+
+        prestataireFictif.programmerStatut(tentative, StatutPaiement.EXPIRE);
+        echeance.annulerLesCommandesExpirees();
+
+        assertThat(statutDe(commande)).isEqualTo("ANNULEE");
+        assertThat(retenuesDe(commande)).containsExactly("EXPIREE");
+        auPanier(JEAN, "Vidange de Jean sur le créneau rendu", poloDeJean);
+        assertThat(proposesA(JEAN, poloDeJean, choisi.valeur())).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("échéance sans tentative ouverte : commande annulée, créneau libéré")
+    void echeanceSansTentative() throws Exception {
+        unSeulPoste();
+        auPanier(MARIE, "Vidange jamais payée", golfDeMarie);
+        CreneauVue choisi = premierCreneau(MARIE, golfDeMarie);
+        UUID commande = referenceDe(conclure(MARIE, golfDeMarie.toString(), choisi.valeur()));
+        // Le paiement n'est jamais parti chez le prestataire.
+        jdbc.update("UPDATE paiement SET reference_mollie = NULL WHERE commande_id = "
+                + "(SELECT id FROM commande WHERE reference = ?)", commande);
+        concluIlYA(commande, 31);
+
+        echeance.annulerLesCommandesExpirees();
+
+        assertThat(statutDe(commande)).isEqualTo("ANNULEE");
+        assertThat(retenuesDe(commande)).containsExactly("EXPIREE");
+        auPanier(JEAN, "Vidange de Jean après l'annulation", poloDeJean);
+        assertThat(proposesA(JEAN, poloDeJean, choisi.valeur())).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("limite haute de 95 minutes atteinte, paiement toujours ouvert : commande annulée, créneau libéré")
+    void limiteHauteAtteinte() throws Exception {
+        unSeulPoste();
+        auPanier(MARIE, "Vidange au paiement sans fin", golfDeMarie);
+        CreneauVue choisi = premierCreneau(MARIE, golfDeMarie);
+        UUID commande = referenceDe(conclure(MARIE, golfDeMarie.toString(), choisi.valeur()));
+        prestataireFictif.programmerAnnulable(chezLePrestataire(commande), false);
+        concluIlYA(commande, 96);
+
+        echeance.annulerLesCommandesExpirees();
+
+        assertThat(statutDe(commande)).isEqualTo("ANNULEE");
+        assertThat(retenuesDe(commande)).containsExactly("EXPIREE");
+        // La tentative reste ouverte de notre côté : un règlement tardif est reconnu (V64).
+        assertThat(jdbc.queryForObject("SELECT p.statut FROM paiement p JOIN commande c ON c.id = p.commande_id "
+                + "WHERE c.reference = ?", String.class, commande)).isEqualTo("INITIE");
     }
 
     /** La retenue de la commande arrive à son terme, comme si l'heure était passée. */

@@ -38,7 +38,7 @@ public class RetenueCreneau extends BaseEntity {
     public enum MotifLiberation {
         /** Le paiement est arrivé, le rendez-vous a pris sa place. */
         PAYEE,
-        /** Le délai est passé sans paiement. */
+        /** Le délai est passé sans paiement : la commande est annulée, ou la limite haute atteinte. */
         EXPIREE,
         /** Le client a passé une nouvelle commande avant de payer celle-ci. */
         REMPLACEE,

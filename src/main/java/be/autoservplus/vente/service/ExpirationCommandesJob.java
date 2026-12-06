@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
@@ -20,13 +21,14 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <b>RM-21</b> : une commande non payée sous {@link #DELAI_PAIEMENT} est annulée
- * (motif TIMEOUT_PAIEMENT). Rien n'est décrémenté : rien n'était réservé.
+ * (motif TIMEOUT_PAIEMENT), sauf paiement encore en cours chez le prestataire, au plus
+ * {@link #LIMITE_HAUTE}. Rien n'est décrémenté. Les créneaux choisis, retenus tant que la
+ * commande attend, sont libérés avec l'annulation.
  *
- * <p><b>Écart à la règle du cahier des charges : l'annulation n'est plus prononcée à
+ * <p><b>Règle du cahier des charges précisée : l'annulation n'est plus prononcée à
  * trente minutes fixes.</b> Un paiement Bancontact reste valable une heure chez Mollie,
  * une carte quinze minutes, comptées depuis la création du paiement (documentation
  * Mollie, « Handling payment status », qui conseille d'attendre le statut plutôt que de
@@ -44,8 +46,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Passé l'échéance, le membre peut encore finir la tentative ouverte mais plus en
  * créer une ({@code PaiementService.initierPaiement}) : l'attente est bornée par
- * l'expiration de cette tentative. Au-delà de {@link #ATTENTE_MAXIMALE} sans statut
- * définitif, le job alerte au journal et ne fait rien d'autre.</p>
+ * l'expiration de cette tentative. Au-delà de {@link #LIMITE_HAUTE}, sans statut définitif
+ * ou sans réponse du prestataire, la commande est annulée quoi qu'il arrive, avec une trace
+ * au journal. Un paiement qui aboutirait ensuite est enregistré et signalé au garage, qui le
+ * rembourse depuis le back-office (V64).</p>
  *
  * <p>La lecture chez le prestataire se fait hors transaction. La commande est ensuite
  * verrouillée et relue avant toute écriture : payée ou reprise entre-temps, elle est
@@ -62,17 +66,20 @@ public class ExpirationCommandesJob {
     private static final Logger log = LoggerFactory.getLogger(ExpirationCommandesJob.class);
 
     /**
-     * Délai de paiement d'une commande (RM-21). Constante unique du projet :
-     * la rendre paramétrable (paramètre d'atelier) est une évolution prévue.
+     * Délai de paiement d'une commande (RM-21), le seul que le client lit : l'échéance, la
+     * retenue des créneaux, le récapitulatif et la page de retour le reprennent. Constante
+     * unique du projet : la rendre paramétrable (paramètre d'atelier) est une évolution prévue.
      */
     public static final Duration DELAI_PAIEMENT = Duration.ofMinutes(30);
 
     /**
-     * Attente au-delà de laquelle une tentative sans statut définitif est signalée :
-     * deux fois l'expiration la plus longue des moyens proposés, une heure pour
-     * Bancontact ({@code MollieGateway.MOYENS_PROPOSES}).
+     * Attente la plus longue d'une commande, comptée depuis sa conclusion : 30 minutes
+     * d'échéance, plus 60 minutes de vie chez Mollie d'une tentative Bancontact créée juste
+     * avant l'échéance (« Handling payment status », lue le 6 décembre 2026, le moyen le plus
+     * lent de {@code MollieGateway.MOYENS_PROPOSES}), plus 5 minutes pour une notification en
+     * retard. Au-delà, la commande est annulée même sans statut définitif.
      */
-    public static final Duration ATTENTE_MAXIMALE = Duration.ofHours(2);
+    public static final Duration LIMITE_HAUTE = DELAI_PAIEMENT.plus(Duration.ofMinutes(60)).plus(Duration.ofMinutes(5));
 
     private static final Set<StatutPaiement> OUVERTS =
             EnumSet.of(StatutPaiement.INITIE, StatutPaiement.EN_COURS);
@@ -81,21 +88,16 @@ public class ExpirationCommandesJob {
     private final PaiementRepository paiements;
     private final PrestatairePaiement prestataire;
     private final PaiementService paiementService;
+    private final RetenueCreneauService retenues;
     private final TransactionOperations transaction;
     private final ApplicationEventPublisher evenements;
     private final Clock horloge;
-
-    /**
-     * Tentatives déjà signalées, pour qu'une attente anormale s'écrive une fois et non
-     * à chaque minute. En mémoire : un redémarrage la signale de nouveau, ce qui ne
-     * nuit pas.
-     */
-    private final Set<String> attentesSignalees = ConcurrentHashMap.newKeySet();
 
     public ExpirationCommandesJob(CommandeRepository commandes,
                                   PaiementRepository paiements,
                                   PrestatairePaiement prestataire,
                                   PaiementService paiementService,
+                                  RetenueCreneauService retenues,
                                   TransactionOperations transaction,
                                   ApplicationEventPublisher evenements,
                                   Clock horloge) {
@@ -103,13 +105,14 @@ public class ExpirationCommandesJob {
         this.paiements = paiements;
         this.prestataire = prestataire;
         this.paiementService = paiementService;
+        this.retenues = retenues;
         this.transaction = transaction;
         this.evenements = evenements;
         this.horloge = horloge;
     }
 
-    /** Une tentative ouverte, telle que la base la connaît avant la lecture. */
-    private record TentativeOuverte(String reference, Instant dateInitiation) {
+    /** Les tentatives ouvertes d'une commande, telles que la base les connaît avant la lecture. */
+    private record Attente(Instant conclue, List<String> tentatives) {
     }
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
@@ -123,6 +126,10 @@ public class ExpirationCommandesJob {
             try {
                 traiter(id);
             } catch (PrestataireIndisponibleException panne) {
+                if (auDelaDeLaLimite(id)) {
+                    transaction.executeWithoutResult(statut -> annuler(id, true));
+                    continue;
+                }
                 // Ni annulation ni attente décidée sur une lecture manquée : annuler
                 // sans savoir est ce que ce job ne fait plus.
                 log.warn("Commande {} : prestataire de paiement injoignable, échéance RM-21 "
@@ -132,37 +139,48 @@ public class ExpirationCommandesJob {
     }
 
     private void traiter(Long commandeId) {
-        List<TentativeOuverte> ouvertes = transaction.execute(statut -> commandes
+        Attente attente = transaction.execute(statut -> commandes
                 .findById(commandeId)
                 .filter(commande -> commande.getStatut() == StatutCommande.EN_ATTENTE_PAIEMENT)
-                .map(commande -> paiements.findByCommandeAndStatutIn(commande, OUVERTS).stream()
-                        .filter(paiement -> aQuitteLeSite(paiement.getReferenceMollie()))
-                        .map(paiement -> new TentativeOuverte(paiement.getReferenceMollie(),
-                                paiement.getDateInitiation()))
-                        .toList())
-                .orElse(List.of()));
+                .map(commande -> new Attente(commande.getDateCommande(),
+                        paiements.findByCommandeAndStatutIn(commande, OUVERTS).stream()
+                                .map(Paiement::getReferenceMollie)
+                                .filter(ExpirationCommandesJob::aQuitteLeSite)
+                                .toList()))
+                .orElse(null));
+        if (attente == null) {
+            return;
+        }
 
         boolean enAttente = false;
-        for (TentativeOuverte tentative : ouvertes) {
-            EtatPaiement etat = prestataire.lireEtat(tentative.reference());
+        for (String tentative : attente.tentatives()) {
+            EtatPaiement etat = prestataire.lireEtat(tentative);
             if (etat.statut() == StatutPaiement.INITIE && etat.annulable()) {
                 // Fermée chez le prestataire avant la commande : plus aucun règlement
                 // ne peut arriver sur cette page de paiement.
-                etat = prestataire.annuler(tentative.reference());
+                etat = prestataire.annuler(tentative);
             }
-            paiementService.constater(tentative.reference(), etat);
+            paiementService.constater(tentative, etat);
             if (etat.statut() == StatutPaiement.REUSSI) {
                 // La commande vient de passer PAYEE, ou l'était déjà.
                 return;
             }
             if (etat.statut() == StatutPaiement.INITIE || etat.statut() == StatutPaiement.EN_COURS) {
                 enAttente = true;
-                signalerSiTropLongue(commandeId, tentative);
             }
         }
-        if (!enAttente) {
-            transaction.executeWithoutResult(statut -> annuler(commandeId));
+        boolean limiteAtteinte = enAttente && horloge.instant().isAfter(attente.conclue().plus(LIMITE_HAUTE));
+        if (!enAttente || limiteAtteinte) {
+            transaction.executeWithoutResult(statut -> annuler(commandeId, limiteAtteinte));
         }
+    }
+
+    /** La commande attend-elle depuis plus longtemps que la limite haute ? */
+    private boolean auDelaDeLaLimite(Long commandeId) {
+        return Boolean.TRUE.equals(transaction.execute(statut -> commandes.findById(commandeId)
+                .filter(commande -> commande.getStatut() == StatutCommande.EN_ATTENTE_PAIEMENT)
+                .map(commande -> horloge.instant().isAfter(commande.getDateCommande().plus(LIMITE_HAUTE)))
+                .orElse(false)));
     }
 
     /** Une tentative sans référence du prestataire n'a jamais quitté le site. */
@@ -170,40 +188,42 @@ public class ExpirationCommandesJob {
         return reference != null && !reference.isBlank();
     }
 
-    private void signalerSiTropLongue(Long commandeId, TentativeOuverte tentative) {
-        Instant plafond = tentative.dateInitiation().plus(ATTENTE_MAXIMALE);
-        if (horloge.instant().isAfter(plafond) && attentesSignalees.add(tentative.reference())) {
-            log.warn("Commande {} : le paiement {} n'a aucun statut définitif {} heures après "
-                            + "sa création. La commande reste en attente, à vérifier chez le "
-                            + "prestataire.",
-                    commandeId, tentative.reference(), ATTENTE_MAXIMALE.toHours());
-        }
-    }
-
     /**
      * Annule la commande sous verrou, si elle attend toujours et qu'aucune tentative
      * partie chez le prestataire n'est restée ouverte : une tentative née entre la
-     * lecture et le verrou n'a pas été lue, elle le sera au passage suivant.
+     * lecture et le verrou n'a pas été lue, elle le sera au passage suivant. À la limite
+     * haute, l'annulation passe outre : les tentatives parties chez le prestataire restent
+     * ouvertes de notre côté, pour qu'un règlement tardif soit encore reconnu (V64).
      */
-    private void annuler(Long commandeId) {
+    private void annuler(Long commandeId, boolean limiteAtteinte) {
         Commande commande = commandes.verrouillerParId(commandeId).orElse(null);
         if (commande == null || commande.getStatut() != StatutCommande.EN_ATTENTE_PAIEMENT) {
             // Payée (ou disparue) entre la lecture et le verrou : le webhook a gagné.
             return;
         }
         List<Paiement> restantes = paiements.findByCommandeAndStatutIn(commande, OUVERTS);
-        if (restantes.stream().anyMatch(paiement -> aQuitteLeSite(paiement.getReferenceMollie()))) {
+        if (!limiteAtteinte && restantes.stream().anyMatch(paiement -> aQuitteLeSite(paiement.getReferenceMollie()))) {
             return;
         }
         Instant maintenant = horloge.instant();
         for (Paiement paiement : restantes) {
-            paiement.expirer(maintenant);
-            paiements.saveAndFlush(paiement);
+            if (!aQuitteLeSite(paiement.getReferenceMollie())) {
+                paiement.expirer(maintenant);
+                paiements.saveAndFlush(paiement);
+            }
         }
         commande.annuler(MotifAnnulationCommande.TIMEOUT_PAIEMENT, maintenant);
         commandes.saveAndFlush(commande);
+        retenues.libererALAnnulation(commande.getId());
         evenements.publishEvent(new CommandeExpireeEvent(commande.getReference()));
-        log.info("Commande {} annulée : non payée à l'échéance de {} minutes (RM-21).",
-                commande.getNumero(), DELAI_PAIEMENT.toMinutes());
+        if (limiteAtteinte) {
+            log.warn("Commande {} annulée à la limite haute de {} minutes (RM-21) : un paiement y était "
+                            + "encore sans statut définitif. Un règlement qui arriverait ensuite est à "
+                            + "rembourser depuis le back-office.",
+                    commande.getNumero(), LIMITE_HAUTE.toMinutes());
+        } else {
+            log.info("Commande {} annulée : non payée à l'échéance de {} minutes (RM-21).",
+                    commande.getNumero(), DELAI_PAIEMENT.toMinutes());
+        }
     }
 }

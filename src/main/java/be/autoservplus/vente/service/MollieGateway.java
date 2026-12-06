@@ -67,10 +67,10 @@ public class MollieGateway implements PrestatairePaiement {
     /**
      * Moyens proposés sur la page de paiement, quel que soit le réglage du profil
      * Mollie. Le job RM-21 attend le statut définitif d'un paiement qu'il ne peut pas
-     * annuler, et son plafond d'attente vient de l'expiration de ces deux moyens
+     * annuler, et sa limite haute vient de l'expiration de ces deux moyens
      * (carte 15 minutes, Bancontact une heure, documentation Mollie, « Handling payment
      * status »). Un virement expirerait après douze jours : ajouter un moyen ici
-     * suppose de revoir {@code ExpirationCommandesJob.ATTENTE_MAXIMALE}.
+     * suppose de revoir {@code ExpirationCommandesJob.LIMITE_HAUTE}.
      */
     static final List<String> MOYENS_PROPOSES = List.of("bancontact", "creditcard");
 

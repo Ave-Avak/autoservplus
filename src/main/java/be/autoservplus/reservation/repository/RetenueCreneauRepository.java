@@ -41,7 +41,11 @@ public interface RetenueCreneauRepository extends JpaRepository<RetenueCreneau, 
             """)
     Optional<RetenueCreneau> nonLibereeDe(@Param("commande") Long commande, @Param("vehicule") Long vehicule);
 
-    /** Retenues de la commande qui comptent encore, pour dire au client jusqu'à quand. */
+    /** Retenues non libérées de la commande, expirées ou non. */
+    @Query("SELECT r FROM RetenueCreneau r WHERE r.commandeId = :commande AND r.libereeLe IS NULL")
+    List<RetenueCreneau> nonLibereesDeLaCommande(@Param("commande") Long commande);
+
+    /** Retenues de la commande qui comptent encore. */
     @Query("""
             SELECT r FROM RetenueCreneau r
             WHERE r.commandeId = :commande AND r.libereeLe IS NULL AND r.expireLe > :maintenant

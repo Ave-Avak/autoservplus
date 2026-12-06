@@ -236,12 +236,13 @@ public class CommandeService {
         commande.reprendreLignes(lignes, parc.values().stream().collect(Collectors.toMap(
                 Vehicule::getId, v -> new VehiculeDesigne(v.getPlaque(), v.getNumeroChassis()))), creneaux);
 
-        // Chaque créneau choisi est retenu dès maintenant, le temps du paiement (V993). Tout
-        // ou rien : un créneau qu'un autre client vient de prendre annule la commande entière,
-        // retenues des autres véhicules comprises, et le client en choisit un autre.
+        // Chaque créneau choisi est retenu dès maintenant, tant que la commande attend son
+        // paiement (V993, RM-21). Tout ou rien : un créneau qu'un autre client vient de prendre
+        // annule la commande entière, retenues des autres véhicules comprises, et le client en
+        // choisit un autre.
         for (Map.Entry<Long, Instant> choisi : creneaux.entrySet()) {
             if (retenues.retenir(commande.getId(), choisi.getKey(), panier.getMembre().getId(), choisi.getValue(),
-                    durees.get(choisi.getKey())).isEmpty()) {
+                    durees.get(choisi.getKey()), ExpirationCommandesJob.LIMITE_HAUTE).isEmpty()) {
                 throw new CreneauChoisiRefuseException(parc.get(choisi.getKey()).designation(), null);
             }
         }

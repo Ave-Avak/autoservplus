@@ -6,7 +6,6 @@ import be.autoservplus.reservation.domain.RetenueCreneau;
 import be.autoservplus.reservation.domain.RetenueCreneau.MotifLiberation;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.repository.RetenueCreneauRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,16 +14,18 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
 
 /**
  * Retenue du créneau choisi pendant le paiement d'une prestation (V993).
  *
- * <p>La durée vient de la configuration : la plus longue vie d'un paiement ouvert chez
- * Mollie parmi les moyens proposés (Bancontact, une heure, documentation « Handling payment
- * status » lue le 5 décembre 2026), plus une marge. Un client qui paie dans le délai de
- * Mollie retrouve donc toujours son créneau. Le paiement arrivé après l'expiration, créneau
- * pris entre-temps, ne reste possible que sur incident, une notification du prestataire en
- * retard par exemple : la prestation reste alors payée et à planifier.</p>
+ * <p>La retenue suit la commande et n'a pas de durée propre : elle compte tant que la
+ * commande attend son paiement, est libérée quand la commande est annulée faute de paiement
+ * et devient le rendez-vous au paiement. Un paiement commencé avant l'échéance et encore en
+ * cours chez le prestataire retrouve donc toujours son créneau. Sa date d'expiration n'est
+ * qu'une borne, la limite haute de l'attente, que l'appelant fixe : au-delà, la commande est
+ * annulée de toute façon. Durée propre écartée : à 65 minutes, elle annonçait au client un
+ * second délai, différent de celui de la commande.</p>
  */
 @Service
 public class RetenueCreneauService {
@@ -33,16 +34,13 @@ public class RetenueCreneauService {
     private final DisponibiliteService disponibilites;
     private final ParametreAtelierRepository parametres;
     private final Clock horloge;
-    private final Duration duree;
 
     public RetenueCreneauService(RetenueCreneauRepository retenues, DisponibiliteService disponibilites,
-                                 ParametreAtelierRepository parametres, Clock horloge,
-                                 @Value("${autoservplus.reservation.retenue-pendant-le-paiement:PT65M}") Duration duree) {
+                                 ParametreAtelierRepository parametres, Clock horloge) {
         this.retenues = retenues;
         this.disponibilites = disponibilites;
         this.parametres = parametres;
         this.horloge = horloge;
-        this.duree = duree;
     }
 
     /**
@@ -63,17 +61,19 @@ public class RetenueCreneauService {
      * Retient le créneau pour un véhicule de la commande, sur le premier poste libre. Vide si
      * aucun poste n'est libre : un autre client l'a retenu ou réservé depuis l'affichage.
      * Dans la transaction de la commande : un refus l'annule entière, retenues comprises.
+     *
+     * @param limite borne de la retenue, la plus longue attente possible de la commande
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<RetenueCreneau> retenir(Long commande, Long vehicule, Long membre, Instant debut,
-                                            int dureeMinutes) {
+                                            int dureeMinutes, Duration limite) {
         Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes, parametres.courants().pas()));
         Optional<PosteAtelier> poste = disponibilites.premierPosteLibre(debut, fin);
         if (poste.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(retenues.saveAndFlush(new RetenueCreneau(commande, vehicule, membre,
-                poste.get().getId(), debut, fin, horloge.instant(), duree)));
+                poste.get().getId(), debut, fin, horloge.instant(), limite)));
     }
 
     /** Le paiement est arrivé : la retenue cède la place au rendez-vous, dans la même transaction. */
@@ -91,15 +91,18 @@ public class RetenueCreneauService {
         retenues.nonLibereeDe(commande, vehicule).ifPresent(r -> r.liberer(MotifLiberation.ECHOUEE, horloge.instant()));
     }
 
-    /** Fin de la retenue la plus proche de la commande, si un créneau lui est encore retenu. */
-    @Transactional(readOnly = true)
-    public Optional<Instant> retenuJusqua(Long commande) {
-        return retenues.activesDeLaCommande(commande, horloge.instant()).stream()
-                .map(RetenueCreneau::getExpireLe)
-                .min(Instant::compareTo);
+    /** La commande annulée faute de paiement rend ses créneaux, dans la transaction de l'annulation. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void libererALAnnulation(Long commande) {
+        Instant maintenant = horloge.instant();
+        List<RetenueCreneau> aLiberer = retenues.nonLibereesDeLaCommande(commande);
+        aLiberer.forEach(r -> r.liberer(MotifLiberation.EXPIREE, maintenant));
+        retenues.flush();
     }
 
-    public Duration duree() {
-        return duree;
+    /** Un créneau est-il encore retenu pour la commande ? */
+    @Transactional(readOnly = true)
+    public boolean retientEncore(Long commande) {
+        return !retenues.activesDeLaCommande(commande, horloge.instant()).isEmpty();
     }
 }

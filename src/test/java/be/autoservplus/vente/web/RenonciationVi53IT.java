@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -210,10 +211,14 @@ class RenonciationVi53IT extends SocleIntegration {
                     // ou dans la page rendrait le test dependant du reste du gabarit.
                     .andExpect(content().string(containsString(
                             "name=\"renonciationVi53\" value=\"true\">")))
-                    // Le client ne voit l'heure limite qu'au retour du paiement : la durée de la
-                    // retenue, lue dans la configuration, est dite avant qu'il valide. La page suit
-                    // la langue de la JVM : « 65 minutes », « 65 minuten ».
-                    .andExpect(content().string(containsString(" 65 minut")));
+                    // Le client ne voit l'heure limite qu'au retour du paiement : l'échéance de
+                    // 30 minutes (RM-21), seul délai annoncé, est dite avant qu'il valide, avec ce
+                    // qu'il advient d'un paiement commencé. La page suit la langue de la JVM.
+                    .andExpect(content().string(matchesPattern(
+                            "(?s).*(pendant 30 minutes|30 minuten voor u|for you for 30 minutes).*")))
+                    .andExpect(content().string(matchesPattern(
+                            "(?s).*(Un paiement commencé dans ce délai est honoré|Een betaling die binnen deze termijn"
+                                    + " begonnen is, wordt aanvaard|A payment started within this time is honoured).*")));
         }
 
         @Test
