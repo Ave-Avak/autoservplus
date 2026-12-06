@@ -34,11 +34,12 @@
 }
 
 // Un mot composé néerlandais (« Onderhoudsproducten ») ne tenait pas à 320 px dans un
-// titre et faisait défiler la page : les titres se coupent, avec un trait d'union quand le
-// navigateur connaît la langue de la page.
+// titre et faisait défiler la page : un mot plus large que la ligne se coupe. Sans césure
+// automatique, écartée : elle coupait aussi à 1280 px des mots qui tenaient sur la ligne
+// suivante (« com-mande »). Seul le mot qui ne tient sur aucune ligne est coupé.
 h1,
 h2,
 h3 {
   overflow-wrap: break-word;
-  hyphens: auto;
+  hyphens: manual;
 }

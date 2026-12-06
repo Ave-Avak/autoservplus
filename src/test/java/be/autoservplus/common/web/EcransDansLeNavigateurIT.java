@@ -1379,6 +1379,9 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     assertThat(debordement(page)).as("jours du choix après paiement").isNull();
                     assertThat(surUneLigne(page, HEURES)).as("heures du choix après paiement").isTrue();
                     assertThat(surUneLigne(page, JOURS)).as("jours du choix après paiement sur une ligne").isTrue();
+                    // Le titre se coupait en « com-mande » à 1280 px : aucun titre n'a de césure automatique.
+                    assertThat((Boolean) page.evaluate("() => [...document.querySelectorAll('h1, h2, h3')]"
+                            + ".every(t => getComputedStyle(t).hyphens !== 'auto')")).as("titres sans césure").isTrue();
                     Navigateur.garder(page, "jours-apres-paiement");
                 });
             }
