@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface RetenueCreneauRepository extends JpaRepository<RetenueCreneau, Long> {
 
@@ -41,6 +42,30 @@ public interface RetenueCreneauRepository extends JpaRepository<RetenueCreneau, 
             WHERE r.commandeId = :commande AND r.vehiculeId = :vehicule AND r.libereeLe IS NULL
             """)
     Optional<RetenueCreneau> nonLibereeDe(@Param("commande") Long commande, @Param("vehicule") Long vehicule);
+
+    /** Retenues encore actives dont le créneau n'est pas passé, pour l'impact d'un geste du garage. */
+    @Query("SELECT r FROM RetenueCreneau r WHERE r.libereeLe IS NULL AND r.fin > :maintenant ORDER BY r.debut")
+    List<RetenueCreneau> activesAVenir(@Param("maintenant") Instant maintenant);
+
+    /** Numéro, référence et client de la commande d'une retenue. */
+    interface CommandeDeLaRetenue {
+        UUID getReference();
+
+        String getNumero();
+
+        String getClient();
+    }
+
+    /**
+     * La commande d'une retenue, pour la nommer au garage. Requête native : la commande
+     * appartient au module vente, que le module de réservation ne connaît pas.
+     */
+    @Query(value = """
+            SELECT c.reference AS reference, c.numero AS numero, u.prenom || ' ' || u.nom AS client
+              FROM commande c JOIN utilisateur u ON u.id = c.membre_id
+             WHERE c.id = :commande
+            """, nativeQuery = true)
+    Optional<CommandeDeLaRetenue> commandeDe(@Param("commande") Long commande);
 
     /** Retenues encore actives de la commande. */
     @Query("SELECT r FROM RetenueCreneau r WHERE r.commandeId = :commande AND r.libereeLe IS NULL")

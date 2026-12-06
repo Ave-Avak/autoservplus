@@ -21,6 +21,8 @@
     <p th:text="#{admin.planning.plage.retirer.question}">Les rendez-vous déjà pris restent.</p>
 
     <form method="post" th:action="@{/admin/planning/plages/{id}/retirer(id=${plage.id()})}">
+        <section th:replace="~{fragments/planning-impact :: avertissement}"></section>
+
         <p class="actions-page">
             <button type="submit" class="btn-cta" th:text="#{admin.planning.plage.retirer.confirmer}">Retirer la plage</button>
             <a th:href="@{/admin/planning/plages}" th:text="#{admin.planning.annuler}">Annuler</a>

@@ -62,7 +62,7 @@ public class RetenueCreneau extends BaseEntity {
     @Column(name = "membre_id", nullable = false, updatable = false)
     private Long membreId;
 
-    @Column(name = "poste_id", nullable = false, updatable = false)
+    @Column(name = "poste_id", nullable = false)
     private Long posteId;
 
     @Column(name = "debut", nullable = false, updatable = false)
@@ -108,6 +108,11 @@ public class RetenueCreneau extends BaseEntity {
         }
         this.motifLiberation = Objects.requireNonNull(motif, "motif");
         this.libereeLe = maintenant;
+    }
+
+    /** La retenue passe sur un autre poste, à la même heure : le sien est désactivé. */
+    public void changerDePoste(Long nouveauPoste) {
+        this.posteId = Objects.requireNonNull(nouveauPoste, "nouveauPoste");
     }
 
     /** Vrai si la retenue occupe ce poste sur cet intervalle, tampon compris. */

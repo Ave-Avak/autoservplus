@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.planning.poste.desactiver.titre(${poste.libelle()})} + ' | AutoServ+'">Désactiver le poste Pont 1 | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<!--/* Désactivation d'un poste dont des rendez-vous ou des créneaux retenus n'ont trouvé aucun
+       autre poste libre à la même heure : le garage les voit avant de confirmer. */-->
+<main id="contenu">
+    <p><a th:href="@{/admin/planning/postes}" th:text="#{admin.planning.postes.retour}">Retour aux postes</a></p>
+
+    <h1 th:text="#{admin.planning.poste.desactiver.titre(${poste.libelle()})}">Désactiver le poste Pont 1</h1>
+    <p th:text="#{admin.planning.poste.desactiver.explication}">Les rendez-vous de ce poste passent sur un autre poste libre.</p>
+
+    <form method="post" th:action="@{/admin/planning/postes/{ref}/desactiver(ref=${poste.reference()})}">
+        <section th:replace="~{fragments/planning-impact :: avertissement}"></section>
+
+        <p class="actions-page">
+            <button type="submit" class="btn-cta" th:text="#{admin.planning.action.desactiver}">Désactiver</button>
+            <a th:href="@{/admin/planning/postes}" th:text="#{admin.planning.annuler}">Annuler</a>
+        </p>
+    </form>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

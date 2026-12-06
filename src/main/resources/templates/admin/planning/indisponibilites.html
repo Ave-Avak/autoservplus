@@ -19,6 +19,7 @@
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <section th:replace="~{fragments/planning-conflits :: liste}"></section>
+    <section th:replace="~{fragments/planning-conflits :: commandes}"></section>
 
     <p class="actions-page">
         <a class="btn-cta" th:href="@{/admin/planning/indisponibilites/nouvelle}"

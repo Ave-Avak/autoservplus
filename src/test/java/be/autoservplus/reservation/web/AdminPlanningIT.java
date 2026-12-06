@@ -44,6 +44,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -116,6 +117,7 @@ class AdminPlanningIT extends SocleIntegration {
 
     @BeforeEach
     void etatInitial() {
+        jdbc.update("DELETE FROM retenue_creneau");
         jdbc.update("DELETE FROM rdv");
         jdbc.update("DELETE FROM indisponibilite");
         jdbc.update("DELETE FROM plage_ouverture");
@@ -228,9 +230,19 @@ class AdminPlanningIT extends SocleIntegration {
             rdvs.saveAndFlush(rdv("RDV-PLA-0004", pont1, VENDREDI, 14));
             Long jeudi = plages.findByJourSemaineAndActifTrueOrderByHeureDebut((short) 4).get(0).getId();
 
-            MvcResult resultat = mvc.perform(admin(post("/admin/planning/plages/" + jeudi + "/modifier"))
+            // Avant d'écrire : l'avertissement nomme le rendez-vous, rien n'est enregistré.
+            mvc.perform(admin(post("/admin/planning/plages/" + jeudi + "/modifier"))
                             .param("jour", "4").param("heureDebut", "08:00").param("heureFin", "12:00")
                             .param("actif", "true"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Ce changement touche des rendez-vous ou des commandes")))
+                    .andExpect(content().string(containsString("RDV-PLA-0001")))
+                    .andExpect(content().string(containsString("name=\"confirmeImpact\"")));
+            assertThat(plages.parIdentifiant(jeudi).orElseThrow().getHeureFin()).isEqualTo(LocalTime.of(18, 0));
+
+            MvcResult resultat = mvc.perform(admin(post("/admin/planning/plages/" + jeudi + "/modifier"))
+                            .param("jour", "4").param("heureDebut", "08:00").param("heureFin", "12:00")
+                            .param("actif", "true").param("confirmeImpact", "true"))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
 
@@ -243,7 +255,11 @@ class AdminPlanningIT extends SocleIntegration {
                     .andExpect(content().string(containsString("Marie Dupont")))
                     .andExpect(content().string(containsString("Vidange")))
                     .andExpect(content().string(containsString(
-                            "href=\"/admin/rendez-vous/" + aDecouvrir.getReference() + "\"")));
+                            "href=\"/admin/rendez-vous/" + aDecouvrir.getReference() + "\"")))
+                    .andExpect(content().string(containsString(
+                            "href=\"/admin/rendez-vous/" + aDecouvrir.getReference() + "/modifier\"")))
+                    .andExpect(content().string(containsString(
+                            "href=\"/admin/rendez-vous/" + aDecouvrir.getReference() + "/annuler\"")));
         }
 
         @Test
@@ -269,7 +285,15 @@ class AdminPlanningIT extends SocleIntegration {
             rdvs.saveAndFlush(rdv("RDV-PLA-0005", pont1, VENDREDI, 10));
             Long vendredi = plages.findByJourSemaineAndActifTrueOrderByHeureDebut((short) 5).get(0).getId();
 
-            MvcResult resultat = mvc.perform(admin(post("/admin/planning/plages/" + vendredi + "/retirer")))
+            mvc.perform(admin(get("/admin/planning/plages/" + vendredi + "/retirer")))
+                    .andExpect(content().string(containsString("RDV-PLA-0005")));
+            mvc.perform(admin(post("/admin/planning/plages/" + vendredi + "/retirer")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Ce changement touche des rendez-vous ou des commandes")));
+            assertThat(plages.parIdentifiant(vendredi)).as("rien n'est retiré sans la confirmation").isPresent();
+
+            MvcResult resultat = mvc.perform(admin(post("/admin/planning/plages/" + vendredi + "/retirer"))
+                            .param("confirmeImpact", "true"))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
 
@@ -341,7 +365,16 @@ class AdminPlanningIT extends SocleIntegration {
                     .andExpect(status().is3xxRedirection());
             assertThat(postes.findByReference(pont1.getReference())).as("refusé au POST forgé").isPresent();
 
-            MvcResult resultat = mvc.perform(admin(post("/admin/planning/postes/" + pont1.getReference() + "/desactiver")))
+            // Le pont 2 est pris à la même heure : le rendez-vous ne trouve aucun autre poste, le
+            // garage le voit avant de confirmer.
+            mvc.perform(admin(post("/admin/planning/postes/" + pont1.getReference() + "/desactiver")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("RDV-PLA-0010")))
+                    .andExpect(content().string(containsString("name=\"confirmeImpact\"")));
+            assertThat(postes.findByReference(pont1.getReference()).orElseThrow().isActif()).isTrue();
+
+            MvcResult resultat = mvc.perform(admin(post("/admin/planning/postes/" + pont1.getReference() + "/desactiver"))
+                            .param("confirmeImpact", "true"))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
 
@@ -349,6 +382,25 @@ class AdminPlanningIT extends SocleIntegration {
             assertThat(postes.findByReference(pont1.getReference()).orElseThrow().isActif()).isFalse();
             assertThat(disponibilites.creneauxDuJour(JEUDI, 60)).isNotEmpty()
                     .allMatch(c -> c.poste().getId().equals(pont2.getId()) && c.postesLibres() == 1);
+        }
+
+        @Test
+        @DisplayName("désactiver un poste : ses rendez-vous et créneaux retenus passent sur un autre poste libre, sans avertissement")
+        void desactivationReaffecte() throws Exception {
+            Rdv deplace = rdvs.saveAndFlush(confirme(rdv("RDV-PLA-0013", pont1, JEUDI, 10)));
+            Long retenue = retenueSur(pont1, JEUDI, 14);
+
+            MvcResult resultat = mvc.perform(admin(post("/admin/planning/postes/" + pont1.getReference() + "/desactiver")))
+                    .andExpect(status().is3xxRedirection())
+                    .andReturn();
+
+            assertThat(conflits(resultat)).isEmpty();
+            assertThat(rdvs.findByReference(deplace.getReference()).orElseThrow().getPoste().getId())
+                    .isEqualTo(pont2.getId());
+            assertThat(rdvs.findByReference(deplace.getReference()).orElseThrow().getDebut())
+                    .as("à la même heure").isEqualTo(instant(JEUDI, 10));
+            assertThat(jdbc.queryForObject("SELECT poste_id FROM retenue_creneau WHERE id = ?", Long.class, retenue))
+                    .isEqualTo(pont2.getId());
         }
     }
 
@@ -367,10 +419,18 @@ class AdminPlanningIT extends SocleIntegration {
             rdvs.saveAndFlush(rdv("RDV-PLA-0023", pont1, JEUDI, 16));
             rdvs.saveAndFlush(rdv("RDV-PLA-0024", pont1, VENDREDI, 10));
 
-            MvcResult resultat = mvc.perform(admin(post("/admin/planning/indisponibilites"))
+            mvc.perform(admin(post("/admin/planning/indisponibilites"))
                             .param("posteReference", pont1.getReference().toString())
                             .param("debut", "2026-11-19T08:00").param("fin", "2026-11-19T15:00")
                             .param("motif", "Pont en panne"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("RDV-PLA-0020")));
+            assertThat(indisponibilites.aVenir(MAINTENANT)).as("rien n'est posé sans la confirmation").isEmpty();
+
+            MvcResult resultat = mvc.perform(admin(post("/admin/planning/indisponibilites"))
+                            .param("posteReference", pont1.getReference().toString())
+                            .param("debut", "2026-11-19T08:00").param("fin", "2026-11-19T15:00")
+                            .param("motif", "Pont en panne").param("confirmeImpact", "true"))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
 
@@ -393,7 +453,7 @@ class AdminPlanningIT extends SocleIntegration {
             MvcResult creation = mvc.perform(admin(post("/admin/planning/indisponibilites"))
                             .param("posteReference", "")
                             .param("debut", "2026-11-19T00:00").param("fin", "2026-11-20T00:00")
-                            .param("motif", "Formation"))
+                            .param("motif", "Formation").param("confirmeImpact", "true"))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
             assertThat(conflits(creation)).extracting(ConflitRdv::numero)
@@ -405,7 +465,7 @@ class AdminPlanningIT extends SocleIntegration {
                             "/admin/planning/indisponibilites/" + formation.getReference() + "/modifier"))
                             .param("posteReference", "")
                             .param("debut", "2026-11-19T12:00").param("fin", "2026-11-19T18:00")
-                            .param("motif", "Formation l'après-midi"))
+                            .param("motif", "Formation l'après-midi").param("confirmeImpact", "true"))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
             assertThat(conflits(modification)).extracting(ConflitRdv::numero).containsExactly("RDV-PLA-0031");
@@ -413,6 +473,28 @@ class AdminPlanningIT extends SocleIntegration {
             mvc.perform(admin(post("/admin/planning/indisponibilites/" + formation.getReference() + "/retirer")))
                     .andExpect(status().is3xxRedirection());
             assertThat(indisponibilites.aVenir(MAINTENANT)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("une fermeture nomme aussi la commande en attente de paiement dont le créneau retenu est touché")
+        void fermetureToucheUneCommandeRetenue() throws Exception {
+            retenueSur(pont1, JEUDI, 10);
+
+            mvc.perform(admin(post("/admin/planning/indisponibilites"))
+                            .param("posteReference", "")
+                            .param("debut", "2026-11-19T08:00").param("fin", "2026-11-19T12:00")
+                            .param("motif", "Coupure d'électricité"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Commandes en attente de paiement touchées (1)")))
+                    .andExpect(content().string(containsString("CMD-PLA-0001")));
+
+            MvcResult resultat = mvc.perform(admin(post("/admin/planning/indisponibilites"))
+                            .param("posteReference", "")
+                            .param("debut", "2026-11-19T08:00").param("fin", "2026-11-19T12:00")
+                            .param("motif", "Coupure d'électricité").param("confirmeImpact", "true"))
+                    .andExpect(status().is3xxRedirection())
+                    .andReturn();
+            assertThat(resultat.getFlashMap().get("commandesTouchees")).asList().hasSize(1);
         }
 
         @Test
@@ -549,6 +631,21 @@ class AdminPlanningIT extends SocleIntegration {
         Object valeur = resultat.getFlashMap().get("conflits");
         assertThat(valeur).as("liste des conflits en attribut flash").isNotNull();
         return (List<ConflitRdv>) valeur;
+    }
+
+    /** Créneau retenu d'une heure, pour une commande de Marie en attente de paiement : rend la retenue. */
+    private Long retenueSur(PosteAtelier poste, LocalDate jour, int heure) {
+        jdbc.update("DELETE FROM retenue_creneau");
+        jdbc.update("DELETE FROM commande WHERE numero = 'CMD-PLA-0001'");
+        Long commande = jdbc.queryForObject("""
+                INSERT INTO commande (numero, membre_id, statut, montant_htva, montant_tva, montant_tvac)
+                VALUES ('CMD-PLA-0001', ?, 'EN_ATTENTE_PAIEMENT', 49.00, 10.29, 59.29) RETURNING id""",
+                Long.class, marie.getId());
+        return jdbc.queryForObject("""
+                INSERT INTO retenue_creneau (reference, commande_id, vehicule_id, membre_id, poste_id, debut, fin)
+                VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
+                commande, golf.getId(), marie.getId(), poste.getId(),
+                Timestamp.from(instant(jour, heure)), Timestamp.from(instant(jour, heure + 1)));
     }
 
     private static Instant instant(LocalDate jour, int heure) {

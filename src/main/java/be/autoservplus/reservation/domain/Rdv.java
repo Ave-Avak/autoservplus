@@ -512,6 +512,18 @@ public class Rdv extends BaseEntity {
         return statut.estEnCours() && debut.isAfter(maintenant);
     }
 
+    /**
+     * Le rendez-vous passe sur un autre poste, à la même heure : le poste qu'il occupait est
+     * désactivé. Le client n'en est pas averti, le poste ne figure sur rien de ce qu'il lit.
+     */
+    public void changerDePoste(PosteAtelier nouveauPoste, Instant maintenant) {
+        Objects.requireNonNull(nouveauPoste, "nouveauPoste");
+        if (!peutEtreModifieParLeGarage(maintenant)) {
+            throw new IllegalStateException("Un rendez-vous terminé ou déjà commencé garde son poste.");
+        }
+        this.poste = nouveauPoste;
+    }
+
     /** Même durée sur le nouveau créneau : les prestations ne changent pas. */
     private void deplacer(Instant nouveauDebut, PosteAtelier nouveauPoste, Instant maintenant) {
         Objects.requireNonNull(nouveauDebut, "nouveauDebut");

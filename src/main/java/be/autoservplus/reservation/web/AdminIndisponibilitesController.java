@@ -1,7 +1,7 @@
 package be.autoservplus.reservation.web;
 
 import be.autoservplus.reservation.service.AdminPlanningService;
-import be.autoservplus.reservation.service.dto.ConflitRdv;
+import be.autoservplus.reservation.service.dto.ImpactPlanning;
 import be.autoservplus.reservation.service.dto.IndisponibiliteVue;
 import be.autoservplus.reservation.web.dto.IndisponibiliteForm;
 import jakarta.validation.Valid;
@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -58,16 +59,27 @@ public class AdminIndisponibilitesController {
     @PostMapping
     public String creer(@Valid @ModelAttribute("formulaire") IndisponibiliteForm formulaire,
                         BindingResult erreurs,
+                        @RequestParam(defaultValue = "false") boolean confirmeImpact,
                         Model modele,
                         RedirectAttributes redirection) {
         if (erreurs.hasErrors()) {
             return preparerFormulaire(formulaire, null, modele);
         }
         try {
-            List<ConflitRdv> conflits = service.creerIndisponibilite(formulaire.getPosteReference(),
+            // Avant d'écrire : le garage voit ce que la fermeture touche et le confirme.
+            if (!confirmeImpact) {
+                ImpactPlanning apercu = service.apercuCreationIndisponibilite(formulaire.getPosteReference(),
+                        formulaire.getDebut(), formulaire.getFin(), formulaire.getMotif());
+                if (!apercu.vide()) {
+                    modele.addAttribute("impact", apercu);
+                    return preparerFormulaire(formulaire, null, modele);
+                }
+            }
+            ImpactPlanning impact = service.creerIndisponibilite(formulaire.getPosteReference(),
                     formulaire.getDebut(), formulaire.getFin(), formulaire.getMotif());
             redirection.addFlashAttribute("message", msg("admin.planning.indisponibilite.message.creee"));
-            redirection.addFlashAttribute("conflits", conflits);
+            redirection.addFlashAttribute("conflits", impact.rendezVous());
+            redirection.addFlashAttribute("commandesTouchees", impact.commandes());
             return LISTE;
         } catch (IllegalArgumentException e) {
             erreurs.rejectValue("fin", "admin.planning.validation.ordre-dates");
@@ -84,16 +96,26 @@ public class AdminIndisponibilitesController {
     public String modifier(@PathVariable UUID reference,
                            @Valid @ModelAttribute("formulaire") IndisponibiliteForm formulaire,
                            BindingResult erreurs,
+                           @RequestParam(defaultValue = "false") boolean confirmeImpact,
                            Model modele,
                            RedirectAttributes redirection) {
         if (erreurs.hasErrors()) {
             return preparerFormulaire(formulaire, reference, modele);
         }
         try {
-            List<ConflitRdv> conflits = service.modifierIndisponibilite(reference, formulaire.getPosteReference(),
+            if (!confirmeImpact) {
+                ImpactPlanning apercu = service.apercuModificationIndisponibilite(reference,
+                        formulaire.getPosteReference(), formulaire.getDebut(), formulaire.getFin(), formulaire.getMotif());
+                if (!apercu.vide()) {
+                    modele.addAttribute("impact", apercu);
+                    return preparerFormulaire(formulaire, reference, modele);
+                }
+            }
+            ImpactPlanning impact = service.modifierIndisponibilite(reference, formulaire.getPosteReference(),
                     formulaire.getDebut(), formulaire.getFin(), formulaire.getMotif());
             redirection.addFlashAttribute("message", msg("admin.planning.indisponibilite.message.modifiee"));
-            redirection.addFlashAttribute("conflits", conflits);
+            redirection.addFlashAttribute("conflits", impact.rendezVous());
+            redirection.addFlashAttribute("commandesTouchees", impact.commandes());
             return LISTE;
         } catch (IllegalArgumentException e) {
             erreurs.rejectValue("fin", "admin.planning.validation.ordre-dates");

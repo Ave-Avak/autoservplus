@@ -8,13 +8,16 @@ import be.autoservplus.reservation.domain.LigneRdv;
 import be.autoservplus.reservation.domain.PlageOuverture;
 import be.autoservplus.reservation.domain.PosteAtelier;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.RetenueCreneau;
 import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.repository.IndisponibiliteRepository;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.repository.PlageOuvertureRepository;
 import be.autoservplus.reservation.repository.PosteAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
+import be.autoservplus.reservation.repository.RetenueCreneauRepository;
 import be.autoservplus.reservation.service.dto.ConflitRdv;
+import be.autoservplus.reservation.service.dto.ImpactPlanning;
 import be.autoservplus.reservation.service.dto.IndisponibiliteVue;
 import be.autoservplus.reservation.service.dto.PlageVue;
 import be.autoservplus.reservation.service.dto.PosteVue;
@@ -22,7 +25,10 @@ import be.autoservplus.reservation.service.dto.PropositionRetraitPoste;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -31,11 +37,14 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -56,6 +65,15 @@ import java.util.stream.Collectors;
  *
  * <p>Les conflits ne portent que sur des rendez-vous à venir ou en cours : un
  * rendez-vous terminé ne peut plus être déplacé.</p>
+ *
+ * <p><b>Avertissement avant validation.</b> Chaque geste qui retire du temps de travail a un
+ * aperçu : le geste réel, joué dans une transaction annulée ensuite ({@link #simuler}). Le
+ * garage voit avant de valider exactement ce que le geste fera, calculé par le même code, y
+ * compris la réaffectation des postes. Il voit aussi les commandes en attente de paiement dont
+ * le créneau retenu est touché. Calcul séparé écarté : il aurait divergé du geste.</p>
+ *
+ * <p>Le pas et le tampon n'ont pas d'aperçu : ils décident des créneaux proposés aux prochains
+ * clients, et ne touchent ni un rendez-vous pris ni une retenue.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -68,21 +86,43 @@ public class AdminPlanningService {
     private final PosteAtelierRepository postes;
     private final IndisponibiliteRepository indisponibilites;
     private final RdvRepository rdvs;
+    private final RetenueCreneauRepository retenues;
+    private final DisponibiliteService disponibilites;
     private final ParametreAtelierRepository parametres;
+    private final TransactionTemplate simulation;
     private final Clock horloge;
 
     public AdminPlanningService(PlageOuvertureRepository plages,
                                 PosteAtelierRepository postes,
                                 IndisponibiliteRepository indisponibilites,
                                 RdvRepository rdvs,
+                                RetenueCreneauRepository retenues,
+                                DisponibiliteService disponibilites,
                                 ParametreAtelierRepository parametres,
+                                PlatformTransactionManager transactions,
                                 Clock horloge) {
         this.plages = plages;
         this.postes = postes;
         this.indisponibilites = indisponibilites;
         this.rdvs = rdvs;
+        this.retenues = retenues;
+        this.disponibilites = disponibilites;
         this.parametres = parametres;
+        this.simulation = new TransactionTemplate(transactions);
+        this.simulation.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.horloge = horloge;
+    }
+
+    /**
+     * Joue le geste dans une transaction neuve, annulée à la fin : rien n'est écrit, et ce que
+     * le geste rend est ce qu'il ferait. Un refus du geste (plage chevauchante, dates inversées)
+     * remonte tel quel.
+     */
+    private ImpactPlanning simuler(Supplier<ImpactPlanning> geste) {
+        return simulation.execute(statut -> {
+            statut.setRollbackOnly();
+            return geste.get();
+        });
     }
 
     // --- plages d'ouverture -----------------------------------------------------------
@@ -117,9 +157,15 @@ public class AdminPlanningService {
      * @throws RefusPlanning            si elle chevauche une autre plage du même jour
      * @throws IllegalArgumentException si la fin ne suit pas le début
      */
+    /** Aperçu de {@link #modifierPlage}, sans rien écrire. */
+    public ImpactPlanning apercuModificationPlage(Long id, DayOfWeek jour, LocalTime heureDebut,
+                                                  LocalTime heureFin, boolean actif) {
+        return simuler(() -> modifierPlage(id, jour, heureDebut, heureFin, actif));
+    }
+
     @Transactional
-    public List<ConflitRdv> modifierPlage(Long id, DayOfWeek jour, LocalTime heureDebut,
-                                          LocalTime heureFin, boolean actif) {
+    public ImpactPlanning modifierPlage(Long id, DayOfWeek jour, LocalTime heureDebut,
+                                       LocalTime heureFin, boolean actif) {
         PlageOuverture plage = chargerPlage(id);
         HorairePlage avant = plage.horaire();
         plage.modifier(jour, heureDebut, heureFin);
@@ -132,9 +178,14 @@ public class AdminPlanningService {
         return conflitsDePlage(avant);
     }
 
+    /** Aperçu de {@link #retirerPlage}, sans rien écrire. */
+    public ImpactPlanning apercuRetraitPlage(Long id, String auteur) {
+        return simuler(() -> retirerPlage(id, auteur));
+    }
+
     /** Retire une plage (suppression logique) et rend les rendez-vous qu'elle laisse sans ouverture. */
     @Transactional
-    public List<ConflitRdv> retirerPlage(Long id, String auteur) {
+    public ImpactPlanning retirerPlage(Long id, String auteur) {
         PlageOuverture plage = chargerPlage(id);
         HorairePlage avant = plage.horaire();
         plage.marquerSupprime(auteur, horloge.instant());
@@ -206,13 +257,47 @@ public class AdminPlanningService {
         }
     }
 
-    /** Désactive un poste et rend ses rendez-vous à venir, qui gardent leur poste. */
+    /** Aperçu de {@link #desactiverPoste}, sans rien écrire. */
+    public ImpactPlanning apercuDesactivationPoste(UUID reference) {
+        return simuler(() -> desactiverPoste(reference));
+    }
+
+    /**
+     * Désactive un poste. Chaque rendez-vous et chaque retenue à venir du poste passe sur un
+     * autre poste libre à la même heure, dans la même transaction : le client garde son heure,
+     * le poste ne figure sur rien de ce qu'il lit. Seuls ceux qui ne trouvent aucun poste sont
+     * rendus, et gardent le leur jusqu'à ce que le garage les déplace ou les annule.
+     */
     @Transactional
-    public List<ConflitRdv> desactiverPoste(UUID reference) {
+    public ImpactPlanning desactiverPoste(UUID reference) {
         PosteAtelier poste = chargerPoste(reference);
         poste.desactiver();
         postes.flush();
-        return conflits(nonTermines().stream().filter(r -> poste.equals(r.getPoste())).toList());
+        Instant maintenant = horloge.instant();
+        List<Rdv> sansPoste = new ArrayList<>();
+        for (Rdv rdv : nonTermines().stream().filter(r -> poste.equals(r.getPoste())).toList()) {
+            var autre = rdv.peutEtreModifieParLeGarage(maintenant)
+                    ? disponibilites.premierPosteLibre(rdv.getDebut(), rdv.getFin(), rdv)
+                    : Optional.<PosteAtelier>empty();
+            if (autre.isPresent()) {
+                rdv.changerDePoste(autre.get(), maintenant);
+                rdvs.saveAndFlush(rdv);
+            } else {
+                sansPoste.add(rdv);
+            }
+        }
+        List<RetenueCreneau> retenuesSansPoste = new ArrayList<>();
+        for (RetenueCreneau retenue : retenuesAVenir().stream()
+                .filter(r -> r.getPosteId().equals(poste.getId())).toList()) {
+            var autre = disponibilites.premierPosteLibre(retenue.getDebut(), retenue.getFin());
+            if (autre.isPresent()) {
+                retenue.changerDePoste(autre.get().getId());
+                retenues.saveAndFlush(retenue);
+            } else {
+                retenuesSansPoste.add(retenue);
+            }
+        }
+        return impact(sansPoste, retenuesSansPoste);
     }
 
     @Transactional
@@ -238,9 +323,15 @@ public class AdminPlanningService {
      * @param posteReference nul pour fermer tout l'atelier
      * @throws IllegalArgumentException si la fin ne suit pas le début ou si le motif est vide
      */
+    /** Aperçu de {@link #creerIndisponibilite}, sans rien écrire. */
+    public ImpactPlanning apercuCreationIndisponibilite(UUID posteReference, LocalDateTime debut,
+                                                        LocalDateTime fin, String motif) {
+        return simuler(() -> creerIndisponibilite(posteReference, debut, fin, motif));
+    }
+
     @Transactional
-    public List<ConflitRdv> creerIndisponibilite(UUID posteReference, LocalDateTime debut,
-                                                 LocalDateTime fin, String motif) {
+    public ImpactPlanning creerIndisponibilite(UUID posteReference, LocalDateTime debut,
+                                              LocalDateTime fin, String motif) {
         ZoneId zone = zone();
         Indisponibilite indispo = new Indisponibilite(posteOuAtelier(posteReference),
                 debut.atZone(zone).toInstant(), fin.atZone(zone).toInstant(), motif);
@@ -248,9 +339,15 @@ public class AdminPlanningService {
         return conflitsDIndisponibilite(indispo);
     }
 
+    /** Aperçu de {@link #modifierIndisponibilite}, sans rien écrire. */
+    public ImpactPlanning apercuModificationIndisponibilite(UUID reference, UUID posteReference,
+                                                            LocalDateTime debut, LocalDateTime fin, String motif) {
+        return simuler(() -> modifierIndisponibilite(reference, posteReference, debut, fin, motif));
+    }
+
     @Transactional
-    public List<ConflitRdv> modifierIndisponibilite(UUID reference, UUID posteReference,
-                                                    LocalDateTime debut, LocalDateTime fin, String motif) {
+    public ImpactPlanning modifierIndisponibilite(UUID reference, UUID posteReference,
+                                                 LocalDateTime debut, LocalDateTime fin, String motif) {
         ZoneId zone = zone();
         Indisponibilite indispo = chargerIndisponibilite(reference);
         indispo.modifier(posteOuAtelier(posteReference),
@@ -267,14 +364,40 @@ public class AdminPlanningService {
 
     // --- conflits -----------------------------------------------------------------------
 
-    private List<ConflitRdv> conflitsDePlage(HorairePlage avant) {
+    private ImpactPlanning conflitsDePlage(HorairePlage avant) {
         List<HorairePlage> actives = plages.findByActifTrue().stream().map(PlageOuverture::horaire).toList();
-        return conflits(rendezVousDecouverts(avant, actives, nonTermines(), zone()));
+        ZoneId zone = zone();
+        List<RetenueCreneau> retenuesDecouvertes = retenuesAVenir().stream().filter(r -> {
+            ZonedDateTime debut = r.getDebut().atZone(zone);
+            DayOfWeek jour = debut.getDayOfWeek();
+            LocalTime heureDebut = debut.toLocalTime();
+            LocalTime heureFin = r.getFin().atZone(zone).toLocalTime();
+            return avant.recoupe(jour, heureDebut, heureFin)
+                    && actives.stream().noneMatch(pl -> pl.contient(jour, heureDebut, heureFin));
+        }).toList();
+        return impact(rendezVousDecouverts(avant, actives, nonTermines(), zone), retenuesDecouvertes);
     }
 
-    private List<ConflitRdv> conflitsDIndisponibilite(Indisponibilite indispo) {
-        return conflits(nonTermines().stream()
-                .filter(r -> touchePar(indispo, r.getPoste(), r.getDebut(), r.getFin()))
+    private ImpactPlanning conflitsDIndisponibilite(Indisponibilite indispo) {
+        return impact(nonTermines().stream()
+                        .filter(r -> touchePar(indispo, r.getPoste(), r.getDebut(), r.getFin()))
+                        .toList(),
+                retenuesAVenir().stream()
+                        .filter(r -> (indispo.concerneToutLAtelier() || indispo.getPoste().getId().equals(r.getPosteId()))
+                                && indispo.chevauche(r.getDebut(), r.getFin()))
+                        .toList());
+    }
+
+    private List<RetenueCreneau> retenuesAVenir() {
+        return retenues.activesAVenir(horloge.instant());
+    }
+
+    private ImpactPlanning impact(List<Rdv> rendezVous, List<RetenueCreneau> retenuesTouchees) {
+        ZoneId zone = zone();
+        return new ImpactPlanning(conflits(rendezVous), retenuesTouchees.stream()
+                .flatMap(r -> retenues.commandeDe(r.getCommandeId()).stream()
+                        .map(c -> new ImpactPlanning.CommandeTouchee(c.getReference(), c.getNumero(), c.getClient(),
+                                LocalDateTime.ofInstant(r.getDebut(), zone), LocalDateTime.ofInstant(r.getFin(), zone))))
                 .toList());
     }
 

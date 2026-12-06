@@ -54,6 +54,8 @@
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('motif')}" th:errors="*{motif}"></p>
         </div>
 
+        <section th:replace="~{fragments/planning-impact :: avertissement}"></section>
+
         <p class="actions-page">
             <button type="submit" class="btn-cta" th:text="#{admin.planning.enregistrer}">Enregistrer</button>
             <a th:href="@{/admin/planning/indisponibilites}" th:text="#{admin.planning.annuler}">Annuler</a>

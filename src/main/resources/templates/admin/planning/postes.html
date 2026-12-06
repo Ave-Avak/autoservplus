@@ -20,6 +20,7 @@
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
     <section th:replace="~{fragments/planning-conflits :: liste}"></section>
+    <section th:replace="~{fragments/planning-conflits :: commandes}"></section>
 
     <p class="actions-page">
         <a class="btn-cta" th:href="@{/admin/planning/postes/nouveau}"

@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.reservation.service.dto.ImpactPlanning;
 import be.autoservplus.reservation.service.AdminPlanningService;
 import be.autoservplus.reservation.service.RefusPlanning;
 import be.autoservplus.reservation.service.dto.PosteVue;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.UUID;
@@ -115,10 +117,27 @@ public class AdminPostesController {
         return LISTE;
     }
 
+    /**
+     * Désactive le poste. Ses rendez-vous et créneaux retenus passent sur un autre poste libre à
+     * la même heure. Ceux qui n'en trouvent aucun sont montrés avant, et le garage confirme.
+     */
     @PostMapping("/{reference}/desactiver")
-    public String desactiver(@PathVariable UUID reference, RedirectAttributes redirection) {
+    public String desactiver(@PathVariable UUID reference,
+                             @RequestParam(defaultValue = "false") boolean confirmeImpact,
+                             Model modele,
+                             RedirectAttributes redirection) {
         String libelle = service.poste(reference).libelle();
-        redirection.addFlashAttribute("conflits", service.desactiverPoste(reference));
+        if (!confirmeImpact) {
+            ImpactPlanning apercu = service.apercuDesactivationPoste(reference);
+            if (!apercu.vide()) {
+                modele.addAttribute("poste", service.poste(reference));
+                modele.addAttribute("impact", apercu);
+                return "admin/planning/poste-desactiver";
+            }
+        }
+        ImpactPlanning impact = service.desactiverPoste(reference);
+        redirection.addFlashAttribute("conflits", impact.rendezVous());
+        redirection.addFlashAttribute("commandesTouchees", impact.commandes());
         redirection.addFlashAttribute("message", msg("admin.planning.poste.message.desactive", libelle));
         return LISTE;
     }

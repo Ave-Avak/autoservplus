@@ -54,6 +54,8 @@
             <label for="actif" th:text="#{admin.planning.champ.actif}">Plage active</label>
         </div>
 
+        <section th:replace="~{fragments/planning-impact :: avertissement}"></section>
+
         <p class="actions-page">
             <button type="submit" class="btn-cta" th:text="#{admin.planning.enregistrer}">Enregistrer</button>
             <a th:href="@{/admin/planning/plages}" th:text="#{admin.planning.annuler}">Annuler</a>

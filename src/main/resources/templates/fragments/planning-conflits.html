@@ -5,8 +5,9 @@
 
 <!--/*
   Rendez-vous laissés en conflit par la dernière écriture du planning (A24). Ils
-  restent intacts : le lien mène au détail du rendez-vous, d'où le garage le confirme,
-  le refuse ou l'annule avec un motif. Aucun avis au client en V1.
+  restent intacts : chacun porte ses deux gestes, « Déplacer » et « Annuler », qui
+  préviennent le client. Les commandes en attente de paiement dont le créneau retenu est
+  touché sont listées ensuite : payées, elles suivent le chemin « à planifier ».
 */-->
 <section th:fragment="liste" th:if="${conflits != null and !conflits.isEmpty()}"
          class="message message-erreur" role="alert" aria-labelledby="titre-conflits">
@@ -22,6 +23,7 @@
                 <th scope="col" th:text="#{admin.planning.conflits.colonne.poste}">Poste</th>
                 <th scope="col" th:text="#{admin.planning.conflits.colonne.statut}">Statut</th>
                 <th scope="col" th:text="#{admin.planning.conflits.colonne.rendez-vous}">Rendez-vous</th>
+                <th scope="col" th:text="#{admin.planning.conflits.colonne.actions}">Actions</th>
             </tr>
             </thead>
             <tbody>
@@ -34,10 +36,30 @@
                 <td><a th:href="@{/admin/rendez-vous/{ref}(ref=${c.reference()})}"
                        th:text="${c.numero()}"
                        th:aria-label="#{admin.planning.conflits.lien.aria(${c.numero()})}">RDV-2026-0001</a></td>
+                <td>
+                    <a th:href="@{/admin/rendez-vous/{ref}/modifier(ref=${c.reference()})}"
+                       th:text="#{admin.planning.conflits.action.deplacer}">Déplacer</a>
+                    <a th:href="@{/admin/rendez-vous/{ref}/annuler(ref=${c.reference()})}"
+                       th:text="#{admin.planning.conflits.action.annuler}">Annuler</a>
+                </td>
             </tr>
             </tbody>
         </table>
     </div>
+</section>
+
+<section th:fragment="commandes" th:if="${commandesTouchees != null and !commandesTouchees.isEmpty()}"
+         class="message message-erreur" role="alert" aria-labelledby="titre-commandes-touchees">
+    <h2 id="titre-commandes-touchees"
+        th:text="#{admin.planning.conflits.commandes.titre(${commandesTouchees.size()})}">Commandes en attente de paiement touchées</h2>
+    <p th:text="#{admin.planning.conflits.commandes.explication}">Payées, elles suivent le chemin « à planifier ».</p>
+    <ul>
+        <li th:each="c : ${commandesTouchees}">
+            <a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}"
+               th:utext="${identifiants.html(c.numero())}">CMD-2026-0001</a>
+            <span th:text="${#temporals.format(c.debut(), 'dd/MM/yyyy HH:mm')} + ', ' + ${c.client()}">12/11/2026 10:00, Marie Dupont</span>
+        </li>
+    </ul>
 </section>
 
 </body>
