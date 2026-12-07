@@ -64,10 +64,10 @@
                     <span th:if="${r.jourFerie()}" class="badge badge-annule" th:text="#{admin.rdv.agenda.ferie}">Jour férié</span>
                 </td>
                 <td th:text="${#temporals.format(r.debut(), 'HH:mm')} + ' - ' + ${#temporals.format(r.fin(), 'HH:mm')}">10:00 - 11:00</td>
-                <td><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:text="${r.numero()}"
+                <td><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:utext="${identifiants.html(r.numero())}"
                        th:aria-label="#{admin.rdv.action.detail.aria(${r.numero()})}">RDV-2026-0001</a></td>
                 <td th:text="${r.membreNom()}">Marie Dupont</td>
-                <td th:text="${r.vehicule()}">VW Golf (1-ABC-123)</td>
+                <td th:utext="${identifiants.html(r.vehicule())}">VW Golf (1-ABC-123)</td>
                 <td th:text="${#strings.listJoin(r.prestations(), ', ')}">Vidange</td>
                 <td th:text="${r.poste()}">Pont 1</td>
                 <td th:text="#{'rdv.statut.' + ${r.statut()}}">Confirmé</td>

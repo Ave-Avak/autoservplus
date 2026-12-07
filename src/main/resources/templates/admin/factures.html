@@ -57,21 +57,21 @@
             </thead>
             <tbody>
             <tr th:each="f : ${resultats.content}">
-                <td th:text="${f.numero()}">F-2026-0001</td>
+                <td th:utext="${identifiants.html(f.numero())}">F-2026-0001</td>
                 <td th:text="${#temporals.format(f.dateEmission(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                 <td><span th:text="${f.client()}">Marie Dupont</span><br><span th:text="${f.email()}">marie@exemple.be</span></td>
                 <td>
                     <a th:if="${f.referenceCommande() != null}" th:href="@{/admin/commandes/{ref}(ref=${f.referenceCommande()})}"
-                       th:text="${f.numeroCommande()}">CMD-2026-0001</a>
+                       th:utext="${identifiants.html(f.numeroCommande())}">CMD-2026-0001</a>
                 </td>
                 <td>
                     <a th:if="${f.referenceIntervention() != null}"
                        th:href="@{/admin/interventions/{ref}(ref=${f.referenceIntervention()})}"
-                       th:text="${f.numeroIntervention()}">INT-2026-0001</a>
+                       th:utext="${identifiants.html(f.numeroIntervention())}">INT-2026-0001</a>
                 </td>
                 <td th:text="${f.totalTvac()}">48,38 €</td>
                 <td><a th:href="@{/admin/factures/{ref}/pdf(ref=${f.reference()})}"
-                       th:text="#{admin.ventes.telecharger.facture(${f.numero()})}">Télécharger F-2026-0001 (PDF)</a></td>
+                       th:utext="${identifiants.html(#messages.msg('admin.ventes.telecharger.facture', f.numero()))}">Télécharger F-2026-0001 (PDF)</a></td>
             </tr>
             </tbody>
         </table>

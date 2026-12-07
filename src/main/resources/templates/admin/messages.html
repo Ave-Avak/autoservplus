@@ -32,7 +32,7 @@
             </thead>
             <tbody>
             <tr th:each="f : ${fils}">
-                <td th:text="${f.numero()}">FIL-2026-0001</td>
+                <td th:utext="${identifiants.html(f.numero())}">FIL-2026-0001</td>
                 <td><a th:href="@{/admin/messages/{ref}(ref=${f.reference()})}" th:text="${f.sujet()}">Question</a></td>
                 <td th:text="${f.prenomMembre()}">Marie</td>
                 <td th:text="${f.estRattachee()} ? ${f.numeroIntervention()} : ''">ITV-2026-0011</td>

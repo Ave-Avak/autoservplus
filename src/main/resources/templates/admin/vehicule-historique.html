@@ -18,7 +18,7 @@
 
     <h1 th:text="#{admin.historique.titre}">Historique du véhicule</h1>
     <p>
-        <strong th:text="${historique.vehicule()}">VW Golf (1-ABC-123)</strong>,
+        <strong th:utext="${identifiants.html(historique.vehicule())}">VW Golf (1-ABC-123)</strong>,
         <span th:text="${historique.proprietaire()}">Marie Dupont</span>
     </p>
     <p class="texte-info" th:if="${historique.vehiculeRetire()}"
@@ -29,7 +29,7 @@
 
     <section th:each="i, etat : ${historique.interventions()}" class="carte">
         <h2 th:id="|titre-intervention-${etat.index}|">
-            <a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}" th:text="${i.numero()}">INT-2026-0001</a>
+            <a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}" th:utext="${identifiants.html(i.numero())}">INT-2026-0001</a>
         </h2>
         <dl class="vehicule-details">
             <div>
@@ -42,7 +42,7 @@
             </div>
             <div th:if="${i.rdvNumero() != null}">
                 <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
-                <dd th:text="${i.rdvNumero()}">RDV-2026-0001</dd>
+                <dd th:utext="${identifiants.html(i.rdvNumero())}">RDV-2026-0001</dd>
             </div>
             <div th:if="${i.totalFacturableTvac() != null}">
                 <dt th:text="#{admin.historique.total}">Total des travaux TVAC</dt>

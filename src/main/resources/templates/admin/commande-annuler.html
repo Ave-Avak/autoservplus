@@ -21,7 +21,7 @@
 
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Rien n'a été annulé.</div>
 
-    <p><strong th:text="${annulation.numero()}">CMD-2026-0001</strong></p>
+    <p><strong th:utext="${identifiants.html(annulation.numero())}">CMD-2026-0001</strong></p>
     <p th:text="#{admin.commande.annulation.intro(${annulation.montantTvac()})}">
         La commande est remboursée en entier, une note de crédit est émise et ses rendez-vous à venir sont annulés.</p>
 

@@ -664,8 +664,10 @@ class FactureAtelierIT extends SocleIntegration {
             String avoir = avoirDe(dossier, "reference");
             String numero = avoirDe(dossier, "numero");
 
+            // Au back-office, le numéro se garde d'un tenant (élément insécable).
             mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
-                    .andExpect(content().string(containsString("Annulée par la note de crédit " + numero)))
+                    .andExpect(content().string(containsString(
+                            "Annulée par la note de crédit <span class=\"identifiant\">" + numero + "</span>")))
                     .andExpect(content().string(containsString("/admin/avoirs/" + avoir + "/pdf")))
                     .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/facture/annulation"))));
             mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))

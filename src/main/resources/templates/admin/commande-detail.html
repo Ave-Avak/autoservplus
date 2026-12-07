@@ -172,9 +172,9 @@
     <p th:if="${facture == null}" th:text="#{commande.detail.aucun-document}">Aucun document pour cette commande.</p>
     <ul th:if="${facture != null}">
         <li><a th:href="@{/admin/factures/{ref}/pdf(ref=${facture.reference()})}"
-               th:text="#{admin.ventes.telecharger.facture(${facture.numero()})}">Télécharger F-2026-0001 (PDF)</a></li>
+               th:utext="${identifiants.html(#messages.msg('admin.ventes.telecharger.facture', facture.numero()))}">Télécharger F-2026-0001 (PDF)</a></li>
         <li th:if="${avoir != null}"><a th:href="@{/admin/avoirs/{ref}/pdf(ref=${avoir.reference()})}"
-               th:text="#{admin.ventes.telecharger.avoir(${avoir.numero()})}">Télécharger NC-2026-0001 (PDF)</a></li>
+               th:utext="${identifiants.html(#messages.msg('admin.ventes.telecharger.avoir', avoir.numero()))}">Télécharger NC-2026-0001 (PDF)</a></li>
     </ul>
 
     <!--/* Le lien seulement si l'annulation aboutirait. Sinon sa raison, sauf si le refus vient

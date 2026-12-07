@@ -53,7 +53,7 @@
         <div class="vehicule-details__large">
             <dt th:text="#{admin.rdv.colonne.vehicule}">Véhicule</dt>
             <dd>
-                <span th:text="${intervention.vehicule()}">VW Golf (1-ABC-123)</span>
+                <span th:utext="${identifiants.html(intervention.vehicule())}">VW Golf (1-ABC-123)</span>
                 <a th:if="${intervention.vehiculeReference() != null}"
                    th:href="@{/admin/vehicules/{ref}/historique(ref=${intervention.vehiculeReference()})}"
                    th:text="#{admin.intervention.historique.lien}">Historique du véhicule</a>
@@ -88,12 +88,12 @@
         <div th:if="${intervention.rdvNumero() != null}">
             <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
             <dd><a th:href="@{/admin/rendez-vous/{ref}(ref=${intervention.rdvReference()})}"
-                   th:text="${intervention.rdvNumero()}">RDV-2026-0001</a></dd>
+                   th:utext="${identifiants.html(intervention.rdvNumero())}">RDV-2026-0001</a></dd>
         </div>
         <div th:if="${intervention.commandeNumero() != null}">
             <dt th:text="#{admin.intervention.commande-origine}">Commande d'origine</dt>
             <dd><a th:href="@{/admin/commandes/{ref}(ref=${intervention.commandeReference()})}"
-                   th:text="${intervention.commandeNumero()}">CMD-2026-0001</a></dd>
+                   th:utext="${identifiants.html(intervention.commandeNumero())}">CMD-2026-0001</a></dd>
         </div>
         <div th:if="${intervention.debutReel() != null}">
             <dt th:text="#{intervention.suivi.demarree}">Démarrée le</dt>
@@ -242,14 +242,14 @@
     <section th:if="${facture != null}" aria-labelledby="titre-admin-facture-atelier">
         <h2 id="titre-admin-facture-atelier" th:text="#{admin.intervention.facture.titre}">Facture d'atelier</h2>
         <p>
-            <span th:text="#{admin.intervention.facture.resume(${facture.numero()}, ${facture.montantTvac()})}">
+            <span th:utext="${identifiants.html(#messages.msg('admin.intervention.facture.resume', facture.numero(), facture.montantTvac()))}">
                 Facture 2026-0042, 117,98 € TVAC</span>
             <span th:unless="${facture.estAnnulee() or facture.estReglee()}" class="badge badge-en_attente"
                   th:text="#{${facture.cleStatut()}}">À régler</span>
             <span th:if="${facture.estReglee() and !facture.estAnnulee()}" class="badge badge-confirme"
                   th:text="#{facture.statut.reglee(${#temporals.format(facture.regleeLe(), 'dd/MM/yyyy')}, ${#messages.msg('encaissement.moyen.' + facture.moyen())})}">Réglée le 25/11/2026 (Espèces)</span>
             <span th:if="${facture.estAnnulee()}" class="badge badge-annule"
-                  th:text="#{facture.statut.annulee(${facture.numeroAvoir()})}">Annulée par la note de crédit AV-2026-0003</span>
+                  th:utext="${identifiants.html(#messages.msg('facture.statut.annulee', facture.numeroAvoir()))}">Annulée par la note de crédit AV-2026-0003</span>
         </p>
         <p th:unless="${facture.estAnnulee() or facture.estReglee()}"
            th:text="#{admin.intervention.facture.echeance(${#temporals.format(facture.echeance(), 'd MMMM yyyy')})}">
@@ -257,7 +257,7 @@
         <p><a th:href="@{/admin/factures/{ref}/pdf(ref=${facture.reference()})}"
               th:text="#{admin.intervention.facture.pdf}">Télécharger la facture</a></p>
         <p th:if="${facture.estAnnulee()}"><a th:href="@{/admin/avoirs/{ref}/pdf(ref=${facture.referenceAvoir()})}"
-              th:text="#{intervention.facture.avoir.pdf(${facture.numeroAvoir()})}">Télécharger la note de crédit AV-2026-0003 (PDF)</a></p>
+              th:utext="${identifiants.html(#messages.msg('intervention.facture.avoir.pdf', facture.numeroAvoir()))}">Télécharger la note de crédit AV-2026-0003 (PDF)</a></p>
         <p th:if="${facture.remboursementHorsApplication()}" class="texte-info"
            th:text="#{admin.intervention.facture.remboursement-hors-application(${#temporals.format(facture.regleeLe(), 'dd/MM/yyyy')})}">
             Facture réglée le 25/11/2026, puis annulée : le remboursement au client se fait hors de l'application.</p>

@@ -49,7 +49,7 @@
             <tbody>
             <tr th:each="c : ${commandes}">
                 <td><a th:href="@{/admin/commandes-a-planifier/{ref}(ref=${c.reference()})}"
-                       th:text="${c.numero()}">CMD-2026-0007</a></td>
+                       th:utext="${identifiants.html(c.numero())}">CMD-2026-0007</a></td>
                 <td th:text="${#temporals.format(c.date(), 'EEEE d MMMM yyyy')}">23 août 2026</td>
                 <td th:text="${c.client()}">Marie Dupont</td>
                 <td th:text="${#strings.listJoin(c.prestations(), ', ')}">Vidange</td>
@@ -59,7 +59,7 @@
                 <td>
                     <a th:each="d : ${c.dossiers()}" class="d-block"
                        th:href="@{/admin/interventions/{ref}(ref=${d.reference()})}"
-                       th:text="#{admin.planification.etat.ouverte(${d.numero()})}">Dossier INT-2026-0021</a>
+                       th:utext="${identifiants.html(#messages.msg('admin.planification.etat.ouverte', d.numero()))}">Dossier INT-2026-0021</a>
                     <a th:if="${c.resteAPlanifier()}" class="badge d-inline-block"
                        th:href="@{/admin/commandes-a-planifier/{ref}(ref=${c.reference()})}"
                        th:text="#{admin.planification.etat.a-ouvrir}">Rendez-vous à fixer</a>

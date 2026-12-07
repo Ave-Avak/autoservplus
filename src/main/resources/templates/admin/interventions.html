@@ -53,7 +53,7 @@
                    th:href="'mailto:' + ${i.membreEmail()}"
                    th:text="${i.membreEmail()}">marie@exemple.be</a>
             </p>
-            <p th:text="${i.vehicule()}">VW Golf (1-ABC-123)</p>
+            <p th:utext="${identifiants.html(i.vehicule())}">VW Golf (1-ABC-123)</p>
             <!--/* L'origine se lit sur l'intervention, pas sur la présence d'un membre : une
                  intervention née d'une commande, ou entrée directement, a aussi un titulaire. */-->
             <!--/* Chaque numéro mène à la page de son objet (règle 10). La liste est rangée par

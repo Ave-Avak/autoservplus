@@ -51,7 +51,7 @@
         </div>
         <div>
             <dt th:text="#{admin.rdv.colonne.vehicule}">Véhicule</dt>
-            <dd th:text="${rdv.vehicule()}">VW Golf (1-ABC-123)</dd>
+            <dd th:utext="${identifiants.html(rdv.vehicule())}">VW Golf (1-ABC-123)</dd>
         </div>
         <div>
             <dt th:text="#{admin.rdv.colonne.prestations}">Prestations</dt>
@@ -77,7 +77,7 @@
         </div>
         <div th:if="${dossier != null}">
             <dt th:text="#{admin.rdv.detail.dossier}">Dossier d'atelier</dt>
-            <dd><a th:href="@{/admin/interventions/{ref}(ref=${dossier.reference()})}" th:text="${dossier.numero()}">INT-2026-0020</a></dd>
+            <dd><a th:href="@{/admin/interventions/{ref}(ref=${dossier.reference()})}" th:utext="${identifiants.html(dossier.numero())}">INT-2026-0020</a></dd>
         </div>
         <!--/* Rendez-vous honoré à la clôture de son dossier, avant sa date : le créneau prévu
              reste lisible, la date affichée étant celle des travaux. */-->

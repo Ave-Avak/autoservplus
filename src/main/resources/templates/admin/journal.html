@@ -18,8 +18,8 @@
 
     <!--/* GET et non POST : filtrer est une lecture, et l'URL obtenue doit pouvoir
          être partagée ou remise en favori. */-->
-    <form th:action="@{/admin/journal}" method="get">
-        <p>
+    <form class="formulaire" th:action="@{/admin/journal}" method="get" role="search">
+        <div class="champ">
             <label for="type" th:text="#{admin.journal.filtre.type}">Type</label>
             <select id="type" name="type">
                 <option value="" th:text="#{admin.journal.filtre.tous}"
@@ -37,23 +37,27 @@
                 <option value="CLEF_API" th:text="#{admin.journal.type.CLEF_API}"
                         th:selected="${type == 'CLEF_API'}">Clé d'API</option>
             </select>
-        </p>
-        <p>
+        </div>
+        <div class="champ">
             <label for="acteur" th:text="#{admin.journal.filtre.acteur}">Acteur (nom ou prénom)</label>
             <input type="text" id="acteur" name="acteur" th:value="${acteur}" maxlength="120">
-        </p>
+        </div>
         <!--/* Dates rendues en ISO, jamais via th:field : le format belge casserait la
              validation du navigateur (piège documenté). */-->
-        <p>
-            <label for="depuis" th:text="#{admin.journal.filtre.depuis}">Du</label>
-            <input type="date" id="depuis" name="depuis"
-                   th:value="${depuis != null} ? ${#temporals.format(depuis, 'yyyy-MM-dd')} : ''">
-            <label for="jusqua" th:text="#{admin.journal.filtre.jusqua}">Au</label>
-            <input type="date" id="jusqua" name="jusqua"
-                   th:value="${jusqua != null} ? ${#temporals.format(jusqua, 'yyyy-MM-dd')} : ''">
-        </p>
-        <p>
-            <button type="submit" th:text="#{admin.journal.filtrer}">Filtrer</button>
+        <div class="filtre-periode">
+            <div class="champ">
+                <label for="depuis" th:text="#{admin.journal.filtre.depuis}">Du</label>
+                <input type="date" id="depuis" name="depuis"
+                       th:value="${depuis != null} ? ${#temporals.format(depuis, 'yyyy-MM-dd')} : ''">
+            </div>
+            <div class="champ">
+                <label for="jusqua" th:text="#{admin.journal.filtre.jusqua}">Au</label>
+                <input type="date" id="jusqua" name="jusqua"
+                       th:value="${jusqua != null} ? ${#temporals.format(jusqua, 'yyyy-MM-dd')} : ''">
+            </div>
+        </div>
+        <p class="actions-page">
+            <button type="submit" class="btn-cta" th:text="#{admin.journal.filtrer}">Filtrer</button>
             <a th:href="@{/admin/journal}" th:text="#{admin.journal.reinitialiser}">Réinitialiser</a>
         </p>
     </form>
@@ -85,7 +89,7 @@
                 <!--/* Auteur inconnu : compte anonymisé (F23) ou écriture système. On le dit
                      plutôt que de laisser une cellule vide, qui se lirait comme une perte. */-->
                 <td th:text="${e.acteurConnu()} ? ${e.acteur()} : #{admin.journal.acteur-inconnu}">Marie Dupont</td>
-                <td th:text="${e.cible()}">ITV-2026-0011</td>
+                <td th:utext="${identifiants.html(e.cible())}">ITV-2026-0011</td>
                 <td th:text="${e.detail()}">EN_COURS, puis TERMINEE</td>
             </tr>
             </tbody>

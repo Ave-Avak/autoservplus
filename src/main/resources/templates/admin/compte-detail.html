@@ -121,7 +121,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="c : ${commandes}">
-                    <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a></td>
+                    <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:utext="${identifiants.html(c.numero())}">CMD-2026-0001</a></td>
                     <td th:text="${#temporals.format(c.date(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                     <td th:text="#{'commande.statut.' + ${c.statut()}}">Payée</td>
                     <td th:text="${c.totalTvac()}">48,38 €</td>

@@ -59,25 +59,25 @@
             </thead>
             <tbody>
             <tr th:each="a : ${resultats.content}">
-                <td th:text="${a.numero()}">NC-2026-0001</td>
+                <td th:utext="${identifiants.html(a.numero())}">NC-2026-0001</td>
                 <td th:text="${#temporals.format(a.dateEmission(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                 <td><span th:text="${a.client()}">Marie Dupont</span><br><span th:text="${a.email()}">marie@exemple.be</span></td>
-                <td th:text="${a.numeroFacture()}">F-2026-0001</td>
+                <td th:utext="${identifiants.html(a.numeroFacture())}">F-2026-0001</td>
                 <td>
                     <a th:if="${a.referenceCommande() != null}" th:href="@{/admin/commandes/{ref}(ref=${a.referenceCommande()})}"
-                       th:text="${a.numeroCommande()}">CMD-2026-0001</a>
+                       th:utext="${identifiants.html(a.numeroCommande())}">CMD-2026-0001</a>
                 </td>
                 <td>
                     <a th:if="${a.referenceIntervention() != null}"
                        th:href="@{/admin/interventions/{ref}(ref=${a.referenceIntervention()})}"
-                       th:text="${a.numeroIntervention()}">INT-2026-0001</a>
+                       th:utext="${identifiants.html(a.numeroIntervention())}">INT-2026-0001</a>
                 </td>
                 <td th:text="${a.totalTvac()}">48,38 €</td>
                 <td><span th:text="#{'avoir.motif.' + ${a.motif()}}">Rétractation du client</span>
                     <th:block th:if="${a.precision() != null}"><br><span th:text="${a.precision()}">Erreur de quantité</span></th:block>
                 </td>
                 <td><a th:href="@{/admin/avoirs/{ref}/pdf(ref=${a.reference()})}"
-                       th:text="#{admin.ventes.telecharger.avoir(${a.numero()})}">Télécharger NC-2026-0001 (PDF)</a></td>
+                       th:utext="${identifiants.html(#messages.msg('admin.ventes.telecharger.avoir', a.numero()))}">Télécharger NC-2026-0001 (PDF)</a></td>
             </tr>
             </tbody>
         </table>

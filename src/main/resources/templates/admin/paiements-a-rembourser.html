@@ -42,7 +42,7 @@
             </thead>
             <tbody>
             <tr th:each="p : ${paiements}">
-                <td><a th:href="@{/admin/commandes/{ref}(ref=${p.referenceCommande()})}" th:text="${p.numeroCommande()}">CMD-2026-0001</a></td>
+                <td><a th:href="@{/admin/commandes/{ref}(ref=${p.referenceCommande()})}" th:utext="${identifiants.html(p.numeroCommande())}">CMD-2026-0001</a></td>
                 <td><span th:text="${p.client()}">Marie Dupont</span><br><span th:text="${p.email()}">marie@exemple.be</span></td>
                 <td th:text="${p.montant()}">48,38 €</td>
                 <td>

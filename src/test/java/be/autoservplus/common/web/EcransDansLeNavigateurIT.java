@@ -409,8 +409,24 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         // Une légende de tableau défilant déborde dans son conteneur, sans élargir la page :
         // la mesure du document ne la voit pas, et son texte sortait de l'écran à 320 px.
         Object legende = page.evaluate(LEGENDE_COUPEE);
-        return legende == null ? null : "légende de tableau coupée par son conteneur défilant : « " + legende + " »";
+        if (legende != null) {
+            return "légende de tableau coupée par son conteneur défilant : « " + legende + " »";
+        }
+        // Un numéro de commande, de dossier ou de facture se lit d'un tenant dans un tableau,
+        // comme dans un titre : « CMD-2026- / 0006 » passait à la ligne à 320 px.
+        Object numero = page.evaluate(NUMERO_COUPE);
+        return numero == null ? null : "numéro coupé sur deux lignes dans un tableau : « " + numero + " »";
     }
+
+    private static final String NUMERO_COUPE = """
+            () => {
+                for (const numero of document.querySelectorAll('td .identifiant, th .identifiant')) {
+                    if (numero.getClientRects().length > 1) {
+                        return numero.textContent.trim();
+                    }
+                }
+                return null;
+            }""";
 
     private static final String LEGENDE_COUPEE = """
             () => {

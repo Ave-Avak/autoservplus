@@ -43,12 +43,12 @@
         <h2 id="titre-lies" th:text="#{admin.planification.lies.titre}">Rendez-vous et dossiers de cette commande</h2>
         <ul>
             <li th:each="r : ${commande.rendezVous()}">
-                <a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:text="${r.numero()}">RDV-2026-0009</a>
+                <a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:utext="${identifiants.html(r.numero())}">RDV-2026-0009</a>
                 <span th:text="${#temporals.format(r.date(), 'dd/MM/yyyy HH:mm')}">19/12/2026 09:00</span>,
                 <span th:text="#{${'rdv.statut.' + r.statut()}}">Confirmé</span>
             </li>
             <li th:each="d : ${commande.dossiers()}">
-                <a th:href="@{/admin/interventions/{ref}(ref=${d.reference()})}" th:text="${d.numero()}">INT-2026-0020</a>
+                <a th:href="@{/admin/interventions/{ref}(ref=${d.reference()})}" th:utext="${identifiants.html(d.numero())}">INT-2026-0020</a>
                 <span th:text="#{${'admin.historique.statut.' + d.statut()}}">Planifiée</span>
             </li>
         </ul>
@@ -106,7 +106,7 @@
 
     <p th:if="${commande.dejaPlanifiee()}">
         <a th:href="@{/admin/interventions/{ref}(ref=${commande.referenceIntervention()})}"
-           th:text="#{admin.planification.deja(${commande.numeroIntervention()})}">Un dossier existe déjà : ITV-2026-0011.</a>
+           th:utext="${identifiants.html(#messages.msg('admin.planification.deja', commande.numeroIntervention()))}">Un dossier existe déjà : ITV-2026-0011.</a>
     </p>
 
     <!--/* Action secondaire : un rendez-vous fixé ouvre son dossier tout seul. Le dossier sans
