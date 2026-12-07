@@ -338,6 +338,12 @@ class HistoriqueEntretienIT extends SocleIntegration {
         @WithMockUser(username = MARIE, roles = "MEMBRE")
         @DisplayName("la suppression de compte F23 vide la note, l'intervention reste")
         void anonymisation() {
+            // Un dossier ni terminé ni annulé suspend la suppression du compte (I4-09, b58ad08) :
+            // le dossier du test est annulé d'abord, et l'historique se vérifie comme avant.
+            Intervention dossier = interventions.findByReference(intervention).orElseThrow();
+            dossier.annuler();
+            interventions.saveAndFlush(dossier);
+
             suppression.supprimer(MARIE, MOT_DE_PASSE, "SUPPRIMER");
             assertThat(jdbc.queryForObject(
                     "SELECT count(*) FROM intervention WHERE reference = ?", Integer.class, intervention))

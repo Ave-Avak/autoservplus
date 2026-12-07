@@ -281,6 +281,7 @@ class NavigationEcransIT extends SocleIntegration {
                     Acces.BACK_OFFICE, false, 200),
             ecran("/admin/retractations", Acces.BACK_OFFICE),
             variable("/admin/retractations/{reference}/refuser", Acces.BACK_OFFICE),
+            variable("/admin/retractations/{reference}/virement", Acces.BACK_OFFICE),
             ecran("/admin/messages", Acces.BACK_OFFICE),
             variable("/admin/messages/{reference}", Acces.BACK_OFFICE),
             new Route("/admin/messages/{reference}/messages", "/admin/messages/" + REF + "/messages?apres=0",
