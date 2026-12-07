@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.TypeUtilisateur;
@@ -70,8 +71,8 @@ class VehiculeServiceTest {
         @Test
         @DisplayName("enregistre le vehicule au nom du membre")
         void enregistreLeVehicule() {
-            when(vehicules.existsByPlaque("1-ABC-123")).thenReturn(false);
-            when(vehicules.countByMembreEmailAndActifTrue(MARIE)).thenReturn(0L);
+            when(vehicules.existsByPlaqueAndDeletedAtIsNull("1-ABC-123")).thenReturn(false);
+            when(vehicules.countByMembreEmailAndActifTrueAndDeletedAtIsNull(MARIE)).thenReturn(0L);
             when(membres.findByEmail(MARIE)).thenReturn(Optional.of(membre(MARIE)));
             when(vehicules.save(any(Vehicule.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -87,8 +88,8 @@ class VehiculeServiceTest {
         @Test
         @DisplayName("normalise la plaque en majuscules et sans espaces")
         void normaliseLaPlaque() {
-            when(vehicules.existsByPlaque("1-ABC-123")).thenReturn(false);
-            when(vehicules.countByMembreEmailAndActifTrue(MARIE)).thenReturn(0L);
+            when(vehicules.existsByPlaqueAndDeletedAtIsNull("1-ABC-123")).thenReturn(false);
+            when(vehicules.countByMembreEmailAndActifTrueAndDeletedAtIsNull(MARIE)).thenReturn(0L);
             when(membres.findByEmail(MARIE)).thenReturn(Optional.of(membre(MARIE)));
             when(vehicules.save(any(Vehicule.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -101,8 +102,8 @@ class VehiculeServiceTest {
         @Test
         @DisplayName("enregistre le numéro de châssis saisi, sans espace et en majuscules (M68, Q-H-54)")
         void enregistreLeChassis() {
-            when(vehicules.existsByPlaque("1-ABC-123")).thenReturn(false);
-            when(vehicules.countByMembreEmailAndActifTrue(MARIE)).thenReturn(0L);
+            when(vehicules.existsByPlaqueAndDeletedAtIsNull("1-ABC-123")).thenReturn(false);
+            when(vehicules.countByMembreEmailAndActifTrueAndDeletedAtIsNull(MARIE)).thenReturn(0L);
             when(membres.findByEmail(MARIE)).thenReturn(Optional.of(membre(MARIE)));
             when(vehicules.save(any(Vehicule.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -115,7 +116,7 @@ class VehiculeServiceTest {
         @Test
         @DisplayName("refuse une plaque deja enregistree")
         void refuseUnePlaqueDupliquee() {
-            when(vehicules.existsByPlaque("1-ABC-123")).thenReturn(true);
+            when(vehicules.existsByPlaqueAndDeletedAtIsNull("1-ABC-123")).thenReturn(true);
 
             assertThatThrownBy(() -> service.ajouter(MARIE, "1-ABC-123", "Volkswagen", "Golf",
                     Motorisation.DIESEL, null, null, null))
@@ -128,8 +129,8 @@ class VehiculeServiceTest {
         @Test
         @DisplayName("refuse au-dela de la limite de vehicules")
         void refuseAuDelaDeLaLimite() {
-            when(vehicules.existsByPlaque("1-ABC-123")).thenReturn(false);
-            when(vehicules.countByMembreEmailAndActifTrue(MARIE)).thenReturn(20L);
+            when(vehicules.existsByPlaqueAndDeletedAtIsNull("1-ABC-123")).thenReturn(false);
+            when(vehicules.countByMembreEmailAndActifTrueAndDeletedAtIsNull(MARIE)).thenReturn(20L);
 
             assertThatThrownBy(() -> service.ajouter(MARIE, "1-ABC-123", "Volkswagen", "Golf",
                     Motorisation.DIESEL, null, null, null))
@@ -140,8 +141,8 @@ class VehiculeServiceTest {
         @Test
         @DisplayName("refuse un membre inconnu")
         void refuseUnMembreInconnu() {
-            when(vehicules.existsByPlaque("1-ABC-123")).thenReturn(false);
-            when(vehicules.countByMembreEmailAndActifTrue("inconnu@exemple.be")).thenReturn(0L);
+            when(vehicules.existsByPlaqueAndDeletedAtIsNull("1-ABC-123")).thenReturn(false);
+            when(vehicules.countByMembreEmailAndActifTrueAndDeletedAtIsNull("inconnu@exemple.be")).thenReturn(0L);
             when(membres.findByEmail("inconnu@exemple.be")).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.ajouter("inconnu@exemple.be", "1-ABC-123",
@@ -282,6 +283,34 @@ class VehiculeServiceTest {
             assertThatThrownBy(() -> service.supprimer(vehicule.getReference(), PAUL))
                     .isInstanceOf(RessourceIntrouvableException.class);
 
+            assertThat(vehicule.estSupprime()).isFalse();
+        }
+
+        @Test
+        @DisplayName("refuse le retrait d'un véhicule qui a un rendez-vous à venir, raison dite")
+        void refuseAvecUnRendezVousAVenir() {
+            Vehicule vehicule = vehiculeDe(MARIE);
+            when(vehicules.findByReference(vehicule.getReference())).thenReturn(Optional.of(vehicule));
+            when(vehicules.aUnRendezVousAVenir(any(), any())).thenReturn(true);
+
+            assertThatThrownBy(() -> service.supprimer(vehicule.getReference(), MARIE))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getCleMessage())
+                    .isEqualTo("vehicule.retrait-impossible.rendez-vous");
+            assertThat(vehicule.estSupprime()).isFalse();
+        }
+
+        @Test
+        @DisplayName("refuse le retrait d'un véhicule dont un dossier est ouvert au garage")
+        void refuseAvecUnDossierOuvert() {
+            Vehicule vehicule = vehiculeDe(MARIE);
+            when(vehicules.findByReference(vehicule.getReference())).thenReturn(Optional.of(vehicule));
+            when(vehicules.aUnDossierOuvert(any())).thenReturn(true);
+
+            assertThatThrownBy(() -> service.supprimer(vehicule.getReference(), MARIE))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getCleMessage())
+                    .isEqualTo("vehicule.retrait-impossible.dossier");
             assertThat(vehicule.estSupprime()).isFalse();
         }
     }

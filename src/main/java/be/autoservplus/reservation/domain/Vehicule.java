@@ -4,7 +4,6 @@ import be.autoservplus.common.entity.BaseEntity;
 import be.autoservplus.identite.domain.Utilisateur;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
-import org.hibernate.annotations.SQLRestriction;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -16,10 +15,16 @@ import java.util.UUID;
  * <p>La plaque d immatriculation est unique parmi les vehicules non supprimes : une
  * plaque peut etre reattribuee par la DIV apres radiation, donc l unicite ne peut pas
  * porter sur l ensemble de l historique.</p>
+ *
+ * <p>Écart assumé à la règle du soft delete filtré par défaut (registre, AUD-28, Q-I4-1 a) :
+ * pas de {@code @SQLRestriction} ici. Un véhicule retiré reste désigné par ses rendez-vous, ses
+ * dossiers et ses factures pendant sept ans, et la restriction le faisait disparaître de toute
+ * jointure : un rendez-vous ou un dossier d'un véhicule retiré quittait l'agenda et les listes du
+ * garage, ou sa page répondait 404. Le parc actif du membre se filtre explicitement dans
+ * {@code VehiculeRepository}.</p>
  */
 @Entity
 @Table(name = "vehicule")
-@SQLRestriction("deleted_at IS NULL")
 public class Vehicule extends BaseEntity {
 
     /** Format belge courant : 1-ABC-123, ou anciens formats sur demande. */

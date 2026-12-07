@@ -13,7 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -69,6 +72,28 @@ public class VehiculeService {
         return vehicules.findByMembre(email).stream().map(VehiculeVue::de).toList();
     }
 
+    /**
+     * Véhicules du membre qu'il ne peut pas retirer, avec la clé de la raison : l'écran remplace
+     * le bouton par cette phrase (règle 3), le service refuse aussi le retrait.
+     */
+    public Map<UUID, String> retraitsImpossibles(String email) {
+        Map<UUID, String> raisons = new HashMap<>();
+        for (Vehicule vehicule : vehicules.findByMembre(email)) {
+            raisonDeNePasRetirer(vehicule).ifPresent(cle -> raisons.put(vehicule.getReference(), cle));
+        }
+        return raisons;
+    }
+
+    private Optional<String> raisonDeNePasRetirer(Vehicule vehicule) {
+        if (vehicules.aUnRendezVousAVenir(vehicule.getId(), horloge.instant())) {
+            return Optional.of("vehicule.retrait-impossible.rendez-vous");
+        }
+        if (vehicules.aUnDossierOuvert(vehicule.getId())) {
+            return Optional.of("vehicule.retrait-impossible.dossier");
+        }
+        return Optional.empty();
+    }
+
     public VehiculeVue vue(UUID reference, String email) {
         return VehiculeVue.de(vehiculeDuMembre(reference, email));
     }
@@ -86,12 +111,12 @@ public class VehiculeService {
 
         String plaqueNormalisee = Vehicule.normaliserPlaque(plaque);
 
-        if (vehicules.existsByPlaque(plaqueNormalisee)) {
+        if (vehicules.existsByPlaqueAndDeletedAtIsNull(plaqueNormalisee)) {
             throw new RefusTraduit("RM-12", "vehicule.erreur.plaque-enregistree",
                     new Object[]{plaqueNormalisee},
                     "Le véhicule immatriculé %s est déjà enregistré.".formatted(plaqueNormalisee));
         }
-        if (vehicules.countByMembreEmailAndActifTrue(email) >= VEHICULES_MAXIMUM) {
+        if (vehicules.countByMembreEmailAndActifTrueAndDeletedAtIsNull(email) >= VEHICULES_MAXIMUM) {
             throw new RefusTraduit("RM-13", "vehicule.erreur.limite",
                     new Object[]{VEHICULES_MAXIMUM},
                     "Vous avez atteint la limite de %d véhicules.".formatted(VEHICULES_MAXIMUM));
@@ -136,9 +161,19 @@ public class VehiculeService {
      *
      * <p>L historique des interventions le referencant reste intact : effacer le
      * vehicule reviendrait a effacer des factures deja emises.</p>
+     *
+     * <p>Refusé tant qu'un rendez-vous à venir ou un dossier ouvert le désigne (AUD-28) : le
+     * créneau resterait pris et le client se présenterait pour un véhicule qu'il ne voit plus.</p>
+     *
+     * @throws RefusTraduit rendez-vous à venir ou dossier ouvert sur ce véhicule
      */
     @Transactional
     public void supprimer(UUID reference, String email) {
-        vehiculeDuMembre(reference, email).marquerSupprime(email, horloge.instant());
+        Vehicule vehicule = vehiculeDuMembre(reference, email);
+        Optional<String> raison = raisonDeNePasRetirer(vehicule);
+        if (raison.isPresent()) {
+            throw new RefusTraduit(raison.get(), "Retrait refusé : rendez-vous à venir ou dossier ouvert.");
+        }
+        vehicule.marquerSupprime(email, horloge.instant());
     }
 }

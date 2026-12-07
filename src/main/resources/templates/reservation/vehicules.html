@@ -17,6 +17,7 @@
     </div>
 
     <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Message</div>
+    <div class="alert alert-danger" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
 
     <p th:if="${vehicules.isEmpty()}" class="page-membre__vide" th:text="#{vehicule.liste.vide}">
         Vous n'avez pas encore enregistré de véhicule.</p>
@@ -51,7 +52,10 @@
                 <a th:href="@{/mes-vehicules/{ref}/modifier(ref=${v.reference()})}"
                    th:aria-label="#{vehicule.modifier.aria(${v.designation()})}"
                    th:text="#{vehicule.modifier}">Modifier</a>
-                <form th:action="@{/mes-vehicules/{ref}/supprimer(ref=${v.reference()})}"
+                <!--/* Un véhicule qu'un rendez-vous à venir ou un dossier ouvert désigne ne se
+                     retire pas : la raison remplace le bouton (le service refuse aussi). */-->
+                <form th:unless="${retraitsImpossibles.containsKey(v.reference())}"
+                      th:action="@{/mes-vehicules/{ref}/supprimer(ref=${v.reference()})}"
                       method="post"
                       class="formulaire-suppression"
                       th:data-message="#{vehicule.retirer.confirmation(${v.designation()})}">
@@ -59,6 +63,9 @@
                             th:aria-label="#{vehicule.retirer.aria(${v.designation()})}"
                             th:text="#{vehicule.retirer}">Retirer</button>
                 </form>
+                <p th:if="${retraitsImpossibles.containsKey(v.reference())}" class="form-text"
+                   th:text="#{${retraitsImpossibles.get(v.reference())}}">
+                    Retrait possible après le rendez-vous à venir.</p>
             </div>
         </li>
     </ul>

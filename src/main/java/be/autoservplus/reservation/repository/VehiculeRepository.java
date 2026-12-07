@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,26 +19,48 @@ import java.util.UUID;
  */
 public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
 
-    @Query("SELECT v FROM Vehicule v JOIN FETCH v.membre WHERE v.reference = :reference")
+    /**
+     * Véhicule du parc actif par sa référence : celui qu'un membre modifie, met au panier ou
+     * réserve. Un véhicule retiré n'en fait plus partie. L'entité ne porte pas de restriction
+     * de suppression logique (voir {@link Vehicule}) : le filtre est écrit ici.
+     */
+    @Query("SELECT v FROM Vehicule v JOIN FETCH v.membre WHERE v.reference = :reference AND v.deletedAt IS NULL")
     Optional<Vehicule> findByReference(@Param("reference") UUID reference);
 
     @Query("""
             SELECT v FROM Vehicule v JOIN FETCH v.membre m
-            WHERE m.email = :email AND v.actif = true
+            WHERE m.email = :email AND v.actif = true AND v.deletedAt IS NULL
             ORDER BY v.marque, v.modele
             """)
     List<Vehicule> findByMembre(@Param("email") String email);
 
     /** Vrai si la plaque est deja enregistree parmi les vehicules non supprimes. */
-    boolean existsByPlaque(String plaque);
+    boolean existsByPlaqueAndDeletedAtIsNull(String plaque);
 
-    long countByMembreEmailAndActifTrue(String email);
+    long countByMembreEmailAndActifTrueAndDeletedAtIsNull(String email);
 
     /**
      * Véhicule par sa référence, retiré du parc compris, pour le back-office : le garage
-     * consulte l'historique d'un véhicule que le membre a retiré de sa liste. Requête
-     * native, la restriction de suppression logique de l'entité ne se levant pas en JPQL.
+     * consulte l'historique d'un véhicule que le membre a retiré de sa liste.
      */
-    @Query(value = "SELECT * FROM vehicule WHERE reference = :reference", nativeQuery = true)
+    @Query("SELECT v FROM Vehicule v JOIN FETCH v.membre WHERE v.reference = :reference")
     Optional<Vehicule> parReferenceRetiresCompris(@Param("reference") UUID reference);
+
+    /**
+     * Un rendez-vous en attente ou confirmé, à venir, désigne-t-il ce véhicule ? Le retrait
+     * se refuse alors : le créneau resterait pris pour un véhicule que le membre ne voit plus.
+     * En SQL : la réservation ne lit pas l'atelier par ses entités.
+     */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM rdv r WHERE r.vehicule_id = :vehicule AND r.deleted_at IS NULL
+                           AND r.statut IN ('EN_ATTENTE', 'CONFIRME') AND r.fin > :maintenant)
+            """, nativeQuery = true)
+    boolean aUnRendezVousAVenir(@Param("vehicule") Long vehicule, @Param("maintenant") Instant maintenant);
+
+    /** Un dossier d'atelier ni terminé ni annulé désigne-t-il ce véhicule ? */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM intervention i WHERE i.vehicule_id = :vehicule AND i.deleted_at IS NULL
+                           AND i.statut NOT IN ('TERMINEE', 'ANNULEE'))
+            """, nativeQuery = true)
+    boolean aUnDossierOuvert(@Param("vehicule") Long vehicule);
 }

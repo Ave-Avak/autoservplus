@@ -859,6 +859,11 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         navigateur.parcourir("confirmation-retrait", LARGE, session(Role.MEMBRE), contexte -> {
             Page page = contexte.newPage();
             page.navigate("/mes-vehicules");
+            // La Golf du membre a un rendez-vous à venir : sa raison remplace le bouton Retirer.
+            PlaywrightAssertions.assertThat(page.locator("#contenu"))
+                    .containsText(texte("vehicule.retrait-impossible.rendez-vous"));
+            assertThat(debordement(page)).as("liste des véhicules, retrait impossible dit").isNull();
+            Navigateur.garder(page, "vehicules-retrait-impossible", ETROIT, LARGE);
             Locator formulaire = page.locator(
                     "form.formulaire-suppression[action*='" + voitureARetirer.getReference() + "']");
             String attendu = formulaire.getAttribute("data-message");

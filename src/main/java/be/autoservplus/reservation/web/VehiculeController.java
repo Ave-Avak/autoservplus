@@ -54,6 +54,7 @@ public class VehiculeController {
     @GetMapping
     public String lister(@AuthenticationPrincipal UserDetails membre, Model modele) {
         modele.addAttribute("vehicules", service.vuesDuMembre(membre.getUsername()));
+        modele.addAttribute("retraitsImpossibles", service.retraitsImpossibles(membre.getUsername()));
         return "reservation/vehicules";
     }
 
@@ -183,8 +184,14 @@ public class VehiculeController {
     public String supprimer(@AuthenticationPrincipal UserDetails membre,
                             @PathVariable UUID reference,
                             RedirectAttributes redirection) {
-        service.supprimer(reference, membre.getUsername());
-        redirection.addFlashAttribute("message", msg("vehicule.message.retire"));
+        try {
+            service.supprimer(reference, membre.getUsername());
+            redirection.addFlashAttribute("message", msg("vehicule.message.retire"));
+        } catch (RefusTraduit refus) {
+            // Rendez-vous à venir ou dossier ouvert : l'écran masque déjà le bouton, le refus
+            // reste pour une page restée ouverte pendant qu'un rendez-vous se prenait.
+            redirection.addFlashAttribute("erreur", msg(refus.getCleMessage()));
+        }
         return "redirect:/mes-vehicules";
     }
 
