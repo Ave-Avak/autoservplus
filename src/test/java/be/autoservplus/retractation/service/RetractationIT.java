@@ -42,6 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -297,6 +298,22 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/admin/retractations").with(user(MARIE)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("la validation au back-office se confirme : la boîte dit le remboursement et la note de crédit")
+    void validationAConfirmer() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        demanderAnnulation(commande);
+
+        String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("formulaire-en-ligne formulaire-suppression")
+                .contains("Valider la rétractation de la commande ")
+                .contains("une note de crédit est émise")
+                .contains("/js/confirmation.js");
     }
 
     @Test

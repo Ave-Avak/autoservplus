@@ -1270,7 +1270,15 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 + "WHERE id = (SELECT vehicule_id FROM intervention WHERE reference = ?)", dossier);
         navigateur.parcourir("refonte-garage-cloture-chassis", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
             Page page = contexte.newPage();
+            // La clôture se confirme : la boîte dit ce qu'elle déclenche, le garage accepte.
+            List<String> confirmations = new ArrayList<>();
+            page.onDialog(boite -> {
+                confirmations.add(boite.message());
+                boite.accept();
+            });
             page.navigate("/admin/interventions/" + dossier);
+            String numeroDuDossier = jdbc.queryForObject("SELECT numero FROM intervention WHERE reference = ?",
+                    String.class, dossier);
             page.locator("#kilometrage-releve").fill(String.valueOf(RelevesDeTest.KILOMETRAGE));
             page.locator("#numero-chassis-releve").fill(RelevesDeTest.CHASSIS);
             page.locator("form[action$='/terminer'] button[type=submit]").click();
@@ -1284,6 +1292,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             PlaywrightAssertions.assertThat(page.locator("#contenu"))
                     .containsText(texte("admin.intervention.releve.chassis-remplace.valeur", "VF30A9HP0EJ123456"));
             PlaywrightAssertions.assertThat(page.locator("#contenu dd:text-is('" + RelevesDeTest.CHASSIS + "')")).isVisible();
+            assertThat(confirmations).as("une confirmation par envoi de la clôture")
+                    .containsOnly(texte("admin.intervention.cloture.confirmation", numeroDuDossier)).hasSize(2);
             assertThat(debordement(page)).as("châssis remplacé au dossier").isNull();
             for (int largeur : List.of(ETROIT, LARGE)) {
                 page.setViewportSize(largeur, page.viewportSize().height);

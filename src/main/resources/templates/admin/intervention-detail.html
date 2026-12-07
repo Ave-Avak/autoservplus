@@ -197,9 +197,12 @@
          (arrêté royal du 30 septembre 2004, art. 1). Exigés de toute clôture. Le châssis
          connu est prérempli et reste corrigeable. La case de confirmation n'apparaît
          qu'après le refus d'un relevé inférieur au précédent. */-->
+    <!--/* La clôture émet la facture d'atelier et décompte le stock, sans retour possible :
+         confirmation.js la fait confirmer, comme l'annulation du dossier. */-->
     <form th:if="${intervention.peutTerminer()}"
           th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
-          method="post" class="formulaire" aria-labelledby="titre-admin-cloture">
+          method="post" class="formulaire formulaire-suppression" aria-labelledby="titre-admin-cloture"
+          th:data-message="#{admin.intervention.cloture.confirmation(${intervention.numero()})}">
         <h2 id="titre-admin-cloture" th:text="#{admin.intervention.cloture.titre}">Clôture</h2>
         <p class="texte-info" th:text="#{admin.intervention.cloture.aide}">
             Les documents remis au client portent le kilométrage relevé et le numéro de châssis.</p>
