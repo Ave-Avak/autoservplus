@@ -5,12 +5,16 @@ import be.autoservplus.devis.repository.DevisRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.RevocationSessions;
+import be.autoservplus.reservation.repository.RdvRepository;
+import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.rgpd.repository.BlocagesSuppressionRepository;
+import be.autoservplus.rgpd.repository.DonneesDuMembreSuppressionRepository;
 import be.autoservplus.identite.repository.CodeSecoursRepository;
 import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.identite.service.HistoriqueModificationsCompte;
 import be.autoservplus.reservation.domain.Motorisation;
+import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.rgpd.repository.EchangesSuppressionRepository;
 import be.autoservplus.rgpd.repository.TracesAuditRepository;
@@ -37,12 +41,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,6 +79,8 @@ class SuppressionCompteServiceTest {
     @Mock private be.autoservplus.vente.repository.CommandeRepository commandes;
     @Mock private RevocationSessions revocation;
     @Mock private BlocagesSuppressionRepository blocages;
+    @Mock private DonneesDuMembreSuppressionRepository donnees;
+    @Mock private RdvRepository rendezVous;
 
     /** Encodeur reel : la re-authentification doit etre exercee, pas simulee. */
     private final PasswordEncoder encodeur = new BCryptPasswordEncoder(4);
@@ -83,7 +92,7 @@ class SuppressionCompteServiceTest {
     void setUp() {
         service = new SuppressionCompteService(utilisateurs, vehicules, avis, devis, echanges, tracesAudit,
                 codesSecours, abonnementsAgenda, historiqueCompte, encodeur, evenements, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")), commandes,
-                revocation, blocages);
+                revocation, blocages, donnees, rendezVous);
         marie = new Utilisateur("marie@exemple.be", encodeur.encode(MOT_DE_PASSE),
                 "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     }
@@ -301,6 +310,26 @@ class SuppressionCompteServiceTest {
             service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER");
 
             verify(revocation).revoquer("marie@exemple.be");
+        }
+
+        @Test
+        @DisplayName("rendez-vous à venir annulé, garage seul averti, panier vidé et IP sans commande effacée")
+        void rendezVousPanierEtConsentements() {
+            compteExiste();
+            parcVide();
+            Rdv rdv = mock(Rdv.class);
+            UUID reference = UUID.randomUUID();
+            when(rdv.getReference()).thenReturn(reference);
+            when(rendezVous.aVenirDuMembre(any(), any())).thenReturn(List.of(rdv));
+
+            service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER");
+
+            verify(rdv).annulerALaSuppressionDuCompte(MAINTENANT);
+            verify(evenements).publishEvent(new RdvStatutModifieEvent(reference,
+                    RdvStatutModifieEvent.Origine.SUPPRESSION_DU_COMPTE, null));
+            verify(donnees).viderLePanier(any());
+            verify(donnees).effacerAdressesIpHorsCommande(any());
+            verify(donnees).effacerCommentairesDesRendezVous(any());
         }
 
         @Test

@@ -30,7 +30,9 @@ public record RdvStatutModifieEvent(UUID referenceRdv, Origine origine, UUID ref
     public enum Origine {
         GARAGE,
         RETRACTATION,
-        ANNULATION_DE_LA_COMMANDE
+        ANNULATION_DE_LA_COMMANDE,
+        /** Rendez-vous annulé parce que son client a supprimé son compte : seul le garage est averti. */
+        SUPPRESSION_DU_COMPTE
     }
 
     /** Transition décidée par le garage sur ce rendez-vous, ou par la tâche planifiée. */

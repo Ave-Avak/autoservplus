@@ -5,11 +5,14 @@ import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 
 import be.autoservplus.catalogue.domain.Categorie;
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.catalogue.domain.Piece;
+import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
+import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.devis.service.DevisService;
 import be.autoservplus.facturation.domain.Facture;
 import be.autoservplus.facturation.service.FactureService;
@@ -24,8 +27,13 @@ import be.autoservplus.notification.domain.Notification;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.notification.repository.NotificationRepository;
 import be.autoservplus.reservation.domain.Motorisation;
+import be.autoservplus.reservation.domain.PosteAtelier;
+import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.PosteAtelierRepository;
+import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.reservation.service.VehiculeService;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
@@ -47,7 +55,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,6 +115,10 @@ class SuppressionCompteIT extends SocleIntegration {
     @Autowired private PasswordEncoder encodeur;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PosteAtelierRepository postes;
+    @Autowired private PrestationRepository prestations;
+    @Autowired private RdvRepository rendezVous;
+    @Autowired private VehiculeService vehiculeService;
 
     // --- montage ------------------------------------------------------------------------
 
@@ -178,6 +192,63 @@ class SuppressionCompteIT extends SocleIntegration {
     }
 
     // --- scenarios ----------------------------------------------------------------------
+
+    @Test
+    @DisplayName("rendez-vous à venir annulé, panier vidé, IP sans commande effacée, textes et retraits neutralisés")
+    void rendezVousPanierConsentementsEtTextes() {
+        Utilisateur marie = membre();
+        Vehicule golf = vehicule(marie, "1-SUP-" + COMPTEUR.getAndIncrement());
+        PosteAtelier poste = transactions.execute(statut -> postes.save(new PosteAtelier("Pont suppression " + marie.getId())));
+        Prestation vidange = transactions.execute(statut -> prestations.findByActifTrueOrderByLibelleAsc().get(0));
+        Instant debut = Instant.now().plus(Duration.ofDays(3)).truncatedTo(ChronoUnit.HOURS);
+        Long rdv = executerEn(marie.getEmail(), () -> {
+            Rdv nouveau = new Rdv("RDV-SUP-" + marie.getId(), marie, golf, poste, debut, Duration.ofMinutes(60),
+                    List.of(vidange), "Je passerai avec ma fille Julie");
+            nouveau.confirmer(Instant.now());
+            return rendezVous.saveAndFlush(nouveau).getId();
+        });
+        Piece piece = piece();
+        executerEn(marie.getEmail(), () -> panierService.ajouterPiece(marie.getEmail(), piece.getReference(), 1));
+        Long commande = jdbc.queryForObject("""
+                INSERT INTO commande (numero, membre_id, statut, montant_htva, montant_tva, montant_tvac)
+                VALUES (?, ?, 'EN_ATTENTE_PAIEMENT', 10, 2.10, 12.10) RETURNING id""", Long.class, "CMD-SUP-" + marie.getId(), marie.getId());
+        jdbc.update("""
+                INSERT INTO consentement (utilisateur_id, type_document, version_acceptee, accorde, date_consentement,
+                                          adresse_ip, commande_id)
+                VALUES (?, 'COOKIES_ANALYTIQUE', 'v1', TRUE, now(), '198.51.100.7', NULL),
+                       (?, 'CGV', 'CGV-2026-04', TRUE, now(), '198.51.100.7', ?)""",
+                marie.getId(), marie.getId(), commande);
+        Vehicule retiree = vehicule(marie, "1-RET-" + COMPTEUR.getAndIncrement());
+        jdbc.update("UPDATE vehicule SET deleted_at = now(), deleted_by = ? WHERE id = ?", marie.getEmail(), retiree.getId());
+        // Un dossier annulé pour historique : le véhicule retiré est anonymisé, et non supprimé
+        // physiquement, et son deleted_by porte encore l'adresse du membre (AUD-46).
+        jdbc.update("INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva) VALUES (?, ?, 'ANNULEE', 0)",
+                "INT-RET-" + retiree.getId(), retiree.getId());
+
+        supprimer(marie);
+
+        assertThat(jdbc.queryForMap("SELECT statut, commentaire, motif_refus FROM rdv WHERE id = ?", rdv))
+                .containsEntry("statut", "ANNULE").containsEntry("commentaire", null).containsEntry("motif_refus", null);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM ligne_panier l JOIN panier p ON p.id = l.panier_id
+                WHERE p.membre_id = ? AND l.commande_id IS NULL""", Long.class, marie.getId()))
+                .as("panier vidé").isZero();
+        assertThat(jdbc.queryForObject("SELECT adresse_ip FROM consentement WHERE utilisateur_id = ? AND commande_id IS NULL",
+                String.class, marie.getId())).as("IP d'un choix de cookies effacée").isNull();
+        assertThat(jdbc.queryForObject("SELECT adresse_ip FROM consentement WHERE utilisateur_id = ? AND commande_id = ?",
+                String.class, marie.getId(), commande)).as("IP de la preuve du contrat gardée").isEqualTo("198.51.100.7");
+        assertThat(jdbc.queryForObject("SELECT deleted_by FROM vehicule WHERE id = ?", String.class, retiree.getId()))
+                .as("adresse du membre effacée du véhicule retiré").isNotEqualTo(marie.getEmail());
+    }
+
+    @Test
+    @DisplayName("une plaque qui commence par ANON- est refusée à la saisie : elle est réservée à l'anonymisation")
+    void plaqueReservee() {
+        Utilisateur paul = membre();
+        assertThatThrownBy(() -> executerEn(paul.getEmail(), () ->
+                        vehiculeService.ajouter(paul.getEmail(), "ANON-57", "VW", "Golf", Motorisation.DIESEL, null, null, null)))
+                .isInstanceOf(RefusTraduit.class);
+    }
 
     @Test
     @DisplayName("le compte est vide de toute donnee personnelle et l'acces est mort")

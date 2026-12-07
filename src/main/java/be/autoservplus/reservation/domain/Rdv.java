@@ -432,6 +432,22 @@ public class Rdv extends BaseEntity {
         this.dateAnnulation = maintenant;
     }
 
+    /**
+     * Annulation d'un rendez-vous à venir quand son client supprime son compte (F23, AUD-389) :
+     * le créneau se libère et le garage n'attend plus personne. Sans le délai d'annulation du
+     * membre (RM-11), qui protège le planning d'un désistement tardif : un compte supprimé ne
+     * viendra pas, tenir le créneau n'aurait plus de sens. Sans motif, comme toute annulation
+     * du membre : le tableau de bord compte au garage les annulations motivées
+     * ({@code IndicateursRepository.annulationsMembreEtGarage}), et celle-ci vient du client.
+     */
+    public void annulerALaSuppressionDuCompte(Instant maintenant) {
+        if (!statut.estEnCours()) {
+            throw new IllegalStateException("Seul un rendez-vous en cours s'annule à la suppression du compte.");
+        }
+        transitionVers(StatutRdv.ANNULE);
+        this.dateAnnulation = Objects.requireNonNull(maintenant, "maintenant");
+    }
+
     public boolean peutEtreAnnuleParLeMembre(Instant maintenant, Duration delaiAnnulation) {
         return statut.estEnCours() && !maintenant.plus(delaiAnnulation).isAfter(debut);
     }

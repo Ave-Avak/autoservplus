@@ -16,6 +16,10 @@ import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.identite.service.RevocationSessions;
 import be.autoservplus.rgpd.repository.BlocagesSuppressionRepository;
+import be.autoservplus.rgpd.repository.DonneesDuMembreSuppressionRepository;
+import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.repository.RdvRepository;
+import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -114,6 +118,8 @@ public class SuppressionCompteService {
     private final CommandeRepository commandes;
     private final RevocationSessions revocation;
     private final BlocagesSuppressionRepository blocages;
+    private final DonneesDuMembreSuppressionRepository donnees;
+    private final RdvRepository rendezVous;
 
     public SuppressionCompteService(UtilisateurRepository utilisateurs,
                                     VehiculeAnonymisationRepository vehicules,
@@ -129,10 +135,14 @@ public class SuppressionCompteService {
                                     Clock horloge,
                                     CommandeRepository commandes,
                                     RevocationSessions revocation,
-                                    BlocagesSuppressionRepository blocages) {
+                                    BlocagesSuppressionRepository blocages,
+                                    DonneesDuMembreSuppressionRepository donnees,
+                                    RdvRepository rendezVous) {
         this.commandes = commandes;
         this.revocation = revocation;
         this.blocages = blocages;
+        this.donnees = donnees;
+        this.rendezVous = rendezVous;
         this.utilisateurs = utilisateurs;
         this.vehicules = vehicules;
         this.avis = avis;
@@ -230,6 +240,15 @@ public class SuppressionCompteService {
                 new CompteSupprimeEvent(adresseReelle, membre.getPrenom(), membre.getReference(),
                         membre.getLangue());
 
+        // Textes libres d'abord, puis les rendez-vous à venir : leur annulation ne porte pas de
+        // motif, le marqueur ne la recouvre donc pas.
+        int textes = effacerLesTextesLibres(membre);
+        int rendezVousAnnules = annulerLesRendezVousAVenir(membre);
+        // Le panier en cours part, les lignes d'une commande restent avec elle (AUD-390).
+        int lignesDuPanier = donnees.viderLePanier(membre.getId());
+        // L'adresse IP des choix sans commande part. Celle de l'acceptation des conditions
+        // générales liée à une commande reste, preuve du contrat (RGPD, art. 17.3.e).
+        int adressesIp = donnees.effacerAdressesIpHorsCommande(membre.getId());
         // Les devis partent entiers : aucune obligation ne les fait conserver, et ils
         // recopient le nom, l'adresse et la plaque que l'anonymisation efface ailleurs.
         int devisSupprimes = devis.supprimerDuMembre(membre.getId());
@@ -251,7 +270,8 @@ public class SuppressionCompteService {
         codesSecours.invaliderUtilisables(membre.getId(), horloge.instant());
         // Flush avant le balayage : voir TracesAuditRepository, l'ordre est imposé.
         utilisateurs.saveAndFlush(membre);
-        int traces = nettoyerLesTracesDAudit(adresseReelle, membre.getEmail());
+        int traces = nettoyerLesTracesDAudit(adresseReelle, membre.getEmail())
+                + donnees.anonymiserLesRetraitsDeVehicules(membre.getId(), adresseReelle, membre.getEmail());
         // Les autres sessions du membre tombent avec son compte (CdC 5.2.3), comme à la
         // suspension et au changement de mot de passe : un second navigateur resté connecté
         // gardait l'accès à une identité effacée. Après les écritures, pour qu'un refus ne
@@ -266,9 +286,11 @@ public class SuppressionCompteService {
                         + "{} fil(s) et {} notification(s) supprime(s), {} abonnement(s) agenda supprime(s), "
                         + "{} avis neutralise(s), "
                         + "{} modification(s) de compte videe(s), {} trace(s) d audit nettoyee(s), "
-                        + "{} session(s) fermee(s).",
+                        + "{} session(s) fermee(s), {} rendez-vous annule(s), {} ligne(s) de panier, "
+                        + "{} adresse(s) IP, {} texte(s) libre(s) effaces.",
                 membre.getReference(), supprimes, devisSupprimes, filsSupprimes,
-                notificationsSupprimees, abonnementsSupprimes, avisNeutralises, modifications, traces, sessions);
+                notificationsSupprimees, abonnementsSupprimes, avisNeutralises, modifications, traces, sessions,
+                rendezVousAnnules, lignesDuPanier, adressesIp, textes);
 
         evenements.publishEvent(evenement);
     }
@@ -366,6 +388,44 @@ public class SuppressionCompteService {
         aNeutraliser.forEach(Avis::anonymiserCommentaire);
         avis.saveAllAndFlush(aNeutraliser);
         return aNeutraliser.size();
+    }
+
+    /**
+     * Textes libres écrits par le membre ou par le garage à son sujet (AUD-45) : vidés quand le
+     * membre les a écrits, remplacés par le marqueur quand le garage les a écrits et que leur
+     * présence compte (motif d'annulation lu par le tableau de bord, décision d'une rétractation).
+     * Aucun n'est imprimé sur une facture ni sur une note de crédit, qui gardent leurs colonnes.
+     *
+     * @return le nombre de textes effacés ou remplacés
+     */
+    private int effacerLesTextesLibres(Utilisateur membre) {
+        Long id = membre.getId();
+        String marqueur = Utilisateur.MARQUEUR_ANONYME;
+        return donnees.effacerCommentairesDesRendezVous(id)
+                + donnees.marquerMotifsDesRendezVous(id, marqueur)
+                + donnees.effacerMotifsDesRetractations(id)
+                + donnees.marquerDecisionsDesRetractations(id, marqueur)
+                + donnees.marquerMessagesDesDossiers(id, marqueur)
+                + donnees.marquerMotifsDesStatuts(id, marqueur);
+    }
+
+    /**
+     * Rendez-vous à venir annulés (AUD-389, décision du 2026-11-26) : le créneau se libère pour les
+     * autres clients et le garage n'attend plus personne. L'avis part au garage seul, après la
+     * validation, par l'origine de l'événement.
+     *
+     * @return le nombre de rendez-vous annulés
+     */
+    private int annulerLesRendezVousAVenir(Utilisateur membre) {
+        Instant maintenant = horloge.instant();
+        List<Rdv> aVenir = rendezVous.aVenirDuMembre(membre.getId(), maintenant);
+        for (Rdv rdv : aVenir) {
+            rdv.annulerALaSuppressionDuCompte(maintenant);
+            rendezVous.saveAndFlush(rdv);
+            evenements.publishEvent(new RdvStatutModifieEvent(rdv.getReference(),
+                    RdvStatutModifieEvent.Origine.SUPPRESSION_DU_COMPTE, null));
+        }
+        return aVenir.size();
     }
 
     private int nettoyerLesTracesDAudit(String adresseReelle, String jeton) {

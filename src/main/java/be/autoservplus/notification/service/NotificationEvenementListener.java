@@ -86,6 +86,13 @@ public class NotificationEvenementListener {
             if (rdv == null) {
                 return false;
             }
+            if (evenement.origine() == RdvStatutModifieEvent.Origine.SUPPRESSION_DU_COMPTE) {
+                // Le compte du client vient d'être effacé : rien ne lui est déposé. Le garage
+                // apprend que le créneau est libre et pourquoi.
+                notifications.deposerAuxAdministrateurs(TypeNotification.RDV_ANNULE_COMPTE_SUPPRIME,
+                        CibleNotification.rendezVous(rdv.getReference()), rdv.getNumero());
+                return true;
+            }
             TypeNotification type = typePour(rdv.getStatut(), evenement.origine());
             // EN_ATTENTE n est pas une transition decidee par le garage mais l etat de
             // depart d une demande : le membre vient de la deposer, lui notifier son
@@ -338,6 +345,8 @@ public class NotificationEvenementListener {
                 case GARAGE -> TypeNotification.RDV_ANNULE;
                 case RETRACTATION -> TypeNotification.RDV_ANNULE_PAR_RETRACTATION;
                 case ANNULATION_DE_LA_COMMANDE -> TypeNotification.RDV_ANNULE_AVEC_LA_COMMANDE;
+                // Traitée avant : le client n'a plus de compte à qui déposer quoi que ce soit.
+                case SUPPRESSION_DU_COMPTE -> null;
             };
             case HONORE -> TypeNotification.RDV_HONORE;
             case ABSENT -> TypeNotification.RDV_ABSENT;

@@ -111,6 +111,13 @@ public class VehiculeService {
 
         String plaqueNormalisee = Vehicule.normaliserPlaque(plaque);
 
+        // Le préfixe ANON- est la plaque de substitution d'un véhicule anonymisé à la suppression
+        // d'un compte (ANON- suivi de l'identifiant). Une plaque saisie ainsi pouvait prendre celle
+        // d'un véhicule à anonymiser et faire échouer la suppression de ce compte (AUD-104).
+        if (plaqueNormalisee.startsWith("ANON-")) {
+            throw new RefusTraduit("vehicule.erreur.plaque-reservee",
+                    "La plaque " + plaqueNormalisee + " est réservée par l'application.");
+        }
         if (vehicules.existsByPlaqueAndDeletedAtIsNull(plaqueNormalisee)) {
             throw new RefusTraduit("RM-12", "vehicule.erreur.plaque-enregistree",
                     new Object[]{plaqueNormalisee},

@@ -71,6 +71,8 @@ public enum TypeNotification {
     RDV_ANNULE_PAR_RETRACTATION,
     /** Rendez-vous annulé parce que le garage a annulé sa commande. */
     RDV_ANNULE_AVEC_LA_COMMANDE,
+    /** Rendez-vous annulé parce que son client a supprimé son compte, adressé à chaque administrateur actif. */
+    RDV_ANNULE_COMPTE_SUPPRIME,
     RETRACTATION_REFUSEE,
     /** Nouveau message dans un fil de discussion (BL-5) : vise le membre ou le garage. */
     MESSAGE_RECU,

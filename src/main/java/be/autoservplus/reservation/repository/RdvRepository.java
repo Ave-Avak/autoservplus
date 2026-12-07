@@ -76,6 +76,19 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
             """)
     List<Rdv> duMembreDepuis(@Param("membre") Long membreId, @Param("depuis") Instant depuis);
 
+    /**
+     * Rendez-vous en attente ou confirmés d'un membre dont le début est à venir : ceux que la
+     * suppression de son compte annule (AUD-389).
+     */
+    @Query("""
+            SELECT r FROM Rdv r
+            WHERE r.membre.id = :membre AND r.debut > :maintenant
+              AND r.statut IN (be.autoservplus.reservation.domain.StatutRdv.EN_ATTENTE,
+                               be.autoservplus.reservation.domain.StatutRdv.CONFIRME)
+            ORDER BY r.debut
+            """)
+    List<Rdv> aVenirDuMembre(@Param("membre") Long membreId, @Param("maintenant") Instant maintenant);
+
     long countByMembreEmailAndStatut(String email, StatutRdv statut);
 
     /**
