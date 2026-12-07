@@ -227,8 +227,9 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        assertThat(jdbc.queryForMap("SELECT statut, commentaire, motif_refus FROM rdv WHERE id = ?", rdv))
-                .containsEntry("statut", "ANNULE").containsEntry("commentaire", null).containsEntry("motif_refus", null);
+        assertThat(jdbc.queryForMap("SELECT statut, commentaire, motif_refus, origine_annulation FROM rdv WHERE id = ?", rdv))
+                .containsEntry("statut", "ANNULE").containsEntry("commentaire", null).containsEntry("motif_refus", null)
+                .containsEntry("origine_annulation", "SUPPRESSION_COMPTE");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM ligne_panier l JOIN panier p ON p.id = l.panier_id
                 WHERE p.membre_id = ? AND l.commande_id IS NULL""", Long.class, marie.getId()))

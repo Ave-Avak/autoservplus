@@ -60,8 +60,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <ul>
  *   <li>deux commandes payées de deux pièces à 19,99 €, donc deux factures de 39,98 €
  *       hors TVA et 48,38 € TVA comprise.</li>
- *   <li>six rendez-vous : confirmé, honoré, annulé par le membre, annulé par le garage,
- *       absent, refusé.</li>
+ *   <li>sept rendez-vous : confirmé, honoré, annulé par le membre, annulé par le garage,
+ *       absent, refusé, annulé à la suppression du compte du client (compté du côté du
+ *       client, V1002).</li>
  *   <li>trois nouveaux clients : l'acheteur, un compte vérifié aujourd'hui, un compte
  *       inséré vérifié sans date. Un compte non vérifié et un compte vérifié il y a
  *       quarante jours n'en sont pas.</li>
@@ -132,15 +133,17 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         jdbc.update("INSERT INTO vehicule (membre_id, plaque, marque, modele, motorisation) VALUES (?, '1-PIL-001', 'Volkswagen', 'Golf', 'ESSENCE')", membreId);
         Long vehicule = jdbc.queryForObject("SELECT id FROM vehicule WHERE plaque = '1-PIL-001'", Long.class);
         String[][] rendezVous = {
-                {"CONFIRME", null}, {"HONORE", null}, {"ANNULE", null},
-                {"ANNULE", "Pont en panne"}, {"ABSENT", null}, {"REFUSE", "Prestation non assurée"}};
+                {"CONFIRME", null, null}, {"HONORE", null, null}, {"ANNULE", null, "MEMBRE"},
+                {"ANNULE", "Pont en panne", "GARAGE"}, {"ABSENT", null, null},
+                {"REFUSE", "Prestation non assurée", null}, {"ANNULE", null, "SUPPRESSION_COMPTE"}};
         for (int i = 0; i < rendezVous.length; i++) {
             Instant debut = minuit.plusSeconds(3600L * (8 + i));
             jdbc.update("""
-                    INSERT INTO rdv (numero, membre_id, vehicule_id, poste_id, statut, motif_refus, debut, fin)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO rdv (numero, membre_id, vehicule_id, poste_id, statut, motif_refus, origine_annulation,
+                                     debut, fin)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, "RDV-PIL-" + i, membreId, vehicule, poste, rendezVous[i][0], rendezVous[i][1],
-                    Timestamp.from(debut), Timestamp.from(debut.plusSeconds(1800)));
+                    rendezVous[i][2], Timestamp.from(debut), Timestamp.from(debut.plusSeconds(1800)));
         }
     }
 
@@ -194,19 +197,19 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         assertThat(page).contains("79,96 €").contains("96,76 €");
         assertThat(page).contains("id=\"indicateur-panier\">39,98 €<");
         assertThat(page).contains("id=\"indicateur-clients\">3<");
-        assertThat(page).contains("id=\"indicateur-rendez-vous\">6<");
+        assertThat(page).contains("id=\"indicateur-rendez-vous\">7<");
         assertThat(page).contains("aria-current=\"true\">Ce mois<");
     }
 
     @Test
-    @DisplayName("taux d'annulation : deux annulés sur six, le membre et le garage distingués, absence et refus à part")
+    @DisplayName("taux d'annulation : trois annulés sur sept, la suppression du compte du côté du client, absence et refus à part")
     void annulations() throws Exception {
         String page = ecran("/admin?periode=jour", Locale.FRENCH);
 
-        assertThat(page).contains("id=\"indicateur-annulation\">33 %<");
-        assertThat(page).contains("2 annulés sur 6 rendez-vous : 1 par le membre, 1 par le garage.");
+        assertThat(page).contains("id=\"indicateur-annulation\">43 %<");
+        assertThat(page).contains("3 annulés sur 7 rendez-vous : 2 par le membre, 1 par le garage.");
         assertThat(page).contains("Comptés à part du taux : 1 absence, 1 demande refusée par le garage.");
-        assertThat(page).contains("Annulé : 2");
+        assertThat(page).contains("Annulé : 3");
         assertThat(page).contains("aria-current=\"true\">Aujourd&#39;hui<");
     }
 
@@ -301,7 +304,7 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
     void autresLangues() throws Exception {
         String neerlandais = ecran("/admin", Locale.of("nl"));
         assertThat(neerlandais).contains("Nieuwe klanten").contains("Deze maand").contains("79,96 €");
-        assertThat(neerlandais).contains("2 geannuleerd op 6 afspraken: 1 door het lid, 1 door de garage.");
+        assertThat(neerlandais).contains("3 geannuleerd op 7 afspraken: 2 door het lid, 1 door de garage.");
         assertThat(neerlandais).contains("1 afwezigheid, 1 aanvraag geweigerd door de garage.");
         assertThat(neerlandais).contains("1 bestelling in afwachting");
         assertThat(neerlandais).doesNotContain("Indicateurs").doesNotContain("Nouveaux clients");
@@ -326,7 +329,7 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         assertThat(csv).contains(";CA facturé HTVA;79,96\r\n").contains(";CA facturé TVAC;96,76\r\n");
         assertThat(csv).contains(";Nouveaux clients;3\r\n");
         assertThat(csv).contains(";Panier moyen HTVA, hors avoirs;39,98\r\n");
-        assertThat(csv).contains(";Taux d'annulation des rendez-vous (%);33\r\n");
+        assertThat(csv).contains(";Taux d'annulation des rendez-vous (%);43\r\n");
         assertThat(csv).contains(";Rendez-vous annulés par le garage;1\r\n");
         assertThat(csv).contains("Chiffre d'affaires par catégorie;Filtration du test;79,96\r\n");
         assertThat(csv).contains("Pièces les plus vendues;Filtre du test;4\r\n");

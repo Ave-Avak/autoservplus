@@ -196,6 +196,44 @@ class AdminRdvTemplatesIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("agenda et fiche : l'auteur de chaque annulation, traduit depuis son origine (V1002)")
+    void auteurDesAnnulations() throws Exception {
+        Utilisateur marie = utilisateurs.findByEmail("marie@exemple.be").orElseThrow();
+        Vehicule golf = vehicules.findByMembre("marie@exemple.be").getFirst();
+        PosteAtelier pont = postes.findAll().stream()
+                .filter(p -> "Pont de test".equals(p.getLibelle())).findFirst().orElseThrow();
+        Prestation vidange = prestations.findAll().stream()
+                .filter(p -> "IT-TPL-VID".equals(p.getCode())).findFirst().orElseThrow();
+        Rdv parLeMembre = new Rdv("RDV-TPL-0011", marie, golf, pont,
+                JOUR_A_VENIR.atTime(13, 0).atZone(BRUXELLES).toInstant(), Duration.ofMinutes(30), List.of(vidange), null);
+        parLeMembre.annulerParLeMembre(INSTANT_FIGE, Duration.ofHours(24));
+        Rdv parLeGarage = new Rdv("RDV-TPL-0012", marie, golf, pont,
+                JOUR_A_VENIR.atTime(14, 0).atZone(BRUXELLES).toInstant(), Duration.ofMinutes(30), List.of(vidange), null);
+        parLeGarage.annulerParLeGarage("Pont en panne", INSTANT_FIGE);
+        Rdv compteSupprime = new Rdv("RDV-TPL-0013", marie, golf, pont,
+                JOUR_A_VENIR.atTime(15, 0).atZone(BRUXELLES).toInstant(), Duration.ofMinutes(30), List.of(vidange), null);
+        compteSupprime.annulerALaSuppressionDuCompte(INSTANT_FIGE);
+        rdvs.saveAndFlush(parLeMembre);
+        rdvs.saveAndFlush(parLeGarage);
+        UUID supprime = rdvs.saveAndFlush(compteSupprime).getReference();
+
+        String jour = JOUR_A_VENIR.toString();
+        mvc.perform(get("/admin/rendez-vous/agenda").param("du", jour).param("au", jour).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Annulé par le client")))
+                .andExpect(content().string(containsString("Annulé par le garage")))
+                .andExpect(content().string(containsString("Annulé : compte supprimé par le client")));
+        mvc.perform(get("/admin/rendez-vous/agenda").param("du", jour).param("au", jour).locale(Locale.forLanguageTag("nl")))
+                .andExpect(content().string(containsString("Geannuleerd: account verwijderd door de klant")));
+        mvc.perform(get("/admin/rendez-vous/agenda").param("du", jour).param("au", jour).locale(Locale.ENGLISH))
+                .andExpect(content().string(containsString("Cancelled: account deleted by the customer")));
+        mvc.perform(get("/admin/rendez-vous/{ref}", supprime).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Annulé : compte supprimé par le client")));
+        assertThat(rdvs.findByReference(supprime).orElseThrow().getOrigineAnnulation())
+                .isEqualTo(OrigineAnnulation.SUPPRESSION_COMPTE);
+    }
+
+    @Test
     @DisplayName("GET /admin/rendez-vous/agenda en néerlandais")
     void agendaNeerlandais() throws Exception {
         mvc.perform(get("/admin/rendez-vous/agenda").locale(Locale.forLanguageTag("nl")))

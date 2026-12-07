@@ -67,7 +67,7 @@
                 <td th:text="${r.membreNom()}">Marie Dupont</td>
                 <td th:utext="${identifiants.html(r.vehicule())}">VW Golf (1-ABC-123)</td>
                 <td th:text="${#strings.listJoin(r.prestations(), ', ')}">Vidange</td>
-                <td th:text="#{'rdv.statut.' + ${r.statut()}}">Honoré</td>
+                <td th:text="${r.origineAnnulation() != null} ? #{'rdv.annulation.' + ${r.origineAnnulation()}} : #{'rdv.statut.' + ${r.statut()}}">Honoré</td>
             </tr>
             </tbody>
         </table>

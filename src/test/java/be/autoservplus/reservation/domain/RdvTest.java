@@ -469,11 +469,11 @@ class RdvTest {
     }
 
     @Nested
-    @DisplayName("qui a annulé se lit au motif (tableau de bord, A25)")
+    @DisplayName("qui a annulé se lit à l'origine de l'annulation (tableau de bord, A25, V1002)")
     class AuteurDeLAnnulation {
 
         @Test
-        @DisplayName("annulé par le membre : aucun motif, en attente comme confirmé")
+        @DisplayName("annulé par le membre : origine MEMBRE, aucun motif, en attente comme confirmé")
         void membreSansMotif() {
             Rdv enAttente = rdvDe(vidange);
             enAttente.annulerParLeMembre(DEBUT.minus(Duration.ofDays(2)), Duration.ofHours(24));
@@ -486,6 +486,31 @@ class RdvTest {
             assertThat(enAttente.getMotifRefus()).isNull();
             assertThat(confirme.getStatut()).isEqualTo(StatutRdv.ANNULE);
             assertThat(confirme.getMotifRefus()).isNull();
+            assertThat(enAttente.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.MEMBRE);
+            assertThat(confirme.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.MEMBRE);
+        }
+
+        @Test
+        @DisplayName("annulé à la suppression du compte : origine SUPPRESSION_COMPTE, sans motif, même dans le délai")
+        void suppressionDuCompte() {
+            Rdv rdv = rdvDe(vidange);
+            Instant maintenant = DEBUT.minus(Duration.ofHours(1));
+
+            rdv.annulerALaSuppressionDuCompte(maintenant);
+
+            assertThat(rdv.getStatut()).isEqualTo(StatutRdv.ANNULE);
+            assertThat(rdv.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.SUPPRESSION_COMPTE);
+            assertThat(rdv.getMotifRefus()).isNull();
+            assertThat(rdv.getDateAnnulation()).isEqualTo(maintenant);
+        }
+
+        @Test
+        @DisplayName("un rendez-vous qui n'est pas annulé n'a pas d'origine")
+        void sansAnnulation() {
+            Rdv rdv = rdvDe(vidange);
+            rdv.confirmer(AVANT_LE_DEBUT);
+
+            assertThat(rdv.getOrigineAnnulation()).isNull();
         }
 
         @Test
@@ -504,6 +529,7 @@ class RdvTest {
 
             assertThat(rdv.getStatut()).isEqualTo(StatutRdv.ANNULE);
             assertThat(rdv.getMotifRefus()).isNotBlank();
+            assertThat(rdv.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.GARAGE);
         }
     }
 

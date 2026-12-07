@@ -7,7 +7,7 @@
 <th:block th:fragment="carte(r)">
     <p class="carte-categorie">
         <span th:class="'badge badge-' + ${#strings.toLowerCase(r.statut())}"
-              th:text="#{'rdv.statut.' + ${r.statut()}}">En attente</span>
+              th:text="${r.origineAnnulation() != null} ? #{'rdv.annulation.' + ${r.origineAnnulation()}} : #{'rdv.statut.' + ${r.statut()}}">En attente</span>
     </p>
     <h3><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:text="${r.numero()}"
            th:aria-label="#{admin.rdv.action.detail.aria(${r.numero()})}">RDV-2026-0001</a></h3>

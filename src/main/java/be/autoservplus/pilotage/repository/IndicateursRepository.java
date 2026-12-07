@@ -222,16 +222,21 @@ public class IndicateursRepository {
     /**
      * Rendez-vous annulés de la période, partagés entre le membre et le garage.
      *
-     * <p>Le garage ne peut annuler qu'avec un motif, que {@code Rdv.annulerParLeGarage}
-     * écrit dans {@code motifRefus}. Le membre annule sans motif. Le motif présent ou
-     * absent sur un rendez-vous annulé dit donc qui a annulé, sans colonne de plus.</p>
+     * <p>L'auteur se lit dans {@code origineAnnulation} (V1002), que chaque annulation de
+     * l'entité écrit. Une annulation à la suppression du compte du client compte de son côté :
+     * c'est lui qui l'a provoquée. La présence d'un motif en tenait lieu avant V1002, qui a repris
+     * les lignes existantes sur cette règle.</p>
      *
      * @return deux nombres : annulations par le membre, puis par le garage
      */
     public long[] annulationsMembreEtGarage(Instant debut, Instant fin) {
         Object[] ligne = (Object[]) em.createQuery("""
-                        SELECT COALESCE(SUM(CASE WHEN r.motifRefus IS NULL THEN 1 ELSE 0 END), 0),
-                               COALESCE(SUM(CASE WHEN r.motifRefus IS NULL THEN 0 ELSE 1 END), 0)
+                        SELECT COALESCE(SUM(CASE WHEN r.origineAnnulation
+                                                 = be.autoservplus.reservation.domain.OrigineAnnulation.GARAGE
+                                            THEN 0 ELSE 1 END), 0),
+                               COALESCE(SUM(CASE WHEN r.origineAnnulation
+                                                 = be.autoservplus.reservation.domain.OrigineAnnulation.GARAGE
+                                            THEN 1 ELSE 0 END), 0)
                         FROM Rdv r
                         WHERE r.statut = be.autoservplus.reservation.domain.StatutRdv.ANNULE
                           AND r.debut >= :debut AND r.debut < :fin

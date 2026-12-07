@@ -53,7 +53,9 @@ public record RdvVueAdmin(
         boolean peutDeplacer,
         boolean jourFerie,
         /** Début prévu d'un rendez-vous honoré à la clôture de son dossier, nul sinon (V89_8). */
-        LocalDateTime debutPrevu) {
+        LocalDateTime debutPrevu,
+        /** Auteur d'une annulation (MEMBRE, GARAGE, SUPPRESSION_COMPTE), nul sinon : le gabarit le traduit. */
+        String origineAnnulation) {
 
     public static RdvVueAdmin de(Rdv rdv, ZoneId zone, Instant maintenant) {
         StatutRdv s = rdv.getStatut();
@@ -88,6 +90,7 @@ public record RdvVueAdmin(
                 rdv.peutEtreMarqueAbsent(maintenant),
                 rdv.peutEtreModifieParLeGarage(maintenant),
                 JoursFeries.estFerie(LocalDate.ofInstant(rdv.getDebut(), zone)),
-                rdv.getDebutPrevu().map(d -> LocalDateTime.ofInstant(d, zone)).orElse(null));
+                rdv.getDebutPrevu().map(d -> LocalDateTime.ofInstant(d, zone)).orElse(null),
+                rdv.getOrigineAnnulation() == null ? null : rdv.getOrigineAnnulation().name());
     }
 }

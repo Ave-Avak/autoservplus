@@ -123,7 +123,7 @@ class AdminRdvControllerTest {
                 List.of("Vidange"),
                 List.of(new be.autoservplus.catalogue.service.dto.PrestationRetenueVue("Vidange", null, false)),
                 "49,00 €", null, null,
-                true, true, true, false, false, true, false, null);
+                true, true, true, false, false, true, false, null, null);
         rdvMock = mock(Rdv.class);
         when(rdvMock.getNumero()).thenReturn("RDV-2026-0001");
     }

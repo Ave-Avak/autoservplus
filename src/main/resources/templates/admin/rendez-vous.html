@@ -46,7 +46,7 @@
                 <td><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:utext="${identifiants.html(r.numero())}"
                        th:aria-label="#{admin.rdv.action.detail.aria(${r.numero()})}">RDV-2026-0001</a></td>
                 <td th:text="${r.membreNom()}">Marie Dupont</td>
-                <td th:text="#{'rdv.statut.' + ${r.statut()}}">Confirmé</td>
+                <td th:text="${r.origineAnnulation() != null} ? #{'rdv.annulation.' + ${r.origineAnnulation()}} : #{'rdv.statut.' + ${r.statut()}}">Confirmé</td>
             </tr>
             </tbody>
         </table>

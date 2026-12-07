@@ -94,6 +94,11 @@ public class Rdv extends BaseEntity {
     @Column(name = "date_annulation")
     private Instant dateAnnulation;
 
+    /** Auteur de l'annulation, renseigné si et seulement si le rendez-vous est annulé (V1002). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origine_annulation", length = 20)
+    private OrigineAnnulation origineAnnulation;
+
     /**
      * Écrite seulement par la réservation conditionnelle de {@code RdvRepository.reserverRappel},
      * jamais par l'entité : une instance chargée avant l'envoi effacerait sinon la
@@ -397,8 +402,7 @@ public class Rdv extends BaseEntity {
                     "Un rendez-vous dont le début est passé ne peut plus être annulé, seulement marqué honoré ou absent.");
         }
         transitionVers(StatutRdv.ANNULE);
-        // Le motif dit aussi qui a annulé : le tableau de bord compte au garage tout
-        // rendez-vous annulé qui en porte un (IndicateursRepository.annulationsMembreEtGarage).
+        this.origineAnnulation = OrigineAnnulation.GARAGE;
         this.motifRefus = motif.trim();
         this.dateAnnulation = maintenant;
     }
@@ -426,9 +430,9 @@ public class Rdv extends BaseEntity {
                             .formatted(delaiAnnulation.toHours()));
         }
         transitionVers(StatutRdv.ANNULE);
-        // Aucun motif, et il ne faut pas en écrire un ici : le tableau de bord compte au
-        // membre tout rendez-vous annulé sans motif. Le jour où le membre pourra en
-        // donner un, il lui faudra sa propre colonne, ou une colonne qui nomme l'auteur.
+        // L'auteur est dans sa colonne (V1002) : le membre pourra un jour donner un motif sans
+        // que l'annulation passe au compte du garage.
+        this.origineAnnulation = OrigineAnnulation.MEMBRE;
         this.dateAnnulation = maintenant;
     }
 
@@ -436,15 +440,15 @@ public class Rdv extends BaseEntity {
      * Annulation d'un rendez-vous à venir quand son client supprime son compte (F23, AUD-389) :
      * le créneau se libère et le garage n'attend plus personne. Sans le délai d'annulation du
      * membre (RM-11), qui protège le planning d'un désistement tardif : un compte supprimé ne
-     * viendra pas, tenir le créneau n'aurait plus de sens. Sans motif, comme toute annulation
-     * du membre : le tableau de bord compte au garage les annulations motivées
-     * ({@code IndicateursRepository.annulationsMembreEtGarage}), et celle-ci vient du client.
+     * viendra pas, tenir le créneau n'aurait plus de sens. Sans motif écrit : l'origine dit la
+     * cause, que l'agenda traduit, et le tableau de bord la compte du côté du client.
      */
     public void annulerALaSuppressionDuCompte(Instant maintenant) {
         if (!statut.estEnCours()) {
             throw new IllegalStateException("Seul un rendez-vous en cours s'annule à la suppression du compte.");
         }
         transitionVers(StatutRdv.ANNULE);
+        this.origineAnnulation = OrigineAnnulation.SUPPRESSION_COMPTE;
         this.dateAnnulation = Objects.requireNonNull(maintenant, "maintenant");
     }
 
@@ -614,6 +618,7 @@ public class Rdv extends BaseEntity {
     public StatutRdv getStatut() { return statut; }
     public String getCommentaire() { return commentaire; }
     public String getMotifRefus() { return motifRefus; }
+    public OrigineAnnulation getOrigineAnnulation() { return origineAnnulation; }
     public Instant getDateAnnulation() { return dateAnnulation; }
     public Instant getRappelEnvoyeLe() { return rappelEnvoyeLe; }
     public Instant getEcheanceReponse() { return echeanceReponse; }

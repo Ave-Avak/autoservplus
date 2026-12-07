@@ -113,7 +113,7 @@ class RetraitDuVehiculeIT extends SocleIntegration {
     @Test
     @DisplayName("dossier ouvert au garage : retrait refusé, raison dite")
     void retraitRefuseAvecUnDossierOuvert() throws Exception {
-        jdbc.update("UPDATE rdv SET statut = 'ANNULE' WHERE id = ?", rdv.getId());
+        jdbc.update("UPDATE rdv SET statut = 'ANNULE', origine_annulation = 'MEMBRE' WHERE id = ?", rdv.getId());
         jdbc.update("INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva) VALUES (?, ?, 'EN_COURS', 0)",
                 "INT-RET-" + golf.getId(), golf.getId());
 
@@ -126,7 +126,7 @@ class RetraitDuVehiculeIT extends SocleIntegration {
     @Test
     @DisplayName("sans rendez-vous ni dossier ouvert : le retrait passe, le véhicule quitte la liste du membre")
     void retraitAccepte() throws Exception {
-        jdbc.update("UPDATE rdv SET statut = 'ANNULE' WHERE id = ?", rdv.getId());
+        jdbc.update("UPDATE rdv SET statut = 'ANNULE', origine_annulation = 'MEMBRE' WHERE id = ?", rdv.getId());
 
         mvc.perform(post("/mes-vehicules/{ref}/supprimer", golf.getReference())
                         .with(user(MEMBRE).roles("MEMBRE")).with(csrf()).locale(Locale.FRENCH))
