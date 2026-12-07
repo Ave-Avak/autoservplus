@@ -381,6 +381,17 @@ class RetenueCreneauIT extends SocleIntegration {
         mvc.perform(get("/admin/commandes-a-planifier").with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Créneau choisi perdu")));
+
+        // Passé le délai de rétractation, ou sans date qui lui convienne, le client garde une
+        // sortie (CGV, article 6) : rien n'est exécuté, le garage annule et rembourse en entier.
+        mvc.perform(get("/admin/commandes/{ref}/annuler", commande).with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk());
+        mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .with(csrf()).locale(Locale.FRENCH).param("motif", "Créneau fermé, aucune autre date ne convient."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("message"));
+        assertThat(statutDe(commande)).isEqualTo("REMBOURSEE");
     }
 
     /** Panier en attente du client, lignes non commandées. */
