@@ -10,15 +10,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +54,7 @@ class SuppressionCompteWebIT extends SocleIntegration {
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private PasswordEncoder encodeur;
     @Autowired private TransactionTemplate transactions;
+    @Autowired private SessionRegistry registre;
 
     /** Membre neuf, adresse unique : la classe ne rollbacke pas. */
     private Utilisateur membre() {
@@ -128,6 +134,26 @@ class SuppressionCompteWebIT extends SocleIntegration {
         assertThat(session == null || !estValide(session))
                 .as("La session doit etre morte apres la suppression")
                 .isTrue();
+    }
+
+    @Test
+    @DisplayName("deux navigateurs : la suppression faite dans le premier déconnecte le second")
+    void autreSessionDeconnectee() throws Exception {
+        Utilisateur marie = membre();
+        String idSecondNavigateur = "second-navigateur-" + marie.getId();
+        registre.registerNewSession(idSecondNavigateur, new User(marie.getEmail(), "x", List.of()));
+
+        mvc.perform(post("/supprimer-mon-compte")
+                        .with(user(marie.getEmail())).with(csrf())
+                        .param("motDePasse", MOT_DE_PASSE)
+                        .param("confirmation", "SUPPRIMER"))
+                .andExpect(redirectedUrl("/compte-supprime"));
+
+        assertThat(registre.getSessionInformation(idSecondNavigateur).isExpired())
+                .as("la session du second navigateur est fermée").isTrue();
+        // Sa requête suivante est renvoyée à la connexion, comme après une suspension.
+        mvc.perform(get("/mon-compte").session(new MockHttpSession(null, idSecondNavigateur)))
+                .andExpect(redirectedUrl("/connexion"));
     }
 
     private static boolean estValide(HttpSession session) {

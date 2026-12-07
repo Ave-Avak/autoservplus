@@ -14,6 +14,7 @@ import be.autoservplus.rgpd.repository.EchangesSuppressionRepository;
 import be.autoservplus.rgpd.repository.TracesAuditRepository;
 import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
 import be.autoservplus.vente.repository.CommandeRepository;
+import be.autoservplus.identite.service.RevocationSessions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -110,6 +111,7 @@ public class SuppressionCompteService {
     private final ApplicationEventPublisher evenements;
     private final Clock horloge;
     private final CommandeRepository commandes;
+    private final RevocationSessions revocation;
 
     public SuppressionCompteService(UtilisateurRepository utilisateurs,
                                     VehiculeAnonymisationRepository vehicules,
@@ -123,8 +125,10 @@ public class SuppressionCompteService {
                                     PasswordEncoder encodeur,
                                     ApplicationEventPublisher evenements,
                                     Clock horloge,
-                                    CommandeRepository commandes) {
+                                    CommandeRepository commandes,
+                                    RevocationSessions revocation) {
         this.commandes = commandes;
+        this.revocation = revocation;
         this.utilisateurs = utilisateurs;
         this.vehicules = vehicules;
         this.avis = avis;
@@ -214,6 +218,12 @@ public class SuppressionCompteService {
         // Flush avant le balayage : voir TracesAuditRepository, l'ordre est imposé.
         utilisateurs.saveAndFlush(membre);
         int traces = nettoyerLesTracesDAudit(adresseReelle, membre.getEmail());
+        // Les autres sessions du membre tombent avec son compte (CdC 5.2.3), comme à la
+        // suspension et au changement de mot de passe : un second navigateur resté connecté
+        // gardait l'accès à une identité effacée. Après les écritures, pour qu'un refus ne
+        // déconnecte pas un compte qui existe encore. La session qui agit est fermée par le
+        // contrôleur, après le commit.
+        int sessions = revocation.revoquer(adresseReelle);
 
         // Journal sans donnée personnelle : la référence identifie la ligne, jamais
         // la personne. Une trace de suppression qui contiendrait le nom ou l'adresse
@@ -221,9 +231,10 @@ public class SuppressionCompteService {
         JOURNAL.info("Compte {} anonymise : {} vehicule(s) supprime(s), {} devis supprime(s), "
                         + "{} fil(s) et {} notification(s) supprime(s), {} abonnement(s) agenda supprime(s), "
                         + "{} avis neutralise(s), "
-                        + "{} modification(s) de compte videe(s), {} trace(s) d audit nettoyee(s).",
+                        + "{} modification(s) de compte videe(s), {} trace(s) d audit nettoyee(s), "
+                        + "{} session(s) fermee(s).",
                 membre.getReference(), supprimes, devisSupprimes, filsSupprimes,
-                notificationsSupprimees, abonnementsSupprimes, avisNeutralises, modifications, traces);
+                notificationsSupprimees, abonnementsSupprimes, avisNeutralises, modifications, traces, sessions);
 
         evenements.publishEvent(evenement);
     }

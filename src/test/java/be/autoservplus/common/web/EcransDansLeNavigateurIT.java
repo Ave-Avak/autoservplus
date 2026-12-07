@@ -24,6 +24,7 @@ import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.service.dto.CreneauDisponible;
 import be.autoservplus.reservation.web.dto.CreneauVue;
+import be.autoservplus.rgpd.service.SuppressionCompteService;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.Navigateur;
 import be.autoservplus.support.RelevesDeTest;
@@ -1348,6 +1349,55 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(debordement(page)).as("échange depuis le dossier").isNull();
             Navigateur.garder(page, "echange-depuis-le-dossier", ETROIT, LARGE);
         });
+    }
+
+    /**
+     * Suppression du compte vue de deux navigateurs connectés au même compte, à 320 et 1280 px :
+     * le premier supprime, le second est renvoyé à la connexion à sa page suivante (CdC 5.2.3).
+     * Un compte propre au cas : la suppression est définitive.
+     */
+    @Test
+    @DisplayName("suppression du compte : le second navigateur connecté au même compte est déconnecté")
+    void suppressionDuCompteDeconnecteLesAutresNavigateurs() {
+        String email = "navigateur-suppression@exemple.be";
+        activer(MembresDeTest.membre(email, encodeur.encode(MOT_DE_PASSE), "Lambert", "Julie"));
+        String premier = connexionDuMembre(email);
+        String second = connexionDuMembre(email);
+
+        navigateur.parcourir("suppression-premier-navigateur", ETROIT, premier, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/supprimer-mon-compte");
+            assertThat(debordement(page)).as("page de suppression du compte").isNull();
+            Navigateur.garder(page, "suppression-du-compte", ETROIT, LARGE);
+            page.locator("#motDePasse").fill(MOT_DE_PASSE);
+            page.locator("#confirmation").fill(SuppressionCompteService.motDeConfirmation(Locale.FRENCH));
+            page.locator("#contenu form button[type=submit]").click();
+            page.waitForURL("**/compte-supprime");
+            assertThat(debordement(page)).as("compte supprimé").isNull();
+            Navigateur.garder(page, "compte-supprime", ETROIT, LARGE);
+        });
+        navigateur.parcourir("suppression-second-navigateur", ETROIT, second, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mon-compte");
+            assertThat(page.url()).as("le second navigateur est renvoyé à la connexion").contains("/connexion");
+            assertThat(debordement(page)).as("second navigateur après la suppression").isNull();
+            Navigateur.garder(page, "second-navigateur-apres-suppression", ETROIT, LARGE);
+        });
+    }
+
+    /** Une session de membre ouverte par le formulaire, une par appel : deux appels, deux navigateurs. */
+    private String connexionDuMembre(String email) {
+        String[] etat = new String[1];
+        navigateur.parcourir("connexion-" + email, LARGE, null, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/connexion");
+            page.locator("#email").fill(email);
+            page.locator("#password").fill(MOT_DE_PASSE);
+            page.locator("#password").press("Enter");
+            page.waitForURL(adresse -> !adresse.contains("/connexion"));
+            etat[0] = contexte.storageState();
+        });
+        return etat[0];
     }
 
     /**
