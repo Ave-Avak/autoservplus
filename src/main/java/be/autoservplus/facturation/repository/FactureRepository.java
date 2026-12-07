@@ -23,6 +23,19 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
      */
     Optional<Facture> findByCommande(Commande commande);
 
+    /**
+     * Commandes payées avant {@code avant} et restées sans facture : l'émission qui suit le
+     * paiement a échoué (AUD-93). Lues par la reprise des factures, de la plus ancienne à la
+     * plus récente, pour que la numérotation suive l'ordre des paiements autant que possible.
+     */
+    @Query(value = """
+            SELECT c.reference FROM commande c
+            WHERE c.statut = 'PAYEE' AND c.date_paiement < :avant
+              AND NOT EXISTS (SELECT 1 FROM facture f WHERE f.commande_id = c.id)
+            ORDER BY c.date_paiement, c.id
+            """, nativeQuery = true)
+    List<UUID> commandesPayeesSansFacture(@Param("avant") Instant avant);
+
     /** Facture d'atelier d'une intervention (A15, RM-17) : au plus une, {@code uq_facture_intervention}. */
     Optional<Facture> findByIntervention(Intervention intervention);
 
