@@ -224,6 +224,7 @@ public class TableFilAriane {
         fixe("/admin/export", "admin.export.titre", BACK_OFFICE);
         fixe("/admin/retractations", "admin.retractations.titre", BACK_OFFICE);
         fixe("/admin/retractations/{reference}/refuser", "admin.retractations.refus.titre", "/admin/retractations");
+        fixe("/admin/retractations/{reference}/virement", "admin.retractations.virement.titre", "/admin/retractations");
         fixe("/admin/messages", "admin.messagerie.titre", BACK_OFFICE);
         dynamique("/admin/messages/{reference}", "fil-ariane.libre", "/admin/messages",
                 attribut("fil", ConversationVue.class, ConversationVue::sujet));
