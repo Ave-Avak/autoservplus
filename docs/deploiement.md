@@ -560,13 +560,13 @@ durée de chaque étape.
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
    l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
-   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000, dernière migration du
+   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 et V1001, migrations du
    schéma. Le journal se termine par la version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1000
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1001
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0

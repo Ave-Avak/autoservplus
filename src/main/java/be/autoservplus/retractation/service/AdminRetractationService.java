@@ -173,10 +173,10 @@ public class AdminRetractationService {
         Utilisateur administrateur = administrateur(emailAdministrateur);
         Instant maintenant = horloge.instant();
 
-        // Verrou pessimiste sur la commande : la table n a pas de colonne version, et
-        // ce verrou serialise cette validation avec un eventuel webhook ou job
-        // d expiration qui viserait la meme ligne. Le second lecteur voit alors l etat
-        // deja change et la garde de l entite tranche, au lieu d ecraser l autre.
+        // Verrou pessimiste sur la commande, relue sous ce verrou (CommandeVerrou) : il
+        // serialise cette validation avec un eventuel webhook ou job d expiration qui
+        // viserait la meme ligne. Le second lecteur voit alors l etat deja change et la
+        // garde de l entite tranche, au lieu d ecraser l autre.
         Commande commande = commandes.verrouillerParId(demande.getCommande().getId())
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Commande", demande.getCommande().getReference()));

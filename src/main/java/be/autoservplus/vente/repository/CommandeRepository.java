@@ -4,11 +4,9 @@ import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.StatutCommande;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,7 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface CommandeRepository extends JpaRepository<Commande, Long> {
+public interface CommandeRepository extends JpaRepository<Commande, Long>, CommandeVerrou {
 
     /** La commande est adressée par sa référence publique, jamais par sa clé primaire. */
     @Query("""
@@ -27,16 +25,6 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
             WHERE c.reference = :reference
             """)
     Optional<Commande> findByReference(@Param("reference") UUID reference);
-
-    /**
-     * Verrou pessimiste (SELECT FOR UPDATE) : la table commande n'a pas de colonne
-     * version, et la course webhook / job d'expiration se résout en sérialisant les
-     * deux écritures. Le second lecteur voit le statut déjà changé et sa garde
-     * d'entité tranche, au lieu d'écraser silencieusement l'état de l'autre.
-     */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT c FROM Commande c WHERE c.id = :id")
-    Optional<Commande> verrouillerParId(@Param("id") Long id);
 
     /**
      * Historique des commandes d'un membre, de la plus récente à la plus ancienne

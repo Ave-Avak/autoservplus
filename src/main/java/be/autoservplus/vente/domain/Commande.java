@@ -43,6 +43,15 @@ public class Commande extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Verrouillage optimiste (V1001) : deux écritures concurrentes hors du verrou pessimiste
+     * ne se recouvrent plus en silence, la seconde échoue (AUD-23). Le verrou pessimiste de
+     * {@code CommandeVerrou} reste la voie des traitements qui se croisent sur le paiement.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @Column(name = "reference", nullable = false, updatable = false)
     private UUID reference;
 
