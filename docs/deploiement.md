@@ -613,6 +613,28 @@ le joue à chaque build, sous une horloge de base décalée.
 Après la bascule du jury, aucune nouvelle migration de démonstration ne part sur son instance. Une correction du jeu de démonstration demande une nouvelle bascule
 complète, sur base vierge, avec la sauvegarde et les contrôles ci-dessus.
 
+#### Journée du samedi 12 décembre 2026
+
+Avant la bascule, sur l'instance du jury : courriels réels par Brevo avec un expéditeur vérifié,
+clés Turnstile émises pour l'adresse de cette instance, volume monté sur `/data`, mise en veille
+de Railway désactivée du 12 au 16 décembre, `DB_POOL_MAX` réglé sur l'offre PostgreSQL.
+
+1. Verify complet vert sur la tête de la branche, puis fusion dans `main`.
+2. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
+3. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
+4. Contrôles d'après bascule : dernière version 1001, aucun échec Flyway, requêtes de contrôle.
+5. Connexion de chaque compte du README de `main` sur l'instance, second facteur compris.
+6. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
+   d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. Puis un
+   courriel réel : une demande de réinitialisation du mot de passe vers une boîte que l'on
+   consulte, reçue en moins de cinq minutes, hors du dossier des indésirables, le lien ouvrant
+   la page de l'instance. Si le courriel arrive dans les indésirables, vérifier les
+   enregistrements SPF, DKIM et DMARC du domaine de l'expéditeur avant d'aller plus loin.
+7. Redéploiement de contrôle : les PDF et les photos sont toujours servis, preuve que le
+   volume `/data` est monté.
+8. Tag `v1.1.0` et dump régénéré.
+9. Retrait de la clé SSH Railway et des deux fichiers de connexion, ci-dessous.
+
 Après la dernière bascule de la démonstration (celle du jury), retirer la clé du compte
 Railway et effacer les deux fichiers de connexion :
 
