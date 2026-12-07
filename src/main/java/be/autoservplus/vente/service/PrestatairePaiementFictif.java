@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -64,6 +65,9 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
 
     /** Paiements dont le remboursement est refusé, comme Mollie refuse un paiement trop ancien. */
     private final Set<String> remboursementsRefuses = ConcurrentHashMap.newKeySet();
+
+    /** Remboursement accepté de chaque paiement, et son statut tel qu'une relecture le rendrait. */
+    private final Map<String, EtatRemboursement> remboursementsDuPaiement = new ConcurrentHashMap<>();
 
     /**
      * Référence au hasard, et non un compteur. Un compteur en mémoire repartait de 1 à
@@ -169,7 +173,29 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
         String reference = remboursements.computeIfAbsent(demande.cleIdempotence(),
                 cle -> referenceAleatoire("re_fictif_"));
         statuts.put(demande.referencePrestataire(), StatutPaiement.REMBOURSE);
+        remboursementsDuPaiement.putIfAbsent(demande.referencePrestataire(),
+                new EtatRemboursement(reference, EtatRemboursement.Statut.EN_COURS));
         return new RemboursementCree(reference);
+    }
+
+    @Override
+    public List<EtatRemboursement> lireRemboursements(String referencePrestataire) {
+        exigerDisponible(referencePrestataire);
+        EtatRemboursement remboursement = remboursementsDuPaiement.get(referencePrestataire);
+        return remboursement == null ? List.of() : List.of(remboursement);
+    }
+
+    /**
+     * Fait passer le remboursement accepté de ce paiement au statut donné, comme Mollie le
+     * rapporterait à la relecture suivante (tests, démonstration d'un remboursement échoué).
+     */
+    public void programmerStatutDuRemboursement(String referencePrestataire, EtatRemboursement.Statut statut) {
+        EtatRemboursement actuel = remboursementsDuPaiement.get(referencePrestataire);
+        if (actuel == null) {
+            throw new IllegalStateException("Aucun remboursement accepté pour " + referencePrestataire + ".");
+        }
+        remboursementsDuPaiement.put(referencePrestataire,
+                new EtatRemboursement(actuel.referencePrestataire(), statut));
     }
 
     /**

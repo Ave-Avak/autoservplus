@@ -13,6 +13,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -92,6 +93,27 @@ class GenerateurPdfAvoirTest {
                 .contains("0123.456.789")
                 .contains("BE0123456789")
                 .contains("BE68 5390 0754 7034");
+    }
+
+    @Test
+    @DisplayName("remboursée par virement (V1003) : la mention dit le virement et sa date, plus le moyen de paiement")
+    void mentionDuVirement() throws Exception {
+        DocumentAvoir modele = avoir();
+        DocumentAvoir parVirement = new DocumentAvoir(modele.numero(), modele.dateEmission(),
+                modele.numeroFactureOrigine(), modele.dateFactureOrigine(), modele.numeroCommande(),
+                modele.cleMotif(), modele.client(), modele.lignes(), modele.ventilation(), modele.totalHtva(),
+                modele.totalTva(), modele.totalTvac(), modele.locale(), null, null, null,
+                LocalDate.of(2026, 12, 9));
+
+        String texte = texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(parVirement))
+                .replaceAll("\s+", " ");
+        String parPrestataire = texteDu(new GenerateurPdfAvoir(messageSourceReel(), GARAGE).engendrer(modele))
+                .replaceAll("\s+", " ");
+
+        assertThat(texte).contains("Le montant crédité a été remboursé par virement bancaire le")
+                .doesNotContain("moyen de paiement utilisé");
+        assertThat(parPrestataire).contains("remboursé sur le moyen de paiement utilisé")
+                .doesNotContain("virement bancaire");
     }
 
     @Test

@@ -23,7 +23,7 @@
         <dd th:text="${#temporals.format(commande.date(), 'EEEE d MMMM yyyy')}">22 août 2026</dd>
 
         <dt th:text="#{commandes.colonne.statut}">Statut</dt>
-        <dd th:text="#{'commande.statut.' + ${commande.statut().name()}}">Payée</dd>
+        <dd th:text="${commande.remboursementNonAbouti()} ? #{commandes.paiement.remboursement-en-cours} : #{'commande.statut.' + ${commande.statut().name()}}">Payée</dd>
 
         <!--/* Paiement : la section n'apparait que si un paiement a abouti. Une commande
              en attente n'a pas de mode de paiement, et laisser une case vide donnerait
@@ -33,7 +33,9 @@
             <dd th:text="${#temporals.format(commande.recuApresAnnulationLe(), 'dd/MM/yyyy')}">21/11/2026</dd>
             <th:block th:if="${commande.paiementApresAnnulationRembourse()}">
                 <dt th:text="#{commande.detail.paiement-tardif.rembourse-le}">Remboursé le</dt>
-                <dd th:text="${#temporals.format(commande.rembourseApresAnnulationLe(), 'dd/MM/yyyy')}">21/11/2026</dd>
+                <dd th:text="${commande.rembourseApresAnnulationLe() != null}
+                             ? ${#temporals.format(commande.rembourseApresAnnulationLe(), 'dd/MM/yyyy')}
+                             : ${#temporals.format(commande.rembourseParVirementLe(), 'dd/MM/yyyy')}">21/11/2026</dd>
             </th:block>
         </th:block>
         <th:block th:if="${commande.estPayee() and !commande.paiementRecuApresAnnulation()}">
@@ -78,10 +80,12 @@
        th:text="#{commande.detail.paiement-tardif.a-rembourser(${commande.totalTvac()})}">
         Votre paiement nous est parvenu après l'annulation de cette commande. Il vous sera remboursé.
     </p>
-    <p class="alert alert-info" role="status" th:if="${commande.paiementApresAnnulationRembourse()}"
+    <p class="alert alert-info" role="status"
+       th:if="${commande.paiementApresAnnulationRembourse() and commande.rembourseParLePrestataire()}"
        th:text="#{commande.detail.paiement-tardif.rembourse(${commande.totalTvac()})}">
         Votre paiement, reçu après l'annulation de cette commande, a été remboursé.
     </p>
+
 
     <!--/* Annulation décidée par le garage : le statut « Remboursée » ne dit ni qui a défait le
            contrat ni pourquoi. Le motif est celui que le garage a écrit, déjà donné au membre
@@ -89,9 +93,21 @@
     <div class="alert alert-info" role="status" th:if="${retractation != null and retractation.annuleeParLeGarage()}">
         <p th:text="#{commande.detail.annulation-garage(${#temporals.format(retractation.annuleeParLeGarageLe(), 'd MMMM yyyy')}, ${retractation.motifDuGarage()})}">
             Le garage a annulé cette commande le 3 décembre 2026. Motif : pont élévateur hors service</p>
-        <p class="mb-0" th:text="#{commande.detail.annulation-garage.remboursement(${commande.totalTvac()})}">
+        <p class="mb-0" th:if="${commande.rembourseParLePrestataire()}"
+           th:text="#{commande.detail.annulation-garage.remboursement(${commande.totalTvac()})}">
             Le remboursement de 59,29 € a été demandé sur le moyen de paiement utilisé.</p>
     </div>
+
+    <!--/* Remboursement fait par virement, ou remboursement du prestataire non abouti (V1003) :
+           la phrase du moyen de paiement utilisé se tait, celle-ci dit ce qui s'est passé. */-->
+    <p class="alert alert-info" role="status" th:if="${commande.rembourseParVirementLe() != null}"
+       th:text="#{commande.detail.remboursement-virement(${commande.totalTvac()}, ${#temporals.format(commande.rembourseParVirementLe(), 'dd/MM/yyyy')})}">
+        Le garage vous a remboursé 48,38 € par virement bancaire le 09/12/2026, sans frais pour vous.
+    </p>
+    <p class="alert alert-info" role="status" th:if="${commande.remboursementNonAbouti()}"
+       th:text="#{commande.detail.remboursement-non-abouti(${commande.totalTvac()})}">
+        Le remboursement de 48,38 € n'a pas abouti chez notre prestataire de paiement.
+    </p>
 
     <section th:if="${planification.aPlanifier() or !planification.rendezVous().isEmpty()}"
              aria-labelledby="titre-planification">

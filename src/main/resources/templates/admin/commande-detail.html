@@ -61,6 +61,21 @@
                 <dd th:text="${#temporals.format(commande.rembourseApresAnnulationLe(), 'dd/MM/yyyy HH:mm')}">21/11/2026 11:02</dd>
             </th:block>
         </th:block>
+        <!--/* Remboursement du prestataire non abouti, ou remboursement par virement (V1003) : le
+               garage le lit sur la commande, et rejoint d'ici le paiement à rembourser. */-->
+        <th:block th:if="${commande.remboursementNonAboutiLe() != null}">
+            <dt th:text="#{admin.ventes.detail.remboursement}">Remboursement</dt>
+            <dd>
+                <span th:text="#{admin.paiements-tardifs.non-abouti-le(${#temporals.format(commande.remboursementNonAboutiLe(), 'dd/MM/yyyy HH:mm')})}">Remboursement Mollie non abouti le 22/11/2026 10:12</span>
+                <br><a th:href="@{/admin/paiements-a-rembourser/{ref}(ref=${commande.referencePaiement()})}"
+                       th:text="#{admin.virement.titre}">Remboursé par virement</a>
+            </dd>
+        </th:block>
+        <th:block th:if="${commande.virementLe() != null}">
+            <dt th:text="#{admin.ventes.detail.remboursement}">Remboursement</dt>
+            <dd th:text="#{admin.ventes.detail.virement(${#temporals.format(commande.virementLe(), 'dd/MM/yyyy')}, ${commande.referenceVirement()})}">
+                Par virement le 09/12/2026, référence 2026-123</dd>
+        </th:block>
         <th:block th:if="${commande.motifAnnulation() != null}">
             <dt th:text="#{admin.ventes.detail.annulation}">Annulation</dt>
             <dd>

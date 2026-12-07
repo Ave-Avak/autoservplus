@@ -48,13 +48,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Date;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.dao.DataAccessException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -89,6 +93,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     private static final String JEAN = "jean.planif@exemple.be";
 
     @Autowired private MockMvc mvc;
+    @Autowired private Clock horloge;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PrestationRepository prestations;
@@ -1142,6 +1147,89 @@ class RendezVousCommandeIT extends SocleIntegration {
         assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
                 .isEqualTo("PAYEE");
         assertThat(annulationsDe(commande)).containsExactly(0, 0, 0);
+    }
+
+    @Test
+    @DisplayName("refus de Mollie puis virement noté : commande annulée, note de crédit qui dit le virement, courriel qui le dit (V1003)")
+    void virementApresRefusDeMollie() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange remboursée par virement"), true);
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+        LocalDate jour = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+        String aujourdhui = jour.toString();
+        String hier = jour.minusDays(1).toString();
+
+        // Avant tout refus, le virement n'est ni proposé ni accepté.
+        mvc.perform(get("/admin/commandes/{ref}/annuler", commande).with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(not(containsString("/annuler/virement"))));
+        mvc.perform(post("/admin/commandes/{ref}/annuler/virement", commande).with(admin).with(csrf())
+                        .param("motif", "Pont élévateur hors service").param("date", aujourdhui)
+                        .param("reference", "VIR-2026-0042").param("accord", "true").param("dateAccord", hier)
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("seulement après un refus ou un échec du remboursement chez Mollie")));
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+
+        prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                            .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("puis notez-le ci-dessous.")))
+                    .andExpect(content().string(containsString("/admin/commandes/" + commande + "/annuler/virement")));
+            assertThat(jdbc.queryForObject("SELECT echec_remboursement_le IS NOT NULL FROM paiement WHERE reference_mollie = ?",
+                    Boolean.class, chezLePrestataire)).as("refus noté").isTrue();
+
+            // Sans l'accord exprès du client, rien n'est fait, et la page le dit.
+            mvc.perform(post("/admin/commandes/{ref}/annuler/virement", commande).with(admin).with(csrf())
+                            .param("motif", "Pont élévateur hors service").param("date", aujourdhui)
+                            .param("reference", "VIR-2026-0042").param("dateAccord", hier).locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Cochez l&#39;accord exprès du client")));
+            assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                    .isEqualTo("PAYEE");
+
+            mvc.perform(post("/admin/commandes/{ref}/annuler/virement", commande).with(admin).with(csrf())
+                            .param("motif", "Pont élévateur hors service").param("date", aujourdhui)
+                            .param("reference", "VIR-2026-0042").param("accord", "true").param("dateAccord", hier)
+                            .locale(Locale.FRENCH))
+                    .andExpect(redirectedUrl("/admin/commandes/" + commande))
+                    .andExpect(flash().attribute("message", containsString("remboursée par virement")));
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+        assertThat(jdbc.queryForMap("""
+                SELECT statut, mode_remboursement, reference_virement, reference_remboursement FROM paiement
+                 WHERE reference_mollie = ?""", chezLePrestataire))
+                .containsEntry("statut", "REMBOURSE").containsEntry("mode_remboursement", "VIREMENT")
+                .containsEntry("reference_virement", "VIR-2026-0042").containsEntry("reference_remboursement", null);
+        assertThat(jdbc.queryForMap("""
+                SELECT a.mode_remboursement, a.virement_le FROM avoir a JOIN facture f ON f.id = a.facture_id
+                JOIN commande c ON c.id = f.commande_id WHERE c.reference = ?""", commande))
+                .containsEntry("mode_remboursement", "VIREMENT")
+                .containsEntry("virement_le", Date.valueOf(jour));
+        // La note de crédit émise est figée, mode de remboursement compris.
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE avoir SET mode_remboursement = 'PRESTATAIRE' WHERE facture_id =
+                (SELECT f.id FROM facture f JOIN commande c ON c.id = f.commande_id WHERE c.reference = ?)""", commande))
+                .isInstanceOf(DataAccessException.class);
+
+        ArgumentCaptor<Courriel> remis = ArgumentCaptor.forClass(Courriel.class);
+        verify(transport, atLeast(1)).transmettre(remis.capture());
+        assertThat(remis.getAllValues()).filteredOn(c -> "commande-annulee-garage".equals(c.type())
+                        && MARIE.equals(c.adresse()))
+                .last().extracting(Courriel::corps).asString()
+                .contains("par virement bancaire").contains("sans frais pour vous");
+        // La page du client dit le virement, et plus le moyen de paiement utilisé.
+        mvc.perform(get("/commandes/{ref}", commande).with(user(MARIE)).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("par virement bancaire le")))
+                .andExpect(content().string(not(containsString("demandé sur le moyen de paiement utilisé"))));
     }
 
     @Test

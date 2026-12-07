@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Fragment du remboursement par virement</title></head>
+<body>
+<!--/* Champs du remboursement par virement, communs aux trois écrans qui le proposent après un
+       refus ou un échec de Mollie (V1003). Aucun IBAN : la date, la référence et l'accord du
+       client suffisent. Les obligations se vérifient côté serveur (FormulaireVirement), sans
+       attribut required. */-->
+<fieldset class="champ" th:fragment="champs(virement, erreurVirement)">
+    <legend th:text="#{admin.virement.legende}">Remboursé par virement</legend>
+    <p class="message message-erreur" th:if="${erreurVirement}" role="alert" th:text="${erreurVirement}">Erreur</p>
+    <div class="champ">
+        <label for="virement-date" th:text="#{admin.virement.champ.date}">Date du virement</label>
+        <input type="date" id="virement-date" name="date" th:value="${virement?.date}">
+    </div>
+    <div class="champ">
+        <label for="virement-reference" th:text="#{admin.virement.champ.reference}">Référence du virement</label>
+        <input type="text" id="virement-reference" name="reference" maxlength="100"
+               aria-describedby="aide-virement-reference" th:value="${virement?.reference}">
+        <p id="aide-virement-reference" class="texte-info" th:text="#{admin.virement.champ.reference-aide}">
+            Telle que votre banque la donne. Aucun numéro de compte n'est gardé.</p>
+    </div>
+    <div class="champ champ-case">
+        <input type="checkbox" id="virement-accord" name="accord" value="true" th:checked="${virement?.accord}">
+        <label for="virement-accord" th:text="#{admin.virement.champ.accord}">
+            Le client a donné son accord exprès pour être remboursé par virement, sans frais pour lui</label>
+    </div>
+    <div class="champ">
+        <label for="virement-date-accord" th:text="#{admin.virement.champ.date-accord}">Date de cet accord</label>
+        <input type="date" id="virement-date-accord" name="dateAccord" th:value="${virement?.dateAccord}">
+    </div>
+</fieldset>
+</body>
+</html>

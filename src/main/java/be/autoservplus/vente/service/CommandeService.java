@@ -498,6 +498,21 @@ public class CommandeService {
      * Paiement arrivé après l'annulation de la commande, ou {@code null}. Seule une
      * commande annulée peut en porter un : les autres ne coûtent aucune lecture.
      */
+    /**
+     * Le paiement dont la liste dit le remboursement : reçu après l'annulation de la commande, ou
+     * remboursé par le prestataire puis non abouti (V1003). Nul pour toute autre commande.
+     */
+    private Paiement paiementARendre(Commande commande) {
+        if (commande.getStatut() == StatutCommande.REMBOURSEE) {
+            return paiements.findFirstByCommandeAndStatut(commande, StatutPaiement.REMBOURSEMENT_ECHOUE)
+                    .or(() -> paiements.findFirstByCommandeAndStatut(commande, StatutPaiement.REMBOURSE)
+                            .filter(paiement -> paiement.getEchecRemboursementLe() != null
+                                    && paiement.getReferenceRemboursement() != null))
+                    .orElse(null);
+        }
+        return recuApresAnnulation(commande);
+    }
+
     private Paiement recuApresAnnulation(Commande commande) {
         if (commande.getStatut() != StatutCommande.ANNULEE) {
             return null;
@@ -545,7 +560,8 @@ public class CommandeService {
      */
     private Paiement paiementAbouti(Commande commande) {
         return paiements.findByCommandeAndStatutIn(commande,
-                        List.of(StatutPaiement.REUSSI, StatutPaiement.REMBOURSE))
+                        List.of(StatutPaiement.REUSSI, StatutPaiement.REMBOURSE,
+                                StatutPaiement.REMBOURSEMENT_ECHOUE))
                 .stream()
                 .findFirst()
                 .orElse(null);
@@ -581,7 +597,7 @@ public class CommandeService {
         ZoneId zone = fuseau.zone();
         return commandes.historiqueDuMembre(email).stream()
                 .map(commande -> CommandeHistoriqueVue.de(commande, situation(commande),
-                        recuApresAnnulation(commande), zone))
+                        paiementARendre(commande), zone))
                 .toList();
     }
 }

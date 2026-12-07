@@ -91,10 +91,28 @@ public interface PaiementRepository extends JpaRepository<Paiement, Long> {
             SELECT p FROM Paiement p
             JOIN FETCH p.commande c JOIN FETCH c.membre
             WHERE p.recuApresAnnulationLe IS NOT NULL
-            ORDER BY CASE WHEN p.rembourseLe IS NULL THEN 0 ELSE 1 END,
-                     p.recuApresAnnulationLe DESC, p.id DESC
+               OR (p.referenceRemboursement IS NOT NULL AND p.echecRemboursementLe IS NOT NULL)
+            ORDER BY CASE WHEN p.statut = be.autoservplus.vente.domain.StatutPaiement.REMBOURSE THEN 1 ELSE 0 END,
+                     COALESCE(p.echecRemboursementLe, p.recuApresAnnulationLe) DESC, p.id DESC
             """)
-    List<Paiement> recusApresAnnulation();
+    List<Paiement> aRembourserParLeGarage();
+
+    /**
+     * Vrai si un remboursement de ce paiement est passé par le prestataire, réussi ou échoué
+     * depuis (V1003). Une requête de comptage, et non une lecture du paiement : chargé ici, hors
+     * verrou, il resterait l'instance gérée que le verrou rendrait ensuite sans la relire, et
+     * l'écriture qui suit échouerait sur sa version (même piège que AUD-23).
+     */
+    @Query("""
+            SELECT COUNT(p) > 0 FROM Paiement p
+            WHERE p.referenceMollie = :referencePrestataire AND p.referenceRemboursement IS NOT NULL
+              AND p.statut IN (be.autoservplus.vente.domain.StatutPaiement.REMBOURSE,
+                               be.autoservplus.vente.domain.StatutPaiement.REMBOURSEMENT_ECHOUE)
+            """)
+    boolean aUnRemboursementChezLePrestataire(@Param("referencePrestataire") String referencePrestataire);
+
+    /** Le premier paiement de la commande dans ce statut, pour la liste du membre (V1003). */
+    Optional<Paiement> findFirstByCommandeAndStatut(Commande commande, StatutPaiement statut);
 
     /** Paiements non aboutis d'une commande, à expirer avec elle (job RM-21). */
     List<Paiement> findByCommandeAndStatutIn(Commande commande, Collection<StatutPaiement> statuts);

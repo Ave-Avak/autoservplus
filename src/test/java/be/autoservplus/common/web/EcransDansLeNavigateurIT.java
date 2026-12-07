@@ -23,7 +23,10 @@ import be.autoservplus.reservation.service.DisponibiliteService;
 import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.service.dto.CreneauDisponible;
+import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.reservation.web.dto.CreneauVue;
+import be.autoservplus.retractation.service.AdminRetractationService;
+import be.autoservplus.retractation.service.RetractationService;
 import be.autoservplus.rgpd.service.SuppressionCompteService;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.Navigateur;
@@ -31,6 +34,7 @@ import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.CommandeService;
+import be.autoservplus.vente.service.EtatRemboursement;
 import be.autoservplus.vente.service.PaiementService;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
@@ -170,6 +174,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     @Autowired private PaiementService paiements;
     @Autowired private PrestatairePaiementFictif prestataireFictif;
     @Autowired private RendezVousCommandeService rendezVousCommandes;
+    @Autowired private RetractationService retractationsDuMembre;
+    @Autowired private AdminRetractationService adminRetractations;
     @Autowired private be.autoservplus.intervention.service.InterventionService dossiers;
     @Autowired private ApplicationEventPublisher evenements;
     @Autowired private JdbcTemplate jdbc;
@@ -980,7 +986,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             Navigateur.garder(page, "annulation-confirmation", ETROIT, LARGE);
 
             // Sans motif, rien n'est annulé : la page revient avec l'erreur sous le champ.
-            Locator envoyer = page.locator("#contenu form button[type=submit]");
+            Locator envoyer = page.locator("#contenu form[action$='/annuler'] button[type=submit]");
             envoyer.click();
             PlaywrightAssertions.assertThat(page.locator("#contenu .texte-erreur[role=alert]"))
                     .hasText(texte("admin.commande.annulation.validation.motif"));
@@ -1452,6 +1458,157 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(debordement(page)).as("suppression suspendue").isNull();
             Navigateur.garder(page, "suppression-suspendue", ETROIT, LARGE);
         });
+    }
+
+    /**
+     * Remboursement par virement, à 320 et 1280 px (V1003). Mollie refuse le remboursement d'une
+     * rétractation : la validation mène à la page du virement, que le garage remplit. Un
+     * remboursement accepté échoue ensuite : le client le lit sur sa commande et ne peut pas
+     * supprimer son compte, le garage le retrouve depuis la commande et note le virement, puis
+     * le client lit le virement. Un compte propre au cas.
+     */
+    @Test
+    @DisplayName("remboursement par virement : refus à la rétractation, remboursement non abouti, garage et client")
+    void remboursementParVirement() {
+        String email = "navigateur-virement@exemple.be";
+        activer(MembresDeTest.membre(email, encodeur.encode(MOT_DE_PASSE), "Martin", "Louise"));
+        String administrateur = comptes.get(Role.ADMINISTRATEUR).getEmail();
+        UUID piece = jdbc.queryForObject("SELECT reference FROM piece WHERE reference_fabricant = 'IT-NAV-1'", UUID.class);
+        UUID aRetracter = commandeDePiecePayee(email, piece);
+        UUID nonAboutie = commandeDePiecePayee(email, piece);
+        String mollieRetractation = referenceMollie(aRetracter);
+        String mollieNonAboutie = referenceMollie(nonAboutie);
+
+        UUID demande;
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                email, null, List.of(new SimpleGrantedAuthority("ROLE_MEMBRE"))));
+        try {
+            demande = retractationsDuMembre.demander(email, aRetracter, null).getReference();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        // Le garage annule l'autre commande, Mollie accepte, puis le remboursement échoue.
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                administrateur, null, List.of(new SimpleGrantedAuthority("ROLE_ADMINISTRATEUR"))));
+        try {
+            adminRetractations.annulerParLeGarage(nonAboutie, "Pièce en rupture chez le fournisseur", administrateur);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        prestataireFictif.programmerStatutDuRemboursement(mollieNonAboutie, EtatRemboursement.Statut.ECHOUE);
+        paiements.traiterNotification(mollieNonAboutie);
+        String client = connexionDuMembre(email);
+        String jour = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels")).toString();
+
+        navigateur.parcourir("virement-client-non-abouti", ETROIT, client, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/commandes/" + nonAboutie);
+            PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(
+                    texte("commande.detail.remboursement-non-abouti", montantDe(nonAboutie)));
+            assertThat(debordement(page)).as("commande au remboursement non abouti").isNull();
+            Navigateur.garder(page, "commande-remboursement-non-abouti", ETROIT, LARGE);
+            page.navigate("/supprimer-mon-compte");
+            PlaywrightAssertions.assertThat(page.locator("#contenu"))
+                    .containsText(texte("suppression.remboursement-du.explication"));
+            PlaywrightAssertions.assertThat(page.locator("#motDePasse")).hasCount(0);
+            assertThat(debordement(page)).as("suppression suspendue par un remboursement dû").isNull();
+            Navigateur.garder(page, "suppression-remboursement-du", ETROIT, LARGE);
+        });
+
+        prestataireFictif.programmerRefusDuRemboursement(mollieRetractation, true);
+        try {
+            navigateur.parcourir("virement-retractation", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+                Page page = contexte.newPage();
+                page.onDialog(boite -> boite.accept());
+                page.navigate("/admin/retractations");
+                page.locator("form[action$='/" + demande + "/valider'] button[type=submit]").click();
+                page.waitForURL("**/admin/retractations/" + demande + "/virement");
+                PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))
+                        .hasText(texte("admin.retractations.prestataire-refus"));
+                assertThat(debordement(page)).as("page du virement d'une rétractation").isNull();
+                Navigateur.garder(page, "virement-retractation-refus", ETROIT, LARGE);
+                noterLeVirement(page, "VIR-NAV-0001", jour);
+                page.waitForURL(adresse -> adresse.endsWith("/admin/retractations"));
+                PlaywrightAssertions.assertThat(page.locator("#contenu .message-succes")).isVisible();
+                Navigateur.garder(page, "virement-retractation-note", ETROIT, LARGE);
+            });
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(mollieRetractation, false);
+        }
+
+        UUID paiementNonAbouti = jdbc.queryForObject("SELECT reference FROM paiement WHERE reference_mollie = ?",
+                UUID.class, mollieNonAboutie);
+        navigateur.parcourir("virement-non-abouti-garage", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/commandes/" + nonAboutie);
+            Locator versLePaiement = page.locator("#contenu a[href='/admin/paiements-a-rembourser/" + paiementNonAbouti + "']");
+            PlaywrightAssertions.assertThat(versLePaiement).isVisible();
+            assertThat(debordement(page)).as("commande au remboursement non abouti, garage").isNull();
+            Navigateur.garder(page, "commande-remboursement-non-abouti-garage", ETROIT, LARGE);
+            page.navigate("/admin/paiements-a-rembourser");
+            assertThat(debordement(page)).as("paiements à rembourser, non abouti").isNull();
+            Navigateur.garder(page, "paiements-a-rembourser-non-abouti", ETROIT, LARGE);
+            page.navigate("/admin/paiements-a-rembourser/" + paiementNonAbouti);
+            PlaywrightAssertions.assertThat(page.locator("#contenu form[action$='/rembourser']")).hasCount(0);
+            assertThat(debordement(page)).as("paiement non abouti, virement").isNull();
+            Navigateur.garder(page, "paiement-non-abouti-virement", ETROIT, LARGE);
+            noterLeVirement(page, "VIR-NAV-0002", jour);
+            page.waitForURL(adresse -> adresse.endsWith("/admin/paiements-a-rembourser"));
+            PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText("VIR-NAV-0002");
+            Navigateur.garder(page, "paiements-a-rembourser-virement-note", ETROIT, LARGE);
+        });
+
+        navigateur.parcourir("virement-client-rembourse", ETROIT, client, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/commandes/" + nonAboutie);
+            PlaywrightAssertions.assertThat(page.locator("#contenu .alert-info").filter(
+                    new Locator.FilterOptions().setHasText(montantDe(nonAboutie)))).not().hasCount(0);
+            PlaywrightAssertions.assertThat(page.locator("#contenu")).not().containsText(
+                    texte("commande.detail.remboursement-non-abouti", montantDe(nonAboutie)));
+            assertThat(debordement(page)).as("commande remboursée par virement").isNull();
+            Navigateur.garder(page, "commande-remboursee-par-virement", ETROIT, LARGE);
+            page.navigate("/commandes/" + aRetracter);
+            assertThat(debordement(page)).as("rétractation remboursée par virement").isNull();
+            Navigateur.garder(page, "retractation-remboursee-par-virement", ETROIT, LARGE);
+            page.navigate("/supprimer-mon-compte");
+            PlaywrightAssertions.assertThat(page.locator("#motDePasse")).hasCount(1);
+        });
+    }
+
+    private static void noterLeVirement(Page page, String reference, String jour) {
+        page.locator("#virement-date").fill(jour);
+        page.locator("#virement-reference").fill(reference);
+        page.locator("#virement-accord").check();
+        page.locator("#virement-date-accord").fill(jour);
+        page.locator("form[action$='/virement'] button[type=submit]").click();
+    }
+
+    /** Une commande d'une pièce, payée jusqu'à la notification du prestataire. */
+    private UUID commandeDePiecePayee(String email, UUID piece) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                email, null, List.of(new SimpleGrantedAuthority("ROLE_MEMBRE"))));
+        try {
+            panierService.ajouterPiece(email, piece, 1);
+            UUID commande = commandeService.passerCommande(email, true, false, null).reference();
+            String page = paiements.initierPaiement(commande, email).urlRedirection();
+            String chezLePrestataire = page.substring(page.lastIndexOf('/') + 1);
+            prestataireFictif.programmerStatut(chezLePrestataire, StatutPaiement.REUSSI);
+            paiements.traiterNotification(chezLePrestataire);
+            return commande;
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private String referenceMollie(UUID commande) {
+        return jdbc.queryForObject("SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id "
+                + "WHERE c.reference = ? AND p.statut <> 'ECHOUE'", String.class, commande);
+    }
+
+    /** Le montant TVA comprise de la commande, écrit comme sur les écrans. */
+    private String montantDe(UUID commande) {
+        return FormatageRdv.eurosEcran(jdbc.queryForObject("SELECT montant_tvac FROM commande WHERE reference = ?",
+                BigDecimal.class, commande));
     }
 
     /** Une session de membre ouverte par le formulaire, une par appel : deux appels, deux navigateurs. */

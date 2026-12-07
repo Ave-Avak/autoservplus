@@ -72,6 +72,14 @@
             </li>
         </ul>
     </div>
+    <div class="alert alert-warning" th:unless="${blocages.remboursements().isEmpty()}" role="status">
+        <p th:text="#{suppression.remboursement-du.explication}">Votre compte ne peut pas être supprimé tant qu'un remboursement qui vous est dû n'est pas effectué.</p>
+        <ul>
+            <li th:each="c : ${blocages.remboursements()}">
+                <a th:href="@{/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a>
+            </li>
+        </ul>
+    </div>
     <p class="actions-formulaire" th:unless="${blocages.aucun()}">
         <a class="btn btn-outline-primary btn-lg" th:href="@{/mon-compte}" th:text="#{suppression.annuler}">Annuler</a>
     </p>

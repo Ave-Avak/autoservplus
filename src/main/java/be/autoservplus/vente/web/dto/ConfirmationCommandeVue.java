@@ -71,8 +71,8 @@ public record ConfirmationCommandeVue(
                 commande.getStatut() == StatutCommande.ANNULEE,
                 commande.getMotifAnnulation() == MotifAnnulationCommande.TIMEOUT_PAIEMENT,
                 tardif == null ? null : LocalDateTime.ofInstant(tardif.getRecuApresAnnulationLe(), zone),
-                tardif == null || tardif.getRembourseLe() == null
-                        ? null : LocalDateTime.ofInstant(tardif.getRembourseLe(), zone));
+                tardif == null || tardif.rembourseAuClientLe() == null
+                        ? null : LocalDateTime.ofInstant(tardif.rembourseAuClientLe(), zone));
     }
 
     public boolean paiementRecuApresAnnulation() {

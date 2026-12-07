@@ -22,6 +22,7 @@ import be.autoservplus.retractation.service.DecisionRetractationEvent;
 import be.autoservplus.retractation.service.RetractationDemandeeEvent;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.repository.CommandeRepository;
+import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -67,6 +68,7 @@ class NotificationEvenementListenerTest {
     @Mock private CommandeRepository commandes;
     @Mock private InterventionRepository interventions;
     @Mock private DemandeAnnulationRepository demandes;
+    @Mock private PaiementRepository paiements;
     @Mock private be.autoservplus.vente.service.RendezVousCommandeService rendezVousCommande;
     @Mock private org.springframework.transaction.PlatformTransactionManager transactions;
 
@@ -76,7 +78,7 @@ class NotificationEvenementListenerTest {
     @BeforeEach
     void setUp() {
         listener = new NotificationEvenementListener(notifications, rdvs, commandes,
-                interventions, demandes, rendezVousCommande, transactions);
+                interventions, demandes, paiements, rendezVousCommande, transactions);
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);
     }

@@ -114,7 +114,10 @@ public class PdfAvoirService {
                 facture.estDAtelier() ? factureService.interventionFacturee(facture).getNumero() : null,
                 avoir.getPrecision(),
                 // Le véhicule de la facture corrigée, figé à son émission : rien n'est relu.
-                PdfFactureService.vehiculeDe(facture));
+                PdfFactureService.vehiculeDe(facture),
+                // Lu sur la note, fixé à son émission, jamais sur le paiement : un échec du
+                // remboursement après coup ne change pas une note reconstruite (V1003).
+                avoir.getVirementLe());
     }
 
 }

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -76,6 +77,23 @@ public class AvoirService {
     public Avoir contrePasser(Facture facture, String motif) {
         return avoirs.findByFacture(facture)
                 .orElseGet(() -> emettre(facture, motif));
+    }
+
+    /**
+     * Émet la note de crédit d'une commande que le garage a remboursée par virement, après un
+     * refus du prestataire (V1003). Une facture n'a qu'une note de crédit : si elle existe déjà,
+     * elle est rendue telle quelle, sa mention comprise.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Avoir contrePasserParVirement(Facture facture, String motif, LocalDate virementLe) {
+        return avoirs.findByFacture(facture).orElseGet(() -> {
+            NumeroAvoir numero = numeros.prochain();
+            Avoir avoir = avoirs.save(Avoir.contrePassantParVirement(
+                    numero.valeur(), facture, motif, horloge.instant(), virementLe));
+            log.info("Avoir {} emis en contre-passation de la facture {} ({} EUR TVAC), rembourse par virement.",
+                    avoir.getNumero(), facture.getNumero(), avoir.getMontantTvac());
+            return avoir;
+        });
     }
 
     /**

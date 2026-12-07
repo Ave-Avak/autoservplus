@@ -49,15 +49,25 @@
                     <span th:if="${p.moyen() != null}" th:text="${p.moyen()}">bancontact</span>
                     <span th:if="${p.moyen() == null}" th:text="#{admin.paiements-tardifs.moyen.inconnu}">Non communiqué</span>
                 </td>
-                <td th:text="${#temporals.format(p.recuLe(), 'dd/MM/yyyy HH:mm')}">22/11/2026 10:12</td>
                 <td>
+                    <span th:if="${p.recuLe() != null}" th:text="${#temporals.format(p.recuLe(), 'dd/MM/yyyy HH:mm')}">22/11/2026 10:12</span>
+                    <span th:if="${p.recuLe() == null}" th:text="#{admin.paiements-tardifs.paye-avant}">Payée avant l'annulation</span>
+                </td>
+                <td>
+                    <span class="texte-info" th:if="${p.nonAbouti() != null}"
+                          th:text="#{admin.paiements-tardifs.non-abouti-le(${#temporals.format(p.nonAbouti(), 'dd/MM/yyyy HH:mm')})}">
+                        Remboursement Mollie non abouti le 22/11/2026 10:12</span>
+                    <br th:if="${p.nonAbouti() != null}">
                     <!--/* Un lien vers la page de confirmation, pas un formulaire : rien
                            ne part chez le prestataire depuis cette liste. */-->
                     <a th:if="${p.aRembourser()}"
                        th:href="@{/admin/paiements-a-rembourser/{ref}(ref=${p.reference()})}"
                        th:aria-label="#{admin.paiements-tardifs.rembourser.aria(${p.montant()}, ${p.numeroCommande()})}"
                        th:text="#{admin.paiements-tardifs.rembourser(${p.montant()})}">Rembourser 48,38 €</a>
-                    <span th:unless="${p.aRembourser()}"
+                    <span th:if="${p.virementLe() != null}"
+                          th:text="#{admin.paiements-tardifs.rembourse-virement-le(${#temporals.format(p.virementLe(), 'dd/MM/yyyy')}, ${p.referenceVirement()}, ${p.virementNotePar()})}">
+                        Remboursé par virement le 22/11/2026, référence 123, noté par admin@exemple.be</span>
+                    <span th:if="${!p.aRembourser() and p.virementLe() == null}"
                           th:text="#{admin.paiements-tardifs.rembourse-le(${#temporals.format(p.rembourseLe(), 'dd/MM/yyyy HH:mm')}, ${p.remboursePar()})}">
                         Remboursé le 22/11/2026 10:30 par admin@exemple.be</span>
                 </td>

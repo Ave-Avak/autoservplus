@@ -12,6 +12,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -460,11 +461,14 @@ public class CourrielSortant implements ServiceCourriel {
     @Override
     public void envoyerDecisionRetractation(DetailsRetractationCourriel details) {
         Locale langue = langue(details.langue());
-        String corps = details.acceptee()
-                ? corps("retractation-acceptee", langue, details.numeroCommande(),
-                        details.montantTvac(), details.numeroAvoir())
-                : corps("retractation-refusee", langue, details.numeroCommande(),
-                        details.motifRefus());
+        String corps = !details.acceptee()
+                ? corps("retractation-refusee", langue, details.numeroCommande(), details.motifRefus())
+                : details.parVirement()
+                ? corps("retractation-acceptee-virement", langue, details.numeroCommande(),
+                        details.montantTvac(), details.numeroAvoir(), jourLong(details.virementLe(), langue),
+                        jourLong(details.accordVirementLe(), langue))
+                : corps("retractation-acceptee", langue, details.numeroCommande(),
+                        details.montantTvac(), details.numeroAvoir());
         partir(details.acceptee() ? "retractation-acceptee" : "retractation-refusee",
                 details.adresseEmail(), details.prenom(), details.prenom(), langue, corps, null);
     }
@@ -472,9 +476,14 @@ public class CourrielSortant implements ServiceCourriel {
     @Override
     public void envoyerCommandeAnnuleeParLeGarage(DetailsRetractationCourriel details) {
         Locale langue = langue(details.langue());
+        String corps = details.parVirement()
+                ? corps("commande-annulee-garage-virement", langue, details.numeroCommande(), details.montantTvac(),
+                        details.numeroAvoir(), details.motifRefus(), jourLong(details.virementLe(), langue),
+                        jourLong(details.accordVirementLe(), langue))
+                : corps("commande-annulee-garage", langue, details.numeroCommande(), details.montantTvac(),
+                        details.numeroAvoir(), details.motifRefus());
         partir("commande-annulee-garage", details.adresseEmail(), details.prenom(), details.prenom(), langue,
-                corps("commande-annulee-garage", langue, details.numeroCommande(), details.montantTvac(),
-                        details.numeroAvoir(), details.motifRefus()), null);
+                corps, null);
     }
 
     @Override
@@ -494,6 +503,23 @@ public class CourrielSortant implements ServiceCourriel {
     public void envoyerAvisRemboursementApresAnnulation(Utilisateur destinataire,
                                                         String numeroCommande, String montantTvac) {
         auCompte("remboursement-apres-annulation", destinataire, null, numeroCommande, montantTvac);
+    }
+
+    @Override
+    public void envoyerAvisRemboursementParVirement(Utilisateur destinataire, String numeroCommande,
+                                                    String montantTvac, LocalDate virementLe,
+                                                    LocalDate accordLe, boolean apresUnEchec) {
+        Locale langue = langue(destinataire.getLangue());
+        String type = apresUnEchec ? "remboursement-virement-apres-echec" : "remboursement-virement-apres-annulation";
+        partir(type, destinataire.getEmail(), destinataire.nomComplet(), destinataire.getPrenom(), langue,
+                corps(type, langue, numeroCommande, montantTvac, jourLong(virementLe, langue),
+                        jourLong(accordLe, langue)), null);
+    }
+
+    @Override
+    public void envoyerAvisRemboursementNonAbouti(Utilisateur destinataire, String numeroCommande,
+                                                  String montantTvac) {
+        auCompte("remboursement-non-abouti", destinataire, null, numeroCommande, montantTvac);
     }
 
     @Override
@@ -621,6 +647,11 @@ public class CourrielSortant implements ServiceCourriel {
 
     private static String jour(ZonedDateTime instant, Locale langue, String motif) {
         return DateTimeFormatter.ofPattern(motif, langue).format(instant);
+    }
+
+    /** Un jour écrit en toutes lettres dans la langue du courriel : « 9 décembre 2026 ». */
+    private static String jourLong(LocalDate jour, Locale langue) {
+        return DateTimeFormatter.ofPattern("d MMMM yyyy", langue).format(jour);
     }
 
     private static String heure(ZonedDateTime instant) {

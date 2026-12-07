@@ -598,4 +598,104 @@ class PaiementServiceTest {
             verify(prestataire, never()).lireEtat(any());
         }
     }
+
+    @Nested
+    @DisplayName("remboursement relu à la notification du paiement (V1003)")
+    class RemboursementRelu {
+
+        /** Paiement encaissé puis remboursé par le prestataire, la commande remboursée. */
+        private Paiement paiementRembourse() {
+            Paiement paiement = paiementInitie();
+            paiement.confirmer(MAINTENANT);
+            paiement.rembourser("re_fictif_0001");
+            commande.confirmerPaiement(MAINTENANT);
+            commande.rembourser(MAINTENANT);
+            when(paiements.aUnRemboursementChezLePrestataire("tr_fictif_0001")).thenReturn(true);
+            lenient().when(paiements.saveAndFlush(any(Paiement.class))).thenAnswer(inv -> inv.getArgument(0));
+            // Un paiement remboursé reste « paid » chez Mollie.
+            statutAuthentique(StatutPaiement.REUSSI);
+            return paiement;
+        }
+
+        @Test
+        @DisplayName("remboursement échoué : REMBOURSEMENT_ECHOUE, un événement, et la commande n'est pas reconfirmée")
+        void echec() {
+            Paiement paiement = paiementRembourse();
+            when(prestataire.lireRemboursements("tr_fictif_0001")).thenReturn(List.of(
+                    new EtatRemboursement("re_fictif_0001", EtatRemboursement.Statut.ECHOUE)));
+
+            IssueRelecture issue = service.traiterNotification("tr_fictif_0001");
+
+            assertThat(issue.effet()).isEqualTo(IssueRelecture.Effet.REMBOURSEMENT_NON_ABOUTI);
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSEMENT_ECHOUE);
+            assertThat(paiement.getEchecRemboursementLe()).isEqualTo(MAINTENANT);
+            verify(evenements).publishEvent(new RemboursementNonAboutiEvent(paiement.getReference()));
+            verify(commandes, never()).verrouillerParId(any());
+        }
+
+        @Test
+        @DisplayName("remboursement annulé depuis le tableau de bord du prestataire : non abouti de même")
+        void annuleChezLePrestataire() {
+            Paiement paiement = paiementRembourse();
+            when(prestataire.lireRemboursements("tr_fictif_0001")).thenReturn(List.of(
+                    new EtatRemboursement("re_fictif_0001", EtatRemboursement.Statut.ANNULE)));
+
+            service.traiterNotification("tr_fictif_0001");
+
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSEMENT_ECHOUE);
+        }
+
+        @Test
+        @DisplayName("remboursement en cours ou effectué : rien ne change, et la notification ne lève plus rien")
+        void effectue() {
+            Paiement paiement = paiementRembourse();
+            when(prestataire.lireRemboursements("tr_fictif_0001")).thenReturn(List.of(
+                    new EtatRemboursement("re_fictif_0001", EtatRemboursement.Statut.EFFECTUE)));
+
+            IssueRelecture issue = service.traiterNotification("tr_fictif_0001");
+
+            assertThat(issue.effet()).isEqualTo(IssueRelecture.Effet.DEJA_TRAITE);
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
+            verifyNoInteractions(evenements);
+        }
+
+        @Test
+        @DisplayName("un autre remboursement que celui du paiement ne compte pas")
+        void autreRemboursement() {
+            Paiement paiement = paiementRembourse();
+            when(prestataire.lireRemboursements("tr_fictif_0001")).thenReturn(List.of(
+                    new EtatRemboursement("re_autre", EtatRemboursement.Statut.ECHOUE)));
+
+            service.traiterNotification("tr_fictif_0001");
+
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
+        }
+
+        @Test
+        @DisplayName("l'échec rejoué : constaté une fois, un seul événement")
+        void echecRejoue() {
+            Paiement paiement = paiementRembourse();
+            when(prestataire.lireRemboursements("tr_fictif_0001")).thenReturn(List.of(
+                    new EtatRemboursement("re_fictif_0001", EtatRemboursement.Statut.ECHOUE)));
+
+            service.traiterNotification("tr_fictif_0001");
+            IssueRelecture rejeu = service.traiterNotification("tr_fictif_0001");
+
+            assertThat(rejeu.effet()).isEqualTo(IssueRelecture.Effet.DEJA_TRAITE);
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSEMENT_ECHOUE);
+            verify(evenements, times(1)).publishEvent(any(RemboursementNonAboutiEvent.class));
+        }
+
+        @Test
+        @DisplayName("un paiement jamais remboursé ne fait pas relire ses remboursements")
+        void sansRemboursement() {
+            paiementInitie();
+            statutAuthentique(StatutPaiement.EN_COURS);
+            lenient().when(paiements.saveAndFlush(any(Paiement.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            service.traiterNotification("tr_fictif_0001");
+
+            verify(prestataire, never()).lireRemboursements(any());
+        }
+    }
 }

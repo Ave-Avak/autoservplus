@@ -9,6 +9,10 @@ import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
+import be.autoservplus.vente.domain.ModeRemboursement;
+import be.autoservplus.vente.domain.Paiement;
+import be.autoservplus.vente.domain.StatutPaiement;
+import be.autoservplus.vente.repository.PaiementRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,6 +20,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+
+import java.util.List;
 
 /**
  * Previent le membre de la decision prise sur sa demande de retractation (F30).
@@ -47,11 +53,14 @@ public class NotificationRetractationListener {
             LoggerFactory.getLogger(NotificationRetractationListener.class);
 
     private final DemandeAnnulationRepository demandes;
+    private final PaiementRepository paiements;
     private final ServiceCourriel courriel;
 
     public NotificationRetractationListener(DemandeAnnulationRepository demandes,
+                                            PaiementRepository paiements,
                                             ServiceCourriel courriel) {
         this.demandes = demandes;
+        this.paiements = paiements;
         this.courriel = courriel;
     }
 
@@ -68,6 +77,13 @@ public class NotificationRetractationListener {
             }
             Utilisateur membre = demande.getCommande().getMembre();
             boolean acceptee = demande.getStatut() == StatutDemandeAnnulation.VALIDEE;
+            // Décision prise après un refus de Mollie : le garage a remboursé par virement, et le
+            // courriel le dit avec les dates du virement et de l'accord (V1003).
+            Paiement virement = acceptee
+                    ? paiements.findByCommandeAndStatutIn(demande.getCommande(), List.of(StatutPaiement.REMBOURSE))
+                            .stream().filter(p -> p.getModeRemboursement() == ModeRemboursement.VIREMENT)
+                            .findFirst().orElse(null)
+                    : null;
             DetailsRetractationCourriel details = new DetailsRetractationCourriel(
                     membre.getEmail(),
                     membre.getPrenom(),
@@ -77,7 +93,9 @@ public class NotificationRetractationListener {
                             LanguesSupportees.duCompte(membre.getLangue())) : null,
                     acceptee,
                     acceptee ? demande.getAvoir().getNumero() : null,
-                    demande.getMotifDecision());
+                    demande.getMotifDecision(),
+                    virement == null ? null : virement.getVirementLe(),
+                    virement == null ? null : virement.getAccordVirementLe());
             // Une annulation décidée par le garage ne répond à aucune demande du membre : le
             // courriel l'en informe et lui donne le motif, au lieu d'accepter une demande.
             if (demande.getOrigine() == OrigineAnnulation.GARAGE) {

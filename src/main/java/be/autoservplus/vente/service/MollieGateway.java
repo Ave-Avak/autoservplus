@@ -338,12 +338,46 @@ public class MollieGateway implements PrestatairePaiement {
                     "Montant rembourse different du montant demande.");
         }
         // Un Refund Mollie naît « pending » et ne devient « refunded » qu'après
-        // exécution bancaire. Le contrat de PrestatairePaiement suppose une réponse
-        // synchrone : l'acceptation du Refund vaut ici engagement. Le passage à
-        // l'asynchrone (webhook de remboursement, statut intermédiaire sur paiement)
-        // reste pour la V2, et il ne se résout pas dans ce fichier. Le contrat synchrone
-        // tient parce que Mollie accepte le Refund sur-le-champ.
+        // exécution bancaire. L'acceptation vaut ici remboursement. Un échec ultérieur
+        // (« failed », compte du client clôturé) arrive par la notification du paiement, qui
+        // relit les remboursements (lireRemboursements) : le paiement passe alors
+        // REMBOURSEMENT_ECHOUE et le garage rembourse par virement (V1003).
         return new RemboursementCree(reponse.id());
+    }
+
+    /**
+     * Remboursements du paiement : {@code GET /v2/payments/{id}/refunds}
+     * (docs.mollie.com/reference/list-refunds). Une page suffit : un paiement n'a ici qu'un
+     * remboursement, total, et la page par défaut en rend cinquante.
+     */
+    @Override
+    public List<EtatRemboursement> lireRemboursements(String referencePrestataire) {
+        ListeRemboursementsMollie reponse = appeler(() -> client.get()
+                        .uri(constructeur -> constructeur.path("/payments/{id}/refunds")
+                                .queryParamIfPresent("testmode", modeTestEventuel())
+                                .build(referencePrestataire))
+                        .retrieve()
+                        .body(ListeRemboursementsMollie.class),
+                "relecture des remboursements du paiement");
+        if (reponse == null || reponse.embarques() == null || reponse.embarques().refunds() == null) {
+            return List.of();
+        }
+        return reponse.embarques().refunds().stream()
+                .map(remboursement -> new EtatRemboursement(remboursement.id(),
+                        projeterRemboursement(remboursement.status())))
+                .toList();
+    }
+
+    /** Statuts d'un Refund (docs.mollie.com/docs/refunds). Un statut inconnu remonte, comme pour un paiement. */
+    private static EtatRemboursement.Statut projeterRemboursement(String statutMollie) {
+        return switch (statutMollie == null ? "" : statutMollie) {
+            case "queued", "pending", "processing" -> EtatRemboursement.Statut.EN_COURS;
+            case "refunded" -> EtatRemboursement.Statut.EFFECTUE;
+            case "failed" -> EtatRemboursement.Statut.ECHOUE;
+            case "canceled" -> EtatRemboursement.Statut.ANNULE;
+            default -> throw new PrestataireIndisponibleException(
+                    "Statut de remboursement inconnu du prestataire : " + statutMollie);
+        };
     }
 
     // --- plomberie --------------------------------------------------------------------
@@ -416,5 +450,13 @@ public class MollieGateway implements PrestatairePaiement {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record RemboursementMollie(String id, String status, MontantMollie amount) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RemboursementsEmbarques(List<RemboursementMollie> refunds) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ListeRemboursementsMollie(@JsonProperty("_embedded") RemboursementsEmbarques embarques) {
     }
 }

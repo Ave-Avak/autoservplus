@@ -45,4 +45,18 @@ public interface BlocagesSuppressionRepository extends Repository<Utilisateur, L
             ORDER BY c.numero
             """, nativeQuery = true)
     List<ObjetBloquant> retractationsEnAttente(@Param("membre") Long membre);
+
+    /**
+     * Commandes dont un paiement reste à rendre au membre (V1003) : reçu après l'annulation de
+     * la commande et pas encore remboursé, ou remboursé par le prestataire puis non abouti.
+     */
+    @Query(value = """
+            SELECT DISTINCT c.reference AS reference, c.numero AS numero FROM paiement p
+            JOIN commande c ON c.id = p.commande_id
+            WHERE c.membre_id = :membre
+              AND (p.statut = 'REMBOURSEMENT_ECHOUE'
+                   OR (p.statut = 'REUSSI' AND p.recu_apres_annulation_le IS NOT NULL))
+            ORDER BY c.numero
+            """, nativeQuery = true)
+    List<ObjetBloquant> remboursementsDus(@Param("membre") Long membre);
 }

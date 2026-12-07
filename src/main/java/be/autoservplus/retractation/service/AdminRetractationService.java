@@ -24,8 +24,10 @@ import be.autoservplus.retractation.web.dto.DemandeAnnulationVueAdmin;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.StatutPaiement;
+import be.autoservplus.vente.domain.VirementClient;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
+import be.autoservplus.vente.service.ControleVirement;
 import be.autoservplus.vente.service.DemandeRemboursement;
 import be.autoservplus.vente.service.PrestatairePaiement;
 import be.autoservplus.vente.service.RemboursementCree;
@@ -40,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -131,7 +134,8 @@ public class AdminRetractationService {
         ZoneId zone = fuseau.zone();
         Instant maintenant = horloge.instant();
         return demandes.enAttente().stream()
-                .map(demande -> DemandeAnnulationVueAdmin.de(demande, zone, maintenant))
+                .map(demande -> DemandeAnnulationVueAdmin.de(demande, zone, maintenant,
+                        virementPossible(demande.getCommande().getReference())))
                 .toList();
     }
 
@@ -147,9 +151,11 @@ public class AdminRetractationService {
                 .toList();
     }
 
-    /** Une demande precise, pour l ecran de refus motive. */
+    /** Une demande precise, pour l ecran de refus motive et celui du virement. */
     public DemandeAnnulationVueAdmin vue(UUID reference) {
-        return DemandeAnnulationVueAdmin.de(charger(reference), fuseau.zone(), horloge.instant());
+        DemandeAnnulation demande = charger(reference);
+        return DemandeAnnulationVueAdmin.de(demande, fuseau.zone(), horloge.instant(),
+                virementPossible(demande.getCommande().getReference()));
     }
 
     // --- decisions ---------------------------------------------------------------------
@@ -181,7 +187,7 @@ public class AdminRetractationService {
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Commande", demande.getCommande().getReference()));
 
-        return contrePasserEtRembourser(commande, Avoir.MOTIF_RETRACTATION, avoir -> {
+        return contrePasserEtRembourser(commande, Avoir.MOTIF_RETRACTATION, null, emailAdministrateur, avoir -> {
             commande.rembourser(maintenant);
             demande.valider(avoir, administrateur, maintenant);
             // Une prestation rétractée ne s'exécute plus : ses rendez-vous à venir tombent avec
@@ -256,7 +262,7 @@ public class AdminRetractationService {
         Commande commande = commandes.verrouillerParId(id)
                 .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
         exigerAnnulable(commande);
-        return contrePasserEtRembourser(commande, Avoir.MOTIF_ANNULATION_GARAGE, avoir -> {
+        return contrePasserEtRembourser(commande, Avoir.MOTIF_ANNULATION_GARAGE, null, emailAdministrateur, avoir -> {
             commande.rembourser(maintenant, MotifAnnulationCommande.EXCEPTION_ADMIN);
             DemandeAnnulation annulation =
                     DemandeAnnulation.parLeGarage(commande, motif, avoir, administrateur, maintenant);
@@ -291,11 +297,97 @@ public class AdminRetractationService {
     }
 
     /**
+     * Accepte la rétractation alors que le prestataire a refusé de rembourser : le garage a
+     * remboursé le client par virement, avec son accord exprès, et le note (V1003). Même décision
+     * que {@link #valider}, sans appel au prestataire. Proposé seulement après ce refus.
+     *
+     * @throws RefusTraduit aucun refus du prestataire constaté, ou virement daté d'après aujourd'hui
+     */
+    @Transactional
+    public DemandeAnnulation validerParVirement(UUID reference, VirementClient virement, String emailAdministrateur) {
+        DemandeAnnulation demande = charger(reference);
+        demande.exigerEnAttente();
+        Utilisateur administrateur = administrateur(emailAdministrateur);
+        Instant maintenant = horloge.instant();
+        Commande commande = commandes.verrouillerParId(demande.getCommande().getId())
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "Commande", demande.getCommande().getReference()));
+        return contrePasserEtRembourser(commande, Avoir.MOTIF_RETRACTATION, virement, emailAdministrateur, avoir -> {
+            commande.rembourser(maintenant);
+            demande.valider(avoir, administrateur, maintenant);
+            rendezVous.annulerPourRetractation(commande, maintenant);
+            dossiers.annulerLesDossiersPlanifiesDeLaCommande(commande.getId());
+            return demande;
+        });
+    }
+
+    /**
+     * Annule la commande alors que le prestataire a refusé de la rembourser : le garage l'a
+     * remboursée par virement, avec l'accord exprès du client (V1003). Même annulation que
+     * {@link #annulerParLeGarage}, sans appel au prestataire. Proposé seulement après ce refus.
+     *
+     * @throws RefusTraduit commande non annulable, aucun refus constaté, virement daté d'après
+     *                      aujourd'hui
+     */
+    @Transactional
+    public DemandeAnnulation annulerParLeGarageParVirement(UUID referenceCommande, String motif,
+                                                           VirementClient virement, String emailAdministrateur) {
+        Utilisateur administrateur = administrateur(emailAdministrateur);
+        Instant maintenant = horloge.instant();
+        Long id = commandes.idParReference(referenceCommande)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
+        Commande commande = commandes.verrouillerParId(id)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
+        exigerAnnulable(commande);
+        return contrePasserEtRembourser(commande, Avoir.MOTIF_ANNULATION_GARAGE, virement, emailAdministrateur, avoir -> {
+            commande.rembourser(maintenant, MotifAnnulationCommande.EXCEPTION_ADMIN);
+            DemandeAnnulation annulation =
+                    DemandeAnnulation.parLeGarage(commande, motif, avoir, administrateur, maintenant);
+            rendezVous.annulerPourAnnulationParLeGarage(commande, maintenant);
+            dossiers.annulerLesDossiersPlanifiesDeLaCommande(commande.getId());
+            return annulation;
+        });
+    }
+
+    /**
+     * Note le refus du prestataire de rembourser cette commande, dans une transaction à part :
+     * celle de la décision est déjà défaite. C'est ce refus qui ouvre le remboursement par
+     * virement à l'écran (CDE art. VI.51, § 1 : le même moyen de paiement reste la règle).
+     */
+    @Transactional
+    public void noterRefusDuRemboursement(UUID referenceCommande) {
+        Commande commande = commandes.findByReference(referenceCommande)
+                .orElseThrow(() -> new RessourceIntrouvableException("Commande", referenceCommande));
+        Paiement paiement = paiementEncaisse(commande);
+        paiement.constaterRefusDuRemboursement(horloge.instant());
+        paiements.saveAndFlush(paiement);
+    }
+
+    /** Même constat, depuis la demande de rétractation dont la validation a été refusée. */
+    @Transactional
+    public void noterRefusDeLaDemande(UUID referenceDemande) {
+        noterRefusDuRemboursement(charger(referenceDemande).getCommande().getReference());
+    }
+
+    /** Vrai si le prestataire a refusé de rembourser cette commande encore payée. */
+    @Transactional(readOnly = true)
+    public boolean virementPossible(UUID referenceCommande) {
+        return commandes.findByReference(referenceCommande)
+                .flatMap(commande -> paiements.findByCommandeAndStatutIn(commande, List.of(StatutPaiement.REUSSI))
+                        .stream().findFirst())
+                .map(Paiement::peutEtreRembourseParVirement)
+                .orElse(false);
+    }
+
+    /**
      * Traitement commun à la rétractation acceptée et à l'annulation par le garage : note de
      * crédit, décision, puis remboursement chez le prestataire en dernier. {@code decision}
      * reçoit la note de crédit, pose les changements d'état et rend la demande à enregistrer.
+     * Avec un {@code virement}, rien ne part chez le prestataire : la note de crédit dit le
+     * virement, et le paiement le porte.
      */
     private DemandeAnnulation contrePasserEtRembourser(Commande commande, String motifAvoir,
+                                                       VirementClient virement, String auteur,
                                                        Function<Avoir, DemandeAnnulation> decision) {
         Facture facture = factures.findByCommande(commande)
                 .orElseThrow(() -> new RegleMetierException(
@@ -303,11 +395,20 @@ public class AdminRetractationService {
                                 + "L emission a echoue ou n a pas encore eu lieu.")
                                 .formatted(commande.getNumero())));
         Paiement paiement = paiementEncaisse(commande);
+        if (virement != null) {
+            if (!paiement.peutEtreRembourseParVirement()) {
+                throw new RefusTraduit("admin.virement.erreur.sans-refus",
+                        "Le virement ne se note qu'après un refus de Mollie.");
+            }
+            ControleVirement.exigerPasse(virement, LocalDate.ofInstant(horloge.instant(), fuseau.zone()));
+        }
 
         // Avoir d abord : il consomme un numero de la suite legale, et c est
         // l operation la plus susceptible d echouer sur une garde (idempotence,
         // coherence des montants). Mieux vaut echouer avant d avoir rendu l argent.
-        Avoir avoir = avoirs.contrePasser(facture, motifAvoir);
+        Avoir avoir = virement == null
+                ? avoirs.contrePasser(facture, motifAvoir)
+                : avoirs.contrePasserParVirement(facture, motifAvoir, virement.le());
         DemandeAnnulation demande = decision.apply(avoir);
         try {
             commandes.saveAndFlush(commande);
@@ -315,6 +416,15 @@ public class AdminRetractationService {
         } catch (OptimisticLockingFailureException e) {
             throw new ConflitConcurrenceException(
                     "Cette demande vient d etre traitee par un autre administrateur.");
+        }
+
+        if (virement != null) {
+            paiement.rembourserParVirement(virement, horloge.instant(), auteur);
+            paiements.saveAndFlush(paiement);
+            log.info("Annulation {} validee : commande {} remboursee par virement ({} EUR), avoir {}.",
+                    demande.getReference(), commande.getNumero(), paiement.getMontant(), avoir.getNumero());
+            evenements.publishEvent(new DecisionRetractationEvent(demande.getReference()));
+            return demande;
         }
 
         // Appel externe en DERNIER : un refus du prestataire annule tout ce qui

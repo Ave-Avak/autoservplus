@@ -2,6 +2,8 @@ package be.autoservplus.vente.service;
 
 import be.autoservplus.vente.domain.StatutPaiement;
 
+import java.util.List;
+
 /**
  * Contrat du prestataire de paiement en ligne.
  *
@@ -66,4 +68,12 @@ public interface PrestatairePaiement {
      * deux fois, là où une clé tirée au hasard offrirait la garantie inverse.</p>
      */
     RemboursementCree rembourser(DemandeRemboursement demande);
+
+    /**
+     * Remboursements du paiement, relus chez le prestataire. Mollie notifie un remboursement qui
+     * passe processing, refunded ou failed par l'adresse de notification du paiement, avec
+     * l'identifiant du paiement et non celui du remboursement (docs.mollie.com/reference/webhooks) :
+     * la notification ne dit pas ce qui a changé, cette relecture le dit.
+     */
+    List<EtatRemboursement> lireRemboursements(String referencePrestataire);
 }

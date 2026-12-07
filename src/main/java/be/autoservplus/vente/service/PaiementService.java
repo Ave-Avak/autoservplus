@@ -4,6 +4,7 @@ import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.ModeRemboursement;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.domain.StatutCommande;
@@ -178,7 +179,7 @@ public class PaiementService {
         List<String> relues = new ArrayList<>();
         for (TentativeOuverte tentative : ouvertes) {
             EtatPaiement etat = prestataire.lireEtat(tentative.reference());
-            transaction.execute(statut -> appliquer(paiementPrestataire(tentative.reference()), etat));
+            transaction.execute(statut -> appliquer(paiementPrestataire(tentative.reference()), etat, List.of()));
             relues.add(decrire(tentative, etat));
             switch (etat.statut()) {
                 case EN_COURS -> enCours = true;
@@ -200,7 +201,7 @@ public class PaiementService {
                         }
                     }
                 }
-                case REUSSI, ECHOUE, EXPIRE, REMBOURSE -> {
+                case REUSSI, ECHOUE, EXPIRE, REMBOURSE, REMBOURSEMENT_ECHOUE -> {
                     // Close : la dernière transaction constate la commande payée, ou
                     // crée une nouvelle tentative.
                 }
@@ -442,7 +443,15 @@ public class PaiementService {
         // état relu plus tôt qu'une notification concurrente ne défait rien : appliquer ne
         // fait avancer le paiement que vers un état qu'il n'a pas encore.
         EtatPaiement etat = prestataire.lireEtat(referencePrestataire);
-        return appliquer(paiementPrestataire(referencePrestataire), etat);
+        // Mollie notifie aussi par cette adresse un remboursement qui passe processing,
+        // refunded ou failed, avec l'identifiant du paiement (docs.mollie.com/reference/webhooks).
+        // Le statut du paiement reste « paid » : seule la liste de ses remboursements dit ce qui
+        // a changé. Relue avant le verrou, comme l'état, et seulement si un remboursement est
+        // passé par le prestataire.
+        List<EtatRemboursement> remboursements = paiements.aUnRemboursementChezLePrestataire(referencePrestataire)
+                ? prestataire.lireRemboursements(referencePrestataire)
+                : List.of();
+        return appliquer(paiementPrestataire(referencePrestataire), etat, remboursements);
     }
 
     /**
@@ -452,7 +461,7 @@ public class PaiementService {
      */
     @Transactional
     public IssueRelecture constater(String referencePrestataire, EtatPaiement etat) {
-        return appliquer(paiementPrestataire(referencePrestataire), etat);
+        return appliquer(paiementPrestataire(referencePrestataire), etat, List.of());
     }
 
     private Paiement paiementPrestataire(String referencePrestataire) {
@@ -466,13 +475,21 @@ public class PaiementService {
      * celle de la notification, ou celle qu'ouvre la reprise d'une tentative après une
      * relecture faite hors transaction.
      */
-    private IssueRelecture appliquer(Paiement paiement, EtatPaiement etat) {
+    private IssueRelecture appliquer(Paiement paiement, EtatPaiement etat,
+                                     List<EtatRemboursement> remboursements) {
         String referencePrestataire = paiement.getReferenceMollie();
         // Le moyen arrive dans la même réponse que le statut, et se pose dès qu'il est
         // connu, y compris sur un paiement qui n'a pas encore abouti. L'entité refuse
         // de le réécrire, donc un rejeu ne peut pas l'altérer.
         paiement.enregistrerMethode(etat.methode());
         StatutPaiement statutAuthentique = etat.statut();
+        if (paiement.getStatut() == StatutPaiement.REMBOURSE
+                || paiement.getStatut() == StatutPaiement.REMBOURSEMENT_ECHOUE) {
+            // Un paiement remboursé reste « paid » chez Mollie : le confirmer de nouveau
+            // tenterait REMBOURSE vers REUSSI, que l'entité refuse, et la notification d'un
+            // remboursement échouerait sans fin. Seul le remboursement peut avoir changé.
+            return new IssueRelecture(statutAuthentique, suivreLeRemboursement(paiement, remboursements));
+        }
         IssueRelecture.Effet effet = switch (statutAuthentique) {
             case REUSSI -> confirmer(paiement);
             case ECHOUE, EXPIRE -> clore(paiement, statutAuthentique);
@@ -485,9 +502,11 @@ public class PaiementService {
                 yield IssueRelecture.Effet.DEJA_TRAITE;
             }
             case INITIE -> IssueRelecture.Effet.EN_ATTENTE; // rien de neuf à constater
-            case REMBOURSE -> {
-                log.warn("Statut REMBOURSE recu pour le paiement {} : bloc retractation "
-                        + "a venir, ignore.", referencePrestataire);
+            case REMBOURSE, REMBOURSEMENT_ECHOUE -> {
+                // Aucune projection d'un statut de paiement Mollie ne les rend : un
+                // remboursement se lit dans la liste des remboursements, plus haut.
+                log.warn("Statut {} recu pour le paiement {} : ignore.", statutAuthentique,
+                        referencePrestataire);
                 yield IssueRelecture.Effet.DEJA_TRAITE;
             }
         };
@@ -547,6 +566,34 @@ public class PaiementService {
         evenements.publishEvent(new PaiementApresAnnulationEvent(
                 paiement.getReference(), commande.getReference()));
         return IssueRelecture.Effet.ENCAISSE_APRES_ANNULATION;
+    }
+
+    /**
+     * Remboursement relu à la notification du paiement. S'il n'aboutira pas (failed, ou canceled
+     * depuis le tableau de bord du prestataire), l'argent est revenu au garage : le paiement passe
+     * REMBOURSEMENT_ECHOUE, une fois, et le garage peut le rembourser par virement. La note de
+     * crédit déjà émise ne change pas.
+     */
+    private IssueRelecture.Effet suivreLeRemboursement(Paiement paiement,
+                                                      List<EtatRemboursement> remboursements) {
+        if (paiement.getStatut() != StatutPaiement.REMBOURSE
+                || paiement.getModeRemboursement() != ModeRemboursement.PRESTATAIRE) {
+            return IssueRelecture.Effet.DEJA_TRAITE;
+        }
+        boolean nAboutiraPas = remboursements.stream()
+                .filter(remboursement -> remboursement.referencePrestataire()
+                        .equals(paiement.getReferenceRemboursement()))
+                .anyMatch(remboursement -> remboursement.statut().nAboutiraPas());
+        if (!nAboutiraPas) {
+            return IssueRelecture.Effet.DEJA_TRAITE;
+        }
+        paiement.constaterEchecDuRemboursement(horloge.instant());
+        paiements.saveAndFlush(paiement);
+        log.warn("Remboursement {} du paiement {} (commande {}) non abouti chez le prestataire : "
+                        + "a rembourser par virement.", paiement.getReferenceRemboursement(),
+                paiement.getReference(), paiement.getCommande().getNumero());
+        evenements.publishEvent(new RemboursementNonAboutiEvent(paiement.getReference()));
+        return IssueRelecture.Effet.REMBOURSEMENT_NON_ABOUTI;
     }
 
     private void confirmerLePaiementSeul(Paiement paiement) {

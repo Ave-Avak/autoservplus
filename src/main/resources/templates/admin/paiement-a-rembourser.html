@@ -16,6 +16,8 @@
 <main id="contenu">
     <h1 th:text="#{admin.paiements-tardifs.confirmer.titre}">Confirmer le remboursement</h1>
 
+    <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Mollie a refusé.</div>
+
     <dl class="vehicule-details">
         <div>
             <dt th:text="#{admin.paiements-tardifs.colonne.commande}">Commande</dt>
@@ -29,23 +31,45 @@
             <dt th:text="#{commandes.colonne.montant}">Montant TVAC</dt>
             <dd th:text="${paiement.montant()}">48,38 €</dd>
         </div>
-        <div>
+        <div th:if="${paiement.recuLe() != null}">
             <dt th:text="#{admin.paiements-tardifs.colonne.recu}">Reçu le</dt>
             <dd th:text="${#temporals.format(paiement.recuLe(), 'dd/MM/yyyy HH:mm')}">22/11/2026 10:12</dd>
         </div>
+        <div th:if="${paiement.nonAbouti() != null}">
+            <dt th:text="#{admin.paiements-tardifs.non-abouti}">Remboursement non abouti le</dt>
+            <dd th:text="${#temporals.format(paiement.nonAbouti(), 'dd/MM/yyyy HH:mm')}">22/11/2026 10:12</dd>
+        </div>
     </dl>
 
-    <p th:text="#{admin.paiements-tardifs.confirmation}">
-        Rembourser ce paiement ? Le montant sera rendu au client par le prestataire de paiement.
-    </p>
-
-    <form th:action="@{/admin/paiements-a-rembourser/{ref}/rembourser(ref=${paiement.reference()})}" method="post">
-        <p class="actions-page">
-            <button type="submit" class="btn-cta"
-                    th:text="#{admin.paiements-tardifs.confirmer(${paiement.montant()})}">Confirmer le remboursement de 48,38 €</button>
-            <a th:href="@{/admin/paiements-a-rembourser}" th:text="#{admin.paiements-tardifs.confirmer.annuler}">Ne pas rembourser maintenant</a>
+    <!--/* Par le prestataire tant qu'il le peut : un paiement reçu après annulation. */-->
+    <th:block th:if="${paiement.parLePrestataire()}">
+        <p th:text="#{admin.paiements-tardifs.confirmation}">
+            Rembourser ce paiement ? Le montant sera rendu au client par le prestataire de paiement.
         </p>
-    </form>
+
+        <form th:action="@{/admin/paiements-a-rembourser/{ref}/rembourser(ref=${paiement.reference()})}" method="post">
+            <p class="actions-page">
+                <button type="submit" class="btn-cta"
+                        th:text="#{admin.paiements-tardifs.confirmer(${paiement.montant()})}">Confirmer le remboursement de 48,38 €</button>
+                <a th:href="@{/admin/paiements-a-rembourser}" th:text="#{admin.paiements-tardifs.confirmer.annuler}">Ne pas rembourser maintenant</a>
+            </p>
+        </form>
+    </th:block>
+
+    <!--/* Par virement après un refus ou un échec de Mollie seulement (CDE art. VI.51, § 1). */-->
+    <section th:if="${paiement.virementPossible()}" aria-labelledby="titre-virement">
+        <h2 id="titre-virement" th:text="#{admin.virement.titre}">Remboursé par virement</h2>
+        <p th:text="${paiement.nonAbouti() != null} ? #{admin.paiements-tardifs.virement.intro-echec} : #{admin.paiements-tardifs.virement.intro}">
+            Mollie n'a pas pu rembourser ce paiement. Si vous avez remboursé le client par virement, avec son accord exprès, notez-le ici.</p>
+        <form class="formulaire" method="post" novalidate
+              th:action="@{/admin/paiements-a-rembourser/{ref}/virement(ref=${paiement.reference()})}">
+            <fieldset th:replace="~{fragments/virement :: champs(${virement}, ${erreurVirement})}"></fieldset>
+            <p class="actions-page">
+                <button type="submit" class="btn-cta" th:text="#{admin.virement.confirmer}">Remboursé par virement</button>
+                <a th:href="@{/admin/paiements-a-rembourser}" th:text="#{admin.paiements-tardifs.confirmer.annuler}">Ne pas rembourser maintenant</a>
+            </p>
+        </form>
+    </section>
 </main>
 
 <div th:replace="~{fragments/pied :: pied}"></div>

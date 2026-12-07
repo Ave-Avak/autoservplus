@@ -5,6 +5,7 @@ import be.autoservplus.common.montant.CalculTva;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.ModeRemboursement;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.SituationPaiement;
@@ -12,6 +13,7 @@ import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
@@ -73,7 +75,11 @@ public record CommandeDetailVue(
         /** Motif d'une commande annulée, ou {@code null} : la page dit pourquoi (K23). */
         MotifAnnulationCommande motifAnnulation,
         /** Jour et heure de l'annulation, au garage, ou {@code null}. */
-        LocalDateTime annuleeLe) {
+        LocalDateTime annuleeLe,
+        /** Jour du virement par lequel le garage a remboursé, ou {@code null} (V1003). */
+        LocalDate rembourseParVirementLe,
+        /** Remboursement accepté par le prestataire puis non abouti, pas encore rendu (V1003). */
+        boolean remboursementNonAbouti) {
 
     /** Motifs d'une commande annulée parce que son paiement n'est pas arrivé (RM-21). */
     private static final Set<MotifAnnulationCommande> FAUTE_DE_PAIEMENT = EnumSet.of(
@@ -152,7 +158,10 @@ public record CommandeDetailVue(
                 paiement == null ? null : local(paiement.getRembourseLe(), zone),
                 commande.getLangueDocument().name(),
                 commande.getMotifAnnulation(),
-                local(commande.getDateAnnulation(), zone));
+                local(commande.getDateAnnulation(), zone),
+                paiement != null && paiement.getModeRemboursement() == ModeRemboursement.VIREMENT
+                        ? paiement.getVirementLe() : null,
+                paiement != null && paiement.getStatut() == StatutPaiement.REMBOURSEMENT_ECHOUE);
     }
 
     /** TVA par taux des lignes données, par le même calcul que la facture. */
@@ -175,7 +184,15 @@ public record CommandeDetailVue(
     }
 
     public boolean paiementApresAnnulationRembourse() {
-        return rembourseApresAnnulationLe != null;
+        return rembourseApresAnnulationLe != null || rembourseParVirementLe != null;
+    }
+
+    /**
+     * Le remboursement en cours ou fait par le prestataire, sur le moyen de paiement utilisé : ni
+     * virement, ni échec. Les phrases qui le disent se taisent sinon.
+     */
+    public boolean rembourseParLePrestataire() {
+        return rembourseParVirementLe == null && !remboursementNonAbouti;
     }
 
     /** Le même détail, augmenté du lien vers sa facture. */
@@ -183,7 +200,8 @@ public record CommandeDetailVue(
         return new CommandeDetailVue(reference, numero, date, statut, lignes,
                 totalHtva, totalTva, tvaParTaux, totalTvac, methodePaiement, datePaiement,
                 statutPaiement, situation, referenceFacture, numeroFacture,
-                recuApresAnnulationLe, rembourseApresAnnulationLe, langueContrat, motifAnnulation, annuleeLe);
+                recuApresAnnulationLe, rembourseApresAnnulationLe, langueContrat, motifAnnulation, annuleeLe,
+                rembourseParVirementLe, remboursementNonAbouti);
     }
 
     /**

@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -144,8 +145,19 @@ public class JournalService {
                 apres == null || apres.isBlank() ? vide : apres}, langue);
 
         if (EntreeJournal.TYPE_REMBOURSEMENT.equals(type)) {
-            return messages.getMessage("admin.journal.remboursement", new Object[]{
-                    FormatageRdv.eurosEcran(new java.math.BigDecimal(avant)), apres}, langue);
+            String montant = FormatageRdv.eurosEcran(new java.math.BigDecimal(avant));
+            // Sans « champ », le remboursement d'un paiement reçu après annulation par le
+            // prestataire. VIREMENT, REFUS et ECHEC viennent de V1003.
+            if ("VIREMENT".equals(champ)) {
+                String jour = LocalDate.parse(motif).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                return messages.getMessage("admin.journal.remboursement.virement",
+                        new Object[]{montant, apres, jour}, langue);
+            }
+            if ("REFUS".equals(champ) || "ECHEC".equals(champ)) {
+                return messages.getMessage("admin.journal.remboursement." + champ.toLowerCase(Locale.ROOT),
+                        new Object[]{montant, apres}, langue);
+            }
+            return messages.getMessage("admin.journal.remboursement", new Object[]{montant, apres}, langue);
         }
         if (EntreeJournal.TYPE_ENCAISSEMENT.equals(type)) {
             String montant = FormatageRdv.eurosEcran(new java.math.BigDecimal(avant));

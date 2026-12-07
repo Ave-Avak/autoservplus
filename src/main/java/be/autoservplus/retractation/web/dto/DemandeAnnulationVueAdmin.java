@@ -36,13 +36,20 @@ public record DemandeAnnulationVueAdmin(
         String membreEmail,
         String motifMembre,
         String motifDecision,
-        boolean peutDecider) {
+        boolean peutDecider,
+        /** Mollie a refusé le remboursement : le garage peut noter un virement (V1003). */
+        boolean virementPossible) {
 
     /** Au-dela de ce seuil, le remboursement legal approche : le dossier passe en tete. */
     private static final long SEUIL_URGENCE_JOURS = 10;
 
     public static DemandeAnnulationVueAdmin de(DemandeAnnulation demande, ZoneId zone,
                                                Instant maintenant) {
+        return de(demande, zone, maintenant, false);
+    }
+
+    public static DemandeAnnulationVueAdmin de(DemandeAnnulation demande, ZoneId zone,
+                                               Instant maintenant, boolean virementPossible) {
         long jours = Duration.between(demande.getDateDemande(), maintenant).toDays();
         return new DemandeAnnulationVueAdmin(
                 demande.getReference(),
@@ -57,7 +64,8 @@ public record DemandeAnnulationVueAdmin(
                 demande.getCommande().getMembre().getEmail(),
                 demande.getMotifMembre(),
                 demande.getMotifDecision(),
-                demande.estEnAttente());
+                demande.estEnAttente(),
+                demande.estEnAttente() && virementPossible);
     }
 
     /** Le membre n a pas a se justifier : l absence de motif est le cas normal. */

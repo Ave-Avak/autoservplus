@@ -128,6 +128,48 @@ public class JournalRepository {
                            OR u.nom ILIKE CAST(:motif AS text)
                            OR u.prenom ILIKE CAST(:motif AS text))
                     """);
+            // Remboursement par virement noté par le garage (V1003) : la référence du virement
+            // dans « apres », son jour dans « motif ».
+            morceaux.add("""
+                    SELECT p.virement_note_le AS horodatage,
+                           'REMBOURSEMENT' AS type,
+                           u.prenom AS prenom, u.nom AS nom,
+                           c.numero AS cible,
+                           'VIREMENT' AS champ,
+                           CAST(p.montant AS text) AS avant,
+                           p.reference_virement AS apres,
+                           CAST(p.virement_le AS text) AS motif,
+                           CAST(NULL AS text) AS clef
+                    FROM paiement p
+                    JOIN commande c ON c.id = p.commande_id
+                    LEFT JOIN utilisateur u ON u.email = p.virement_note_par
+                    WHERE p.virement_note_le IS NOT NULL
+                      AND (CAST(:depuis AS timestamptz) IS NULL OR p.virement_note_le >= CAST(:depuis AS timestamptz))
+                      AND (CAST(:jusqua AS timestamptz) IS NULL OR p.virement_note_le < CAST(:jusqua AS timestamptz))
+                      AND (CAST(:acteur AS text) IS NULL
+                           OR u.nom ILIKE CAST(:motif AS text)
+                           OR u.prenom ILIKE CAST(:motif AS text))
+                    """);
+            // Refus ou échec du remboursement chez le prestataire (V1003), constat du système :
+            // sans auteur, il disparaît d'une recherche par personne. Un refus ne laisse aucune
+            // référence de remboursement, un échec garde celle du remboursement accepté.
+            morceaux.add("""
+                    SELECT p.echec_remboursement_le AS horodatage,
+                           'REMBOURSEMENT' AS type,
+                           CAST(NULL AS text) AS prenom, CAST(NULL AS text) AS nom,
+                           c.numero AS cible,
+                           CASE WHEN p.reference_remboursement IS NULL THEN 'REFUS' ELSE 'ECHEC' END AS champ,
+                           CAST(p.montant AS text) AS avant,
+                           p.reference_remboursement AS apres,
+                           NULL AS motif,
+                           CAST(NULL AS text) AS clef
+                    FROM paiement p
+                    JOIN commande c ON c.id = p.commande_id
+                    WHERE p.echec_remboursement_le IS NOT NULL
+                      AND (CAST(:depuis AS timestamptz) IS NULL OR p.echec_remboursement_le >= CAST(:depuis AS timestamptz))
+                      AND (CAST(:jusqua AS timestamptz) IS NULL OR p.echec_remboursement_le < CAST(:jusqua AS timestamptz))
+                      AND CAST(:acteur AS text) IS NULL
+                    """);
         }
         if (tousTypes || EntreeJournal.TYPE_ENCAISSEMENT.equals(type)) {
             // Un encaissement donne deux entrées : son enregistrement, puis son annulation

@@ -48,9 +48,15 @@ public record CommandeHistoriqueVue(
                 false, false);
     }
 
-    /** @param tardif paiement reçu après l'annulation de la commande, ou {@code null} */
+    /**
+     * @param aRendre paiement reçu après l'annulation de la commande, ou remboursement non abouti
+     *                chez le prestataire (V1003), ou {@code null}
+     */
     public static CommandeHistoriqueVue de(Commande commande, SituationPaiement situation,
-                                           Paiement tardif, ZoneId zone) {
+                                           Paiement aRendre, ZoneId zone) {
+        // Rendu au client : par le prestataire ou par un virement noté. Un remboursement non
+        // abouti ne l'est pas, et reste « en cours » tant que le garage ne l'a pas refait.
+        boolean rendu = aRendre != null && aRendre.rembourseAuClientLe() != null;
         return new CommandeHistoriqueVue(
                 commande.getReference(),
                 commande.getNumero(),
@@ -60,8 +66,8 @@ public record CommandeHistoriqueVue(
                 situation,
                 null,
                 null,
-                tardif != null && tardif.getRembourseLe() == null,
-                tardif != null && tardif.getRembourseLe() != null);
+                aRendre != null && !rendu,
+                aRendre != null && rendu);
     }
 
     /** La même ligne, augmentée du lien vers sa facture. */

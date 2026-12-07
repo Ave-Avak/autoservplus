@@ -101,6 +101,15 @@ public enum TypeNotification {
      */
     PAIEMENT_A_REMBOURSER,
     /**
+     * Remboursement accepté par le prestataire puis non abouti (V1003), à rembourser par
+     * virement depuis le back-office. Adressée à chaque administrateur actif.
+     */
+    REMBOURSEMENT_A_REPRENDRE,
+    /** Le même événement, adressé au membre : le garage le contacte pour un virement. */
+    REMBOURSEMENT_NON_ABOUTI,
+    /** Le garage a remboursé le membre par virement, après un refus ou un échec du prestataire. */
+    REMBOURSE_PAR_VIREMENT,
+    /**
      * Créneau choisi au récapitulatif devenu indisponible avant la confirmation du paiement
      * (V89_7, V993), par une fermeture que le garage a posée entre-temps le plus souvent : la
      * prestation est payée et reste à planifier. Adressée au membre, avec la commande et le

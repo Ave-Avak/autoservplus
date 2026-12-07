@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{admin.virement.titre} + ' | AutoServ+'">Remboursé par virement | AutoServ+</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+</head>
+<body>
+
+<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+
+<header th:replace="~{fragments/back-office :: entete}"></header>
+
+<main id="contenu">
+    <p><a th:href="@{/admin/retractations}" th:text="#{admin.retractations.retour}">Retour à la liste</a></p>
+
+    <h1 th:text="#{admin.retractations.virement.titre}">Valider la rétractation, remboursée par virement</h1>
+
+    <!--/* Le refus de Mollie, à l'endroit où le garage peut y répondre. */-->
+    <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Mollie a refusé.</div>
+
+    <dl class="vehicule-details">
+        <div>
+            <dt th:text="#{commandes.colonne.numero}">Numéro</dt>
+            <dd th:utext="${identifiants.html(demande.numeroCommande())}">CMD-2026-0001</dd>
+        </div>
+        <div>
+            <dt th:text="#{admin.retractations.membre}">Membre</dt>
+            <dd>
+                <span th:text="${demande.membreNom()}">Marie Dupont</span>
+                (<a th:href="'mailto:' + ${demande.membreEmail()}" th:text="${demande.membreEmail()}">marie@exemple.be</a>)
+            </dd>
+        </div>
+        <div>
+            <dt th:text="#{commandes.colonne.montant}">Montant TVAC</dt>
+            <dd th:text="${demande.montantTvac()}">48,38 €</dd>
+        </div>
+    </dl>
+
+    <p th:text="#{admin.retractations.virement.intro}">
+        Mollie a refusé ce remboursement. Si vous avez remboursé le client par virement, avec son accord exprès, dans les quatorze jours qui suivent sa rétractation, notez-le ici : la rétractation est validée et la note de crédit dit le virement.</p>
+
+    <form class="formulaire" method="post" novalidate
+          th:action="@{/admin/retractations/{ref}/virement(ref=${demande.reference()})}">
+        <fieldset th:replace="~{fragments/virement :: champs(${virement}, ${erreurVirement})}"></fieldset>
+        <p class="actions-page">
+            <button type="submit" class="btn-cta" th:text="#{admin.virement.confirmer}">Remboursé par virement</button>
+            <a th:href="@{/admin/retractations}" th:text="#{admin.retractations.retour}">Retour à la liste</a>
+        </p>
+    </form>
+</main>
+
+<div th:replace="~{fragments/pied :: pied}"></div>
+</body>
+</html>

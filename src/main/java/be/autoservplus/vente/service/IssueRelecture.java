@@ -47,7 +47,13 @@ public record IssueRelecture(StatutPaiement statutRelu, Effet effet) {
         TENTATIVE_CLOSE("tentative close, la commande reste payable"),
 
         /** Le paiement n a pas encore abouti, et peut encore aboutir. */
-        EN_ATTENTE("paiement toujours en cours");
+        EN_ATTENTE("paiement toujours en cours"),
+
+        /**
+         * Un remboursement accepte a echoue chez le prestataire : le paiement n est plus
+         * rembourse, le garage et le client sont prevenus, le virement est ouvert (V1003).
+         */
+        REMBOURSEMENT_NON_ABOUTI("remboursement non abouti, a rembourser par virement");
 
         private final String libelle;
 

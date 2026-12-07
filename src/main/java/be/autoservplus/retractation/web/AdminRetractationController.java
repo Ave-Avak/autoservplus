@@ -1,12 +1,14 @@
 package be.autoservplus.retractation.web;
 
 import be.autoservplus.common.exception.ConflitConcurrenceException;
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.service.AdminRetractationService;
 import be.autoservplus.retractation.web.dto.MotifDecisionForm;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
 import be.autoservplus.vente.service.PrestataireRefusException;
+import be.autoservplus.vente.web.FormulaireVirement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import jakarta.validation.Valid;
@@ -82,7 +84,10 @@ public class AdminRetractationController {
             // et comment rembourser autrement, dans le délai de VI.51, le journal le signale.
             JOURNAL.error("Rétractation {} : remboursement refusé par le prestataire : {}", reference,
                     refus.getMessage(), refus);
+            // Le refus est noté à part, et ouvre le virement : le garage y est mené.
+            retractations.noterRefusDeLaDemande(reference);
             redirection.addFlashAttribute("erreur", msg("admin.retractations.prestataire-refus"));
+            return "redirect:/admin/retractations/" + reference + "/virement";
         } catch (PrestataireIndisponibleException e) {
             // Le remboursement est appele DANS la transaction de validation : un refus
             // du prestataire annule tout (avoir, numero rendu au compteur, bascule de
@@ -97,6 +102,51 @@ public class AdminRetractationController {
             redirection.addFlashAttribute("erreur", e.getMessage());
         }
         return LISTE;
+    }
+
+    /** Page du remboursement par virement, ouverte seulement après un refus de Mollie. */
+    @GetMapping("/{reference}/virement")
+    public String afficherVirement(@PathVariable UUID reference, Model modele, RedirectAttributes redirection) {
+        var demande = retractations.vue(reference);
+        if (!demande.virementPossible()) {
+            redirection.addFlashAttribute("erreur", msg("admin.virement.erreur.sans-refus"));
+            return LISTE;
+        }
+        modele.addAttribute("titre", msg("admin.virement.titre"));
+        modele.addAttribute("demande", demande);
+        return "admin/retractation-virement";
+    }
+
+    /**
+     * La rétractation acceptée après un refus de Mollie : le garage a remboursé le client par
+     * virement, avec son accord exprès, dans le délai de VI.51, § 1, et le note (V1003).
+     */
+    @PostMapping("/{reference}/virement")
+    public String validerParVirement(@AuthenticationPrincipal UserDetails administrateur,
+                                     @PathVariable UUID reference,
+                                     @ModelAttribute("virement") FormulaireVirement virement,
+                                     Model modele, RedirectAttributes redirection) {
+        try {
+            DemandeAnnulation demande = retractations.validerParVirement(reference, virement.lire(),
+                    administrateur.getUsername());
+            redirection.addFlashAttribute("message", msg("admin.retractations.validee-virement",
+                    demande.getCommande().getNumero(), demande.getAvoir().getNumero()));
+            return LISTE;
+        } catch (RefusTraduit refus) {
+            var demande = retractations.vue(reference);
+            if (!demande.virementPossible()) {
+                redirection.addFlashAttribute("erreur", msg(refus.getCleMessage(), refus.getArguments()));
+                return LISTE;
+            }
+            modele.addAttribute("titre", msg("admin.virement.titre"));
+            modele.addAttribute("demande", demande);
+            modele.addAttribute("erreurVirement", msg(refus.getCleMessage(), refus.getArguments()));
+            return "admin/retractation-virement";
+        } catch (ConflitConcurrenceException | RegleMetierException | IllegalStateException e) {
+            // Demande déjà tranchée, par un autre administrateur ou un second envoi : la liste le dit.
+            redirection.addFlashAttribute("erreur", e.getMessage());
+            return LISTE;
+        }
     }
 
     @GetMapping("/{reference}/refuser")

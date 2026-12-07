@@ -4,6 +4,7 @@ import be.autoservplus.identite.domain.ChampCompte;
 import be.autoservplus.identite.domain.Utilisateur;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -278,6 +279,21 @@ public interface ServiceCourriel {
     /** Le paiement reçu après annulation vient d'être remboursé. Langue du compte. */
     void envoyerAvisRemboursementApresAnnulation(Utilisateur destinataire, String numeroCommande,
                                                  String montantTvac);
+
+    /**
+     * Le garage a remboursé par virement un paiement reçu après annulation, ou un remboursement
+     * qui n'avait pas abouti chez le prestataire (V1003). Langue du compte.
+     *
+     * @param apresUnEchec vrai pour un remboursement non abouti, faux pour un paiement reçu après
+     *                     l'annulation de sa commande
+     */
+    void envoyerAvisRemboursementParVirement(Utilisateur destinataire, String numeroCommande,
+                                             String montantTvac, LocalDate virementLe,
+                                             LocalDate accordLe, boolean apresUnEchec);
+
+    /** Un remboursement accepté par le prestataire n'a pas abouti (V1003). Langue du compte. */
+    void envoyerAvisRemboursementNonAbouti(Utilisateur destinataire, String numeroCommande,
+                                           String montantTvac);
 
     /**
      * Prévient l'atelier qu'une demande de rétractation attend sa décision (F30). Le

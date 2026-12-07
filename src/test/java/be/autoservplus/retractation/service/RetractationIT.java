@@ -41,6 +41,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -59,6 +62,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 /**
  * Retractation au bout de la chaine reelle (F30, RM-23) : panier, commande,
@@ -87,6 +92,7 @@ class RetractationIT extends SocleIntegration {
     private static final String ADMINISTRATEUR = "ROLE_ADMINISTRATEUR";
 
     @Autowired private MockMvc mvc;
+    @Autowired private Clock horloge;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -317,7 +323,7 @@ class RetractationIT extends SocleIntegration {
         try {
             mvc.perform(post("/admin/retractations/{ref}/valider", demande.getReference())
                             .with(user(ADMIN).roles("ADMINISTRATEUR")).with(csrf()).locale(Locale.FRENCH))
-                    .andExpect(redirectedUrl("/admin/retractations"))
+                    .andExpect(redirectedUrl("/admin/retractations/" + demande.getReference() + "/virement"))
                     .andExpect(flash().attribute("erreur", allOf(
                             containsString("Mollie a refusé de rembourser ce paiement."),
                             containsString("article VI.51, § 1"))));
@@ -328,6 +334,61 @@ class RetractationIT extends SocleIntegration {
                 demande.getReference())).isEqualTo("EN_ATTENTE");
         assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
                 .isEqualTo("PAYEE");
+    }
+
+    @Test
+    @DisplayName("refus de Mollie puis virement noté : rétractation validée, note de crédit et paiement qui disent le virement (V1003)")
+    void virementApresRefusDeMollie() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+        var admin = user(ADMIN).roles("ADMINISTRATEUR");
+        LocalDate jour = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+
+        // Avant tout refus, la page du virement renvoie à la liste, sans lien vers elle.
+        mvc.perform(get("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/retractations"));
+        mvc.perform(get("/admin/retractations").with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(not(containsString("/virement"))));
+
+        prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post("/admin/retractations/{ref}/valider", demande.getReference()).with(admin).with(csrf()))
+                    .andExpect(redirectedUrl("/admin/retractations/" + demande.getReference() + "/virement"));
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+        mvc.perform(get("/admin/retractations").with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/retractations/" + demande.getReference() + "/virement")));
+        mvc.perform(get("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("dans les quatorze jours qui suivent sa rétractation")));
+
+        mvc.perform(post("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).with(csrf())
+                        .param("date", jour.toString()).param("reference", "VIR-RET-0001").param("accord", "true")
+                        .param("dateAccord", jour.toString()).locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/retractations"))
+                .andExpect(flash().attribute("message", containsString("remboursée par virement")));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM demande_annulation WHERE reference = ?", String.class,
+                demande.getReference())).isEqualTo("VALIDEE");
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+        assertThat(jdbc.queryForObject("SELECT mode_remboursement FROM paiement WHERE reference_mollie = ?",
+                String.class, chezLePrestataire)).isEqualTo("VIREMENT");
+        assertThat(jdbc.queryForObject("""
+                SELECT a.mode_remboursement FROM avoir a JOIN facture f ON f.id = a.facture_id
+                JOIN commande c ON c.id = f.commande_id WHERE c.reference = ?""", String.class, commande))
+                .isEqualTo("VIREMENT");
+        // Une seconde note de virement est refusée : la demande n'est plus en attente.
+        mvc.perform(post("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).with(csrf())
+                        .param("date", jour.toString()).param("reference", "VIR-RET-0002").param("accord", "true")
+                        .param("dateAccord", jour.toString()).locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("SELECT reference_virement FROM paiement WHERE reference_mollie = ?",
+                String.class, chezLePrestataire)).isEqualTo("VIR-RET-0001");
     }
 
     @Test

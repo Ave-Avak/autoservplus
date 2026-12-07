@@ -539,4 +539,52 @@ class MollieGatewayTest {
                     .isNotInstanceOf(PrestataireRefusException.class);
         }
     }
+
+    @Nested
+    @DisplayName("remboursements relus (V1003)")
+    class RemboursementsRelus {
+
+        @ParameterizedTest(name = "{0} donne {1}")
+        @CsvSource({
+                "queued, EN_COURS",
+                "pending, EN_COURS",
+                "processing, EN_COURS",
+                "refunded, EFFECTUE",
+                "failed, ECHOUE",
+                "canceled, ANNULE"})
+        @DisplayName("la liste des remboursements du paiement, statuts projetés (docs.mollie.com/docs/refunds)")
+        void projection(String statutMollie, EtatRemboursement.Statut attendu) {
+            serveur.expect(requestTo(API + "/payments/tr_reel1/refunds?testmode=true"))
+                    .andRespond(withSuccess("""
+                            {"count":1,"_embedded":{"refunds":[
+                              {"resource":"refund","id":"re_reel1","status":"%s",
+                               "amount":{"currency":"EUR","value":"80.21"},"paymentId":"tr_reel1"}]}}
+                            """.formatted(statutMollie), MediaType.APPLICATION_JSON));
+
+            assertThat(passerelleAvecJetonOrganisation().lireRemboursements("tr_reel1"))
+                    .containsExactly(new EtatRemboursement("re_reel1", attendu));
+            serveur.verify();
+        }
+
+        @Test
+        @DisplayName("aucun remboursement : une liste vide")
+        void aucun() {
+            serveur.expect(requestTo(API + "/payments/tr_reel1/refunds?testmode=true"))
+                    .andRespond(withSuccess("{\"count\":0,\"_embedded\":{\"refunds\":[]}}",
+                            MediaType.APPLICATION_JSON));
+
+            assertThat(passerelleAvecJetonOrganisation().lireRemboursements("tr_reel1")).isEmpty();
+        }
+
+        @Test
+        @DisplayName("un statut inconnu remonte au lieu d'être deviné")
+        void statutInconnu() {
+            serveur.expect(requestTo(API + "/payments/tr_reel1/refunds?testmode=true"))
+                    .andRespond(withSuccess("{\"_embedded\":{\"refunds\":[{\"id\":\"re_reel1\",\"status\":\"lost\"}]}}",
+                            MediaType.APPLICATION_JSON));
+
+            assertThatThrownBy(() -> passerelleAvecJetonOrganisation().lireRemboursements("tr_reel1"))
+                    .isInstanceOf(PrestataireIndisponibleException.class);
+        }
+    }
 }

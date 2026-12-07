@@ -4,6 +4,7 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.rgpd.service.ConfirmationSuppressionInvalideException;
 import be.autoservplus.rgpd.service.DossierOuvertException;
 import be.autoservplus.rgpd.service.PrestationPayeeNonExecuteeException;
+import be.autoservplus.rgpd.service.RemboursementDuException;
 import be.autoservplus.rgpd.service.RetractationEnAttenteException;
 import be.autoservplus.rgpd.service.ReauthentificationEchoueeException;
 import be.autoservplus.rgpd.service.SuppressionCompteService;
@@ -56,6 +57,7 @@ public class SuppressionCompteController {
     private static final String ERREUR_PRESTATION_PAYEE = "prestation";
     private static final String ERREUR_DOSSIER_OUVERT = "dossier";
     private static final String ERREUR_RETRACTATION_EN_ATTENTE = "retractation";
+    private static final String ERREUR_REMBOURSEMENT_DU = "remboursement";
     private static final String ECRAN = "redirect:/supprimer-mon-compte";
 
     private final SuppressionCompteService service;
@@ -106,6 +108,8 @@ public class SuppressionCompteController {
             return ECRAN + "?erreur=" + ERREUR_DOSSIER_OUVERT;
         } catch (RetractationEnAttenteException e) {
             return ECRAN + "?erreur=" + ERREUR_RETRACTATION_EN_ATTENTE;
+        } catch (RemboursementDuException e) {
+            return ECRAN + "?erreur=" + ERREUR_REMBOURSEMENT_DU;
         } catch (RessourceIntrouvableException | IllegalStateException e) {
             // Compte introuvable, déjà anonymisé, ou compte administrateur : aucun 500
             // brut, l'écran le dit. Même choix que les contrôleurs récents du projet.
@@ -135,6 +139,7 @@ public class SuppressionCompteController {
             case ERREUR_PRESTATION_PAYEE -> java.util.Optional.of(msg("suppression.erreur.prestation-payee"));
             case ERREUR_DOSSIER_OUVERT -> java.util.Optional.of(msg("suppression.erreur.dossier-ouvert"));
             case ERREUR_RETRACTATION_EN_ATTENTE -> java.util.Optional.of(msg("suppression.erreur.retractation-en-attente"));
+            case ERREUR_REMBOURSEMENT_DU -> java.util.Optional.of(msg("suppression.erreur.remboursement-du"));
             // Un code inconnu (l'URL est modifiable à la main) ne produit aucun
             // message plutôt qu'une page en erreur.
             default -> java.util.Optional.empty();

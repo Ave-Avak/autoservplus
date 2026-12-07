@@ -4,6 +4,7 @@ import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.ModeRemboursement;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.StatutCommande;
@@ -54,7 +55,14 @@ public record CommandeAdminDetail(
         LocalDate dernierJourRetractation,
         boolean demandeDeRetractation,
         /** Langue du contrat, celle des libellés figés : voir {@link CommandeDetailVue#langueContrat()}. */
-        String langueContrat) {
+        String langueContrat,
+        /** Paiement abouti, pour mener à sa page de remboursement, ou {@code null}. */
+        UUID referencePaiement,
+        /** Remboursement du prestataire non abouti, pas encore rendu (V1003), ou {@code null}. */
+        LocalDateTime remboursementNonAboutiLe,
+        /** Jour du virement par lequel le garage a remboursé, ou {@code null} (V1003). */
+        LocalDate virementLe,
+        String referenceVirement) {
 
     /**
      * La section de la remise ne s'affiche pas sur une commande annulée, sauf si une date
@@ -96,7 +104,7 @@ public record CommandeAdminDetail(
                 paiement == null ? null : local(paiement.getDateFinalisation(), zone),
                 paiement == null ? null : paiement.getStatut(),
                 paiement == null ? null : local(paiement.getRecuApresAnnulationLe(), zone),
-                paiement == null ? null : local(paiement.getRembourseLe(), zone),
+                paiement == null ? null : local(paiement.rembourseAuClientLe(), zone),
                 commande.getMotifAnnulation(),
                 local(commande.getDateAnnulation(), zone),
                 commande.isRenonciationVi53(),
@@ -104,7 +112,14 @@ public record CommandeAdminDetail(
                 commande.getDateRemise() == null ? null
                         : DelaiRetractation.dernierJour(commande.getDateRemise()),
                 demandeDeRetractation,
-                commande.getLangueDocument().name());
+                commande.getLangueDocument().name(),
+                paiement == null ? null : paiement.getReference(),
+                paiement != null && paiement.getStatut() == StatutPaiement.REMBOURSEMENT_ECHOUE
+                        ? local(paiement.getEchecRemboursementLe(), zone) : null,
+                paiement != null && paiement.getModeRemboursement() == ModeRemboursement.VIREMENT
+                        ? paiement.getVirementLe() : null,
+                paiement != null && paiement.getModeRemboursement() == ModeRemboursement.VIREMENT
+                        ? paiement.getReferenceVirement() : null);
     }
 
     private static LocalDateTime local(Instant instant, ZoneId zone) {

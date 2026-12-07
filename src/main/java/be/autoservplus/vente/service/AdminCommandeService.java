@@ -160,7 +160,8 @@ public class AdminCommandeService {
     /** Même règle que le détail du membre : REMBOURSE prouve que l'encaissement a eu lieu. */
     private Paiement paiementAbouti(Commande commande) {
         return paiements.findByCommandeAndStatutIn(commande,
-                        List.of(StatutPaiement.REUSSI, StatutPaiement.REMBOURSE))
+                        List.of(StatutPaiement.REUSSI, StatutPaiement.REMBOURSE,
+                                StatutPaiement.REMBOURSEMENT_ECHOUE))
                 .stream()
                 .findFirst()
                 .orElse(null);

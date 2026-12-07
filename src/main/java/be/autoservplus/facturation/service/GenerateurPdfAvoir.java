@@ -224,9 +224,13 @@ public class GenerateurPdfAvoir {
                     police(9, Font.NORMAL, GRIS_TEXTE)));
         }
         // Une facture d'atelier se règle au comptoir : aucun moyen de paiement en ligne à recréditer.
-        mentions.add(new Phrase(libelle(document, document.estDAtelier()
-                        ? "avoir.mention.remboursement-atelier" : "avoir.mention.remboursement") + "\n",
-                police(8, Font.NORMAL, GRIS_TEXTE)));
+        // Une commande remboursée par virement, après un refus du prestataire, le dit avec sa date.
+        String remboursement = document.estDAtelier()
+                ? libelle(document, "avoir.mention.remboursement-atelier")
+                : document.virementLe() != null
+                ? libelle(document, "avoir.mention.remboursement-virement", date(document.virementLe(), document.locale()))
+                : libelle(document, "avoir.mention.remboursement");
+        mentions.add(new Phrase(remboursement + "\n", police(8, Font.NORMAL, GRIS_TEXTE)));
         // Mention de restitution : c'est elle qui autorise l'émetteur à récupérer la
         // TVA déjà déclarée sur la facture d'origine.
         mentions.add(new Phrase(libelle(document, "avoir.mention.tva") + "\n",

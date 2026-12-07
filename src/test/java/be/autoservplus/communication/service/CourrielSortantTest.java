@@ -15,10 +15,13 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -167,7 +170,40 @@ class CourrielSortantTest {
                 Map.entry("mot-de-passe-modifie", l -> courriel.envoyerAvisMotDePasseModifie(
                         marie, OrigineMotDePasse.REINITIALISATION)),
                 Map.entry("compte-modifie", l -> courriel.envoyerAvisModificationCompte(
-                        marie, List.of(ChampCompte.RUE, ChampCompte.LOCALITE))));
+                        marie, List.of(ChampCompte.RUE, ChampCompte.LOCALITE))),
+                Map.entry("remboursement-virement-apres-annulation", l -> courriel.envoyerAvisRemboursementParVirement(
+                        marie, "CMD-2026-0001", "48,38 €", LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 8), false)),
+                Map.entry("remboursement-virement-apres-echec", l -> courriel.envoyerAvisRemboursementParVirement(
+                        marie, "CMD-2026-0001", "48,38 €", LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 8), true)),
+                Map.entry("remboursement-non-abouti", l -> courriel.envoyerAvisRemboursementNonAbouti(
+                        marie, "CMD-2026-0001", "48,38 €")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Langue.class)
+    @DisplayName("annulation et rétractation remboursées par virement : même objet, corps qui dit le virement et l'accord (V1003)")
+    void decisionsParVirement(Langue langue) {
+        List<Courriel> envoyes = new ArrayList<>();
+        for (boolean annulation : List.of(true, false)) {
+            partis.clear();
+            DetailsRetractationCourriel details = new DetailsRetractationCourriel("marie@exemple.be", "Marie", langue,
+                    "CMD-2026-0007", "59,29 €", true, "NC-2026-0001", annulation ? "Pont élévateur hors service" : null,
+                    LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 8));
+            if (annulation) {
+                courriel.envoyerCommandeAnnuleeParLeGarage(details);
+            } else {
+                courriel.envoyerDecisionRetractation(details);
+            }
+            envoyes.addAll(partis);
+        }
+
+        assertThat(envoyes).extracting(Courriel::type).containsExactly("commande-annulee-garage", "retractation-acceptee");
+        Locale locale = Locale.forLanguageTag(langue.name().toLowerCase(Locale.ROOT));
+        String virement = DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(LocalDate.of(2026, 12, 9));
+        String accord = DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(LocalDate.of(2026, 12, 8));
+        assertThat(envoyes).allSatisfy(parti -> assertThat(parti.corps())
+                .contains(virement).contains(accord).contains("59,29 €").contains("NC-2026-0001")
+                .doesNotContainPattern("\\{\\d}").doesNotContain("''"));
     }
 
     @ParameterizedTest
@@ -176,7 +212,7 @@ class CourrielSortantTest {
     void tousLesTypes(Langue langue) {
         marie.setLangue(langue);
         Map<String, Consumer<Langue>> envois = tousLesEnvois();
-        assertThat(envois).hasSize(40);
+        assertThat(envois).hasSize(43);
 
         envois.forEach((type, envoi) -> {
             partis.clear();
@@ -210,7 +246,7 @@ class CourrielSortantTest {
                 "verrouillage-connexion", "tentative-inscription");
         assertThat(partis).extracting(Courriel::type)
                 .doesNotContainAnyElementsOf(CourrielSortant.HORS_DE_LA_REQUETE)
-                .hasSize(35);
+                .hasSize(38);
     }
 
     @Test

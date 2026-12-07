@@ -174,8 +174,9 @@ public class SuppressionCompteService {
                                 .map(commande -> new CommandeBloquante(commande.getReference(), commande.getNumero()))
                                 .toList(),
                         objets(blocages.dossiersOuverts(membre.getId())),
-                        objets(blocages.retractationsEnAttente(membre.getId()))))
-                .orElse(new Blocages(List.of(), List.of(), List.of()));
+                        objets(blocages.retractationsEnAttente(membre.getId())),
+                        objets(blocages.remboursementsDus(membre.getId()))))
+                .orElse(new Blocages(List.of(), List.of(), List.of(), List.of()));
     }
 
     private static List<ObjetBloquant> objets(List<BlocagesSuppressionRepository.ObjetBloquant> lus) {
@@ -188,10 +189,11 @@ public class SuppressionCompteService {
 
     /** Ce qui suspend la suppression du compte, par cause. */
     public record Blocages(List<CommandeBloquante> commandes, List<ObjetBloquant> dossiers,
-                           List<ObjetBloquant> retractations) {
+                           List<ObjetBloquant> retractations, List<ObjetBloquant> remboursements) {
 
         public boolean aucun() {
-            return commandes.isEmpty() && dossiers.isEmpty() && retractations.isEmpty();
+            return commandes.isEmpty() && dossiers.isEmpty() && retractations.isEmpty()
+                    && remboursements.isEmpty();
         }
     }
 
@@ -230,6 +232,11 @@ public class SuppressionCompteService {
         }
         if (!blocages.retractationsEnAttente(membre.getId()).isEmpty()) {
             throw new RetractationEnAttenteException();
+        }
+        // Un remboursement encore dû se convient avec le membre (virement avec son accord exprès,
+        // CDE art. VI.51, § 1) : sans compte, ni le garage ni le membre ne pourraient y donner suite.
+        if (!blocages.remboursementsDus(membre.getId()).isEmpty()) {
+            throw new RemboursementDuException();
         }
 
         // Capture AVANT tout écrasement : après l'anonymisation, l'adresse réelle

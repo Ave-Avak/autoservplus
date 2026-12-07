@@ -133,6 +133,50 @@ public class NotificationPaiementListener {
         }
     }
 
+    /** Le garage a noté un virement aux paiements à rembourser (V1003) : le membre en est prévenu. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public void surRemboursementParVirement(RemboursementParVirementEvent evenement) {
+        Paiement paiement = paiements.findByReference(evenement.referencePaiement()).orElse(null);
+        if (paiement == null) {
+            log.warn("Paiement {} introuvable après commit : avis de virement non envoyé.",
+                    evenement.referencePaiement());
+            return;
+        }
+        Commande commande = paiement.getCommande();
+        try {
+            courriel.envoyerAvisRemboursementParVirement(commande.getMembre(), commande.getNumero(),
+                    FormatageRdv.euros(paiement.getMontant(),
+                            LanguesSupportees.duCompte(commande.getMembre().getLangue())),
+                    paiement.getVirementLe(), paiement.getAccordVirementLe(), evenement.apresUnEchec());
+        } catch (RuntimeException e) {
+            log.warn("Avis de virement impossible pour la commande {}", commande.getNumero(), e);
+        }
+    }
+
+    /**
+     * Un remboursement accepté n'a pas abouti chez le prestataire (V1003) : le membre apprend que
+     * le garage le contacte pour un virement.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public void surRemboursementNonAbouti(RemboursementNonAboutiEvent evenement) {
+        Paiement paiement = paiements.findByReference(evenement.referencePaiement()).orElse(null);
+        if (paiement == null) {
+            log.warn("Paiement {} introuvable après commit : avis de remboursement non abouti non envoyé.",
+                    evenement.referencePaiement());
+            return;
+        }
+        Commande commande = paiement.getCommande();
+        try {
+            courriel.envoyerAvisRemboursementNonAbouti(commande.getMembre(), commande.getNumero(),
+                    FormatageRdv.euros(paiement.getMontant(),
+                            LanguesSupportees.duCompte(commande.getMembre().getLangue())));
+        } catch (RuntimeException e) {
+            log.warn("Avis de remboursement non abouti impossible pour la commande {}", commande.getNumero(), e);
+        }
+    }
+
     /** Le remboursement est demandé au prestataire : le membre en est prévenu. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)

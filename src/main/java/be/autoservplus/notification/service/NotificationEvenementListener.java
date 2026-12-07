@@ -17,10 +17,13 @@ import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
 import be.autoservplus.retractation.service.RetractationDemandeeEvent;
 import be.autoservplus.vente.repository.CommandeRepository;
+import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
 import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.CommandeExpireeEvent;
 import be.autoservplus.vente.service.PaiementApresAnnulationEvent;
+import be.autoservplus.vente.service.RemboursementNonAboutiEvent;
+import be.autoservplus.vente.service.RemboursementParVirementEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -59,6 +62,7 @@ public class NotificationEvenementListener {
     private final CommandeRepository commandes;
     private final InterventionRepository interventions;
     private final DemandeAnnulationRepository demandes;
+    private final PaiementRepository paiements;
     private final RendezVousCommandeService rendezVousCommande;
     private final TransactionTemplate transactionDuDepot;
 
@@ -67,6 +71,7 @@ public class NotificationEvenementListener {
                                          CommandeRepository commandes,
                                          InterventionRepository interventions,
                                          DemandeAnnulationRepository demandes,
+                                         PaiementRepository paiements,
                                          RendezVousCommandeService rendezVousCommande,
                                          PlatformTransactionManager transactions) {
         this.transactionDuDepot = new TransactionTemplate(transactions);
@@ -77,6 +82,7 @@ public class NotificationEvenementListener {
         this.commandes = commandes;
         this.interventions = interventions;
         this.demandes = demandes;
+        this.paiements = paiements;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -203,6 +209,45 @@ public class NotificationEvenementListener {
                 log.warn("Paiement à rembourser sur la commande {} : aucun administrateur "
                         + "actif à notifier.", commande.getNumero());
             }
+            return true;
+        });
+    }
+
+    /**
+     * Remboursement non abouti chez le prestataire (V1003) : chaque administrateur actif est
+     * prévenu, avec la commande, d'où il rejoint le paiement à rembourser, et le membre aussi.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void surRemboursementNonAbouti(RemboursementNonAboutiEvent evenement) {
+        deposer("remboursement non abouti", evenement.referencePaiement(), () -> {
+            var paiement = paiements.findByReference(evenement.referencePaiement()).orElse(null);
+            if (paiement == null) {
+                return false;
+            }
+            var commande = paiement.getCommande();
+            var cible = CibleNotification.commande(commande.getReference());
+            if (notifications.deposerAuxAdministrateurs(TypeNotification.REMBOURSEMENT_A_REPRENDRE, cible,
+                    commande.getNumero()) == 0) {
+                log.warn("Remboursement non abouti sur la commande {} : aucun administrateur actif à notifier.",
+                        commande.getNumero());
+            }
+            notifications.deposer(commande.getMembre(), TypeNotification.REMBOURSEMENT_NON_ABOUTI, cible,
+                    commande.getNumero());
+            return true;
+        });
+    }
+
+    /** Remboursement par virement noté aux paiements à rembourser : le membre est prévenu. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void surRemboursementParVirement(RemboursementParVirementEvent evenement) {
+        deposer("remboursement par virement", evenement.referencePaiement(), () -> {
+            var paiement = paiements.findByReference(evenement.referencePaiement()).orElse(null);
+            if (paiement == null) {
+                return false;
+            }
+            var commande = paiement.getCommande();
+            notifications.deposer(commande.getMembre(), TypeNotification.REMBOURSE_PAR_VIREMENT,
+                    CibleNotification.commande(commande.getReference()), commande.getNumero());
             return true;
         });
     }

@@ -80,6 +80,10 @@
                 </form>
                 <a th:href="@{/admin/retractations/{ref}/refuser(ref=${d.reference()})}"
                    th:text="#{admin.retractations.refuser}">Refuser</a>
+                <!--/* Après un refus de Mollie seulement (CDE art. VI.51, § 1). */-->
+                <a th:if="${d.virementPossible()}"
+                   th:href="@{/admin/retractations/{ref}/virement(ref=${d.reference()})}"
+                   th:text="#{admin.virement.titre}">Remboursé par virement</a>
             </div>
         </li>
     </ul>

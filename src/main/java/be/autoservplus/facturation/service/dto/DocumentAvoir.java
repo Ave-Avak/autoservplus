@@ -4,6 +4,7 @@ import be.autoservplus.facturation.service.VentilationTva;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -48,7 +49,21 @@ public record DocumentAvoir(
         Locale locale,
         String numeroIntervention,
         String precision,
-        DocumentFacture.VehiculeDuDocument vehicule) {
+        DocumentFacture.VehiculeDuDocument vehicule,
+        /** Jour du virement d'une note remboursée par virement (V1003), nul sinon. */
+        LocalDate virementLe) {
+
+    /** Note de crédit remboursée par le prestataire, ou d'une facture d'atelier. */
+    public DocumentAvoir(String numero, Instant dateEmission, String numeroFactureOrigine,
+                         Instant dateFactureOrigine, String numeroCommande, String cleMotif,
+                         DocumentFacture.ClientFacture client, List<DocumentFacture.LigneFacture> lignes,
+                         VentilationTva ventilation, BigDecimal totalHtva, BigDecimal totalTva,
+                         BigDecimal totalTvac, Locale locale, String numeroIntervention, String precision,
+                         DocumentFacture.VehiculeDuDocument vehicule) {
+        this(numero, dateEmission, numeroFactureOrigine, dateFactureOrigine, numeroCommande, cleMotif,
+                client, lignes, ventilation, totalHtva, totalTva, totalTvac, locale, numeroIntervention,
+                precision, vehicule, null);
+    }
 
     /** Note de crédit d'une facture d'atelier dont le véhicule n'a pas pu être repris (avant V89_2). */
     public DocumentAvoir(String numero, Instant dateEmission, String numeroFactureOrigine,
