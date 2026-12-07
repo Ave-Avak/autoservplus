@@ -163,6 +163,9 @@ public class CommandeService {
         if (!cgvAcceptees) {
             throw new CgvNonAccepteesException();
         }
+        // Verrou d'abord, lecture ensuite : un second envoi simultané attend celui-ci, puis lit
+        // le panier qu'il a vidé et suit le chemin du double clic (AUD-24).
+        paniers.verrouillerDuMembre(email);
         Panier panier = paniers.findByMembreEmail(email)
                 .orElseThrow(PanierVideException::new);
         if (panier.estVide()) {

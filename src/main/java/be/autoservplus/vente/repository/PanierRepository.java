@@ -30,6 +30,19 @@ public interface PanierRepository extends JpaRepository<Panier, Long> {
     Optional<Panier> findByMembreEmail(@Param("email") String email);
 
     /**
+     * Verrou du panier du membre (SELECT FOR UPDATE), pris avant de le lire pour le convertir en
+     * commande. Deux envois simultanés de « Commander », double clic ou deux onglets, lisaient
+     * les mêmes lignes et créaient deux commandes, la première vidée par la seconde (AUD-24). Le
+     * second attend le premier, puis lit un panier vide. Requête native et sans jointure externe :
+     * PostgreSQL refuse un verrou sur le côté facultatif d'une jointure externe.
+     */
+    @Query(value = """
+            SELECT p.id FROM panier p JOIN utilisateur u ON u.id = p.membre_id
+            WHERE u.email = :email FOR UPDATE OF p
+            """, nativeQuery = true)
+    Optional<Long> verrouillerDuMembre(@Param("email") String email);
+
+    /**
      * Somme des quantités du panier du membre, pour le compteur d'en-tête. Une
      * agrégation plutôt qu'un chargement complet : le compteur s'affiche sur chaque
      * page du catalogue, il ne doit pas matérialiser les lignes.
