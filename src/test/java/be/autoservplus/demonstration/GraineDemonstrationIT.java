@@ -48,7 +48,9 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -489,6 +491,16 @@ class GraineDemonstrationIT extends SocleIntegration {
     @DisplayName("factures et notes de crédit : une suite continue par exercice, dans l'ordre des dates (V990, V992)")
     void numerosDansLOrdreDesDates() {
         regles().numerosDansLOrdreDesDates();
+    }
+
+    @Test
+    @DisplayName("aucune commande payée sans facture : la reprise des factures n'a rien à émettre sur la démonstration")
+    void aucuneCommandePayeeSansFacture() {
+        // La reprise lit la même requête : une commande de la graine qu'elle trouverait recevrait
+        // une facture au premier passage après la bascule, numérotée au jour de la bascule.
+        Instant maintenant = jdbc.queryForObject("SELECT now()", Timestamp.class).toInstant();
+        assertThat(factures.commandesPayeesSansFacture(maintenant.plusSeconds(1)))
+                .as("commandes payées de la graine sans facture").isEmpty();
     }
 
     @Test
