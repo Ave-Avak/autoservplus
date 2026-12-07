@@ -17,6 +17,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/autoservplus}
     username: ${DB_USER:autoservplus}
     password: ${DB_PASSWORD:autoservplus}
+    # Taille du pool en variable : l'offre PostgreSQL de l'hébergeur fixe le nombre de
+    # connexions permises, et une instance n'en a pas besoin de plus. Défaut de HikariCP.
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
 
   jpa:
     open-in-view: false
@@ -45,6 +49,14 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+  # Pages, feuilles de style, scripts et JSON compressés au-delà de 1 Ko : le catalogue et
+  # le back-office pèsent plusieurs dizaines de Ko, et la démonstration se suit souvent depuis
+  # un téléphone. Les images et les PDF, déjà compressés, n'y sont pas.
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: text/html,text/css,application/javascript,application/json,image/svg+xml
 
   # Derriere un proxy TLS terminant HTTPS (Caddy en production, cloudflared pour la
   # repetition locale), l application ne voit qu une connexion HTTP en clair sur le
