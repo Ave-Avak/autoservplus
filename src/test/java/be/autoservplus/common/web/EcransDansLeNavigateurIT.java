@@ -1007,8 +1007,19 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(statutDe(commandeAAnnuler)).isEqualTo("PAYEE");
             Navigateur.garder(page, "annulation-refus-prestataire", ETROIT, LARGE);
 
-            // Le prestataire de nouveau joignable, le motif resté dans le champ suffit.
+            // Mollie répond et refuse : l'écran dit où lire la raison et le virement, rien n'est annulé.
             prestataireFictif.programmerPanne(chezLePrestataire, false);
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+            envoyer.click();
+            PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))
+                    .hasText(texte("admin.commande.annulation.erreur.prestataire-refus"));
+            PlaywrightAssertions.assertThat(page.locator("#motif")).hasValue(motif);
+            assertThat(debordement(page)).as("confirmation après le refus de Mollie").isNull();
+            assertThat(statutDe(commandeAAnnuler)).isEqualTo("PAYEE");
+            Navigateur.garder(page, "annulation-refus-mollie", ETROIT, LARGE);
+
+            // Le refus levé, le motif resté dans le champ suffit.
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
             envoyer.click();
             page.waitForURL(adresse -> adresse.endsWith("/admin/commandes/" + commandeAAnnuler));
             PlaywrightAssertions.assertThat(page.locator("#contenu .message-succes")).containsText(numero);
@@ -1369,13 +1380,27 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     /**
      * Suppression du compte vue de deux navigateurs connectés au même compte, à 320 et 1280 px :
      * le premier supprime, le second est renvoyé à la connexion à sa page suivante (CdC 5.2.3).
-     * Un compte propre au cas : la suppression est définitive.
+     * Le garage lit ensuite à l'agenda le rendez-vous à venir du compte, annulé avec sa cause
+     * (V1002). Un compte propre au cas : la suppression est définitive.
      */
     @Test
-    @DisplayName("suppression du compte : le second navigateur connecté au même compte est déconnecté")
+    @DisplayName("suppression du compte : le second navigateur est déconnecté, l'agenda dit la cause de l'annulation")
     void suppressionDuCompteDeconnecteLesAutresNavigateurs() {
         String email = "navigateur-suppression@exemple.be";
-        activer(MembresDeTest.membre(email, encodeur.encode(MOT_DE_PASSE), "Lambert", "Julie"));
+        Utilisateur julie = activer(MembresDeTest.membre(email, encodeur.encode(MOT_DE_PASSE), "Lambert", "Julie"));
+        Vehicule clio = vehicules.save(new Vehicule(julie, "1-NAV-009", "Renault", "Clio", Motorisation.ESSENCE));
+        Prestation vidange = prestations.findByActifTrueOrderByLibelleAsc().get(0);
+        CreneauDisponible creneau = null;
+        LocalDate jour = null;
+        for (int jours = 3; jours < 40 && creneau == null; jours++) {
+            jour = LocalDate.now(horloge).plusDays(jours);
+            List<CreneauDisponible> libres = disponibilites.creneauxDuJour(jour, vidange.getDureeMinutes());
+            creneau = libres.isEmpty() ? null : libres.getLast();
+        }
+        assertThat(creneau).as("un créneau libre pour le rendez-vous du compte supprimé").isNotNull();
+        String numero = rdvService.reserver(email, clio.getReference(), List.of(vidange.getReference()),
+                creneau.debut(), null).getNumero();
+        LocalDate jourDuRendezVous = jour;
         String premier = connexionDuMembre(email);
         String second = connexionDuMembre(email);
 
@@ -1394,9 +1419,20 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         navigateur.parcourir("suppression-second-navigateur", ETROIT, second, contexte -> {
             Page page = contexte.newPage();
             page.navigate("/mon-compte");
-            assertThat(page.url()).as("le second navigateur est renvoyé à la connexion").contains("/connexion");
+            assertThat(page.url()).as("le second navigateur est renvoyé à la connexion")
+                    .contains("/connexion?session-fermee");
+            PlaywrightAssertions.assertThat(page.locator("#contenu [role=status]"))
+                    .hasText(texte("connexion.session-fermee"));
             assertThat(debordement(page)).as("second navigateur après la suppression").isNull();
             Navigateur.garder(page, "second-navigateur-apres-suppression", ETROIT, LARGE);
+        });
+        navigateur.parcourir("suppression-agenda-du-garage", ETROIT, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/rendez-vous/agenda?du=" + jourDuRendezVous + "&au=" + jourDuRendezVous);
+            PlaywrightAssertions.assertThat(page.locator("tr", new Page.LocatorOptions().setHasText(numero)))
+                    .containsText(texte("rdv.annulation.SUPPRESSION_COMPTE"));
+            assertThat(debordement(page)).as("agenda après la suppression d'un compte").isNull();
+            Navigateur.garder(page, "agenda-annulation-compte-supprime", ETROIT, LARGE);
         });
     }
 

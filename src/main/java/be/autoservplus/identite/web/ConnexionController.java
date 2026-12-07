@@ -44,6 +44,8 @@ public class ConnexionController {
                                      String delaiMotDePasse,
                                      @RequestParam(name = "session-fermee", required = false)
                                      String sessionFermee,
+                                     @RequestParam(name = "essais-epuises", required = false)
+                                     String essaisEpuises,
                                      @RequestParam(required = false) String expiree,
                                      HttpServletRequest requete, Model modele) {
         // Formulaire envoyé après l'expiration de sa session : voir RefusAccesEnEtapes.
@@ -53,6 +55,7 @@ public class ConnexionController {
         modele.addAttribute("delaiCode", delai != null);
         modele.addAttribute("delaiMotDePasse", delaiMotDePasse != null);
         modele.addAttribute("sessionFermee", sessionFermee != null);
+        modele.addAttribute("essaisEpuises", essaisEpuises != null);
         HttpSession session = requete.getSession(false);
         boolean notee = session != null && Boolean.TRUE.equals(
                 session.getAttribute(EchecAuthentificationHandler.VERIFICATION_HUMAINE));

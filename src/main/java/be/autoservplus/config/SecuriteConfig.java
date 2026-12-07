@@ -16,6 +16,7 @@ import be.autoservplus.identite.web.ConnexionPartielleHorsEtapes;
 import be.autoservplus.identite.web.EtapeConnexion;
 import be.autoservplus.identite.web.GardeConnexionFiltre;
 import be.autoservplus.identite.web.ParcoursConnexion;
+import be.autoservplus.identite.web.RenvoiALaConnexion;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -396,7 +397,11 @@ public class SecuriteConfig {
                         // zones publiques et aux utilisateurs connectés.
                         .anyRequest().access(authentificationAboutie())
                 )
+                // Point d'entrée posé ici et non déduit de formLogin : une requête HTMX sans
+                // session y reçoit HX-Redirect au lieu d'une redirection, que HTMX suivrait en
+                // plaçant la page de connexion dans le fragment (RenvoiALaConnexion).
                 .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(RenvoiALaConnexion.pointDEntree())
                         .accessDeniedHandler(new RefusAccesEnEtapes()))
                 // Après l'autorisation : ce qui est public voit une connexion partielle
                 // comme anonyme. Voir ConnexionPartielleHorsEtapes.
@@ -433,13 +438,14 @@ public class SecuriteConfig {
                 // cette ligne, le bean SessionRegistry existerait sans jamais rien
                 // apprendre : la révocation ne trouverait aucune session à fermer, et
                 // rien ne le signalerait.
-                // expiredUrl : sans lui, une session coupée (suspension, activation du
-                // second facteur ailleurs) recevait la page texte brute par défaut de
-                // Spring Security, en anglais. La connexion est la suite logique.
+                // Stratégie de session fermée : sans elle, une session coupée (suspension,
+                // mot de passe changé, second facteur activé, compte supprimé ailleurs)
+                // recevait la page texte brute de Spring Security, en anglais. La connexion
+                // dit qu'elle a été fermée, sans la cause, et HTMX y est renvoyé par en-tête.
                 .sessionManagement(sessions -> sessions
                         .maximumSessions(-1)
                         .sessionRegistry(registreSessions)
-                        .expiredUrl("/connexion"))
+                        .expiredSessionStrategy(RenvoiALaConnexion.sessionFermee()))
                 // POST seul : un lien, une image ou une prélecture du navigateur ne doit pas
                 // fermer la session (DeconnexionIT). PathPatternRequestMatcher remplace
                 // AntPathRequestMatcher, déprécié et promis au retrait.

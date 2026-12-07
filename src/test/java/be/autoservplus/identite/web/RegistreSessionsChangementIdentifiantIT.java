@@ -137,6 +137,7 @@ class RegistreSessionsChangementIdentifiantIT extends SocleIntegration {
         assertThat(revocation.revoquer(admin.getEmail())).isPositive();
         HttpResponse<String> apresRevocation = lire("/mon-compte");
         assertThat(apresRevocation.statusCode()).isEqualTo(302);
-        assertThat(apresRevocation.headers().firstValue("Location").orElseThrow()).endsWith("/connexion");
+        assertThat(apresRevocation.headers().firstValue("Location").orElseThrow())
+                .endsWith("/connexion?session-fermee");
     }
 }

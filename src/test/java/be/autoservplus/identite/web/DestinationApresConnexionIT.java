@@ -13,16 +13,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Clock;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -44,6 +49,7 @@ class DestinationApresConnexionIT extends SocleIntegration {
     @Autowired private PasswordEncoder encodeur;
     @Autowired private ChiffrementSecretMfa chiffrement;
     @Autowired private Clock horloge;
+    @Autowired private SessionRegistry registre;
 
     private Utilisateur creer(boolean enrole, boolean doitChanger) {
         Utilisateur u = new Utilisateur("destination-" + UUID.randomUUID() + "@exemple.be",
@@ -100,6 +106,91 @@ class DestinationApresConnexionIT extends SocleIntegration {
         MockHttpSession session = demander(lien);
 
         assertThat(connecter(membre, session)).isEqualTo(lien);
+    }
+
+    /** Une session connectée, puis fermée par le registre comme le fait une révocation. */
+    private MockHttpSession sessionFermee(Utilisateur membre) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        connecter(membre, session);
+        registre.getSessionInformation(session.getId()).expireNow();
+        return session;
+    }
+
+    @Test
+    @DisplayName("session fermée, navigation : connexion avec le message, puis retour à la page demandée")
+    void sessionFermeeNavigation() throws Exception {
+        Utilisateur membre = creer(false, false);
+        MockHttpSession fermee = sessionFermee(membre);
+
+        MockHttpSession nouvelle = (MockHttpSession) mvc.perform(get("/commandes?page=2").session(fermee))
+                .andExpect(redirectedUrl("/connexion?session-fermee"))
+                .andReturn().getRequest().getSession(false);
+
+        assertThat(fermee.isInvalid()).isTrue();
+        assertThat(connecter(membre, nouvelle)).isEqualTo("/commandes?page=2");
+    }
+
+    @Test
+    @DisplayName("session fermée, requête HTMX : HX-Redirect vers la connexion, puis retour à la page, pas au fragment")
+    void sessionFermeeHtmx() throws Exception {
+        Utilisateur membre = creer(false, false);
+        MockHttpSession fermee = sessionFermee(membre);
+
+        MockHttpSession nouvelle = (MockHttpSession) mvc.perform(get("/notifications/compteur").session(fermee)
+                        .header("HX-Request", "true")
+                        .header("HX-Current-URL", "http://localhost/commandes?page=2"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("HX-Redirect", "/connexion?session-fermee"))
+                .andExpect(header().doesNotExist("Location"))
+                .andReturn().getRequest().getSession(false);
+
+        assertThat(connecter(membre, nouvelle)).isEqualTo("/commandes?page=2");
+    }
+
+    @Test
+    @DisplayName("session expirée, requête HTMX : HX-Redirect vers la connexion, puis retour à la page")
+    void sessionExpireeHtmx() throws Exception {
+        Utilisateur membre = creer(false, false);
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(get("/notifications/compteur").session(session)
+                        .header("HX-Request", "true")
+                        .header("HX-Current-URL", "http://localhost/mes-rendez-vous"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("HX-Redirect", "/connexion"));
+
+        assertThat(connecter(membre, session)).isEqualTo("/mes-rendez-vous");
+    }
+
+    @Test
+    @DisplayName("session expirée, envoi HTMX sans jeton CSRF : HX-Redirect vers la connexion, rien n'est fait")
+    void envoiHtmxApresExpiration() throws Exception {
+        mvc.perform(post("/panier/lignes").session(new MockHttpSession())
+                        .header("HX-Request", "true")
+                        .header("HX-Current-URL", "http://localhost/panier"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("HX-Redirect", "/connexion"));
+    }
+
+    @Test
+    @DisplayName("session expirée, navigation : la redirection habituelle vers la connexion, sans message")
+    void sessionExpireeNavigation() throws Exception {
+        mvc.perform(get("/commandes").session(new MockHttpSession()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", containsString("/connexion")))
+                .andExpect(header().doesNotExist("HX-Redirect"));
+    }
+
+    @Test
+    @DisplayName("le message de session fermée, sans la cause, dans les trois langues")
+    void messageDeSessionFermee() throws Exception {
+        mvc.perform(get("/connexion").param("session-fermee", "").locale(Locale.FRENCH))
+                .andExpect(content().string(containsString(
+                        "Votre session a été fermée parce que votre compte a changé. "
+                                + "Reconnectez-vous si vous en avez toujours l&#39;usage.")));
+        mvc.perform(get("/connexion").param("session-fermee", "").param("lang", "nl"))
+                .andExpect(content().string(containsString("Uw sessie werd gesloten omdat uw account is gewijzigd.")));
+        mvc.perform(get("/connexion").param("session-fermee", "").param("lang", "en"))
+                .andExpect(content().string(containsString("Your session was closed because your account changed.")));
     }
 
     @Test

@@ -33,8 +33,12 @@
         <p class="mb-0" th:text="#{connexion.delai-mot-de-passe}">Le délai de saisie du nouveau mot de passe est dépassé. Reconnectez-vous.</p>
     </div>
 
-    <div class="alert alert-danger" th:if="${sessionFermee}" role="alert">
-        <p class="mb-0" th:text="#{connexion.session-fermee}">Votre session a été fermée après cinq mots de passe actuels incorrects. Reconnectez-vous pour continuer.</p>
+    <div class="alert alert-danger" th:if="${essaisEpuises}" role="alert">
+        <p class="mb-0" th:text="#{connexion.essais-epuises}">Votre session a été fermée après cinq mots de passe actuels incorrects. Reconnectez-vous pour continuer.</p>
+    </div>
+
+    <div class="alert alert-info" th:if="${sessionFermee}" role="status">
+        <p class="mb-0" th:text="#{connexion.session-fermee}">Votre session a été fermée parce que votre compte a changé. Reconnectez-vous si vous en avez toujours l'usage.</p>
     </div>
 
     <div class="alert alert-info" th:if="${pageExpiree}" role="alert">

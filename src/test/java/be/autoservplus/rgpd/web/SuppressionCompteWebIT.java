@@ -180,7 +180,7 @@ class SuppressionCompteWebIT extends SocleIntegration {
                 .as("la session du second navigateur est fermée").isTrue();
         // Sa requête suivante est renvoyée à la connexion, comme après une suspension.
         mvc.perform(get("/mon-compte").session(new MockHttpSession(null, idSecondNavigateur)))
-                .andExpect(redirectedUrl("/connexion"));
+                .andExpect(redirectedUrl("/connexion?session-fermee"));
     }
 
     private static boolean estValide(HttpSession session) {

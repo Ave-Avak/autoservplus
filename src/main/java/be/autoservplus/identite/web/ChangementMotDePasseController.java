@@ -75,7 +75,7 @@ public class ChangementMotDePasseController {
                 service.consignerBlocage(titulaire.getUsername());
                 session.invalidate();
                 SecurityContextHolder.clearContext();
-                return "redirect:/connexion?session-fermee";
+                return "redirect:/connexion?essais-epuises";
             }
             erreurs.rejectValue("actuel", "motDePasse.actuel", msg(refus.getCleMessage()));
             return VUE;

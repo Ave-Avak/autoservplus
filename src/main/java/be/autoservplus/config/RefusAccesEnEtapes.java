@@ -2,10 +2,13 @@ package be.autoservplus.config;
 
 import be.autoservplus.identite.web.AuthentificationPartielle;
 import be.autoservplus.identite.web.EtapeConnexion;
+import be.autoservplus.identite.web.RenvoiALaConnexion;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
@@ -31,9 +34,17 @@ public class RefusAccesEnEtapes implements AccessDeniedHandler {
     @Override
     public void handle(HttpServletRequest requete, HttpServletResponse reponse,
                        AccessDeniedException refus) throws IOException, ServletException {
-        if (SecurityContextHolder.getContext().getAuthentication()
-                instanceof AuthentificationPartielle) {
+        Authentication authentification = SecurityContextHolder.getContext().getAuthentication();
+        if (authentification instanceof AuthentificationPartielle) {
             reponse.sendRedirect(requete.getContextPath() + EtapeConnexion.PREFIXE);
+            return;
+        }
+        // Envoi HTMX après l'expiration de la session : le jeton CSRF est parti avec elle, et
+        // le 403 qui suivrait ne s'affiche pas, HTMX ne remplaçant rien sur une erreur. Le
+        // navigateur est renvoyé à la connexion, le refus restant entier.
+        if (refus instanceof CsrfException && RenvoiALaConnexion.estHtmx(requete)
+                && (authentification == null || authentification instanceof AnonymousAuthenticationToken)) {
+            RenvoiALaConnexion.versLaConnexionHtmx(requete, reponse, CONNEXION);
             return;
         }
         // Formulaire de connexion resté ouvert : la session qui portait son jeton CSRF a

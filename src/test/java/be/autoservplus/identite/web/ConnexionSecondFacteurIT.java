@@ -442,7 +442,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
 
         assertThat(registre.getSessionInformation(ailleurs.getId()).isExpired()).isTrue();
         assertThat(registre.getSessionInformation(ici.getId()).isExpired()).isFalse();
-        mvc.perform(get("/mon-compte").session(ailleurs)).andExpect(redirectedUrl("/connexion"));
+        mvc.perform(get("/mon-compte").session(ailleurs)).andExpect(redirectedUrl("/connexion?session-fermee"));
         mvc.perform(get("/mon-compte").session(ici)).andExpect(status().isOk());
     }
 
