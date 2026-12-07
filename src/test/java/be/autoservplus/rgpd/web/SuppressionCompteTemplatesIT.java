@@ -105,6 +105,12 @@ class SuppressionCompteTemplatesIT extends SocleIntegration {
         mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
                         .param("erreur", "impossible"))
                 .andExpect(content().string(containsString("ne peut pas être supprimé")));
+        mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
+                        .param("erreur", "dossier"))
+                .andExpect(content().string(containsString("une intervention sur votre véhicule est en cours")));
+        mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
+                        .param("erreur", "retractation"))
+                .andExpect(content().string(containsString("pas encore été traitée par le garage")));
     }
 
     @Test

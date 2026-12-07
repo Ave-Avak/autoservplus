@@ -5,6 +5,7 @@ import be.autoservplus.devis.repository.DevisRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.RevocationSessions;
+import be.autoservplus.rgpd.repository.BlocagesSuppressionRepository;
 import be.autoservplus.identite.repository.CodeSecoursRepository;
 import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
@@ -70,6 +71,7 @@ class SuppressionCompteServiceTest {
     @Mock private ApplicationEventPublisher evenements;
     @Mock private be.autoservplus.vente.repository.CommandeRepository commandes;
     @Mock private RevocationSessions revocation;
+    @Mock private BlocagesSuppressionRepository blocages;
 
     /** Encodeur reel : la re-authentification doit etre exercee, pas simulee. */
     private final PasswordEncoder encodeur = new BCryptPasswordEncoder(4);
@@ -81,7 +83,7 @@ class SuppressionCompteServiceTest {
     void setUp() {
         service = new SuppressionCompteService(utilisateurs, vehicules, avis, devis, echanges, tracesAudit,
                 codesSecours, abonnementsAgenda, historiqueCompte, encodeur, evenements, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")), commandes,
-                revocation);
+                revocation, blocages);
         marie = new Utilisateur("marie@exemple.be", encodeur.encode(MOT_DE_PASSE),
                 "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     }
@@ -135,6 +137,34 @@ class SuppressionCompteServiceTest {
 
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
                     .isInstanceOf(PrestationPayeeNonExecuteeException.class);
+
+            assertThat(marie.estAnonymise()).isFalse();
+            verify(devis, never()).supprimerDuMembre(any());
+        }
+
+        @Test
+        @DisplayName("dossier d'atelier ouvert : refus temporaire, rien n'est écrit")
+        void dossierOuvert() {
+            compteExiste();
+            org.mockito.Mockito.when(blocages.dossiersOuverts(any()))
+                    .thenReturn(java.util.List.of(org.mockito.Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
+
+            assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
+                    .isInstanceOf(DossierOuvertException.class);
+
+            assertThat(marie.estAnonymise()).isFalse();
+            verify(revocation, never()).revoquer(any());
+        }
+
+        @Test
+        @DisplayName("rétractation non traitée : refus temporaire, rien n'est écrit")
+        void retractationEnAttente() {
+            compteExiste();
+            org.mockito.Mockito.when(blocages.retractationsEnAttente(any()))
+                    .thenReturn(java.util.List.of(org.mockito.Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
+
+            assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
+                    .isInstanceOf(RetractationEnAttenteException.class);
 
             assertThat(marie.estAnonymise()).isFalse();
             verify(devis, never()).supprimerDuMembre(any());

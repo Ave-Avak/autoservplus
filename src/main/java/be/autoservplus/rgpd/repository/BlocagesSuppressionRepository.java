@@ -1,0 +1,48 @@
+package be.autoservplus.rgpd.repository;
+
+import be.autoservplus.identite.domain.Utilisateur;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Ce qui suspend la suppression du compte d'un membre (F23, AUD-48, AUD-35) : un dossier
+ * d'atelier ouvert, une demande de rétractation que le garage n'a pas traitée. Requêtes natives :
+ * le compte se lit depuis l'atelier et la rétractation sans charger leurs entités.
+ */
+public interface BlocagesSuppressionRepository extends Repository<Utilisateur, Long> {
+
+    /** Référence et numéro de l'objet qui bloque, pour le lien de l'écran. */
+    interface ObjetBloquant {
+        UUID getReference();
+
+        String getNumero();
+    }
+
+    /**
+     * Dossiers ni terminés ni annulés dont le membre est le titulaire, par le véhicule, le
+     * rendez-vous ou la commande, comme {@code Intervention.titulaire()}.
+     */
+    @Query(value = """
+            SELECT DISTINCT i.reference AS reference, i.numero AS numero FROM intervention i
+            LEFT JOIN vehicule v ON v.id = i.vehicule_id
+            LEFT JOIN rdv r ON r.id = i.rdv_id
+            LEFT JOIN commande c ON c.id = i.commande_id
+            WHERE i.deleted_at IS NULL AND i.statut NOT IN ('TERMINEE', 'ANNULEE')
+              AND (v.membre_id = :membre OR r.membre_id = :membre OR c.membre_id = :membre)
+            ORDER BY i.numero
+            """, nativeQuery = true)
+    List<ObjetBloquant> dossiersOuverts(@Param("membre") Long membre);
+
+    /** Commandes dont une demande de rétractation attend la décision du garage. */
+    @Query(value = """
+            SELECT DISTINCT c.reference AS reference, c.numero AS numero FROM demande_annulation d
+            JOIN commande c ON c.id = d.commande_id
+            WHERE c.membre_id = :membre AND d.statut = 'EN_ATTENTE'
+            ORDER BY c.numero
+            """, nativeQuery = true)
+    List<ObjetBloquant> retractationsEnAttente(@Param("membre") Long membre);
+}

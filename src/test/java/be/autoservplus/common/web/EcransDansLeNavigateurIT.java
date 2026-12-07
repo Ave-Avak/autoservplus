@@ -1400,6 +1400,24 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Suppression du compte suspendue, à 320 et 1280 px : le membre du balayage a des dossiers
+     * ouverts au garage. L'écran dit pourquoi, mène aux dossiers, et ne montre pas le formulaire.
+     */
+    @Test
+    @DisplayName("suppression du compte suspendue par un dossier ouvert : la raison, sans formulaire")
+    void suppressionSuspendueParUnDossierOuvert() {
+        navigateur.parcourir("suppression-suspendue", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/supprimer-mon-compte");
+            PlaywrightAssertions.assertThat(page.locator("#contenu"))
+                    .containsText("ni terminée ni annulée");
+            PlaywrightAssertions.assertThat(page.locator("#motDePasse")).hasCount(0);
+            assertThat(debordement(page)).as("suppression suspendue").isNull();
+            Navigateur.garder(page, "suppression-suspendue", ETROIT, LARGE);
+        });
+    }
+
     /** Une session de membre ouverte par le formulaire, une par appel : deux appels, deux navigateurs. */
     private String connexionDuMembre(String email) {
         String[] etat = new String[1];

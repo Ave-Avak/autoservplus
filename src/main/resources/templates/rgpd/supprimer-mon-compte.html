@@ -40,18 +40,39 @@
         <a th:href="@{/mes-donnees}" th:text="#{suppression.export.lien}">Exporter mes données</a>
     </p>
 
-    <!--/* Une prestation payée qui attend son exécution bloque la suppression : l'écran le dit
-         avant le formulaire, avec les commandes en cause et le moyen d'en sortir. */-->
-    <div class="alert alert-warning" th:unless="${commandesBloquantes.isEmpty()}" role="status">
+    <!--/* Ce qui suspend la suppression, par cause, avant le formulaire : prestation payée non
+         exécutée, dossier d'atelier ouvert, rétractation non traitée. Chaque encart mène à
+         l'objet en cause. Tant qu'un blocage existe, le formulaire n'est pas montré (règle 3) :
+         seul le retour au compte reste, et le service refuse aussi. */-->
+    <div class="alert alert-warning" th:unless="${blocages.commandes().isEmpty()}" role="status">
         <p th:text="#{suppression.prestation-payee.explication}">Votre compte ne peut pas être supprimé tant qu'une prestation payée en ligne n'est ni exécutée ni remboursée.</p>
         <ul>
-            <li th:each="c : ${commandesBloquantes}">
+            <li th:each="c : ${blocages.commandes()}">
                 <a th:href="@{/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a>
             </li>
         </ul>
     </div>
+    <div class="alert alert-warning" th:unless="${blocages.dossiers().isEmpty()}" role="status">
+        <p th:text="#{suppression.dossier-ouvert.explication}">Votre compte ne peut pas être supprimé tant qu'une intervention sur votre véhicule n'est ni terminée ni annulée.</p>
+        <ul>
+            <li th:each="d : ${blocages.dossiers()}">
+                <a th:href="@{/mes-interventions/{ref}(ref=${d.reference()})}" th:text="${d.numero()}">INT-2026-0001</a>
+            </li>
+        </ul>
+    </div>
+    <div class="alert alert-warning" th:unless="${blocages.retractations().isEmpty()}" role="status">
+        <p th:text="#{suppression.retractation-en-attente.explication}">Votre compte ne peut pas être supprimé tant que le garage n'a pas traité votre demande de rétractation.</p>
+        <ul>
+            <li th:each="c : ${blocages.retractations()}">
+                <a th:href="@{/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a>
+            </li>
+        </ul>
+    </div>
+    <p class="actions-formulaire" th:unless="${blocages.aucun()}">
+        <a class="btn btn-outline-primary btn-lg" th:href="@{/mon-compte}" th:text="#{suppression.annuler}">Annuler</a>
+    </p>
 
-    <form th:action="@{/supprimer-mon-compte}" method="post" novalidate>
+    <form th:if="${blocages.aucun()}" th:action="@{/supprimer-mon-compte}" method="post" novalidate>
         <div class="champ-site">
             <label class="form-label" for="motDePasse" th:text="#{suppression.champ.mot-de-passe}">Mot de passe</label>
             <input class="form-control" type="password" id="motDePasse" name="motDePasse" required

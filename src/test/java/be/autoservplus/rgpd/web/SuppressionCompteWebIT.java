@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.userdetails.User;
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,6 +57,7 @@ class SuppressionCompteWebIT extends SocleIntegration {
     @Autowired private PasswordEncoder encodeur;
     @Autowired private TransactionTemplate transactions;
     @Autowired private SessionRegistry registre;
+    @Autowired private JdbcTemplate jdbc;
 
     /** Membre neuf, adresse unique : la classe ne rollbacke pas. */
     private Utilisateur membre() {
@@ -134,6 +137,30 @@ class SuppressionCompteWebIT extends SocleIntegration {
         assertThat(session == null || !estValide(session))
                 .as("La session doit etre morte apres la suppression")
                 .isTrue();
+    }
+
+    @Test
+    @DisplayName("dossier ouvert : l'écran dit pourquoi sans montrer le formulaire, et l'envoi est refusé")
+    void dossierOuvertBloqueLaSuppression() throws Exception {
+        Utilisateur marie = membre();
+        Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, modele, "
+                + "motorisation) VALUES (gen_random_uuid(), ?, ?, 'VW', 'Golf', 'DIESEL') RETURNING id",
+                Long.class, marie.getId(), "1-SUP-" + marie.getId());
+        jdbc.update("INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva) "
+                + "VALUES (?, ?, 'EN_COURS', 0)", "INT-SUP-" + marie.getId(), vehicule);
+
+        String page = mvc.perform(get("/supprimer-mon-compte").with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("INT-SUP-" + marie.getId())
+                .contains("ni terminée ni annulée")
+                .doesNotContain("name=\"motDePasse\"");
+
+        mvc.perform(post("/supprimer-mon-compte")
+                        .with(user(marie.getEmail())).with(csrf())
+                        .param("motDePasse", MOT_DE_PASSE)
+                        .param("confirmation", "SUPPRIMER"))
+                .andExpect(redirectedUrl("/supprimer-mon-compte?erreur=dossier"));
+        assertThat(recharger(marie.getId()).estAnonymise()).isFalse();
     }
 
     @Test

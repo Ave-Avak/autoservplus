@@ -15,6 +15,7 @@ import be.autoservplus.rgpd.repository.TracesAuditRepository;
 import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.identite.service.RevocationSessions;
+import be.autoservplus.rgpd.repository.BlocagesSuppressionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -112,6 +113,7 @@ public class SuppressionCompteService {
     private final Clock horloge;
     private final CommandeRepository commandes;
     private final RevocationSessions revocation;
+    private final BlocagesSuppressionRepository blocages;
 
     public SuppressionCompteService(UtilisateurRepository utilisateurs,
                                     VehiculeAnonymisationRepository vehicules,
@@ -126,9 +128,11 @@ public class SuppressionCompteService {
                                     ApplicationEventPublisher evenements,
                                     Clock horloge,
                                     CommandeRepository commandes,
-                                    RevocationSessions revocation) {
+                                    RevocationSessions revocation,
+                                    BlocagesSuppressionRepository blocages) {
         this.commandes = commandes;
         this.revocation = revocation;
+        this.blocages = blocages;
         this.utilisateurs = utilisateurs;
         this.vehicules = vehicules;
         this.avis = avis;
@@ -143,21 +147,42 @@ public class SuppressionCompteService {
         this.horloge = horloge;
     }
 
-    /**
-     * Commandes qui empêchent la suppression : une prestation payée y attend son exécution.
-     * L'écran les liste avant le formulaire, avec le moyen d'en sortir.
-     */
-    @Transactional(readOnly = true)
-    public List<CommandeBloquante> commandesBloquantes(String email) {
-        return utilisateurs.findByEmail(email)
-                .map(membre -> commandes.avecPrestationPayeeNonExecutee(membre.getId()).stream()
-                        .map(commande -> new CommandeBloquante(commande.getReference(), commande.getNumero()))
-                        .toList())
-                .orElse(List.of());
-    }
-
     /** Commande payée dont une prestation n'est ni exécutée ni remboursée. */
     public record CommandeBloquante(UUID reference, String numero) {
+    }
+
+    /**
+     * Tout ce qui suspend la suppression, pour l'écran : prestation payée non exécutée, dossier
+     * d'atelier ouvert, rétractation non traitée (AUD-48, AUD-35). Le formulaire ne s'affiche que
+     * sans blocage (règle 3), le service refuse aussi.
+     */
+    @Transactional(readOnly = true)
+    public Blocages blocages(String email) {
+        return utilisateurs.findByEmail(email)
+                .map(membre -> new Blocages(
+                        commandes.avecPrestationPayeeNonExecutee(membre.getId()).stream()
+                                .map(commande -> new CommandeBloquante(commande.getReference(), commande.getNumero()))
+                                .toList(),
+                        objets(blocages.dossiersOuverts(membre.getId())),
+                        objets(blocages.retractationsEnAttente(membre.getId()))))
+                .orElse(new Blocages(List.of(), List.of(), List.of()));
+    }
+
+    private static List<ObjetBloquant> objets(List<BlocagesSuppressionRepository.ObjetBloquant> lus) {
+        return lus.stream().map(lu -> new ObjetBloquant(lu.getReference(), lu.getNumero())).toList();
+    }
+
+    /** Dossier d'atelier ou commande qui suspend la suppression, avec de quoi y mener. */
+    public record ObjetBloquant(UUID reference, String numero) {
+    }
+
+    /** Ce qui suspend la suppression du compte, par cause. */
+    public record Blocages(List<CommandeBloquante> commandes, List<ObjetBloquant> dossiers,
+                           List<ObjetBloquant> retractations) {
+
+        public boolean aucun() {
+            return commandes.isEmpty() && dossiers.isEmpty() && retractations.isEmpty();
+        }
     }
 
     /**
@@ -186,6 +211,15 @@ public class SuppressionCompteService {
         exigerConfirmation(membre, confirmation);
         if (!commandes.avecPrestationPayeeNonExecutee(membre.getId()).isEmpty()) {
             throw new PrestationPayeeNonExecuteeException();
+        }
+        // Refus temporaires, levés par le garage : un dossier ouvert sert encore à exécuter le
+        // contrat (RGPD, art. 6.1.b et 17.1.a), une rétractation non traitée doit pouvoir
+        // recevoir sa réponse et son remboursement (CDE, art. VI.51). Décision du 2026-11-26.
+        if (!blocages.dossiersOuverts(membre.getId()).isEmpty()) {
+            throw new DossierOuvertException();
+        }
+        if (!blocages.retractationsEnAttente(membre.getId()).isEmpty()) {
+            throw new RetractationEnAttenteException();
         }
 
         // Capture AVANT tout écrasement : après l'anonymisation, l'adresse réelle

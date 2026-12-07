@@ -2,7 +2,9 @@ package be.autoservplus.rgpd.web;
 
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.rgpd.service.ConfirmationSuppressionInvalideException;
+import be.autoservplus.rgpd.service.DossierOuvertException;
 import be.autoservplus.rgpd.service.PrestationPayeeNonExecuteeException;
+import be.autoservplus.rgpd.service.RetractationEnAttenteException;
 import be.autoservplus.rgpd.service.ReauthentificationEchoueeException;
 import be.autoservplus.rgpd.service.SuppressionCompteService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,6 +54,8 @@ public class SuppressionCompteController {
     private static final String ERREUR_CONFIRMATION = "confirmation";
     private static final String ERREUR_IMPOSSIBLE = "impossible";
     private static final String ERREUR_PRESTATION_PAYEE = "prestation";
+    private static final String ERREUR_DOSSIER_OUVERT = "dossier";
+    private static final String ERREUR_RETRACTATION_EN_ATTENTE = "retractation";
     private static final String ECRAN = "redirect:/supprimer-mon-compte";
 
     private final SuppressionCompteService service;
@@ -66,7 +70,7 @@ public class SuppressionCompteController {
     public String page(@AuthenticationPrincipal UserDetails membre,
                        @RequestParam(name = "erreur", required = false) String codeErreur,
                        Model modele) {
-        modele.addAttribute("commandesBloquantes", service.commandesBloquantes(membre.getUsername()));
+        modele.addAttribute("blocages", service.blocages(membre.getUsername()));
         modele.addAttribute("titre", msg("suppression.titre"));
         // Le mot à recopier vient du service, dans la langue de l'écran : l'écran affiche
         // exactement ce que la garde attend, il n'en tient pas une copie qui pourrait diverger.
@@ -98,6 +102,10 @@ public class SuppressionCompteController {
             return ECRAN + "?erreur=" + ERREUR_CONFIRMATION;
         } catch (PrestationPayeeNonExecuteeException e) {
             return ECRAN + "?erreur=" + ERREUR_PRESTATION_PAYEE;
+        } catch (DossierOuvertException e) {
+            return ECRAN + "?erreur=" + ERREUR_DOSSIER_OUVERT;
+        } catch (RetractationEnAttenteException e) {
+            return ECRAN + "?erreur=" + ERREUR_RETRACTATION_EN_ATTENTE;
         } catch (RessourceIntrouvableException | IllegalStateException e) {
             // Compte introuvable, déjà anonymisé, ou compte administrateur : aucun 500
             // brut, l'écran le dit. Même choix que les contrôleurs récents du projet.
@@ -125,6 +133,8 @@ public class SuppressionCompteController {
             case ERREUR_CONFIRMATION -> java.util.Optional.of(msg("suppression.erreur.confirmation"));
             case ERREUR_IMPOSSIBLE -> java.util.Optional.of(msg("suppression.erreur.impossible"));
             case ERREUR_PRESTATION_PAYEE -> java.util.Optional.of(msg("suppression.erreur.prestation-payee"));
+            case ERREUR_DOSSIER_OUVERT -> java.util.Optional.of(msg("suppression.erreur.dossier-ouvert"));
+            case ERREUR_RETRACTATION_EN_ATTENTE -> java.util.Optional.of(msg("suppression.erreur.retractation-en-attente"));
             // Un code inconnu (l'URL est modifiable à la main) ne produit aucun
             // message plutôt qu'une page en erreur.
             default -> java.util.Optional.empty();
