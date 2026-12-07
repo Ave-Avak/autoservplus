@@ -12,4 +12,8 @@ public class PrestataireRefusException extends PrestataireIndisponibleException 
     public PrestataireRefusException(String message, Throwable cause) {
         super(message, cause);
     }
+
+    public PrestataireRefusException(String message) {
+        super(message);
+    }
 }

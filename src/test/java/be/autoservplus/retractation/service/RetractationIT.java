@@ -48,12 +48,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -298,6 +302,32 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/admin/retractations").with(user(MARIE)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("remboursement refusé par Mollie à la validation : la demande reste en attente, l'écran dit quoi faire")
+    void validationRefuseeParMollie() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+
+        prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post("/admin/retractations/{ref}/valider", demande.getReference())
+                            .with(user(ADMIN).roles("ADMINISTRATEUR")).with(csrf()).locale(Locale.FRENCH))
+                    .andExpect(redirectedUrl("/admin/retractations"))
+                    .andExpect(flash().attribute("erreur", allOf(
+                            containsString("Mollie a refusé de rembourser ce paiement."),
+                            containsString("article VI.51, § 1"))));
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+        assertThat(jdbc.queryForObject("SELECT statut FROM demande_annulation WHERE reference = ?", String.class,
+                demande.getReference())).isEqualTo("EN_ATTENTE");
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
     }
 
     @Test

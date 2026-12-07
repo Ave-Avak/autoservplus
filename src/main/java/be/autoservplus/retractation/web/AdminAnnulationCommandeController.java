@@ -3,6 +3,7 @@ package be.autoservplus.retractation.web;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.retractation.service.AdminRetractationService;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
+import be.autoservplus.vente.service.PrestataireRefusException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -69,6 +70,14 @@ public class AdminAnnulationCommandeController {
                 redirection.addFlashAttribute("message",
                         messages.getMessage("admin.commande.annulation.message.faite", new Object[]{
                                 annulation.getCommande().getNumero(), annulation.getAvoir().getNumero()}, langue));
+            } catch (PrestataireRefusException refus) {
+                // Mollie a répondu non : réessayer ne changera rien tant que la cause demeure
+                // (paiement trop ancien, déjà remboursé chez lui, montant). Le garage lit où
+                // trouver la raison et ce qu'il peut faire, et le journal le signale en erreur.
+                JOURNAL.error("Annulation de la commande {} refusée par le prestataire : {}", reference,
+                        refus.getMessage(), refus);
+                return reafficher(reference, motif, "erreur", "admin.commande.annulation.erreur.prestataire-refus",
+                        modele, langue);
             } catch (PrestataireIndisponibleException panne) {
                 // Le remboursement est le dernier appel de la transaction : son refus a tout défait,
                 // note de crédit comprise. Le garage retrouve la page et son motif pour recommencer,

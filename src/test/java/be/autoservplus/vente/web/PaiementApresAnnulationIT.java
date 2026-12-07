@@ -367,6 +367,26 @@ class PaiementApresAnnulationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("remboursement refusé par Mollie : l'écran dit où lire la raison et le virement, le paiement reste à rembourser")
+    void refusDeMollieAuRemboursement() throws Exception {
+        String chezLePrestataire = paiementRegleApresAnnulation();
+        paiementService.traiterNotification(chezLePrestataire);
+        UUID reference = relu(chezLePrestataire).getReference();
+
+        prestataire.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post(ECRAN + "/{ref}/rembourser", reference).with(csrf())
+                            .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                    .andExpect(redirectedUrl(ECRAN))
+                    .andExpect(flash().attribute("erreur", containsString(
+                            "Rien n'a été remboursé, et le paiement reste à rembourser.")));
+        } finally {
+            prestataire.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+        assertThat(relu(chezLePrestataire).estARembourser()).isTrue();
+    }
+
+    @Test
     @DisplayName("prestataire en panne au remboursement : message, et le paiement reste à rembourser")
     void panneAuRemboursement() throws Exception {
         String chezLePrestataire = paiementRegleApresAnnulation();

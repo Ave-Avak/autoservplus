@@ -62,6 +62,9 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
     /** Remboursements déjà accordés, indexés par clé d'idempotence. */
     private final Map<String, String> remboursements = new ConcurrentHashMap<>();
 
+    /** Paiements dont le remboursement est refusé, comme Mollie refuse un paiement trop ancien. */
+    private final Set<String> remboursementsRefuses = ConcurrentHashMap.newKeySet();
+
     /**
      * Référence au hasard, et non un compteur. Un compteur en mémoire repartait de 1 à
      * chaque démarrage, alors que la base garde les références des sessions précédentes :
@@ -150,6 +153,10 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
     @Override
     public RemboursementCree rembourser(DemandeRemboursement demande) {
         exigerDisponible(demande.referencePrestataire());
+        if (remboursementsRefuses.contains(demande.referencePrestataire())) {
+            throw new PrestataireRefusException(
+                    "Refus simule du remboursement de " + demande.referencePrestataire() + ".");
+        }
         StatutPaiement statut = statuts.get(demande.referencePrestataire());
         if (statut == null) {
             throw new IllegalStateException(
@@ -195,12 +202,21 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
         }
     }
 
-    /** Fait échouer, ou non, tout appel qui porte sur ce paiement (tests). */
     /** Met en panne ou rétablit la création de tout nouveau paiement (tests). */
     public void programmerPanneALaCreation(boolean panne) {
         this.creationEnPanne = panne;
     }
 
+    /** Fait refuser, ou non, le remboursement de ce paiement, le reste répondant (tests). */
+    public void programmerRefusDuRemboursement(String referencePrestataire, boolean refus) {
+        if (refus) {
+            remboursementsRefuses.add(referencePrestataire);
+        } else {
+            remboursementsRefuses.remove(referencePrestataire);
+        }
+    }
+
+    /** Fait échouer, ou non, tout appel qui porte sur ce paiement (tests). */
     public void programmerPanne(String referencePrestataire, boolean panne) {
         if (panne) {
             enPanne.add(referencePrestataire);

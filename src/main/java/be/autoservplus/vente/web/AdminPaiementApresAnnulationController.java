@@ -2,6 +2,7 @@ package be.autoservplus.vente.web;
 
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
+import be.autoservplus.vente.service.PrestataireRefusException;
 import be.autoservplus.vente.service.RemboursementApresAnnulationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,6 +71,11 @@ public class AdminPaiementApresAnnulationController {
             redirection.addFlashAttribute("message", msg("admin.paiements-tardifs.rembourse"));
         } catch (RefusTraduit refus) {
             redirection.addFlashAttribute("erreur", msg(refus.getCleMessage()));
+        } catch (PrestataireRefusException refus) {
+            // Refus de Mollie : un nouvel essai échouera de même, l'écran dit pourquoi et quoi faire.
+            JOURNAL.error("Remboursement du paiement {} refusé par le prestataire : {}", reference,
+                    refus.getMessage(), refus);
+            redirection.addFlashAttribute("erreur", msg("admin.paiements-tardifs.erreur.prestataire-refus"));
         } catch (PrestataireIndisponibleException panne) {
             // Rien n'est écrit : le paiement reste à rembourser. Le détail va au
             // journal, pas à l'écran, il peut porter des éléments du prestataire.

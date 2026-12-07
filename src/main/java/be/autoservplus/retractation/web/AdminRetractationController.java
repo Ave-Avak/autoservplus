@@ -6,6 +6,9 @@ import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.service.AdminRetractationService;
 import be.autoservplus.retractation.web.dto.MotifDecisionForm;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
+import be.autoservplus.vente.service.PrestataireRefusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -44,6 +47,8 @@ import java.util.UUID;
 @RequestMapping("/admin/retractations")
 public class AdminRetractationController {
 
+    private static final Logger JOURNAL = LoggerFactory.getLogger(AdminRetractationController.class);
+
     private static final String LISTE = "redirect:/admin/retractations";
 
     private final AdminRetractationService retractations;
@@ -72,6 +77,12 @@ public class AdminRetractationController {
                     demande.getCommande().getNumero(), demande.getAvoir().getNumero()));
         } catch (ConflitConcurrenceException | RegleMetierException e) {
             redirection.addFlashAttribute("erreur", e.getMessage());
+        } catch (PrestataireRefusException refus) {
+            // Un refus de Mollie ne passe pas à l'essai suivant : l'écran dit où lire la raison
+            // et comment rembourser autrement, dans le délai de VI.51, le journal le signale.
+            JOURNAL.error("Rétractation {} : remboursement refusé par le prestataire : {}", reference,
+                    refus.getMessage(), refus);
+            redirection.addFlashAttribute("erreur", msg("admin.retractations.prestataire-refus"));
         } catch (PrestataireIndisponibleException e) {
             // Le remboursement est appele DANS la transaction de validation : un refus
             // du prestataire annule tout (avoir, numero rendu au compteur, bascule de

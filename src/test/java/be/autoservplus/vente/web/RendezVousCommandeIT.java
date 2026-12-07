@@ -1120,6 +1120,31 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("remboursement refusé par Mollie : l'écran dit où lire la raison et le virement, rien n'est annulé")
+    void remboursementRefuseParMollie() throws Exception {
+        UUID commande = commandePayee(prestation("Vidange au remboursement refusé par Mollie"), true);
+        var admin = user("admin@autoservplus.be").roles("ADMINISTRATEUR");
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+
+        prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
+                            .param("motif", "Pont élévateur hors service").locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Mollie a refusé de rembourser ce paiement.")))
+                    .andExpect(content().string(containsString("remboursez le client par virement")))
+                    .andExpect(content().string(containsString(">Pont élévateur hors service</textarea>")));
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+        assertThat(annulationsDe(commande)).containsExactly(0, 0, 0);
+    }
+
+    @Test
     @DisplayName("remboursement refusé par le prestataire : rien n'est annulé, le garage garde son motif et recommence")
     void remboursementRefuseParLePrestataire() throws Exception {
         UUID commande = commandePayee(prestation("Vidange au remboursement refusé"), true);
