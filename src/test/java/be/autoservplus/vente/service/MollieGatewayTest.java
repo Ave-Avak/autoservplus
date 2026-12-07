@@ -521,7 +521,22 @@ class MollieGatewayTest {
 
             assertThatThrownBy(() -> passerelleAvecJetonOrganisation()
                     .creerPaiement(demande(null)))
-                    .isInstanceOf(PrestataireIndisponibleException.class);
+                    .isInstanceOf(PrestataireIndisponibleException.class)
+                    // Un refus n'est pas une panne : son type le dit, et son message le statut.
+                    .isInstanceOf(PrestataireRefusException.class)
+                    .hasMessageContaining("HTTP 422");
+        }
+
+        @Test
+        @DisplayName("une reponse 5xx reste une panne, et non un refus")
+        void erreurServeur() {
+            serveur.expect(requestTo(API + "/payments"))
+                    .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+            assertThatThrownBy(() -> passerelleAvecJetonOrganisation()
+                    .creerPaiement(demande(null)))
+                    .isInstanceOf(PrestataireIndisponibleException.class)
+                    .isNotInstanceOf(PrestataireRefusException.class);
         }
     }
 }

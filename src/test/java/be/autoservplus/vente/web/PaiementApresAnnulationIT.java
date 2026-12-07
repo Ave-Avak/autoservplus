@@ -268,6 +268,11 @@ class PaiementApresAnnulationIT extends SocleIntegration {
         assertThat(rembourse.getReferenceRemboursement()).startsWith("re_fictif_");
         assertThat(prestataire.lireEtat(chezLePrestataire).statut())
                 .as("remboursé chez le prestataire").isEqualTo(StatutPaiement.REMBOURSE);
+        // Le prestataire renotifie le paiement, désormais remboursé (AUD-113) : réponse normale,
+        // rien ne change, aucune transition interdite ni erreur 500.
+        mvc.perform(post("/webhooks/paiement").with(anonymous()).param("id", chezLePrestataire))
+                .andExpect(status().isOk());
+        assertThat(relu(chezLePrestataire).getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
         List<Courriel> remboursements = courriels("remboursement-apres-annulation");
         assertThat(remboursements).isNotEmpty();
         assertThat(remboursements.get(remboursements.size() - 1).sujet())

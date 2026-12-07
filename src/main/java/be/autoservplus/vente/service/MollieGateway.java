@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
@@ -376,6 +377,11 @@ public class MollieGateway implements PrestatairePaiement {
     private <T> T appeler(java.util.function.Supplier<T> appel, String operation) {
         try {
             return appel.get();
+        } catch (HttpClientErrorException refus) {
+            // Réponse 4xx : le prestataire a lu la demande et l'a refusée. Réessayer n'y
+            // changerait rien, l'écran ne doit pas le proposer (AUD-120). Le statut seul.
+            throw new PrestataireRefusException("Refus du prestataire de paiement (" + operation
+                    + ", HTTP " + refus.getStatusCode().value() + ").", refus);
         } catch (RestClientException echec) {
             throw new PrestataireIndisponibleException(
                     "Echec de l appel au prestataire de paiement (" + operation + ").", echec);

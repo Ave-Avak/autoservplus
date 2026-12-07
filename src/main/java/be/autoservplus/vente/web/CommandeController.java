@@ -24,6 +24,7 @@ import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PanierVideException;
 import be.autoservplus.vente.service.PieceInactiveException;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
+import be.autoservplus.vente.service.PrestataireRefusException;
 import be.autoservplus.vente.service.StockInsuffisantException;
 import be.autoservplus.vente.service.VehiculeAChoisirException;
 import be.autoservplus.vente.service.AucunCreneauDansLaFenetreException;
@@ -303,6 +304,15 @@ public class CommandeController {
             // Il est en revanche JOURNALISE, avec sa cause. Sans cela l'exploitant voit
             // un parcours qui échoue et n'a rien pour dire pourquoi : c'est ce qui s'est
             // produit en répétition avec un jeton mal collé, où seul l'écran parlait.
+            // Un refus du prestataire (réponse 4xx) ne se règle pas en réessayant : clé ou
+            // profil mal réglé, montant refusé. Le client est invité à écrire au garage, et
+            // le journal le dit en erreur, puisque l'exploitant doit agir (AUD-120).
+            if (e instanceof PrestataireRefusException) {
+                JOURNAL.error("Prestataire de paiement : refus pour la commande {} : {}",
+                        reference, e.getMessage(), e);
+                redirection.addFlashAttribute("erreur", msg("commande.erreur.prestataire-refus"));
+                return "redirect:/commande/" + reference + "/confirmation";
+            }
             JOURNAL.warn("Prestataire de paiement indisponible pour la commande {} : {}",
                     reference, e.getMessage(), e);
             redirection.addFlashAttribute("erreur",
