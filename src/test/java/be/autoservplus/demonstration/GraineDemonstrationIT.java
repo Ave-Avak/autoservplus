@@ -68,6 +68,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -491,6 +493,21 @@ class GraineDemonstrationIT extends SocleIntegration {
     @DisplayName("factures et notes de crédit : une suite continue par exercice, dans l'ordre des dates (V990, V992)")
     void numerosDansLOrdreDesDates() {
         regles().numerosDansLOrdreDesDates();
+    }
+
+    @Test
+    @DisplayName("sous demo, aucune réponse ne s'indexe : page, refus de la sécurité et PDF portent X-Robots-Tag")
+    void aucuneReponseIndexee() throws Exception {
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));
+        mvc.perform(get("/admin").with(user("membre-de-passage@exemple.be").roles("MEMBRE")))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));
+        mvc.perform(get("/retractation/formulaire/pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));
     }
 
     @Test

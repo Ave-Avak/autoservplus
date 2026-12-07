@@ -50,6 +50,14 @@ class EnTetesSecuriteIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("hors du profil demo, aucun X-Robots-Tag : le site d'un garage réel s'indexe")
+    void indexationHorsDemonstration() throws Exception {
+        mvc.perform(get("/").with(anonymous()))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("X-Robots-Tag"));
+    }
+
+    @Test
     @DisplayName("aucune autre directive n est relachee au passage")
     void resteDeLaPolitiqueInchange() throws Exception {
         mvc.perform(get("/").with(anonymous()))
