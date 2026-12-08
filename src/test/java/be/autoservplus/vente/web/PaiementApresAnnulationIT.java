@@ -440,6 +440,22 @@ class PaiementApresAnnulationIT extends SocleIntegration {
                         .locale(Locale.FRENCH))
                 .andExpect(content().string(containsString(ECRAN + "/" + paiement.getReference() + "/virement")));
 
+        // Refusés côté serveur : un virement daté de demain, un accord donné après le virement.
+        LocalDate jour = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+        mvc.perform(post(ECRAN + "/{ref}/virement", paiement.getReference()).with(csrf())
+                        .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH)
+                        .param("date", jour.plusDays(1).toString()).param("reference", "VIR-FUTUR")
+                        .param("accord", "true").param("dateAccord", jour.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("sa date ne peut pas être après aujourd&#39;hui")));
+        mvc.perform(post(ECRAN + "/{ref}/virement", paiement.getReference()).with(csrf())
+                        .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH)
+                        .param("date", jour.minusDays(1).toString()).param("reference", "VIR-ACCORD")
+                        .param("accord", "true").param("dateAccord", jour.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("au plus tard le jour du virement")));
+        assertThat(relu(chezLePrestataire).getStatut()).as("rien n'est noté").isEqualTo(StatutPaiement.REUSSI);
+
         noterVirement(paiement.getReference(), "VIR-TAR-0001")
                 .andExpect(redirectedUrl(ECRAN))
                 .andExpect(flash().attribute("message", containsString("par virement est noté")));
@@ -459,7 +475,8 @@ class PaiementApresAnnulationIT extends SocleIntegration {
         mvc.perform(get("/admin/journal").param("type", "REMBOURSEMENT").with(user(ADMIN).roles("ADMINISTRATEUR"))
                         .locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("refusé par Mollie")))
-                .andExpect(content().string(containsString("virement VIR-TAR-0001")));
+                .andExpect(content().string(containsString("virement VIR-TAR-0001")))
+                .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")));
     }
 
     @Test

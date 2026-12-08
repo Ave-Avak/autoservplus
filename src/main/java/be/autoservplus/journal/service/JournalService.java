@@ -87,13 +87,15 @@ public class JournalService {
         String apres = (String) ligne[7];
         String motif = (String) ligne[8];
         String clef = (String) ligne[9];
+        String lien = (String) ligne[10];
 
         return new EntreeJournal(
                 LocalDateTime.ofInstant(horodatage, zone),
                 type,
                 acteur(prenom, nom, clef),
                 cible,
-                detail(type, champ, avant, apres, motif));
+                detail(type, champ, avant, apres, motif),
+                lien);
     }
 
     /** Un compte par son nom, une clé d'API par son début, sinon rien : compte supprimé ou système. */

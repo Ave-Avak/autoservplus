@@ -90,7 +90,9 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     void listeInterventions() throws Exception {
         mvc.perform(get("/admin/interventions").locale(java.util.Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("<h1>Interventions</h1>")));
+                .andExpect(content().string(containsString("<h1>Interventions</h1>")))
+                // Le numéro du dossier mène au dossier (règle 10 des écrans).
+                .andExpect(content().string(containsString("<h2><a href=\"/admin/interventions/" + reference + "\"")));
     }
 
     @Test

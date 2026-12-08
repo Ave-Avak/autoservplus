@@ -42,7 +42,7 @@
             </div>
             <div th:if="${i.rdvNumero() != null}">
                 <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
-                <dd th:utext="${identifiants.html(i.rdvNumero())}">RDV-2026-0001</dd>
+                <dd><a th:href="@{/admin/rendez-vous/{ref}(ref=${i.rdvReference()})}" th:utext="${identifiants.html(i.rdvNumero())}">RDV-2026-0001</a></dd>
             </div>
             <div th:if="${i.totalFacturableTvac() != null}">
                 <dt th:text="#{admin.historique.total}">Total des travaux TVAC</dt>

@@ -24,7 +24,9 @@ public record AvisVue(
         LocalDate date,
         boolean publie,
         boolean signale,
-        String numeroIntervention) {
+        String numeroIntervention,
+        /** Dossier noté, pour le lien du numéro au back-office (règle 10 des écrans). */
+        UUID referenceIntervention) {
 
     /** Le jour du dépôt, à l'heure de l'atelier : le gabarit le formate dans la langue de l'écran. */
     public static AvisVue de(Avis avis, LocalDate date) {
@@ -36,7 +38,8 @@ public record AvisVue(
                 date,
                 avis.isPublie(),
                 avis.isSignale(),
-                avis.getIntervention().getNumero());
+                avis.getIntervention().getNumero(),
+                avis.getIntervention().getReference());
     }
 
     public boolean aUnCommentaire() {

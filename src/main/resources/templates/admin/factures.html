@@ -57,7 +57,7 @@
             </thead>
             <tbody>
             <tr th:each="f : ${resultats.content}">
-                <td th:utext="${identifiants.html(f.numero())}">F-2026-0001</td>
+                <td><a th:href="@{/admin/factures/{ref}/pdf(ref=${f.reference()})}" th:utext="${identifiants.html(f.numero())}">F-2026-0001</a></td>
                 <td th:text="${#temporals.format(f.dateEmission(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                 <td><span th:text="${f.client()}">Marie Dupont</span><br><span th:text="${f.email()}">marie@exemple.be</span></td>
                 <td>

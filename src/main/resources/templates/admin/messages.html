@@ -32,10 +32,12 @@
             </thead>
             <tbody>
             <tr th:each="f : ${fils}">
-                <td th:utext="${identifiants.html(f.numero())}">FIL-2026-0001</td>
+                <td><a th:href="@{/admin/messages/{ref}(ref=${f.reference()})}" th:utext="${identifiants.html(f.numero())}">FIL-2026-0001</a></td>
                 <td><a th:href="@{/admin/messages/{ref}(ref=${f.reference()})}" th:text="${f.sujet()}">Question</a></td>
                 <td th:text="${f.prenomMembre()}">Marie</td>
-                <td th:text="${f.estRattachee()} ? ${f.numeroIntervention()} : ''">ITV-2026-0011</td>
+                <td><a th:if="${f.estRattachee() and f.referenceIntervention() != null}"
+                       th:href="@{/admin/interventions/{ref}(ref=${f.referenceIntervention()})}"
+                       th:utext="${identifiants.html(f.numeroIntervention())}">ITV-2026-0011</a></td>
                 <td th:text="${#temporals.format(f.derniereActivite(), 'EEEE d MMMM yyyy')}">23 août 2026</td>
                 <td>
                     <span th:if="${f.aDesNonLus()}" class="badge" th:text="#{messagerie.non-lus(${f.nombreNonLus()})}">2 non lus</span>

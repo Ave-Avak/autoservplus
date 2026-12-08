@@ -230,6 +230,9 @@ class JournalIT extends SocleIntegration {
 
             assertThat(entreesDe(code))
                     .allSatisfy(entree -> assertThat(entree.acteur()).isEqualTo(admin))
+                    // La cible mène à la fiche de la pièce (règle 10 des écrans).
+                    .allSatisfy(entree -> assertThat(entree.lien())
+                            .isEqualTo("/admin/catalogue/pieces/" + piece.getReference() + "/modifier"))
                     .extracting(EntreeJournal::detail)
                     .containsExactlyInAnyOrder("creation : (vide), puis " + code, "prixHtva : 12.50, puis 14.00",
                             "actif : true, puis false", "actif : false, puis true");
@@ -249,6 +252,8 @@ class JournalIT extends SocleIntegration {
 
             assertThat(entreesDe(code))
                     .allSatisfy(entree -> assertThat(entree.acteurConnu()).isTrue())
+                    .allSatisfy(entree -> assertThat(entree.lien())
+                            .isEqualTo("/admin/catalogue/prestations/" + prestation.getReference() + "/modifier"))
                     .extracting(EntreeJournal::detail)
                     .containsExactlyInAnyOrder("creation : (vide), puis " + code, "actif : true, puis false");
         }

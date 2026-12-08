@@ -364,7 +364,8 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(content().string(containsString("/admin/retractations/" + demande.getReference() + "/virement")));
         mvc.perform(get("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("dans les quatorze jours qui suivent sa rétractation")));
+                .andExpect(content().string(containsString("dans les quatorze jours qui suivent sa rétractation")))
+                .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")));
 
         mvc.perform(post("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).with(csrf())
                         .param("date", jour.toString()).param("reference", "VIR-RET-0001").param("accord", "true")

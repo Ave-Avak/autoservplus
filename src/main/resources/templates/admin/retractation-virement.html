@@ -24,7 +24,7 @@
     <dl class="vehicule-details">
         <div>
             <dt th:text="#{commandes.colonne.numero}">Numéro</dt>
-            <dd th:utext="${identifiants.html(demande.numeroCommande())}">CMD-2026-0001</dd>
+            <dd><a th:href="@{/admin/commandes/{ref}(ref=${demande.referenceCommande()})}" th:utext="${identifiants.html(demande.numeroCommande())}">CMD-2026-0001</a></dd>
         </div>
         <div>
             <dt th:text="#{admin.retractations.membre}">Membre</dt>

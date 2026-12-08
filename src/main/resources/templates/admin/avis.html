@@ -48,7 +48,7 @@
             </thead>
             <tbody>
             <tr th:each="a : ${avis}">
-                <td th:utext="${identifiants.html(a.numeroIntervention())}">ITV-2026-0011</td>
+                <td><a th:href="@{/admin/interventions/{ref}(ref=${a.referenceIntervention()})}" th:utext="${identifiants.html(a.numeroIntervention())}">ITV-2026-0011</a></td>
                 <td th:text="${a.prenomAuteur()}">Marie</td>
                 <td th:text="#{avis.note(${a.note()})}">4 sur 5</td>
                 <td th:text="${a.aUnCommentaire()} ? ${a.commentaire()} : ''">Travail soigné.</td>

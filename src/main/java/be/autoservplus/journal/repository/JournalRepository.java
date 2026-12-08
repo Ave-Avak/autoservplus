@@ -31,9 +31,10 @@ public class JournalRepository {
     /**
      * Entrees du journal, de la plus recente a la plus ancienne.
      *
-     * <p>La dernière colonne, {@code clef}, porte le début de la clé d'API qui a écrit,
-     * quand l'auteur est un logiciel et non un compte : la clé signe ses écritures dans
-     * {@code created_by} ({@code AuteurLogiciel}).</p>
+     * <p>La colonne {@code clef} porte le début de la clé d'API qui a écrit, quand l'auteur
+     * est un logiciel et non un compte : la clé signe ses écritures dans {@code created_by}
+     * ({@code AuteurLogiciel}). La dernière, {@code lien}, mène à la page de la cible (règle 10
+     * des écrans), nulle pour un article supprimé du catalogue depuis.</p>
      *
      * <p>Les trois filtres sont facultatifs et se combinent. {@code acteur} est
      * rapproche du nom et du prenom, jamais de l adresse de courriel : le garage
@@ -70,7 +71,9 @@ public class JournalRepository {
                            h.valeur_avant AS avant,
                            h.valeur_apres AS apres,
                            NULL AS motif,
-                           CASE WHEN h.created_by LIKE 'clef-api:%' THEN substring(h.created_by FROM 10) END AS clef
+                           CASE WHEN h.created_by LIKE 'clef-api:%' THEN substring(h.created_by FROM 10) END AS clef,
+                           CASE WHEN pi.id IS NOT NULL AND pi.deleted_at IS NULL THEN '/admin/catalogue/pieces/' || pi.reference || '/modifier'
+                                WHEN se.id IS NOT NULL AND se.deleted_at IS NULL THEN '/admin/catalogue/prestations/' || se.reference || '/modifier' END AS lien
                     FROM historique_modification_catalogue h
                     LEFT JOIN utilisateur u ON u.id = h.auteur_id
                     LEFT JOIN piece pi ON h.type_entite = 'PIECE' AND pi.id = h.entite_id
@@ -92,7 +95,8 @@ public class JournalRepository {
                            h.statut_avant AS avant,
                            h.statut_apres AS apres,
                            h.motif AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/interventions/' || i.reference AS lien
                     FROM historique_statut_intervention h
                     JOIN intervention i ON i.id = h.intervention_id
                     LEFT JOIN utilisateur u ON u.id = h.auteur_id
@@ -117,7 +121,8 @@ public class JournalRepository {
                            CAST(p.montant AS text) AS avant,
                            p.reference_remboursement AS apres,
                            NULL AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/commandes/' || c.reference AS lien
                     FROM paiement p
                     JOIN commande c ON c.id = p.commande_id
                     LEFT JOIN utilisateur u ON u.email = p.rembourse_par
@@ -139,7 +144,8 @@ public class JournalRepository {
                            CAST(p.montant AS text) AS avant,
                            p.reference_virement AS apres,
                            CAST(p.virement_le AS text) AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/commandes/' || c.reference AS lien
                     FROM paiement p
                     JOIN commande c ON c.id = p.commande_id
                     LEFT JOIN utilisateur u ON u.email = p.virement_note_par
@@ -162,7 +168,8 @@ public class JournalRepository {
                            CAST(p.montant AS text) AS avant,
                            p.reference_remboursement AS apres,
                            NULL AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/commandes/' || c.reference AS lien
                     FROM paiement p
                     JOIN commande c ON c.id = p.commande_id
                     WHERE p.echec_remboursement_le IS NOT NULL
@@ -184,7 +191,8 @@ public class JournalRepository {
                            CAST(e.montant AS text) AS avant,
                            e.moyen AS apres,
                            NULL AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/factures/' || f.reference || '/pdf' AS lien
                     FROM encaissement e
                     JOIN facture f ON f.id = e.facture_id
                     LEFT JOIN utilisateur u ON u.email = e.created_by
@@ -203,7 +211,8 @@ public class JournalRepository {
                            CAST(e.montant AS text) AS avant,
                            e.moyen AS apres,
                            e.motif_annulation AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/factures/' || f.reference || '/pdf' AS lien
                     FROM encaissement e
                     JOIN facture f ON f.id = e.facture_id
                     LEFT JOIN utilisateur u ON u.email = e.annule_par
@@ -227,7 +236,8 @@ public class JournalRepository {
                            CAST(h.quantite_avant AS text) AS avant,
                            CAST(h.quantite_apres AS text) AS apres,
                            p.libelle AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           '/admin/interventions/' || i.reference AS lien
                     FROM historique_piece_incluse h
                     JOIN intervention i ON i.id = h.intervention_id
                     JOIN piece p ON p.id = h.piece_id
@@ -254,7 +264,8 @@ public class JournalRepository {
                                           CASE WHEN c.portee_suppression THEN 'suppression' END) AS avant,
                            NULL AS apres,
                            c.libelle AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           CAST('/admin/cles-api' AS text) AS lien
                     FROM clef_api c
                     LEFT JOIN utilisateur u ON u.email = c.created_by
                     WHERE (CAST(:depuis AS timestamptz) IS NULL OR c.created_at >= CAST(:depuis AS timestamptz))
@@ -273,7 +284,8 @@ public class JournalRepository {
                                           CASE WHEN c.portee_suppression THEN 'suppression' END) AS avant,
                            NULL AS apres,
                            c.libelle AS motif,
-                           CAST(NULL AS text) AS clef
+                           CAST(NULL AS text) AS clef,
+                           CAST('/admin/cles-api' AS text) AS lien
                     FROM clef_api c
                     LEFT JOIN utilisateur u ON u.email = c.revoquee_par
                     WHERE c.revoquee_le IS NOT NULL

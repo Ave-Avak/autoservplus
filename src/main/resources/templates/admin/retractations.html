@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.retractations.titre} + ' | AutoServ+'">Demandes d'annulation | AutoServ+</title>
+    <title th:text="#{admin.retractations.titre} + ' | AutoServ+'">Rétractations | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
 </head>
@@ -14,7 +14,7 @@
 <header th:replace="~{fragments/back-office :: entete}"></header>
 
 <main id="contenu">
-    <h1 th:text="#{admin.retractations.titre}">Demandes d'annulation</h1>
+    <h1 th:text="#{admin.retractations.titre}">Rétractations</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
@@ -33,7 +33,7 @@
                     Depuis 3 jour(s)
                 </span>
             </p>
-            <h2 th:utext="${identifiants.html(d.numeroCommande())}">CMD-2026-0001</h2>
+            <h2><a th:href="@{/admin/commandes/{ref}(ref=${d.referenceCommande()})}" th:utext="${identifiants.html(d.numeroCommande())}">CMD-2026-0001</a></h2>
 
             <dl class="vehicule-details">
                 <div>

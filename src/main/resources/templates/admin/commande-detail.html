@@ -201,8 +201,8 @@
     <p class="texte-info" th:if="${commande.statut().toString() == 'PAYEE' and annulationImpossible != null and erreur == null}"
        th:text="${annulationImpossible}">Cette commande ne peut pas être annulée en entier.</p>
 
-    <h2 th:text="#{admin.ventes.detail.retractations}">Demandes d'annulation</h2>
-    <p th:if="${#lists.isEmpty(retractations)}" th:text="#{admin.ventes.detail.retractations.aucune}">Aucune demande d'annulation.</p>
+    <h2 th:text="#{admin.ventes.detail.retractations}">Rétractations et annulations par le garage</h2>
+    <p th:if="${#lists.isEmpty(retractations)}" th:text="#{admin.ventes.detail.retractations.aucune}">Aucune rétractation ni annulation par le garage.</p>
     <div class="defilement" th:unless="${#lists.isEmpty(retractations)}" tabindex="0" role="region" aria-labelledby="legende-admin-commande-detail-3">
         <table class="tableau">
             <caption id="legende-admin-commande-detail-3" th:text="#{admin.ventes.detail.retractations.legende}">Demandes, de la plus récente à la plus ancienne.</caption>

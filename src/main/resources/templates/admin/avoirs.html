@@ -59,10 +59,10 @@
             </thead>
             <tbody>
             <tr th:each="a : ${resultats.content}">
-                <td th:utext="${identifiants.html(a.numero())}">NC-2026-0001</td>
+                <td><a th:href="@{/admin/avoirs/{ref}/pdf(ref=${a.reference()})}" th:utext="${identifiants.html(a.numero())}">NC-2026-0001</a></td>
                 <td th:text="${#temporals.format(a.dateEmission(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                 <td><span th:text="${a.client()}">Marie Dupont</span><br><span th:text="${a.email()}">marie@exemple.be</span></td>
-                <td th:utext="${identifiants.html(a.numeroFacture())}">F-2026-0001</td>
+                <td><a th:href="@{/admin/factures/{ref}/pdf(ref=${a.referenceFacture()})}" th:utext="${identifiants.html(a.numeroFacture())}">F-2026-0001</a></td>
                 <td>
                     <a th:if="${a.referenceCommande() != null}" th:href="@{/admin/commandes/{ref}(ref=${a.referenceCommande()})}"
                        th:utext="${identifiants.html(a.numeroCommande())}">CMD-2026-0001</a>

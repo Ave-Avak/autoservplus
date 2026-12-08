@@ -38,7 +38,9 @@ public record DemandeAnnulationVueAdmin(
         String motifDecision,
         boolean peutDecider,
         /** Mollie a refusé le remboursement : le garage peut noter un virement (V1003). */
-        boolean virementPossible) {
+        boolean virementPossible,
+        /** Commande de la demande, pour le lien de son numéro (règle 10 des écrans). */
+        UUID referenceCommande) {
 
     /** Au-dela de ce seuil, le remboursement legal approche : le dossier passe en tete. */
     private static final long SEUIL_URGENCE_JOURS = 10;
@@ -65,7 +67,8 @@ public record DemandeAnnulationVueAdmin(
                 demande.getMotifMembre(),
                 demande.getMotifDecision(),
                 demande.estEnAttente(),
-                demande.estEnAttente() && virementPossible);
+                demande.estEnAttente() && virementPossible,
+                demande.getCommande().getReference());
     }
 
     /** Le membre n a pas a se justifier : l absence de motif est le cas normal. */

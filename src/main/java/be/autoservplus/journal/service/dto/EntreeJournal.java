@@ -23,7 +23,9 @@ public record EntreeJournal(
         String type,
         String acteur,
         String cible,
-        String detail) {
+        String detail,
+        /** Page de la cible, ou {@code null} si elle n'en a plus (article supprimé). */
+        String lien) {
 
     /** Type des modifications de catalogue (table {@code historique_modification_catalogue}). */
     public static final String TYPE_CATALOGUE = "CATALOGUE";

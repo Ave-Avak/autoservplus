@@ -42,7 +42,9 @@ public record HistoriqueVehiculeAdmin(
             String rdvNumero,
             List<Ligne> lignes,
             String totalFacturableTvac,
-            String noteInterne) {
+            String noteInterne,
+            /** Rendez-vous d'origine, pour le lien de son numéro (règle 10 des écrans). */
+            UUID rdvReference) {
 
         static Entree de(Intervention it, ZoneId zone) {
             return new Entree(
@@ -54,7 +56,8 @@ public record HistoriqueVehiculeAdmin(
                     it.getLignes().stream().map(Ligne::de).toList(),
                     it.getStatut() == StatutIntervention.ANNULEE
                             ? null : FormatageRdv.eurosEcran(it.totalFacturableTvac()),
-                    it.getNoteInterne());
+                    it.getNoteInterne(),
+                    it.getRdv() == null ? null : it.getRdv().getReference());
         }
     }
 

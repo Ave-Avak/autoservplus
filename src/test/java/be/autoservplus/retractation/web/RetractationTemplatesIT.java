@@ -286,7 +286,7 @@ class RetractationTemplatesIT extends SocleIntegration {
         mvc.perform(get("/admin/retractations").locale(Locale.of("nl"))
                         .with(user("admin@autoservplus.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Annuleringsaanvragen")))
+                .andExpect(content().string(containsString("Herroepingen")))
                 .andExpect(content().string(not(containsString("??admin.retractations"))));
     }
 }

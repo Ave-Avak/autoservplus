@@ -23,7 +23,9 @@ public record PieceComptableLigne(UUID reference, String numero, LocalDateTime d
                                   String numeroCommande, String totalTvac,
                                   String numeroFacture, String motif,
                                   UUID referenceIntervention, String numeroIntervention,
-                                  String precision) {
+                                  String precision,
+                                  /** Facture corrigée par un avoir, pour le lien de son numéro. Nulle pour une facture. */
+                                  UUID referenceFacture) {
 
     public static PieceComptableLigne deFacture(Facture facture, ZoneId zone) {
         Commande commande = facture.getCommande();
@@ -40,6 +42,7 @@ public record PieceComptableLigne(UUID reference, String numero, LocalDateTime d
                 null,
                 facture.getIntervention() == null ? null : facture.getIntervention().getReference(),
                 facture.getIntervention() == null ? null : facture.getIntervention().getNumero(),
+                null,
                 null);
     }
 
@@ -59,6 +62,7 @@ public record PieceComptableLigne(UUID reference, String numero, LocalDateTime d
                 avoir.getMotif(),
                 facture.getIntervention() == null ? null : facture.getIntervention().getReference(),
                 facture.getIntervention() == null ? null : facture.getIntervention().getNumero(),
-                avoir.getPrecision());
+                avoir.getPrecision(),
+                facture.getReference());
     }
 }
