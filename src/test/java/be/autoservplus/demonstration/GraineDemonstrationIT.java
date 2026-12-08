@@ -511,6 +511,27 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("rétractations en attente : demandées de un à cinq jours avant le déploiement, dans les quatorze jours de la remise (V999_1)")
+    void retractationsEnAttenteRecentes() {
+        // Une demande en attente depuis trois semaines montrerait au jury un garage en retard sur
+        // le remboursement dû sous quatorze jours.
+        List<Map<String, Object>> enAttente = jdbc.queryForList("""
+                SELECT (now() AT TIME ZONE 'Europe/Brussels')::date - (d.date_demande AT TIME ZONE 'Europe/Brussels')::date AS age,
+                       (d.date_demande AT TIME ZONE 'Europe/Brussels')::date - c.date_remise AS depuis_la_remise
+                  FROM demande_annulation d JOIN commande c ON c.id = d.commande_id
+                 WHERE d.statut = 'EN_ATTENTE'""");
+        assertThat(enAttente).isNotEmpty().allSatisfy(demande -> {
+            assertThat(((Number) demande.get("age")).intValue()).isBetween(1, 5);
+            assertThat(((Number) demande.get("depuis_la_remise")).intValue()).isBetween(0, 14);
+        });
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification n JOIN commande c ON c.numero = n.corps
+                  JOIN demande_annulation d ON d.commande_id = c.id AND d.statut = 'EN_ATTENTE'
+                 WHERE n.type = 'RETRACTATION_DEMANDEE' AND n.date_envoi <> d.date_demande""", Long.class))
+                .as("notification de la demande au jour de la demande").isZero();
+    }
+
+    @Test
     @DisplayName("aucune commande payée sans facture : la reprise des factures n'a rien à émettre sur la démonstration")
     void aucuneCommandePayeeSansFacture() {
         // La reprise lit la même requête : une commande de la graine qu'elle trouverait recevrait
