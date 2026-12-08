@@ -145,6 +145,9 @@ le navigateur, c'est le tunnel, et le tunnel est en HTTPS.
 > ses deux alternatives, rompre devant un client ou simuler en silence alors qu'un
 > identifiant réel a été fourni.
 
+La liste complète des variables, avec leur rôle et leur valeur sous `demo` et sous `prod`,
+est en partie F.
+
 Le commentaire de `.env.example` fait référence pour choisir l'identifiant Mollie (clé
 API `test_`/`live_`, jeton d'organisation `access_` ou jeton d'accès avancé) et pour
 savoir lequel des trois oblige à renseigner `MOLLIE_PROFILE_ID`.
@@ -615,9 +618,12 @@ complète, sur base vierge, avec la sauvegarde et les contrôles ci-dessus.
 
 #### Journée du samedi 12 décembre 2026
 
-Avant la bascule, sur l'instance du jury : courriels réels par Brevo avec un expéditeur vérifié,
-clés Turnstile émises pour l'adresse de cette instance, volume monté sur `/data`, mise en veille
-de Railway désactivée du 12 au 16 décembre, `DB_POOL_MAX` réglé sur l'offre PostgreSQL.
+Avant la bascule, sur l'instance du jury : courriels réels par Brevo avec un expéditeur vérifié
+(`SMTP_HOTE`, `SMTP_IDENTIFIANT`, `SMTP_SECRET`, `COURRIEL_EXPEDITEUR`), clés Turnstile émises
+par Cloudflare pour l'adresse de cette instance (`TURNSTILE_CLE_SITE`, `TURNSTILE_CLE_SECRETE`,
+de la même paire), volume monté sur `/data` (`FACTURES_ARCHIVE=/data/factures`,
+`MEDIAS_RACINE=/data/uploads`), mise en veille de Railway désactivée du 12 au 16 décembre,
+`DB_POOL_MAX` réglé sur l'offre PostgreSQL. Liste complète en partie F.
 
 1. Verify complet vert sur la tête de la branche, puis fusion dans `main`.
 2. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
@@ -625,7 +631,9 @@ de Railway désactivée du 12 au 16 décembre, `DB_POOL_MAX` réglé sur l'offre
 4. Contrôles d'après bascule : dernière version 1003, aucun échec Flyway, requêtes de contrôle.
 5. Connexion de chaque compte du README de `main` sur l'instance, second facteur compris.
 6. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
-   d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. Puis un
+   d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. La page
+   d'inscription montre le widget Turnstile, et une inscription aboutit : une clé de site sans
+   sa clé secrète, ou émise pour une autre adresse, se voit ici et pas ailleurs. Puis un
    courriel réel : une demande de réinitialisation du mot de passe vers une boîte que l'on
    consulte, reçue en moins de cinq minutes, hors du dossier des indésirables, le lien ouvrant
    la page de l'instance. Si le courriel arrive dans les indésirables, vérifier les
@@ -918,9 +926,10 @@ démonstration.
   bouchonnée prend le relais et la chaîne marchande reste parcourable de bout en bout.
   Sous `prod`, ni la clé absente ni le mode test ne sont admis.
 
-- Aucun webhook de remboursement. Un remboursement Mollie naît `pending` et n'est
-  `refunded` qu'après exécution bancaire. Le contrat retenu est synchrone : le
-  remboursement est considéré comme acquis dès que le prestataire l'accepte.
+- Un remboursement accepté par Mollie est compté comme fait. Mollie notifie ensuite son
+  passage à `processing`, `refunded` ou `failed` par l'adresse de notification du paiement.
+  Seul l'échec change quelque chose : le paiement passe « remboursement non abouti », le
+  garage et le client sont prévenus, et le garage note un virement (V1003).
 
 - Aucune sauvegarde hors site. Les archives décrites plus haut vivent sur le disque
   de la machine qu'elles sauvegardent. Un serveur perdu les emporte. Les recopier
@@ -941,3 +950,76 @@ démonstration.
 
 - Aucune supervision. Ni métrique, ni alerte, ni identifiant de corrélation dans les
   journaux. Une panne se constate en consultant le site.
+
+## F. Variables d'environnement
+
+Toutes les variables que lit `src/main/resources/application.yml`, relevé du 2026-12-08.
+`application-dev.yml` n'en lit aucune. Sous `demo`, les variables `GARAGE_` et
+`COURRIEL_EXPEDITEUR` valent l'identité de démonstration, et les trois `HEBERGEUR_` valent
+Railway, quand elles ne sont pas écrites. Sous `prod`, une variable obligatoire absente ou
+vide fait refuser le démarrage, et le message les nomme toutes. Une ligne présente mais vide
+n'est pas une ligne absente (partie B.1) : renseigner, ou ne pas écrire.
+
+| Variable | Rôle | Sous `demo` | Sous `prod` | Obligatoire |
+|---|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | Profil de l'application. `demo` sème le jeu de démonstration, `prod` exige l'identité réelle et refuse les réglages de test. | `demo` | `prod` | oui, `dev` sinon |
+| `SERVER_PORT` | Port d'écoute de l'application dans son conteneur, celui que vise le proxy (Caddy, ou le routage de Railway). | 8080 | 8080 | non, 8080 |
+| `URL_PUBLIQUE` | Adresse publique du site, reprise dans les liens des courriels et dans les adresses de retour et de notification remises à Mollie. | adresse de l'instance | adresse du site, en `https://` | oui en ligne |
+| `COOKIE_SECURE` | Cookie de session marqué Secure, envoyé en HTTPS seulement. | `true` | `true` | oui en HTTPS, `false` sinon |
+| `DB_URL` | Adresse JDBC de la base PostgreSQL. | celle du service PostgreSQL (Railway), ou `jdbc:postgresql://postgres:5432/autoservplus` sous Compose | idem | oui hors poste local |
+| `DB_USER` | Compte de la base. Sous Compose, il crée aussi le compte dans le conteneur PostgreSQL. | celui du service PostgreSQL | idem | oui hors poste local |
+| `DB_PASSWORD` | Mot de passe de ce compte, sans caractère dollar. | secret | secret long, propre à la machine | oui hors poste local |
+| `DB_POOL_MAX` | Connexions ouvertes au plus par l'application, à régler sur l'offre PostgreSQL de l'hébergeur. | selon l'offre | selon l'offre | non, 10 |
+| `MFA_CLE_MAITRE` | Clé AES-256 qui chiffre les secrets du second facteur (`openssl rand -base64 32`). | clé propre à l'instance | clé propre à la machine, sauvegardée à part | oui, démarrage refusé sans elle |
+| `MFA_CLE_VERSION` | Version de la clé maître courante, pour sa rotation. | 1 | 1, puis incrémentée à chaque rotation | non, 1 |
+| `MFA_CLES_PRECEDENTES` | Anciennes clés maîtres pendant une rotation, au format décrit sous « Clé maître du second facteur ». | vide | vide hors rotation | non |
+| `EXPLOITANT_EMAIL` | Adresse du compte d'exploitation créé au premier démarrage s'il n'existe pas. Jamais réappliquée ensuite. | vide, la graine porte ses comptes | adresse de l'exploitant | non |
+| `EXPLOITANT_MOT_DE_PASSE` | Mot de passe initial de ce compte, à changer au premier accès. | vide | mot de passe initial | avec `EXPLOITANT_EMAIL` |
+| `EXPLOITANT_NOM` | Nom de ce compte. | vide | nom | non, « Exploitant » |
+| `EXPLOITANT_PRENOM` | Prénom de ce compte. | vide | prénom | non, « AutoServ+ » |
+| `GARAGE_RAISON_SOCIALE` | Dénomination légale, sur les factures, notes de crédit et mentions légales. | identité de démonstration par défaut | dénomination réelle | oui sous `prod` |
+| `GARAGE_NOM_COMMERCIAL` | Enseigne affichée, à défaut la raison sociale. | idem | enseigne, ou absente | non |
+| `GARAGE_FORME_JURIDIQUE` | SRL, SA..., absente pour une personne physique. | idem | forme réelle | non |
+| `GARAGE_RUE` | Rue du siège. | idem | rue réelle | oui sous `prod` |
+| `GARAGE_NUMERO_RUE` | Numéro du siège. | idem | numéro réel | oui sous `prod` |
+| `GARAGE_CODE_POSTAL` | Code postal du siège. | idem | code réel | oui sous `prod` |
+| `GARAGE_LOCALITE` | Localité du siège. | idem | localité réelle | oui sous `prod` |
+| `GARAGE_PAYS` | Pays du siège. | idem | Belgique | oui sous `prod` |
+| `GARAGE_BCE` | Numéro d'entreprise, contrôlé par sa clé. | idem | numéro réel | oui sous `prod` |
+| `GARAGE_RPM` | « RPM » ou « RPR » suivi du siège du tribunal de l'entreprise. | idem | mention réelle | oui avec une forme juridique |
+| `GARAGE_TVA` | Numéro de TVA, contrôlé par sa clé. | idem | numéro réel | oui sous `prod` |
+| `GARAGE_IBAN` | IBAN du garage, imprimé sur les factures. Aucun IBAN de client n'est gardé. | idem | IBAN réel | oui sous `prod` |
+| `GARAGE_TELEPHONE` | Téléphone de l'atelier. | idem | téléphone réel | oui sous `prod` |
+| `GARAGE_COURRIEL` | Courriel de l'atelier, destinataire des avis au garage. | idem | courriel réel | oui sous `prod` |
+| `GARAGE_LANGUES_DOCUMENTS` | Langues des documents émis : `nl` en Flandre, `fr` en Wallonie, `fr,nl` ou `nl,fr` à Bruxelles. | `fr,nl` | selon le siège | non, `fr` |
+| `GARAGE_FORME_JURIDIQUE_NL` | Forme juridique en néerlandais (BV...). | idem | siège bruxellois | non |
+| `GARAGE_RUE_NL` | Rue en néerlandais. | idem | siège bruxellois | non |
+| `GARAGE_LOCALITE_NL` | Localité en néerlandais. | idem | siège bruxellois | non |
+| `GARAGE_PAYS_NL` | Pays en néerlandais. | idem | siège bruxellois | non |
+| `GARAGE_RPM_NL` | « RPR » ou « RPM » suivi du siège, en néerlandais. | idem | siège bruxellois | non |
+| `HEBERGEUR_NOM` | Hébergeur de la plateforme, dans les mentions légales. | Railway par défaut | hébergeur réel | oui sous `prod` |
+| `HEBERGEUR_ADRESSE` | Son adresse postale sur une ligne, pays compris. | idem | adresse réelle | oui sous `prod` |
+| `HEBERGEUR_SITE` | Son site. | idem | site réel | oui sous `prod` |
+| `SMTP_HOTE` | Relais SMTP des courriels. Sans relais, les courriels partent au journal. | relais de Brevo pour l'instance du jury | relais réel | oui sous `prod` |
+| `SMTP_PORT` | Port du relais. | 587 | 587 | non, 587 |
+| `SMTP_IDENTIFIANT` | Identifiant du relais. | identifiant Brevo | identifiant réel | selon le relais |
+| `SMTP_SECRET` | Secret du relais. | secret Brevo | secret réel | selon le relais |
+| `SMTP_STARTTLS` | Chiffrement STARTTLS vers le relais. | `true` | `true` | non, `true` |
+| `SMTP_DELAI_CONNEXION` | Attente maximale de la connexion au relais. | 5s | 5s | non, 5s |
+| `SMTP_DELAI_LECTURE` | Attente maximale d'une réponse du relais. | 10s | 10s | non, 10s |
+| `COURRIEL_EXPEDITEUR` | Adresse d'expédition, vérifiée chez le relais. | expéditeur vérifié chez Brevo | expéditeur vérifié | oui sous `prod` |
+| `MOLLIE_API_KEY` | Clé ou jeton Mollie. Absente sous `demo`, une passerelle simulée prend le relais. | clé `test_...` ou jeton, ou absente | clé `live_...` ou jeton | oui sous `prod` |
+| `MOLLIE_PROFILE_ID` | Profil `pfl_...`, lu au tableau de bord Mollie. | avec un jeton | avec un jeton | oui avec un jeton `access_` |
+| `MOLLIE_MODE_TEST` | Mode test de Mollie avec un jeton d'organisation. | `true` | `false` | non, `true` |
+| `TURNSTILE_CLE_SITE` | Clé publique du widget Turnstile (Cloudflare) des formulaires publics, émise pour l'adresse du site. | clé émise pour l'adresse de l'instance du jury | clé émise pour le domaine | non, sans elle pas de widget |
+| `TURNSTILE_CLE_SECRETE` | Clé secrète de la vérification côté serveur. Sans elle, avertissement au démarrage hors `demo`, et la connexion n'exige plus de vérification humaine après trois échecs. | clé de la même paire | clé de la même paire | non, recommandée sous `prod` |
+| `FACTURES_ARCHIVE` | Répertoire de l'archive des factures et notes de crédit PDF, conservées sept ans. Sur un volume sauvegardé. | `/data/factures`, volume monté sur `/data` | `/data/factures`, volume nommé | oui en ligne, sinon `./data/factures` |
+| `MEDIAS_RACINE` | Répertoire des photos déposées au back-office, hors webroot. | `/data/uploads` | `/data/uploads` | oui en ligne, sinon `./data/uploads` |
+| `MEDIAS_TAILLE_MAX` | Taille maximale d'une photo, en octets. | 5242880 | 5242880 | non, 5 Mo |
+| `MEDIAS_TAILLE_MAX_HTTP` | Taille maximale d'un fichier reçu par le conteneur. | 25MB | 25MB | non, 25MB |
+| `MEDIAS_REQUETE_MAX` | Taille maximale d'une requête reçue par le conteneur. | 25MB | 25MB | non, 25MB |
+| `FACTURATION_PLAFOND_ESPECES` | Total TVAC au-delà duquel une facture ne se règle pas en espèces (loi du 18 septembre 2017, art. 67). | 3000.00 | 3000.00 | non, à changer avec la loi seulement |
+
+`docker-compose.prod.yml` lit en plus `DOMAINE` (adresse servie par Caddy) et `DB_NOM` (nom de la
+base créée), et le `Dockerfile` lit `JAVA_OPTS` (options de la JVM). Toutes trois sont décrites
+dans `.env.example`, aucune n'est lue par l'application.
