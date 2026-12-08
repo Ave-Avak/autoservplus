@@ -81,7 +81,7 @@ public class AdminRetractationController {
             redirection.addFlashAttribute("erreur", e.getMessage());
         } catch (PrestataireRefusException refus) {
             // Un refus de Mollie ne passe pas à l'essai suivant : l'écran dit où lire la raison
-            // et comment rembourser autrement, dans le délai de VI.51, le journal le signale.
+            // et comment rembourser autrement, dans le délai de VI.50, le journal le signale.
             JOURNAL.error("Rétractation {} : remboursement refusé par le prestataire : {}", reference,
                     refus.getMessage(), refus);
             // Le refus est noté à part, et ouvre le virement : le garage y est mené.
@@ -119,7 +119,7 @@ public class AdminRetractationController {
 
     /**
      * La rétractation acceptée après un refus de Mollie : le garage a remboursé le client par
-     * virement, avec son accord exprès, dans le délai de VI.51, § 1, et le note (V1003).
+     * virement, avec son accord exprès, dans le délai de VI.50, et le note (V1003).
      */
     @PostMapping("/{reference}/virement")
     public String validerParVirement(@AuthenticationPrincipal UserDetails administrateur,

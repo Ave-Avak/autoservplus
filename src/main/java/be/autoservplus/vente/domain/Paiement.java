@@ -130,7 +130,7 @@ public class Paiement {
 
     /**
      * Dernier refus ou échec du remboursement constaté chez le prestataire. C'est lui qui ouvre le
-     * remboursement par virement : le virement reste l'exception (CDE art. VI.51, § 1).
+     * remboursement par virement : le virement reste l'exception (CDE art. VI.50).
      */
     @Column(name = "echec_remboursement_le")
     private Instant echecRemboursementLe;
@@ -343,7 +343,7 @@ public class Paiement {
     /**
      * Le garage note qu'il a rendu le paiement par virement. Proposé seulement après un refus ou
      * un échec du prestataire, et avec l'accord exprès du client : le même moyen de paiement
-     * reste la règle (CDE art. VI.51, § 1, CGV art. 7).
+     * reste la règle (CDE art. VI.50, CGV art. 7).
      *
      * @param auteur adresse de l'administrateur, lue du contexte de sécurité
      */

@@ -44,6 +44,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -326,7 +327,7 @@ class RetractationIT extends SocleIntegration {
                     .andExpect(redirectedUrl("/admin/retractations/" + demande.getReference() + "/virement"))
                     .andExpect(flash().attribute("erreur", allOf(
                             containsString("Mollie a refusé de rembourser ce paiement."),
-                            containsString("article VI.51, § 1"))));
+                            containsString("article VI.50)"))));
         } finally {
             prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
         }
@@ -406,6 +407,35 @@ class RetractationIT extends SocleIntegration {
                 .contains("Valider la rétractation de la commande ")
                 .contains("une note de crédit est émise")
                 .contains("/js/confirmation.js");
+    }
+
+    @Test
+    @DisplayName("la liste dit l'échéance du remboursement, en évidence une fois passée, et le report pour une pièce")
+    void echeanceDuRemboursement() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        LocalDate demandeLe = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+        String echeance = demandeLe.plusDays(14).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("<p class=\"texte-info\">Si la rétractation est recevable, remboursement au plus tard le "
+                        + echeance + " (CDE, art. VI.50).</p>")
+                .contains("Pour une pièce, le remboursement peut attendre la réception du bien");
+
+        // Quinze jours plus tard, la demande toujours en attente : l'échéance est passée.
+        jdbc.update("UPDATE demande_annulation SET date_demande = date_demande - interval '15 days' WHERE reference = ?",
+                demande.getReference());
+        String passee = demandeLe.minusDays(15).plusDays(14).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
+        // Commande de pièces : l'échéance passée dit quoi vérifier, pas un retard. La liste porte
+        // aussi les demandes des autres cas : seule la carte de celle-ci compte.
+        String carte = page.substring(page.indexOf("/admin/commandes/" + commande));
+        carte = carte.substring(0, carte.indexOf("</li>"));
+        assertThat(carte).contains("<p class=\"texte-erreur\">Quatorze jours sont passés : vérifiez si la pièce")
+                .doesNotContain("Pour une pièce, le remboursement peut attendre la réception du bien")
+                .doesNotContain(passee + " (CDE, art. VI.50) : échéance dépassée.");
     }
 
     @Test

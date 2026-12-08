@@ -1521,6 +1521,9 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 Page page = contexte.newPage();
                 page.onDialog(boite -> boite.accept());
                 page.navigate("/admin/retractations");
+                PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(texte("admin.retractations.echeance-pieces"));
+                assertThat(debordement(page)).as("rétractations en attente, échéance du remboursement").isNull();
+                Navigateur.garder(page, "retractations-echeance", ETROIT, LARGE);
                 page.locator("form[action$='/" + demande + "/valider'] button[type=submit]").click();
                 page.waitForURL("**/admin/retractations/" + demande + "/virement");
                 PlaywrightAssertions.assertThat(page.locator("#contenu .message-erreur[role=alert]"))

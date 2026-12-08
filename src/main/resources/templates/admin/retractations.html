@@ -61,6 +61,25 @@
                 </div>
             </dl>
 
+            <!--/* Échéance légale du remboursement (CDE, art. VI.50), en évidence une fois passée. Pour une
+                   pièce, l'échéance passée ne dit pas un retard : le remboursement peut attendre le bien
+                   ou la preuve de son envoi, et l'écran dit quoi vérifier. */-->
+            <th:block th:if="${d.remboursementDuLe() != null}"
+                      th:with="echeance=${#temporals.format(d.remboursementDuLe(), 'dd/MM/yyyy')}">
+                <p th:if="${!d.echeanceDepassee()}" class="texte-info"
+                   th:text="#{admin.retractations.echeance(${echeance})}">
+                    Si la rétractation est recevable, remboursement au plus tard le 09/12/2026 (CDE, art. VI.50).</p>
+                <p th:if="${!d.echeanceDepassee() and d.commandeDePieces()}" class="texte-info"
+                   th:text="#{admin.retractations.echeance-pieces}">
+                    Pour une pièce, le remboursement peut attendre la réception du bien ou la preuve de son envoi.</p>
+                <p th:if="${d.echeanceDepassee() and !d.commandeDePieces()}" class="texte-erreur"
+                   th:text="#{admin.retractations.echeance-depassee(${echeance})}">
+                    Si la rétractation est recevable, remboursement au plus tard le 09/12/2026 : échéance dépassée.</p>
+                <p th:if="${d.echeanceDepassee() and d.commandeDePieces()}" class="texte-erreur"
+                   th:text="#{admin.retractations.echeance-depassee-pieces}">
+                    Quatorze jours sont passés : vérifiez si la pièce, ou la preuve de son envoi, est arrivée.</p>
+            </th:block>
+
             <!--/* Le constat physique (pièce montée, déballée, abîmée) n'est pas
                  automatisable : c'est ici que l'atelier tranche. */-->
             <p class="texte-info" th:text="#{admin.retractations.consigne}">
@@ -80,7 +99,7 @@
                 </form>
                 <a th:href="@{/admin/retractations/{ref}/refuser(ref=${d.reference()})}"
                    th:text="#{admin.retractations.refuser}">Refuser</a>
-                <!--/* Après un refus de Mollie seulement (CDE art. VI.51, § 1). */-->
+                <!--/* Après un refus de Mollie seulement (CDE art. VI.50). */-->
                 <a th:if="${d.virementPossible()}"
                    th:href="@{/admin/retractations/{ref}/virement(ref=${d.reference()})}"
                    th:text="#{admin.virement.titre}">Remboursé par virement</a>

@@ -56,7 +56,7 @@
         </form>
     </th:block>
 
-    <!--/* Par virement après un refus ou un échec de Mollie seulement (CDE art. VI.51, § 1). */-->
+    <!--/* Par virement après un refus ou un échec de Mollie seulement (CDE art. VI.50). */-->
     <section th:if="${paiement.virementPossible()}" aria-labelledby="titre-virement">
         <h2 id="titre-virement" th:text="#{admin.virement.titre}">Remboursé par virement</h2>
         <p th:text="${paiement.nonAbouti() != null} ? #{admin.paiements-tardifs.virement.intro-echec} : #{admin.paiements-tardifs.virement.intro}">

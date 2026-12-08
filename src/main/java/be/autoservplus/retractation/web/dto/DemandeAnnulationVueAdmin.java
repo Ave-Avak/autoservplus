@@ -6,6 +6,7 @@ import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -40,7 +41,19 @@ public record DemandeAnnulationVueAdmin(
         /** Mollie a refusé le remboursement : le garage peut noter un virement (V1003). */
         boolean virementPossible,
         /** Commande de la demande, pour le lien de son numéro (règle 10 des écrans). */
-        UUID referenceCommande) {
+        UUID referenceCommande,
+        /**
+         * Dernier jour du remboursement dû, quatorze jours après la demande, au jour de l'atelier
+         * (CDE, art. VI.50). Nul pour une demande tranchée.
+         */
+        LocalDate remboursementDuLe,
+        /** Ce jour est passé et la demande attend toujours. */
+        boolean echeanceDepassee,
+        /** La commande porte une pièce : le remboursement peut attendre son retour (CDE, art. VI.50). */
+        boolean commandeDePieces) {
+
+    /** Délai du remboursement, compté depuis la demande de rétractation (CDE, art. VI.50). */
+    private static final long DELAI_REMBOURSEMENT_JOURS = 14;
 
     /** Au-dela de ce seuil, le remboursement legal approche : le dossier passe en tete. */
     private static final long SEUIL_URGENCE_JOURS = 10;
@@ -52,6 +65,13 @@ public record DemandeAnnulationVueAdmin(
 
     public static DemandeAnnulationVueAdmin de(DemandeAnnulation demande, ZoneId zone,
                                                Instant maintenant, boolean virementPossible) {
+        return de(demande, zone, maintenant, virementPossible, false);
+    }
+
+    public static DemandeAnnulationVueAdmin de(DemandeAnnulation demande, ZoneId zone, Instant maintenant,
+                                               boolean virementPossible, boolean commandeDePieces) {
+        LocalDate remboursementDuLe = demande.estEnAttente()
+                ? LocalDate.ofInstant(demande.getDateDemande(), zone).plusDays(DELAI_REMBOURSEMENT_JOURS) : null;
         long jours = Duration.between(demande.getDateDemande(), maintenant).toDays();
         return new DemandeAnnulationVueAdmin(
                 demande.getReference(),
@@ -68,7 +88,10 @@ public record DemandeAnnulationVueAdmin(
                 demande.getMotifDecision(),
                 demande.estEnAttente(),
                 demande.estEnAttente() && virementPossible,
-                demande.getCommande().getReference());
+                demande.getCommande().getReference(),
+                remboursementDuLe,
+                remboursementDuLe != null && LocalDate.ofInstant(maintenant, zone).isAfter(remboursementDuLe),
+                demande.estEnAttente() && commandeDePieces);
     }
 
     /** Le membre n a pas a se justifier : l absence de motif est le cas normal. */

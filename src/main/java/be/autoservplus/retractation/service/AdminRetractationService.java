@@ -135,7 +135,9 @@ public class AdminRetractationService {
         Instant maintenant = horloge.instant();
         return demandes.enAttente().stream()
                 .map(demande -> DemandeAnnulationVueAdmin.de(demande, zone, maintenant,
-                        virementPossible(demande.getCommande().getReference())))
+                        virementPossible(demande.getCommande().getReference()),
+                        // lignesDe ne rend que les lignes de pièce.
+                        !commandes.lignesDe(demande.getCommande()).isEmpty()))
                 .toList();
     }
 
@@ -352,7 +354,7 @@ public class AdminRetractationService {
     /**
      * Note le refus du prestataire de rembourser cette commande, dans une transaction à part :
      * celle de la décision est déjà défaite. C'est ce refus qui ouvre le remboursement par
-     * virement à l'écran (CDE art. VI.51, § 1 : le même moyen de paiement reste la règle).
+     * virement à l'écran (CDE art. VI.50 : le même moyen de paiement reste la règle).
      */
     @Transactional
     public void noterRefusDuRemboursement(UUID referenceCommande) {

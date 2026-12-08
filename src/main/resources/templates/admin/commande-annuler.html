@@ -41,8 +41,8 @@
         </p>
     </form>
 
-    <!--/* Après un refus de Mollie seulement : le virement reste l'exception (CDE art. VI.51,
-           § 1). Même motif, même note de crédit, qui dit le virement. */-->
+    <!--/* Après un refus de Mollie seulement : le virement reste l'exception (CDE art.
+           VI.50). Même motif, même note de crédit, qui dit le virement. */-->
     <section th:if="${virementPossible}" aria-labelledby="titre-virement">
         <h2 id="titre-virement" th:text="#{admin.virement.titre}">Remboursé par virement</h2>
         <p th:text="#{admin.commande.annulation.virement.intro}">

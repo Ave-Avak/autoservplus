@@ -226,7 +226,7 @@ public class SuppressionCompteService {
         }
         // Refus temporaires, levés par le garage : un dossier ouvert sert encore à exécuter le
         // contrat (RGPD, art. 6.1.b et 17.1.a), une rétractation non traitée doit pouvoir
-        // recevoir sa réponse et son remboursement (CDE, art. VI.51). Décision du 2026-11-26.
+        // recevoir sa réponse et son remboursement (CDE, art. VI.50). Décision du 2026-11-26.
         if (!blocages.dossiersOuverts(membre.getId()).isEmpty()) {
             throw new DossierOuvertException();
         }
@@ -234,7 +234,7 @@ public class SuppressionCompteService {
             throw new RetractationEnAttenteException();
         }
         // Un remboursement encore dû se convient avec le membre (virement avec son accord exprès,
-        // CDE art. VI.51, § 1) : sans compte, ni le garage ni le membre ne pourraient y donner suite.
+        // CDE art. VI.50) : sans compte, ni le garage ni le membre ne pourraient y donner suite.
         if (!blocages.remboursementsDus(membre.getId()).isEmpty()) {
             throw new RemboursementDuException();
         }
