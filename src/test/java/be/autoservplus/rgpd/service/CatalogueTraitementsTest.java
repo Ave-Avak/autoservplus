@@ -1,5 +1,6 @@
 package be.autoservplus.rgpd.service;
 
+import be.autoservplus.config.HebergeurPlateforme;
 import be.autoservplus.rgpd.service.dto.ExportDonnees;
 import be.autoservplus.rgpd.service.dto.InformationsTraitement;
 import org.junit.jupiter.api.DisplayName;
@@ -32,7 +33,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("CatalogueTraitements")
 class CatalogueTraitementsTest {
 
-    private final CatalogueTraitements catalogue = new CatalogueTraitements(messageSource());
+    private static final HebergeurPlateforme RAILWAY = new HebergeurPlateforme("Railway Corporation",
+            "548 Market St PMB 68956, San Francisco, CA 94104, États-Unis", "https://railway.com", true);
+
+    private final CatalogueTraitements catalogue = new CatalogueTraitements(messageSource(), RAILWAY);
 
     private static ResourceBundleMessageSource messageSource() {
         ResourceBundleMessageSource source = new ResourceBundleMessageSource();
@@ -121,8 +125,8 @@ class CatalogueTraitementsTest {
                     catalogue.informationsTraitement(Locale.forLanguageTag(langue));
 
             assertThat(infos.responsableTraitement()).isNotBlank();
-            // Dix : le devis (F15) et la messagerie ont chacun leur finalité.
-            assertThat(infos.finalites()).hasSize(10);
+            // Onze : le devis (F15), la messagerie et l'abonnement à l'agenda ont chacun leur finalité.
+            assertThat(infos.finalites()).hasSize(11);
             assertThat(infos.categoriesDonnees()).hasSize(7).allSatisfy(
                     categorie -> assertThat(categorie).isNotBlank());
             // Cinq depuis l ajout de Cloudflare (Turnstile) et de Have I Been Pwned.
@@ -134,8 +138,41 @@ class CatalogueTraitementsTest {
                 assertThat(destinataire.role()).isNotBlank().doesNotStartWith("??");
                 assertThat(destinataire.pays()).isNotBlank().doesNotStartWith("??");
             });
-            assertThat(infos.dureesConservation()).hasSize(7);
+            assertThat(infos.dureesConservation()).hasSize(8);
             assertThat(infos.droits()).hasSize(8);
+        }
+
+        @Test
+        @DisplayName("l'hébergeur est nommé par la configuration, son pays suit son établissement")
+        void hebergeurDuDeploiement() {
+            assertThat(catalogue.informationsTraitement(Locale.FRENCH).destinataires())
+                    .filteredOn(destinataire -> destinataire.nom().equals("Railway Corporation"))
+                    .singleElement()
+                    .satisfies(railway -> assertThat(railway.pays()).isEqualTo("États-Unis (données stockées "
+                            + "dans l'Union européenne, transfert encadré par le cadre de protection des données "
+                            + "UE-États-Unis)"));
+
+            CatalogueTraitements hetzner = new CatalogueTraitements(messageSource(), new HebergeurPlateforme(
+                    "Hetzner Online GmbH", "Industriestr. 25, 91710 Gunzenhausen, Allemagne",
+                    "https://www.hetzner.com", false));
+            assertThat(hetzner.informationsTraitement(Locale.FRENCH).destinataires())
+                    .filteredOn(destinataire -> destinataire.nom().equals("Hetzner Online GmbH"))
+                    .singleElement()
+                    .satisfies(allemagne -> assertThat(allemagne.pays()).isEqualTo("Allemagne (Union européenne)"));
+        }
+
+        @Test
+        @DisplayName("l'abonnement à l'agenda a sa finalité et sa durée")
+        void agenda() {
+            InformationsTraitement infos = catalogue.informationsTraitement(Locale.FRENCH);
+            assertThat(infos.finalites()).anySatisfy(finalite -> {
+                assertThat(finalite.libelle()).isEqualTo("Abonnement de votre agenda à vos rendez-vous, si vous l'activez");
+                assertThat(finalite.baseLegale()).isEqualTo("Exécution du contrat (article 6.1.b RGPD), à votre demande");
+            });
+            assertThat(infos.dureesConservation()).anySatisfy(duree -> {
+                assertThat(duree.donnees()).isEqualTo("Lien d'abonnement à l'agenda");
+                assertThat(duree.duree()).isEqualTo("Valable jusqu'à ce que vous le révoquiez. Supprimé avec votre compte.");
+            });
         }
     }
 

@@ -1,5 +1,6 @@
 package be.autoservplus.rgpd.service;
 
+import be.autoservplus.config.HebergeurPlateforme;
 import be.autoservplus.rgpd.service.dto.ExportDonnees;
 import be.autoservplus.rgpd.service.dto.InformationsTraitement;
 import org.springframework.context.MessageSource;
@@ -36,7 +37,7 @@ public class CatalogueTraitements {
      * legale de l article 6 qui l autorise.
      */
     private static final List<String> FINALITES = List.of(
-            "compte", "reservation", "intervention", "vente", "devis", "messagerie",
+            "compte", "reservation", "agenda", "intervention", "vente", "devis", "messagerie",
             "comptabilite", "communication", "marketing", "securite");
 
     /** Categories de donnees traitees, alignees sur les sections de l export. */
@@ -61,7 +62,7 @@ public class CatalogueTraitements {
             List.of("mollie", "brevo", "hebergeur", "cloudflare", "hibp");
 
     private static final List<String> CONSERVATIONS = List.of(
-            "compte", "comptable", "atelier", "devis", "messagerie", "consentement", "connexion");
+            "compte", "comptable", "atelier", "devis", "messagerie", "agenda", "consentement", "connexion");
 
     /**
      * Droits rappeles. Au-dela des cinq droits materiels, le retrait du
@@ -73,9 +74,11 @@ public class CatalogueTraitements {
             "portabilite", "opposition", "retrait", "reclamation");
 
     private final MessageSource messages;
+    private final HebergeurPlateforme hebergeur;
 
-    public CatalogueTraitements(MessageSource messages) {
+    public CatalogueTraitements(MessageSource messages, HebergeurPlateforme hebergeur) {
         this.messages = messages;
+        this.hebergeur = hebergeur;
     }
 
     /** Rappel legal complet, resolu dans la langue demandee. */
@@ -92,10 +95,7 @@ public class CatalogueTraitements {
                         .map(code -> msg("rgpd.export.categorie." + code, langue))
                         .toList(),
                 DESTINATAIRES.stream()
-                        .map(code -> new InformationsTraitement.Destinataire(
-                                msg("rgpd.export.destinataire." + code + ".nom", langue),
-                                msg("rgpd.export.destinataire." + code + ".role", langue),
-                                msg("rgpd.export.destinataire." + code + ".pays", langue)))
+                        .map(code -> destinataire(code, langue))
                         .toList(),
                 CONSERVATIONS.stream()
                         .map(code -> new InformationsTraitement.DureeConservation(
@@ -109,6 +109,23 @@ public class CatalogueTraitements {
                         .toList(),
                 msg("rgpd.export.exercice", langue),
                 msg("rgpd.export.note", langue));
+    }
+
+    /**
+     * L'hébergeur est nommé par la configuration du déploiement, comme aux mentions légales,
+     * et son pays suit son établissement. Sans hébergeur configuré ({@code dev}), le libellé
+     * générique le désigne.
+     */
+    private InformationsTraitement.Destinataire destinataire(String code, Locale langue) {
+        String cle = "rgpd.export.destinataire." + code;
+        if (!"hebergeur".equals(code)) {
+            return new InformationsTraitement.Destinataire(
+                    msg(cle + ".nom", langue), msg(cle + ".role", langue), msg(cle + ".pays", langue));
+        }
+        return new InformationsTraitement.Destinataire(
+                hebergeur.nomme() ? hebergeur.nom() : msg(cle + ".nom", langue),
+                msg(cle + ".role", langue),
+                msg(cle + (hebergeur.horsUnion() ? ".pays.hors-union" : ".pays"), langue));
     }
 
     /**

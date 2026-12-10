@@ -92,7 +92,14 @@
 
     <section>
         <h2 th:text="#{legal.confidentialite.transferts.titre}">Transferts hors Union européenne</h2>
-        <p th:text="#{legal.confidentialite.transferts.completer}">Toutes vos données sont hébergées et traitées au sein de l'Union européenne.</p>
+        <!--/* Le texte suit l'hébergeur du déploiement (autoservplus.plateforme.hebergeur) : Railway,
+               établi aux États-Unis, transfère sous le cadre UE-États-Unis, Hetzner non. Sans
+               hébergeur, sous dev, rien n'est en ligne et la page le dit comme les mentions légales. */-->
+        <p th:if="${hebergeur.nomme() and hebergeur.horsUnion()}"
+           th:text="#{legal.confidentialite.transferts.hors-union(${hebergeur.nom()})}">Vos données sont stockées dans l'Union européenne.</p>
+        <p th:if="${hebergeur.nomme() and !hebergeur.horsUnion()}"
+           th:text="#{legal.confidentialite.transferts.completer(${hebergeur.nom()})}">Vos données sont hébergées par Hetzner Online GmbH, en Allemagne.</p>
+        <p th:unless="${hebergeur.nomme()}" th:text="#{legal.mentions.hebergeur.local}">Version de développement, sans mise en ligne.</p>
     </section>
 
     <section>

@@ -14,12 +14,23 @@ import java.util.List;
  * pas configurable du tout tant qu'un seul hébergeur était prévu, et la démonstration en
  * ligne sur Railway affichait alors un hébergeur faux.</p>
  *
- * @param nom     dénomination de la société qui héberge
- * @param adresse adresse postale sur une ligne, pays compris
- * @param site    adresse du site de l'hébergeur
+ * <p>{@code horsUnion} choisit le texte des transferts de la politique de confidentialité et
+ * le pays déclaré de l'hébergeur : Railway, société américaine qui stocke les données dans
+ * l'Union, transfère sous le cadre de protection des données UE-États-Unis, ce que Hetzner,
+ * société allemande, ne fait pas. Un seul texte aurait été faux pour l'un des deux.</p>
+ *
+ * @param nom       dénomination de la société qui héberge
+ * @param adresse   adresse postale sur une ligne, pays compris
+ * @param site      adresse du site de l'hébergeur
+ * @param horsUnion la société est établie hors de l'Union européenne
  */
 @ConfigurationProperties(prefix = "autoservplus.plateforme.hebergeur")
-public record HebergeurPlateforme(String nom, String adresse, String site) {
+public record HebergeurPlateforme(String nom, String adresse, String site, boolean horsUnion) {
+
+    /** Un déploiement nomme son hébergeur. Sous {@code dev}, aucun : rien n'est en ligne. */
+    public boolean nomme() {
+        return !vide(nom);
+    }
 
     /**
      * Refuse le démarrage d'une production sans hébergeur nommé : la page des mentions

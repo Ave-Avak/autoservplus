@@ -99,7 +99,7 @@
 
         <p th:if="${intervention.statut() == 'TERMINEE'}" class="alert alert-success" role="status"
            th:text="#{intervention.suivi.pret}">
-            Votre véhicule est prêt. Le garage vous contactera pour la reprise.
+            Votre véhicule est prêt. Vous pouvez venir le récupérer aux heures d'ouverture du garage.
         </p>
         <p th:if="${intervention.statut() == 'ANNULEE'}" class="alert alert-secondary" role="status"
            th:text="#{intervention.suivi.annulee}">

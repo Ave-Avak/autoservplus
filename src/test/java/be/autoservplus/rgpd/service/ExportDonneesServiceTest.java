@@ -5,6 +5,7 @@ import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
+import be.autoservplus.config.HebergeurPlateforme;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.devis.domain.Devis;
 import be.autoservplus.identite.domain.Consentement;
@@ -140,7 +141,8 @@ class ExportDonneesServiceTest {
         registre = new RegistreExportsRecents(horloge);
         service = new ExportDonneesService(utilisateurs, vehicules, rendezVous, abonnementsAgenda, interventions,
                 commandes, factures, devis, fils, notificationsExport, avisExport, consentements, paniers, panierExport, photos, stockage, evenementsSecurite,
-                modificationsCompte, new CatalogueTraitements(messages), serialiseur, registre, encodeur, horloge);
+                modificationsCompte, new CatalogueTraitements(messages,
+                        new HebergeurPlateforme("Railway Corporation", "San Francisco", "https://railway.com", true)), serialiseur, registre, encodeur, horloge);
 
         marie = new Utilisateur(EMAIL, EMPREINTE, "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         marie.setTelephone("+32470000000");

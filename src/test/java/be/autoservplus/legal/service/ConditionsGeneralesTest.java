@@ -1,24 +1,27 @@
 package be.autoservplus.legal.service;
 
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
+import be.autoservplus.vente.service.ExpirationCommandesJob;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
+import java.time.Duration;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Texte de CGV-2026-04 tel que les fichiers i18n le portent, dans les trois langues.
+ * Texte de CGV-2026-05 tel que les fichiers i18n le portent, dans les trois langues.
  *
  * <p>L'article 7 reprend mot pour mot l'annexe 1 du livre VI CDE (FR, NL) et l'annexe I,
  * A, de la directive 2011/83/UE (EN). Ces sources portent des marques d'édition qui ne
  * doivent pas passer dans le texte présenté au consommateur.</p>
  */
-@DisplayName("Conditions générales de vente CGV-2026-04")
+@DisplayName("Conditions générales de vente CGV-2026-05")
 class ConditionsGeneralesTest {
 
     /**
@@ -55,6 +58,34 @@ class ConditionsGeneralesTest {
             assertThat(MARQUES_ANNEXE.matcher(clause).find())
                     .as("marque d'édition dans %s (%s) : %s", cle, langue, clause).isFalse();
         }
+    }
+
+    @Test
+    @DisplayName("taux, conservation et renvois au Code civil tels que le code et la loi les appliquent")
+    void tauxConservationEtRenvois() {
+        // Le catalogue refuse le taux nul (V89_5), ArchiveComptable garde sept ans, le livre 5
+        // régit les obligations contractuelles et le livre 6 la responsabilité extracontractuelle.
+        assertThat(texte("legal.cgv.art3.corps", Locale.FRENCH)).contains("taux belges de 6, 12 et 21 %")
+                .doesNotContain("0, 6");
+        assertThat(texte("legal.cgv.art9.corps", Locale.FRENCH)).contains("conservées sept ans")
+                .doesNotContain("dix ans");
+        assertThat(texte("legal.cgv.art10.completer", Locale.FRENCH)).doesNotContain("désormais intégrés");
+        assertThat(texte("legal.cgv.art11.completer", Locale.FRENCH)).contains("livre 5 du Code civil")
+                .doesNotContain("livre 6");
+        assertThat(texte("legal.cgv.art6.completer", Locale.FRENCH)).doesNotContain("ne réserve pas");
+    }
+
+    @Test
+    @DisplayName("article 5 : l'attente d'un paiement en cours a la limite appliquée par le code")
+    void attenteDuPaiementBornee() {
+        // ExpirationCommandesJob annule à LIMITE_HAUTE même si le prestataire n'a pas répondu :
+        // le texte ne peut pas promettre une attente sans fin.
+        assertThat(ExpirationCommandesJob.LIMITE_HAUTE).isEqualTo(Duration.ofMinutes(95));
+        assertThat(texte("legal.cgv.art5.corps", Locale.FRENCH))
+                .contains("au plus tard quatre-vingt-quinze minutes après la validation de la commande");
+        assertThat(texte("legal.cgv.art5.corps", Locale.of("nl"))).contains("uiterlijk vijfennegentig minuten");
+        assertThat(texte("legal.cgv.art5.corps", Locale.ENGLISH)).contains("at the latest ninety-five minutes");
+        assertThat(texte("legal.cgv.art5.remboursement", Locale.FRENCH)).startsWith("Tout remboursement");
     }
 
     @ParameterizedTest

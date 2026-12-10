@@ -133,20 +133,20 @@ class TexteDocumentGeleIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("les versions en vigueur sont celles publiees par V43, V53 et V84_1")
+    @DisplayName("les versions en vigueur sont celles publiees par V43, V84_1 et V1004")
     void versionsEnVigueur() {
         // Valeurs recopiees en dur volontairement : c est un engagement de compatibilite,
         // pas une donnee de configuration. V43 publie les trois documents corriges pour la
-        // typographie, V53 les CGV alignees sur l annexe 1 du livre VI, V84_1 les cookies avec
-        // l'introduction du bandeau raccourcie.
-        assertThat(versionEnVigueur(TypeDocumentVersionne.CGV)).isEqualTo("CGV-2026-04");
+        // typographie, V84_1 les cookies avec l'introduction du bandeau raccourcie, V1004 les CGV
+        // du paiement, du créneau retenu et de l'annulation par le garage.
+        assertThat(versionEnVigueur(TypeDocumentVersionne.CGV)).isEqualTo("CGV-2026-05");
         assertThat(versionEnVigueur(TypeDocumentVersionne.COOKIES)).isEqualTo("COOKIES-2026-03");
         assertThat(versionEnVigueur(TypeDocumentVersionne.RENONCIATION_RETRACTATION))
                 .isEqualTo("VI53-2026-02");
     }
 
     /**
-     * Empreintes publiees par V33, V35 et V43 pour chaque version retiree, recopiees en dur. Une
+     * Empreintes publiees par V33, V35, V43 et V53 pour chaque version retiree, recopiees en dur. Une
      * preuve d acceptation designe l une de ces versions : son texte doit se relire a
      * l octet pres, quelle que soit la publication qui l a remplacee.
      */
@@ -163,6 +163,10 @@ class TexteDocumentGeleIT extends SocleIntegration {
                     Langue.fr, "c6d631c7cfbab5efa8421407a3561c9ae3d8bc30078e29cc30a3ae32771856c9",
                     Langue.nl, "a709e13a7da99c5d92d21433dc7ee5223c2ddcd4b310e8960e7ef5e508219ff3",
                     Langue.en, "778565ee6c0d9d4ded9efefbaba554f1b2e7d96803683c6a9f9c4c3fe5f11893"),
+            "CGV-2026-04", Map.of(
+                    Langue.fr, "7d229687e7c17946e54defac1088fa2918f61cc3c4f9f2b8f3138cb2511c82f6",
+                    Langue.nl, "7b611260db4026cab00af0c0f55e52cb84377fe9f234a761bc0001a142fa8b72",
+                    Langue.en, "76136f371ca805cd0e20ec81e9d2e16953fe76fa84037a41f631531a884a721d"),
             "COOKIES-2026-01", Map.of(
                     Langue.fr, "bf9ba233cb33e346f06cc59f0eb2a169ad2c9ca0fce85fcb0ba82185e8348250",
                     Langue.nl, "8d30d7dae769d62d7be3449ea54410b0c8f3a3cdd79ce2e3681bf2c94800a9e4",
@@ -180,6 +184,7 @@ class TexteDocumentGeleIT extends SocleIntegration {
             "CGV-2026-01", TypeDocumentVersionne.CGV,
             "CGV-2026-02", TypeDocumentVersionne.CGV,
             "CGV-2026-03", TypeDocumentVersionne.CGV,
+            "CGV-2026-04", TypeDocumentVersionne.CGV,
             "COOKIES-2026-01", TypeDocumentVersionne.COOKIES,
             "COOKIES-2026-02", TypeDocumentVersionne.COOKIES,
             "VI53-2026-01", TypeDocumentVersionne.RENONCIATION_RETRACTATION);

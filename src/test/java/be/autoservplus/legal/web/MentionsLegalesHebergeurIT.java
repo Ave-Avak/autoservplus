@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "autoservplus.plateforme.hebergeur.nom=Railway Corporation",
         "autoservplus.plateforme.hebergeur.adresse=548 Market St PMB 68956, San Francisco, CA 94104, États-Unis",
-        "autoservplus.plateforme.hebergeur.site=https://railway.com"})
+        "autoservplus.plateforme.hebergeur.site=https://railway.com",
+        "autoservplus.plateforme.hebergeur.hors-union=true"})
 @AutoConfigureMockMvc
 @DisplayName("Mentions légales : hébergeur et documents liés (intégration)")
 class MentionsLegalesHebergeurIT extends SocleIntegration {
@@ -47,6 +48,23 @@ class MentionsLegalesHebergeurIT extends SocleIntegration {
                 .contains("href=\"https://railway.com\"")
                 .doesNotContain("Hetzner");
         assertThat(page(Locale.forLanguageTag("nl"))).contains("De site wordt gehost door Railway Corporation");
+    }
+
+    @Test
+    @DisplayName("politique de confidentialité : transfert de l'hébergeur hors Union et sous-traitants situés")
+    void transfertsDeLHebergeur() throws Exception {
+        String page = mvc.perform(get("/confidentialite").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(Jsoup.parse(page).text())
+                .contains("Vos données sont stockées dans l'Union européenne.")
+                .contains("L'hébergeur Railway Corporation (États-Unis) stocke les données dans l'Union. Ses "
+                        + "transferts reposent sur le cadre de protection des données UE-États-Unis, auquel il est certifié.")
+                .contains("Le paiement (Mollie, Pays-Bas) et l'envoi des courriels (Brevo, France) restent dans l'Union.")
+                .contains("Railway Corporation Sous-traitant : hébergement de l'application et de la base de données "
+                        + "États-Unis (données stockées dans l'Union européenne")
+                .doesNotContain("Hetzner")
+                .doesNotContain("Aucun transfert");
     }
 
     @Test

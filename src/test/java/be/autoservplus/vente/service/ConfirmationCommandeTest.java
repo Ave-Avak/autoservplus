@@ -15,6 +15,7 @@ import be.autoservplus.legal.service.NoticeGarantie;
 import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.legal.service.dto.TexteArchiveVue;
 import be.autoservplus.reservation.service.support.FormatageRdv;
+import be.autoservplus.support.FuseauxDeTest;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.repository.CommandeRepository;
@@ -29,6 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -54,6 +56,7 @@ class ConfirmationCommandeTest {
     @Mock private VersionsDocumentsService versions;
     @Mock private ConditionsGeneralesPdf conditionsGenerales;
     @Mock private FormulaireRetractation formulaire;
+    @Mock private FenetreExecution fenetres;
 
     private ConfirmationCommande confirmation;
     private Utilisateur marie;
@@ -65,7 +68,8 @@ class ConfirmationCommandeTest {
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
         confirmation = new ConfirmationCommande(commandes, consentements, versions,
-                conditionsGenerales, formulaire, messages, new NoticeGarantie());
+                conditionsGenerales, formulaire, messages, new NoticeGarantie(), fenetres,
+                FuseauxDeTest.bruxelles());
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         marie.setLangue(Langue.nl);
     }
@@ -120,6 +124,7 @@ class ConfirmationCommandeTest {
         assertThat(details.totalTvac()).contains("80,21");
         assertThat(details.pieces()).isTrue();
         assertThat(details.prestations()).isFalse();
+        assertThat(details.execution()).isNull();
         assertThat(details.versionCgv()).isEqualTo("CGV-2026-04");
         assertThat(details.renonciation()).isNull();
         assertThat(details.piecesJointes()).extracting(PieceJointeCourriel::nomFichier)
@@ -152,10 +157,17 @@ class ConfirmationCommandeTest {
                 .thenReturn(Optional.of(new TexteArchiveVue("VI53-2026-02", COMMANDE, "nl",
                         "Ik vraag de onmiddellijke uitvoering.\nFacultatief.", true, List.of("nl"))));
 
+        // Conclue le lundi 14 septembre à 11 h à Bruxelles, avec la demande d'exécution.
+        when(fenetres.pour(LocalDate.of(2026, 9, 14), true)).thenReturn(
+                new FenetreExecution.Fenetre(LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14)));
+
         DetailsConfirmationCommande details = confirmation.composer(commande);
 
         assertThat(details.prestations()).isTrue();
         assertThat(details.pieces()).isFalse();
+        // Les bornes du récapitulatif, recalculées pour le jour de la conclusion (VI.45, § 1er, 7°).
+        assertThat(details.execution()).isEqualTo(new DetailsConfirmationCommande.PeriodeExecution(
+                LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14)));
         assertThat(details.renonciation()).isEqualTo(new DetailsConfirmationCommande.RenonciationConfirmee(
                 COMMANDE, "VI53-2026-02", "Ik vraag de onmiddellijke uitvoering."));
         // Prestations seules : pas une vente de biens, donc pas de notice (VI.45 § 1er, 12°).
@@ -215,6 +227,9 @@ class ConfirmationCommandeTest {
                 .thenReturn(Optional.of(Consentement.decision(marie,
                         TypeDocumentConsentement.RENONCIATION_RETRACTATION, "VI53-2026-02", false,
                         "127.0.0.1", COMMANDE).pourLaCommande(42L)));
+
+        when(fenetres.pour(LocalDate.of(2026, 9, 14), true)).thenReturn(
+                new FenetreExecution.Fenetre(LocalDate.of(2026, 9, 29), LocalDate.of(2026, 10, 14)));
 
         assertThat(confirmation.composer(commande).renonciation()).isNull();
     }

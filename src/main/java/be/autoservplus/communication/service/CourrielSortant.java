@@ -399,7 +399,12 @@ public class CourrielSortant implements ServiceCourriel {
             retrait.add(texte(cle + "retrait.pieces", langue));
         }
         if (details.prestations()) {
-            retrait.add(texte(cle + "retrait.prestations", langue));
+            // La date d'exécution promise (VI.45, § 1er, 7°) sur le support durable, et les pages
+            // désignées par leurs libellés de l'écran.
+            retrait.add(message(cle + "retrait.prestations", langue,
+                    jourLong(details.execution().aPartirDu(), langue),
+                    jourLong(details.execution().auPlusTard(), langue),
+                    texte("compte.rdv.titre", langue), texte("commandes.nav", langue)));
         }
         blocs.add(String.join("\n", retrait));
 

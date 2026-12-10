@@ -117,7 +117,7 @@ class ConfirmationApresPaiementIT extends SocleIntegration {
                 JOIN commande c ON c.id = k.commande_id
                 WHERE c.reference = ? AND k.type_document = 'CGV'
                 """, String.class, reference);
-        assertThat(version).isEqualTo("CGV-2026-04");
+        assertThat(version).isEqualTo("CGV-2026-05");
         assertThat(courriel.adresse()).isEqualTo(EMAIL);
         assertThat(courriel.sujet()).isEqualTo("Bevestiging van uw bestelling");
         assertThat(courriel.piecesJointes()).extracting(PieceJointeCourriel::nomFichier)

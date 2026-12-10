@@ -40,9 +40,10 @@ class VersionnageDocumentsIT extends SocleIntegration {
             // Une version = un jeu de trois textes publies ensemble. Le compte total croit
             // donc de trois a chaque publication, et non de un : V33 amorce trois documents,
             // V35 publie une seconde version des CGV, V43 une nouvelle version des trois,
-            // V53 une quatrieme version des CGV, V84_1 une troisieme version des cookies.
+            // V53 une quatrieme version des CGV, V84_1 une troisieme version des cookies,
+            // V1004 une cinquieme version des CGV.
             assertThat(versions.count())
-                    .isEqualTo((2L * TypeDocumentVersionne.values().length + 3)
+                    .isEqualTo((2L * TypeDocumentVersionne.values().length + 4)
                             * Langue.values().length);
 
             for (TypeDocumentVersionne type : TypeDocumentVersionne.values()) {
@@ -91,9 +92,10 @@ class VersionnageDocumentsIT extends SocleIntegration {
             // CGV a change de version avec V35 (article 9, conservation portee a dix ans),
             // puis les trois documents avec V43 (typographie), puis CGV avec V53 (annexe 1
             // du livre VI, confirmation du contrat), puis les cookies avec V84_1 (introduction
-            // du bandeau raccourcie).
+            // du bandeau raccourcie), puis CGV avec V1004 (paiement, créneau retenu, annulation
+            // par le garage, conservation ramenée à sept ans).
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
-                    .isEqualTo("CGV-2026-04");
+                    .isEqualTo("CGV-2026-05");
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.COOKIES))
                     .isEqualTo("COOKIES-2026-03");
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.RENONCIATION_RETRACTATION))
@@ -163,7 +165,7 @@ class VersionnageDocumentsIT extends SocleIntegration {
 
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                     .as("La version annoncee pour dans trente jours ne s applique pas aujourd hui")
-                    .isEqualTo("CGV-2026-04");
+                    .isEqualTo("CGV-2026-05");
         }
     }
 
@@ -210,10 +212,18 @@ class VersionnageDocumentsIT extends SocleIntegration {
                     .as("Elle est archivee, donc plus en vigueur, et le lecteur doit le savoir")
                     .isFalse();
 
-            TexteArchiveVue courante = versionsDocuments
+            TexteArchiveVue precedente = versionsDocuments
                     .archive(TypeDocumentVersionne.CGV, "CGV-2026-04", Locale.FRENCH)
                     .orElseThrow();
-            assertThat(courante.contenu()).contains("conservées dix ans");
+            assertThat(precedente.contenu()).contains("conservées dix ans");
+            assertThat(precedente.actif()).isFalse();
+
+            TexteArchiveVue courante = versionsDocuments
+                    .archive(TypeDocumentVersionne.CGV, "CGV-2026-05", Locale.FRENCH)
+                    .orElseThrow();
+            assertThat(courante.contenu())
+                    .contains("conservées sept ans à compter du 1er janvier de l'année qui suit leur date")
+                    .doesNotContain("dix ans");
             assertThat(courante.actif()).isTrue();
         }
 

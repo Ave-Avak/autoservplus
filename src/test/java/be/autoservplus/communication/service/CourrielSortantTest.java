@@ -282,8 +282,10 @@ class CourrielSortantTest {
         }
         return new DetailsConfirmationCommande("marie@exemple.be", "Marie", langue, "CMD-2026-0007",
                 DIMANCHE.toInstant(), DIMANCHE.plusMinutes(5).toInstant(), lignes,
-                "66,29 €", "13,92 €", "80,21 €", pieces, prestations, versionCgv, renonciation,
-                jointes(versionCgv, pieces));
+                "66,29 €", "13,92 €", "80,21 €", pieces, prestations,
+                prestations ? new DetailsConfirmationCommande.PeriodeExecution(
+                        LocalDate.of(2026, 9, 14), LocalDate.of(2026, 10, 13)) : null,
+                versionCgv, renonciation, jointes(versionCgv, pieces));
     }
 
     /** Les pièces jointes telles que ConfirmationCommande les assemble. */
@@ -361,7 +363,7 @@ class CourrielSortantTest {
     }
 
     @Test
-    @DisplayName("prestation : date à convenir, renonciation VI.53 confirmée avec son texte, sans garantie des biens")
+    @DisplayName("prestation : période d'exécution, renonciation VI.53 confirmée avec son texte, sans garantie des biens")
     void confirmationAvecRenonciation() {
         avecIdentiteComplete();
         courriel.envoyerConfirmationCommande(confirmation(Langue.fr, false, true, "CGV-2026-04",
@@ -369,13 +371,43 @@ class CourrielSortantTest {
                         "VI53-2026-02", "Je demande l'exécution immédiate.")));
 
         assertThat(partis.get(0).corps())
-                .contains("Le garage vous contacte pour convenir de la date d'exécution, dans son atelier.")
+                .contains("Les prestations sont exécutées dans l'atelier du garage, à partir du 14 septembre 2026.")
                 .contains("Le 13 septembre 2026, vous avez coché la mention suivante (version "
                         + "VI53-2026-02) : « Je demande l'exécution immédiate. »")
                 .doesNotContain("garantie légale de conformité")
                 .doesNotContain("youreurope")
                 .contains("Pièces jointes : les conditions générales de vente acceptées pour cette commande "
                         + "et le modèle de formulaire de rétractation.");
+    }
+
+    @Test
+    @DisplayName("commande de prestation : les deux bornes de la période en toutes lettres, et où trouver le rendez-vous")
+    void commandeDePrestation() {
+        avecIdentiteComplete();
+        courriel.envoyerConfirmationCommande(confirmation(Langue.fr, false, true, "CGV-2026-04", null));
+
+        assertThat(partis.get(0).corps())
+                .contains("Retrait et exécution\nLes prestations sont exécutées dans l'atelier du garage, à partir "
+                        + "du 14 septembre 2026. Le garage s'engage à les exécuter au plus tard le 13 octobre 2026. "
+                        + "Si un rendez-vous a été fixé en commandant, il figure dans « Mes rendez-vous ». Sinon, "
+                        + "choisissez la date depuis la commande, dans « Mes commandes ».")
+                .doesNotContain("ne réserve pas de créneau", "vous contacte", "Les pièces sont à retirer")
+                .doesNotContain("''");
+
+        partis.clear();
+        courriel.envoyerConfirmationCommande(confirmation(Langue.nl, false, true, "CGV-2026-04", null));
+        assertThat(partis.get(0).corps())
+                .contains("vanaf 14 september 2026. De garage verbindt zich ertoe ze uiterlijk op 13 oktober 2026 "
+                        + "uit te voeren.")
+                .contains("staat die in \u201cMijn afspraken\u201d")
+                .contains("in \u201cMijn bestellingen\u201d.");
+
+        partis.clear();
+        courriel.envoyerConfirmationCommande(confirmation(Langue.en, false, true, "CGV-2026-04", null));
+        assertThat(partis.get(0).corps())
+                .contains("from 14 September 2026. The garage undertakes to perform them by 13 October 2026 at the latest.")
+                .contains("it appears in \u201cMy appointments\u201d")
+                .contains("in \u201cMy orders\u201d.");
     }
 
     @Test

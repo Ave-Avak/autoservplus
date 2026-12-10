@@ -191,12 +191,14 @@ class DocumentsLegauxIT extends SocleIntegration {
         @Test
         @DisplayName("le pays de Mollie concorde avec le registre des traitements")
         void mollieSitueeAuxPaysBas() throws Exception {
-            mvc.perform(get("/confidentialite").with(anonymous()).header("Accept-Language", "fr"))
-                    .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("Mollie (Pays-Bas)")))
-                    .andExpect(content().string(
-                            org.hamcrest.Matchers.not(
-                                    org.hamcrest.Matchers.containsString("Mollie (Belgique)"))));
+            // Sans hébergeur configuré, le paragraphe des transferts dit la version de
+            // développement : le pays se lit dans le registre. Le texte des transferts d'un
+            // déploiement est éprouvé par MentionsLegalesHebergeurIT.
+            String page = mvc.perform(get("/confidentialite").with(anonymous()).header("Accept-Language", "fr"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            String ligne = page.substring(page.indexOf("Mollie B.V."));
+            assertThat(ligne.substring(0, ligne.indexOf("</tr>"))).contains("Pays-Bas").doesNotContain("Belgique");
         }
     }
 
@@ -212,17 +214,17 @@ class DocumentsLegauxIT extends SocleIntegration {
         @Test
         @DisplayName("les CGV annoncent la version en vigueur et menent a son texte archive")
         void mentionDeVersion() throws Exception {
-            // CGV-2026-04 depuis V53. La page publique annonce la version DU JOUR : c est
+            // CGV-2026-05 depuis V1004. La page publique annonce la version DU JOUR : c est
             // ce numero que portera la preuve d acceptation du lecteur, pas celui de la
             // redaction precedente.
             mvc.perform(get("/cgv").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("CGV-2026-04")))
+                            org.hamcrest.Matchers.containsString("CGV-2026-05")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("/documents/cgv/CGV-2026-04")))
+                            org.hamcrest.Matchers.containsString("/documents/cgv/CGV-2026-05")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("conservées dix ans")));
+                            org.hamcrest.Matchers.containsString("conservées sept ans")));
         }
 
         @Test

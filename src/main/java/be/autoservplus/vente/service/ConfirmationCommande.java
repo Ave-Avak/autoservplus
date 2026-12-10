@@ -1,8 +1,10 @@
 package be.autoservplus.vente.service;
 
 import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.communication.service.DetailsConfirmationCommande;
 import be.autoservplus.communication.service.DetailsConfirmationCommande.LigneCommandee;
+import be.autoservplus.communication.service.DetailsConfirmationCommande.PeriodeExecution;
 import be.autoservplus.communication.service.DetailsConfirmationCommande.RenonciationConfirmee;
 import be.autoservplus.communication.service.PieceJointeCourriel;
 import be.autoservplus.identite.domain.Consentement;
@@ -56,13 +58,17 @@ public class ConfirmationCommande {
     private final FormulaireRetractation formulaire;
     private final MessageSource messages;
     private final NoticeGarantie notice;
+    private final FenetreExecution fenetres;
+    private final FuseauGarage fuseau;
 
     public ConfirmationCommande(CommandeRepository commandes, ConsentementRepository consentements,
                                 VersionsDocumentsService versions,
                                 ConditionsGeneralesPdf conditionsGenerales,
                                 FormulaireRetractation formulaire, MessageSource messages,
-                                NoticeGarantie notice) {
+                                NoticeGarantie notice, FenetreExecution fenetres, FuseauGarage fuseau) {
         this.notice = notice;
+        this.fenetres = fenetres;
+        this.fuseau = fuseau;
         this.commandes = commandes;
         this.consentements = consentements;
         this.versions = versions;
@@ -119,8 +125,15 @@ public class ConfirmationCommande {
                 lignes, FormatageRdv.euros(commande.getMontantHtva(), langue),
                 FormatageRdv.euros(commande.getMontantTva(), langue),
                 FormatageRdv.euros(commande.getMontantTvac(), langue),
-                !pieces.isEmpty(), !prestations.isEmpty(), versionCgv, renonciation(commande, langue),
-                jointes);
+                !pieces.isEmpty(), !prestations.isEmpty(), prestations.isEmpty() ? null : execution(commande),
+                versionCgv, renonciation(commande, langue), jointes);
+    }
+
+    /** Les bornes du récapitulatif, recalculées comme la page de la commande les calcule. */
+    private PeriodeExecution execution(Commande commande) {
+        FenetreExecution.Fenetre fenetre = fenetres.pour(fuseau.jour(commande.getDateCommande()),
+                commande.isRenonciationVi53());
+        return new PeriodeExecution(fenetre.aPartirDu(), fenetre.auPlusTard());
     }
 
     /**

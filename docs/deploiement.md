@@ -80,6 +80,7 @@ GARAGE_LANGUES_DOCUMENTS=<nl en Flandre, fr en Wallonie, fr,nl ou nl,fr à Bruxe
 HEBERGEUR_NOM=<dénomination de l'hébergeur>
 HEBERGEUR_ADRESSE=<adresse postale sur une ligne, pays compris>
 HEBERGEUR_SITE=<adresse du site de l'hébergeur>
+HEBERGEUR_HORS_UNION=false
 SMTP_HOTE=host.docker.internal
 SMTP_PORT=1025
 SMTP_STARTTLS=false
@@ -116,7 +117,10 @@ personne physique.
 Les mentions légales nomment l'hébergeur de la plateforme, lu de `HEBERGEUR_NOM`,
 `HEBERGEUR_ADRESSE` et `HEBERGEUR_SITE`, et non de la configuration du garage, qui ne
 choisit pas le déploiement. Sous `prod`, le démarrage est refusé si l'une des trois manque.
-Sous `demo`, elles valent Railway par défaut.
+Sous `demo`, elles valent Railway par défaut. `HEBERGEUR_HORS_UNION` dit si l'hébergeur est
+établi hors de l'Union : la politique de confidentialité décrit alors son transfert (cadre de
+protection des données UE-États-Unis pour Railway) et le registre des traitements le déclare
+aux États-Unis. Elle vaut `true` sous `demo` et `false` par défaut, pour Hetzner.
 
 Cinq mentions s'écrivent autrement en néerlandais : la forme juridique, la rue, la
 localité, le pays et la mention du registre des personnes morales. Un siège bruxellois,
@@ -563,13 +567,13 @@ durée de chaque étape.
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
    l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
-   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1003, migrations du
+   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1004, migrations du
    schéma. Le journal se termine par la version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1003
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1004
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0
@@ -628,7 +632,7 @@ de la même paire), volume monté sur `/data` (`FACTURES_ARCHIVE=/data/factures`
 1. Verify complet vert sur la tête de la branche, puis fusion dans `main`.
 2. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
 3. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
-4. Contrôles d'après bascule : dernière version 1003, aucun échec Flyway, requêtes de contrôle.
+4. Contrôles d'après bascule : dernière version 1004, aucun échec Flyway, requêtes de contrôle.
 5. Connexion de chaque compte du README de `main` sur l'instance, second facteur compris.
 6. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
    d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. La page
@@ -953,9 +957,9 @@ démonstration.
 
 ## F. Variables d'environnement
 
-Toutes les variables que lit `src/main/resources/application.yml`, relevé du 2026-12-08.
+Toutes les variables que lit `src/main/resources/application.yml`, relevé du 2026-12-10.
 `application-dev.yml` n'en lit aucune. Sous `demo`, les variables `GARAGE_` et
-`COURRIEL_EXPEDITEUR` valent l'identité de démonstration, et les trois `HEBERGEUR_` valent
+`COURRIEL_EXPEDITEUR` valent l'identité de démonstration, et les quatre `HEBERGEUR_` valent
 Railway, quand elles ne sont pas écrites. Sous `prod`, une variable obligatoire absente ou
 vide fait refuser le démarrage, et le message les nomme toutes. Une ligne présente mais vide
 n'est pas une ligne absente (partie B.1) : renseigner, ou ne pas écrire.
@@ -1000,6 +1004,7 @@ n'est pas une ligne absente (partie B.1) : renseigner, ou ne pas écrire.
 | `HEBERGEUR_NOM` | Hébergeur de la plateforme, dans les mentions légales. | Railway par défaut | hébergeur réel | oui sous `prod` |
 | `HEBERGEUR_ADRESSE` | Son adresse postale sur une ligne, pays compris. | idem | adresse réelle | oui sous `prod` |
 | `HEBERGEUR_SITE` | Son site. | idem | site réel | oui sous `prod` |
+| `HEBERGEUR_HORS_UNION` | L'hébergeur est établi hors de l'Union : choisit le texte des transferts de la politique de confidentialité et le pays déclaré de l'hébergeur. | `true` (Railway, États-Unis) | `false` (Hetzner, Allemagne) | non, `false` |
 | `SMTP_HOTE` | Relais SMTP des courriels. Sans relais, les courriels partent au journal. | relais de Brevo pour l'instance du jury | relais réel | oui sous `prod` |
 | `SMTP_PORT` | Port du relais. | 587 | 587 | non, 587 |
 | `SMTP_IDENTIFIANT` | Identifiant du relais. | identifiant Brevo | identifiant réel | selon le relais |

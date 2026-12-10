@@ -40,8 +40,9 @@ public enum TypeDocumentVersionne {
             "legal.cgv.art2.titre", "legal.cgv.art2.corps",
             "legal.cgv.art3.titre", "legal.cgv.art3.corps",
             "legal.cgv.art4.titre", "legal.cgv.art4.corps",
-            "legal.cgv.art5.titre", "legal.cgv.art5.corps",
+            "legal.cgv.art5.titre", "legal.cgv.art5.corps", "legal.cgv.art5.remboursement",
             "legal.cgv.art6.titre", "legal.cgv.art6.corps", "legal.cgv.art6.completer",
+            "legal.cgv.art6.annulation-garage", "legal.cgv.art6.absence",
             "legal.cgv.art6.confirmation",
             // Article 7 de CGV-2026-04 : les informations standardisées de l'annexe 1 du
             // livre VI CDE, complétées aux endroits que l'annexe laisse à l'entreprise.
@@ -54,7 +55,7 @@ public enum TypeDocumentVersionne {
             "legal.cgv.art7.prestation.montant",
             "legal.cgv.art8.titre", "legal.cgv.art8.corps",
             "legal.cgv.art9.titre", "legal.cgv.art9.corps",
-            "legal.cgv.art10.titre", "legal.cgv.art10.completer",
+            "legal.cgv.art10.titre", "legal.cgv.art10.completer", "legal.cgv.art10.pieces-apportees",
             "legal.cgv.art11.titre", "legal.cgv.art11.completer",
             "legal.cgv.art12.titre", "legal.cgv.art12.corps",
             "legal.cgv.art13.titre", "legal.cgv.art13.completer")),

@@ -3,6 +3,7 @@ package be.autoservplus.communication.service;
 import be.autoservplus.identite.domain.Langue;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -13,6 +14,8 @@ import java.util.List;
  * @param conclueLe     conclusion du contrat, c'est-à-dire la validation de la commande
  * @param pieces        la commande porte des pièces à retirer
  * @param prestations   la commande porte des prestations à planifier
+ * @param execution     période où le garage s'engage à exécuter les prestations (art. VI.45,
+ *                      § 1er, 7°), nulle sans prestation
  * @param versionCgv    version des CGV acceptée pour cette commande, nulle si aucune
  *                      preuve ne la désigne, et alors aucune n'est jointe
  * @param renonciation  renonciation VI.53 cochée pour cette commande, nulle sinon
@@ -30,6 +33,7 @@ public record DetailsConfirmationCommande(String adresseEmail,
                                           String totalTvac,
                                           boolean pieces,
                                           boolean prestations,
+                                          PeriodeExecution execution,
                                           String versionCgv,
                                           RenonciationConfirmee renonciation,
                                           List<PieceJointeCourriel> piecesJointes) {
@@ -46,6 +50,10 @@ public record DetailsConfirmationCommande(String adresseEmail,
      */
     public record LigneCommandee(String libelle, int quantite, String totalTvac, String tauxTva,
                                  String mentionPieces) {
+    }
+
+    /** Premier jour possible et dernier jour promis, ceux annoncés au récapitulatif. */
+    public record PeriodeExecution(LocalDate aPartirDu, LocalDate auPlusTard) {
     }
 
     /**

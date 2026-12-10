@@ -162,12 +162,15 @@ autoservplus:
   url-publique: ${URL_PUBLIQUE:http://localhost:8080}
   # Hébergeur nommé par les mentions légales. Il dépend du déploiement et non du garage,
   # d'où sa place hors de autoservplus.garage. Obligatoire sous prod (démarrage refusé
-  # sans lui), celui de la démonstration en ligne sous demo, absent sous dev.
+  # sans lui), celui de la démonstration en ligne sous demo, absent sous dev. hors-union
+  # choisit le texte des transferts de la politique de confidentialité et le pays déclaré
+  # de l'hébergeur : faux par défaut (Hetzner, Allemagne), vrai sous demo (Railway).
   plateforme:
     hebergeur:
       nom: ${HEBERGEUR_NOM:}
       adresse: ${HEBERGEUR_ADRESSE:}
       site: ${HEBERGEUR_SITE:}
+      hors-union: ${HEBERGEUR_HORS_UNION:false}
 
   # Courriels transactionnels, en texte brut, remis à un relais SMTP. Le fournisseur
   # est un réglage : Brevo en production, Mailpit sur le poste (docker-compose.yml),
@@ -496,6 +499,9 @@ autoservplus:
       nom: ${HEBERGEUR_NOM:Railway Corporation}
       adresse: ${HEBERGEUR_ADRESSE:548 Market St PMB 68956, San Francisco, CA 94104, États-Unis}
       site: ${HEBERGEUR_SITE:https://railway.com}
+      # Railway Corporation est établie aux États-Unis et certifiée au cadre de protection
+      # des données UE-États-Unis (dataprivacyframework.gov/list, consultée le 2026-12-10).
+      hors-union: ${HEBERGEUR_HORS_UNION:true}
 ---
 # Cache des ressources statiques, sous prod seulement. Sans réglage, la chaîne de sécurité
 # pose « no-store » sur toute réponse : la feuille de style, les scripts et les notices de

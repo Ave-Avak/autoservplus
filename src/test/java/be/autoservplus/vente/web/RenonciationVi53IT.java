@@ -257,7 +257,7 @@ class RenonciationVi53IT extends SocleIntegration {
 
         @Test
         @WithMockUser
-        @DisplayName("prestation avec renonciation : CGV-2026-04 jointes, texte VI.53 coché confirmé")
+        @DisplayName("prestation avec renonciation : CGV-2026-05 jointes, texte VI.53 coché confirmé")
         void prestationAvecRenonciation() throws Exception {
             paniers.ajouterService(membre, unePrestation(), 1);
             VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
@@ -268,13 +268,13 @@ class RenonciationVi53IT extends SocleIntegration {
 
             assertThat(details.prestations()).isTrue();
             assertThat(details.pieces()).isFalse();
-            assertThat(details.versionCgv()).isEqualTo("CGV-2026-04");
+            assertThat(details.versionCgv()).isEqualTo("CGV-2026-05");
             assertThat(details.renonciation()).isNotNull();
             assertThat(details.renonciation().version()).isEqualTo("VI53-2026-02");
             assertThat(details.renonciation().libelle()).startsWith("Je demande que la prestation soit exécutée immédiatement");
             assertThat(details.piecesJointes()).hasSize(2);
             String cgv = texte(details.piecesJointes().get(0).contenu());
-            assertThat(cgv).contains("Version CGV-2026-04")
+            assertThat(cgv).contains("Version CGV-2026-05")
                     .contains("pour la commande " + commande.getNumero())
                     .contains("Numéro d'entreprise (BCE)")
                     .contains("Article 7. Droit de rétractation");
@@ -294,7 +294,7 @@ class RenonciationVi53IT extends SocleIntegration {
 
             assertThat(details.pieces()).isTrue();
             assertThat(details.renonciation()).isNull();
-            assertThat(details.versionCgv()).isEqualTo("CGV-2026-04");
+            assertThat(details.versionCgv()).isEqualTo("CGV-2026-05");
             assertThat(details.lignes()).singleElement()
                     .satisfies(ligne -> assertThat(ligne.libelle()).isEqualTo("Piece de test VI53"));
         }

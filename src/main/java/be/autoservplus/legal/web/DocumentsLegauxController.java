@@ -126,6 +126,7 @@ public class DocumentsLegauxController {
         modele.addAttribute("garage", garage);
         modele.addAttribute("registre",
                 traitements.informationsTraitement(LocaleContextHolder.getLocale()));
+        modele.addAttribute("hebergeur", hebergeur);
         return "legal/confidentialite";
     }
 }

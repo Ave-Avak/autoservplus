@@ -563,11 +563,16 @@ class RendezVousCommandeIT extends SocleIntegration {
                     .toInstant()));
             String jusquAu = "jusqu'au " + dernierJour.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH))
                     + " inclus : rien n'ayant été exécuté, elle vous est remboursée en entier.";
+            // Après le délai, l'annulation à la demande du client de l'article 6 des CGV.
+            String apres = "Après cette date, ou si aucune date ne vous convient, écrivez au garage : il annule"
+                    + " la commande et vous la rembourse en entier, tant qu'aucune prestation n'a été exécutée"
+                    + " (conditions générales, article 6).";
             mvc.perform(get("/mes-notifications").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                    .andExpect(content().string(containsString(jusquAu.replace("'", "&#39;"))));
+                    .andExpect(content().string(containsString(jusquAu.replace("'", "&#39;"))))
+                    .andExpect(content().string(containsString(apres.replace("'", "&#39;"))));
             mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
                     .andExpect(flash().attribute("erreur", containsString("le créneau choisi n'est plus disponible")))
-                    .andExpect(flash().attribute("erreur", containsString(jusquAu)));
+                    .andExpect(flash().attribute("erreur", containsString(jusquAu + " " + apres)));
 
             // Pièces remises entre-temps : la commande est entamée, le retour ne propose plus
             // que la nouvelle date, comme la notification dans ce cas.
