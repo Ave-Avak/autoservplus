@@ -18,6 +18,11 @@ import java.time.LocalDate;
  * <p>Calcul en jours et non en durée de 14 fois 24 heures : une prestation commandée un
  * lundi à 9 h reste rétractable jusqu'à la fin du lundi quatorze jours plus tard, et non
  * jusqu'à 9 h. Les jours sont ceux du garage, l'appelant convertit l'instant.</p>
+ *
+ * <p>Le remboursement dû par le garage suit le même règlement : quatorze jours depuis celui
+ * où il apprend la rétractation (CDE, art. VI.50), prolongés de la même façon. Une demande
+ * du dimanche 6 décembre 2026 est donc à rembourser au plus tard le lundi 21, et non le
+ * dimanche 20.</p>
  */
 public final class DelaiRetractation {
 
@@ -28,16 +33,25 @@ public final class DelaiRetractation {
 
     /** Dernier jour où le membre peut encore se rétracter. */
     public static LocalDate dernierJour(LocalDate depart) {
-        LocalDate jour = depart.plusDays(JOURS);
-        while (!ouvrable(jour)) {
-            jour = jour.plusDays(1);
-        }
-        return jour;
+        return finDuDelai(depart);
+    }
+
+    /** Dernier jour où le garage peut rembourser une rétractation demandée ce jour-là (CDE, art. VI.50). */
+    public static LocalDate dernierJourDuRemboursement(LocalDate jourDeLaDemande) {
+        return finDuDelai(jourDeLaDemande);
     }
 
     /** Le délai est échu le lendemain de son dernier jour. */
     public static boolean expire(LocalDate depart, LocalDate aujourdhui) {
         return aujourdhui.isAfter(dernierJour(depart));
+    }
+
+    private static LocalDate finDuDelai(LocalDate depart) {
+        LocalDate jour = depart.plusDays(JOURS);
+        while (!ouvrable(jour)) {
+            jour = jour.plusDays(1);
+        }
+        return jour;
     }
 
     private static boolean ouvrable(LocalDate jour) {

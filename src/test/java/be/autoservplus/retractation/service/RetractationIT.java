@@ -18,6 +18,7 @@ import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
+import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.repository.CommandeRepository;
@@ -41,10 +42,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -415,7 +419,7 @@ class RetractationIT extends SocleIntegration {
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
         DemandeAnnulation demande = demanderAnnulation(commande);
         LocalDate demandeLe = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
-        String echeance = demandeLe.plusDays(14).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String echeance = enToutesLettres(DelaiRetractation.dernierJourDuRemboursement(demandeLe));
 
         String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
                         .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
@@ -426,7 +430,7 @@ class RetractationIT extends SocleIntegration {
         // Quinze jours plus tard, la demande toujours en attente : l'échéance est passée.
         jdbc.update("UPDATE demande_annulation SET date_demande = date_demande - interval '15 days' WHERE reference = ?",
                 demande.getReference());
-        String passee = demandeLe.minusDays(15).plusDays(14).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String passee = enToutesLettres(DelaiRetractation.dernierJourDuRemboursement(demandeLe.minusDays(15)));
         page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
                         .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
         // Commande de pièces : l'échéance passée dit quoi vérifier, pas un retard. La liste porte
@@ -436,6 +440,33 @@ class RetractationIT extends SocleIntegration {
         assertThat(carte).contains("<p class=\"texte-erreur\">Quatorze jours sont passés : vérifiez si la pièce")
                 .doesNotContain("Pour une pièce, le remboursement peut attendre la réception du bien")
                 .doesNotContain(passee + " (CDE, art. VI.50) : échéance dépassée.");
+    }
+
+    @Test
+    @DisplayName("une rétractation demandée un dimanche est à rembourser le jour ouvrable qui suit le quatorzième jour")
+    void echeanceDuRemboursementDemandeUnDimanche() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        // Le dernier dimanche passé : son quatorzième jour est un dimanche, encore à venir.
+        ZoneId bruxelles = ZoneId.of("Europe/Brussels");
+        LocalDate dimanche = LocalDate.ofInstant(horloge.instant(), bruxelles)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        jdbc.update("UPDATE demande_annulation SET date_demande = ? WHERE reference = ?",
+                Timestamp.from(dimanche.atTime(10, 0).atZone(bruxelles).toInstant()), demande.getReference());
+        LocalDate echeance = DelaiRetractation.dernierJourDuRemboursement(dimanche);
+        assertThat(echeance).isAfter(dimanche.plusDays(14));
+
+        String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
+        String carte = page.substring(page.indexOf("/admin/commandes/" + commande));
+        carte = carte.substring(0, carte.indexOf("</li>"));
+        assertThat(carte).contains("remboursement au plus tard le " + enToutesLettres(echeance) + " (CDE, art. VI.50).")
+                .doesNotContain(enToutesLettres(dimanche.plusDays(14)));
+    }
+
+    /** La date comme la carte l'écrit, en toutes lettres comme ses autres dates. */
+    private static String enToutesLettres(LocalDate jour) {
+        return jour.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH));
     }
 
     @Test

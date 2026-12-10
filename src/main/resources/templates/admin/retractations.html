@@ -65,16 +65,16 @@
                    pièce, l'échéance passée ne dit pas un retard : le remboursement peut attendre le bien
                    ou la preuve de son envoi, et l'écran dit quoi vérifier. */-->
             <th:block th:if="${d.remboursementDuLe() != null}"
-                      th:with="echeance=${#temporals.format(d.remboursementDuLe(), 'dd/MM/yyyy')}">
+                      th:with="echeance=${#temporals.format(d.remboursementDuLe(), 'EEEE d MMMM yyyy')}">
                 <p th:if="${!d.echeanceDepassee()}" class="texte-info"
                    th:text="#{admin.retractations.echeance(${echeance})}">
-                    Si la rétractation est recevable, remboursement au plus tard le 09/12/2026 (CDE, art. VI.50).</p>
+                    Si la rétractation est recevable, remboursement au plus tard le lundi 21 décembre 2026 (CDE, art. VI.50).</p>
                 <p th:if="${!d.echeanceDepassee() and d.commandeDePieces()}" class="texte-info"
                    th:text="#{admin.retractations.echeance-pieces}">
                     Pour une pièce, le remboursement peut attendre la réception du bien ou la preuve de son envoi.</p>
                 <p th:if="${d.echeanceDepassee() and !d.commandeDePieces()}" class="texte-erreur"
                    th:text="#{admin.retractations.echeance-depassee(${echeance})}">
-                    Si la rétractation est recevable, remboursement au plus tard le 09/12/2026 : échéance dépassée.</p>
+                    Si la rétractation est recevable, remboursement au plus tard le lundi 21 décembre 2026 : échéance dépassée.</p>
                 <p th:if="${d.echeanceDepassee() and d.commandeDePieces()}" class="texte-erreur"
                    th:text="#{admin.retractations.echeance-depassee-pieces}">
                     Quatorze jours sont passés : vérifiez si la pièce, ou la preuve de son envoi, est arrivée.</p>

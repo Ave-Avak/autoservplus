@@ -3,6 +3,7 @@ package be.autoservplus.retractation.web.dto;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
+import be.autoservplus.vente.domain.DelaiRetractation;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -44,16 +45,14 @@ public record DemandeAnnulationVueAdmin(
         UUID referenceCommande,
         /**
          * Dernier jour du remboursement dû, quatorze jours après la demande, au jour de l'atelier
-         * (CDE, art. VI.50). Nul pour une demande tranchée.
+         * (CDE, art. VI.50), reporté au jour ouvrable suivant comme le délai de rétractation
+         * (règlement n° 1182/71, art. 3, § 4). Nul pour une demande tranchée.
          */
         LocalDate remboursementDuLe,
         /** Ce jour est passé et la demande attend toujours. */
         boolean echeanceDepassee,
         /** La commande porte une pièce : le remboursement peut attendre son retour (CDE, art. VI.50). */
         boolean commandeDePieces) {
-
-    /** Délai du remboursement, compté depuis la demande de rétractation (CDE, art. VI.50). */
-    private static final long DELAI_REMBOURSEMENT_JOURS = 14;
 
     /** Au-dela de ce seuil, le remboursement legal approche : le dossier passe en tete. */
     private static final long SEUIL_URGENCE_JOURS = 10;
@@ -71,7 +70,8 @@ public record DemandeAnnulationVueAdmin(
     public static DemandeAnnulationVueAdmin de(DemandeAnnulation demande, ZoneId zone, Instant maintenant,
                                                boolean virementPossible, boolean commandeDePieces) {
         LocalDate remboursementDuLe = demande.estEnAttente()
-                ? LocalDate.ofInstant(demande.getDateDemande(), zone).plusDays(DELAI_REMBOURSEMENT_JOURS) : null;
+                ? DelaiRetractation.dernierJourDuRemboursement(LocalDate.ofInstant(demande.getDateDemande(), zone))
+                : null;
         long jours = Duration.between(demande.getDateDemande(), maintenant).toDays();
         return new DemandeAnnulationVueAdmin(
                 demande.getReference(),
