@@ -16,11 +16,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * Verdict de Cloudflare et comportement en panne, sur serveur simule.
+ * Verdict de Cloudflare et comportement en panne, sur serveur simulé.
  *
  * <p>Ce que le test d'intégration ne peut pas montrer : avec les clés de test, la
- * frontiere rend le même résultat que Cloudflare reponde ou non, elle accepte dans
- * les deux cas. Seul un serveur simule permet de distinguer « Cloudflare a valide » de
+ * frontière rend le même résultat que Cloudflare réponde ou non, elle accepte dans
+ * les deux cas. Seul un serveur simulé permet de distinguer « Cloudflare a validé » de
  * « Cloudflare n'a pas répondu ».</p>
  */
 @DisplayName("Verification Turnstile")
@@ -50,7 +50,7 @@ class VerificateurTurnstileTest {
     }
 
     /**
-     * Le cas qui compte : un jeton refuse doit être refusé. Sans ce test, une
+     * Le cas qui compte : un jeton refusé doit être refusé. Sans ce test, une
      * implémentation qui accepterait tout passerait tous les autres.
      */
     @Test

@@ -91,8 +91,8 @@ class ChangementEmailServiceTest {
 
             demander();
 
-            // Le coeur de l'option A1 : tant que rien n'est prouvé, le compte reste
-            // joignable a l'adresse d'origine.
+            // Le cœur de l'option A1 : tant que rien n'est prouvé, le compte reste
+            // joignable à l'adresse d'origine.
             assertThat(membre.getEmail()).isEqualTo(ACTUELLE);
             assertThat(membre.getEmailEnAttente()).isEqualTo(CIBLE);
             assertThat(membre.getJetonChangementEmailHache()).hasSize(64);
@@ -155,7 +155,7 @@ class ChangementEmailServiceTest {
 
         /**
          * Sans cette garde, quelqu'un pourrait s'inscrire avec l'adresse d'autrui puis
-         * s'en détacher avant que le titulaire ne s'en apercoive : le compte porterait
+         * s'en détacher avant que le titulaire ne s'en aperçoive : le compte porterait
          * alors une adresse prouvée sans qu'aucune ne l'ait jamais été.
          */
         @Test
@@ -182,8 +182,8 @@ class ChangementEmailServiceTest {
         }
 
         /**
-         * Le plafond est consommé AVANT toute lecture liée à la cible : un decompte qui
-         * ne s'incrementerait que pour les adresses libres se lirait a la milliseconde
+         * Le plafond est consommé AVANT toute lecture liée à la cible : un décompte qui
+         * ne s'incrémenterait que pour les adresses libres se lirait à la milliseconde
          * près et rendrait le refus bavard.
          */
         @Test
@@ -214,7 +214,7 @@ class ChangementEmailServiceTest {
             // Ce que le demandeur NE voit pas : aucune exception, donc le même écran.
             assertThat(membre.changementEmailEnCours()).isFalse();
             verify(courriel, never()).envoyerConfirmationNouvelleAdresse(any(), anyString());
-            // Ce qu'il voit : l'avis a son ancienne adresse, exactement comme en cas de
+            // Ce qu'il voit : l'avis à son ancienne adresse, exactement comme en cas de
             // succès. Son absence trahirait l'indisponibilité de la cible.
             verify(courriel).envoyerAvisChangementAdresse(any());
         }
@@ -237,7 +237,7 @@ class ChangementEmailServiceTest {
     @DisplayName("confirmation")
     class Confirmation {
 
-        /** Le jeton en clair ne se lit que dans le lien envoye, la base n'en a que l'empreinte. */
+        /** Le jeton en clair ne se lit que dans le lien envoyé, la base n'en a que l'empreinte. */
         private String armer() {
             cibleLibre();
             demander();
@@ -266,8 +266,8 @@ class ChangementEmailServiceTest {
         }
 
         /**
-         * L'index partiel reserve l'adresse contre une autre DEMANDE, pas contre une
-         * INSCRIPTION intervenue depuis. Sans ce controle la bascule échouerait au
+         * L'index partiel réserve l'adresse contre une autre DEMANDE, pas contre une
+         * INSCRIPTION intervenue depuis. Sans ce contrôle la bascule échouerait au
          * flush sur uq_utilisateur_email, c'est-à-dire par une erreur technique.
          */
         @Test

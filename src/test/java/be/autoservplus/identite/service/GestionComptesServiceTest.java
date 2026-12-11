@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
 /**
  * Les quatre gardes de la gestion des comptes (CdC 5.2.3).
  *
- * <p>Chaque garde est vérifiée <b>par son effet</b> (statut inchange, journal non
+ * <p>Chaque garde est vérifiée <b>par son effet</b> (statut inchangé, journal non
  * écrit) et non par le seul fait qu'une exception parte : un refus qui laisserait
  * une ligne de journal derrière lui serait pire qu'un refus silencieux, puisqu'il
  * documenterait un événement qui n'a pas eu lieu.</p>
@@ -131,8 +131,8 @@ class GestionComptesServiceTest {
         }
 
         /**
-         * La révocation accompagne la SUSPENSION et elle seule : la déclencher a la
-         * réactivation déconnecterait le membre au moment précis ou on lui rend
+         * La révocation accompagne la SUSPENSION et elle seule : la déclencher à la
+         * réactivation déconnecterait le membre au moment précis où on lui rend
          * l'accès.
          */
         @Test
@@ -186,8 +186,8 @@ class GestionComptesServiceTest {
     class DernierSuperAdmin {
 
         /**
-         * Le decompte EXCLUT la cible : il rend ce qu'il resterait APRES le geste. Un
-         * decompte qui l'inclurait vaudrait un de trop et laisserait suspendre le
+         * Le décompte EXCLUT la cible : il rend ce qu'il resterait APRÈS le geste. Un
+         * décompte qui l'inclurait vaudrait un de trop et laisserait suspendre le
          * dernier.
          */
         @Test
@@ -326,7 +326,7 @@ class GestionComptesServiceTest {
         }
 
         /**
-         * Un compte supprime au sens F23 est anonymisé : le réactiver rendrait
+         * Un compte supprimé au sens F23 est anonymisé : le réactiver rendrait
          * joignable une ligne dont l'adresse est un jeton non routable.
          */
         @Test

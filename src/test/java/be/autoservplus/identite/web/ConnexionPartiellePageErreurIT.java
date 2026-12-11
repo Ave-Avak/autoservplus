@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Une page d'erreur rendue pendant une connexion partielle ne montre ni le lien
  * « Mon compte » ni les compteurs de l'en-tête.
  *
- * <p>Le test demarre un vrai serveur. Une erreur que le contrôleur ne rattrape pas
+ * <p>Le test démarre un vrai serveur. Une erreur que le contrôleur ne rattrape pas
  * repasse par le conteneur ({@code sendError}, puis dispatch {@code ERROR} vers
  * {@code /error}). MockMvc ne fait jamais ce second passage. Deux chemins, donc : la
  * page d'erreur du projet, rendue par le contrôleur, et la page du conteneur, rendue au
@@ -88,7 +88,7 @@ class ConnexionPartiellePageErreurIT extends SocleIntegration {
 
     /**
      * Ni lien vers l'espace du compte, ni notifications, ni back-office : ce qu'affiche
-     * l'en-tête d'un administrateur connecte. Pas de panier : cet en-tête n'en porte plus.
+     * l'en-tête d'un administrateur connecté. Pas de panier : cet en-tête n'en porte plus.
      */
     private static void sansTraceDeConnexion(HttpResponse<String> page) {
         assertThat(page.body())
@@ -128,7 +128,7 @@ class ConnexionPartiellePageErreurIT extends SocleIntegration {
         assertThat(conteneur.body()).contains("<main id=\"contenu\"");
         sansTraceDeConnexion(conteneur);
 
-        // Contre-epreuve : la connexion aboutie, l'en-tête montre bien ces liens.
+        // Contre-épreuve : la connexion aboutie, l'en-tête montre bien ces liens.
         // L'assertion sait donc les voir.
         HttpResponse<String> aboutie = envoyer("/connexion/etape/second-facteur",
                 csrf(lire("/connexion/etape/second-facteur")),

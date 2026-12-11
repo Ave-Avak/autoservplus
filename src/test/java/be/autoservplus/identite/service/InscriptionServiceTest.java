@@ -40,7 +40,7 @@ import static org.mockito.ArgumentMatchers.eq;
 /**
  * Tests unitaires du service d'inscription.
  *
- * <p>Le repository est simulé : aucun accès a la base de données. L'horloge est figée,
+ * <p>Le repository est simulé : aucun accès à la base de données. L'horloge est figée,
  * ce qui permet de vérifier l'expiration des jetons sans attendre.</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -448,7 +448,7 @@ class InscriptionServiceTest {
 
         /**
          * Le coeur de la garantie : les trois situations doivent être indiscernables du
-         * dehors. Verifie ici sur le service, et de nouveau sur la réponse HTTP complete
+         * dehors. Vérifié ici sur le service, et de nouveau sur la réponse HTTP complète
          * par RenvoiVerificationIT : un écran peut trahir ce que le service tait.
          */
         @Test
@@ -474,7 +474,7 @@ class InscriptionServiceTest {
         }
 
         /**
-         * L'adresse vide passe par normaliser(), qui leve RM-01. Ce chemin doit lui
+         * L'adresse vide passe par normaliser(), qui lève RM-01. Ce chemin doit lui
          * aussi rester muet : une soumission à blanc ne doit pas se distinguer d'une
          * soumission valide.
          */

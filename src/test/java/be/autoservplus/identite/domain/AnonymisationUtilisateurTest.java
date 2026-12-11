@@ -105,7 +105,7 @@ class AnonymisationUtilisateurTest {
 
         marie.anonymiser(JETON, HACHAGE, MAINTENANT);
 
-        // Après, le marqueur dans la langue du document : une facture regeneree pour
+        // Après, le marqueur dans la langue du document : une facture régénérée pour
         // un client néerlandophone ne doit pas afficher « Client supprimé ».
         assertThat(marie.nomComplet(messages, Locale.of("nl"))).isEqualTo("Verwijderde klant");
         assertThat(marie.nomComplet(messages, Locale.FRENCH)).isEqualTo("Client supprimé");
@@ -116,7 +116,7 @@ class AnonymisationUtilisateurTest {
     void marqueurStockeCoherentAvecLaCle() throws Exception {
         // Le marqueur existe sous deux formes : les constantes stockées en base, que
         // nomComplet() compose pour le back-office, et la clé i18n que résolvent les
-        // documents. Ce test interdit qu'elles s'ecartent l'une de l'autre.
+        // documents. Ce test interdit qu'elles s'écartent l'une de l'autre.
         Properties fr = new Properties();
         try (var flux = new InputStreamReader(
                 Files.newInputStream(
@@ -176,13 +176,13 @@ class AnonymisationUtilisateurTest {
     }
 
     /**
-     * <b>Le piege que l'ajout de SUPER_ADMINISTRATEUR a failli ouvrir.</b> La garde
+     * <b>Le piège que l'ajout de SUPER_ADMINISTRATEUR a failli ouvrir.</b> La garde
      * reposait sur {@code typeUtilisateur == ADMINISTRATEUR}, égalité stricte : une
      * troisième valeur d'énumération l'aurait rendue fausse pour le compte le PLUS
-     * sensible du système, celui qui cree, suspend et reactive les autres
-     * administrateurs. Rien n'aurait casse : la garde aurait simplement cesse de
+     * sensible du système, celui qui crée, suspend et réactive les autres
+     * administrateurs. Rien n'aurait cassé : la garde aurait simplement cessé de
      * couvrir ce cas, en silence. Elle repose désormais sur
-     * {@code TypeUtilisateur.estPrivilegie()}, et ce cas echoue si quelqu'un revient a
+     * {@code TypeUtilisateur.estPrivilegie()}, et ce cas échoue si quelqu'un revient à
      * une égalité.
      */
     @Test
@@ -198,7 +198,7 @@ class AnonymisationUtilisateurTest {
     }
 
     /**
-     * Les deux natures privilegiees sont couvertes, le membre ne l'est pas : sans ce
+     * Les deux natures privilégiées sont couvertes, le membre ne l'est pas : sans ce
      * dernier point, une garde qui refuserait TOUT le monde satisferait les deux cas
      * précédents et rendrait la suppression de compte (F23) impossible.
      */

@@ -87,7 +87,7 @@ class SecondFacteurDemonstrationTest {
     }
 
     /**
-     * Clé maitre changée sans conserver l'ancienne : le secret en place ne s'ouvre plus.
+     * Clé maître changée sans conserver l'ancienne : le secret en place ne s'ouvre plus.
      * Le laisser en place enfermerait l'admin de démonstration hors du back-office.
      */
     @Test

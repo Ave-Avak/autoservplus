@@ -80,7 +80,7 @@ class DefinitionMotDePasseIT extends SocleIntegration {
         return user(chef.getEmail()).roles("SUPER_ADMINISTRATEUR");
     }
 
-    /** Cree un administrateur par l'écran et rend le jeton tel qu'il est parti. */
+    /** Crée un administrateur par l'écran et rend le jeton tel qu'il est parti. */
     private String creerAdministrateur(String email) throws Exception {
         mvc.perform(post("/admin/comptes/administrateurs/nouveau").with(commeChef()).with(csrf())
                         .param("email", email).param("prenom", "Ana").param("nom", "Lopez"))
@@ -165,7 +165,7 @@ class DefinitionMotDePasseIT extends SocleIntegration {
         assertThat(defini.doitChangerMotDePasse()).isFalse();
         assertThat(encodeur.matches(CHOISI, defini.getMotDePasseHache())).isTrue();
 
-        // Rejoue : même page que pour un lien inconnu ou expire.
+        // Rejoué : même page que pour un lien inconnu ou expiré.
         mvc.perform(post("/compte/definition").with(csrf()).locale(Locale.FRENCH)
                         .param("jeton", jeton).param("motDePasse", "autre phrase encore plus longue")
                         .param("confirmation", "autre phrase encore plus longue"))

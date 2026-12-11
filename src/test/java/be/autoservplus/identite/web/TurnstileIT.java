@@ -24,20 +24,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Turnstile arme avec les <b>clés de test publiées par Cloudflare</b> : la clé de site
- * {@code 1x00000000000000000000AA} et la clé secrete
+ * Turnstile armé avec les <b>clés de test publiées par Cloudflare</b> : la clé de site
+ * {@code 1x00000000000000000000AA} et la clé secrète
  * {@code 1x0000000000000000000000000000000AA}, qui valide toujours.
  *
  * <h2>Ce que ce test prouve, et ce qu'il ne prouve pas</h2>
  *
- * <p>Il prouve le <b>cablage</b> : le widget est rendu quand une clé de site existe, le
- * jeton est transmis, la vérification serveur est appelée et son verdict respecte.</p>
+ * <p>Il prouve le <b>câblage</b> : le widget est rendu quand une clé de site existe, le
+ * jeton est transmis, la vérification serveur est appelée et son verdict respecté.</p>
  *
  * <p>Les deux cas retenus ne dépendent pas du réseau. Un troisième (« jeton factice
- * accepte, donc compte cree ») a été écrit puis <b>retire</b> : la frontiere accepte
+ * accepté, donc compte créé ») a été écrit puis <b>retiré</b> : la frontière accepte
  * la soumission quand Cloudflare est injoignable, si bien que ce cas passait au vert
  * avec ou sans réseau, et ne discriminait rien. Le respect du verdict est vérifié par
- * {@code VerificateurTurnstileTest}, sur serveur simule.</p>
+ * {@code VerificateurTurnstileTest}, sur serveur simulé.</p>
  *
  * <p>Il ne prouve <b>rien de la politique de sécurité du contenu</b>. Les clés de test
  * ne contactent aucun serveur : le widget rend un jeton factice sans jamais ouvrir de
@@ -78,7 +78,7 @@ class TurnstileIT extends SocleIntegration {
     }
 
     /**
-     * Le jeton absent est refusé <b>sans appel</b> : il signale un formulaire poste
+     * Le jeton absent est refusé <b>sans appel</b> : il signale un formulaire posté
      * hors du navigateur, pas une panne de Cloudflare.
      */
     @Test
@@ -92,12 +92,12 @@ class TurnstileIT extends SocleIntegration {
     }
 
     /**
-     * <b>Le défaut que ce cas verrouille.</b> {@code @ConditionalOnProperty} considere
+     * <b>Le défaut que ce cas verrouille.</b> {@code @ConditionalOnProperty} considère
      * une propriété présente dès qu'elle est déclarée, même vide. Or
-     * {@code application.yml} la declare avec une valeur par défaut vide. Le
+     * {@code application.yml} la déclare avec une valeur par défaut vide. Le
      * vérificateur naissait donc sur TOUT déploiement, avec une clé vide, et refusait
      * chaque soumission en silence : inscription, renvoi de vérification et mot de
-     * passe oublie étaient morts par défaut. Verifie par {@code TurnstileAbsentIT},
+     * passe oublie étaient morts par défaut. Vérifié par {@code TurnstileAbsentIT},
      * qui monte le contexte sans clé.
      */
     private void inscrire(String email, String jeton) throws Exception {

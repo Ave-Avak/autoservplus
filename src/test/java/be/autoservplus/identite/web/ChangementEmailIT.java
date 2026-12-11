@@ -89,7 +89,7 @@ class ChangementEmailIT extends SocleIntegration {
     }
 
     /**
-     * Jeton du dernier lien de confirmation envoye. La base n'en garde que l'empreinte,
+     * Jeton du dernier lien de confirmation envoyé. La base n'en garde que l'empreinte,
      * le jeton en clair ne se lit que dans le courriel.
      */
     private String jetonDe(String adresse) {
@@ -217,8 +217,8 @@ class ChangementEmailIT extends SocleIntegration {
          * changement part vers une adresse NON ENCORE PROUVEE. S'il était accepté par
          * la réinitialisation de mot de passe, son porteur fixerait le mot de passe du
          * compte.
-         * Le flux destine à vérifier une adresse deviendrait un flux de prise de
-         * controle.
+         * Le flux destiné à vérifier une adresse deviendrait un flux de prise de
+         * contrôle.
          */
         @Test
         @DisplayName("le jeton de changement n'ouvre PAS la réinitialisation de mot de passe")
@@ -226,7 +226,7 @@ class ChangementEmailIT extends SocleIntegration {
             demander(cible, MOT_DE_PASSE);
             String jeton = jetonDe(email);
 
-            // Le formulaire de nouveau mot de passe n'est même pas propose.
+            // Le formulaire de nouveau mot de passe n'est même pas proposé.
             mvc.perform(get("/mot-de-passe/nouveau").param("jeton", jeton).locale(Locale.FRENCH))
                     .andExpect(status().isNotFound())
                     .andExpect(content().string(containsString("Ce lien ne peut pas être utilisé.")));

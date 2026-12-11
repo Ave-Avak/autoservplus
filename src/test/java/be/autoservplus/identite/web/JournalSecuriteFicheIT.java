@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Colonne « Auteur » du journal de sécurité sur la fiche : titulaire, système, ou autre
- * compte nomme. Un {@code auteur_id} nul servait aux deux premiers cas, que l'écran
+ * compte nommé. Un {@code auteur_id} nul servait aux deux premiers cas, que l'écran
  * confondait en « Titulaire ou système ».
  */
 @SpringBootTest

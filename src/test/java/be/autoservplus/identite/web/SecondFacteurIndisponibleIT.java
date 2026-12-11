@@ -41,11 +41,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Secret TOTP indechiffrable, de bout en bout par le formulaire de connexion.
+ * Secret TOTP indéchiffrable, de bout en bout par le formulaire de connexion.
  *
  * <p>Classe à part : l'espion sur le dépôt des codes de secours change le contexte
  * Spring, et le reste des cas de connexion n'en a pas besoin. L'espion est la seule
- * preuve que la recherche des codes n'a pas eu lieu : un code non consomme le serait
+ * preuve que la recherche des codes n'a pas eu lieu : un code non consommé le serait
  * aussi après une comparaison sans succès.</p>
  */
 @SpringBootTest
@@ -57,7 +57,7 @@ class SecondFacteurIndisponibleIT extends SocleIntegration {
     private static final String MOT_DE_PASSE = "phrase de passe du test indisponible";
     private static final byte[] SECRET = "secret de vingt octs".getBytes();
     private static final String CODE_SECOURS = "ABCD-2345";
-    /** Aucune clé maitre de cette version : le cas d'une clé perdue. */
+    /** Aucune clé maître de cette version : le cas d'une clé perdue. */
     private static final short VERSION_INCONNUE = 99;
 
     @Autowired private MockMvc mvc;

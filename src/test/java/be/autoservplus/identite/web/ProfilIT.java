@@ -64,7 +64,7 @@ class ProfilIT extends SocleIntegration {
     }
 
     /**
-     * Soumission complete. La locale est fixée explicitement : MockMvc est anglophone
+     * Soumission complète. La locale est fixée explicitement : MockMvc est anglophone
      * par défaut, et un test qui attend un message français sans le dire verifierait
      * surtout sa propre configuration.
      */
@@ -113,7 +113,7 @@ class ProfilIT extends SocleIntegration {
         }
 
         /**
-         * Vide devient {@code null} et non la chaine vide : {@code adresseLisible()} de
+         * Vide devient {@code null} et non la chaîne vide : {@code adresseLisible()} de
          * la facture teste {@code null}, et une adresse faite d'espaces y passerait.
          */
         @Test
@@ -144,7 +144,7 @@ class ProfilIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Renseignez la rue")));
 
-            // Le refus porte sur l'ensemble : le prénom non plus n'est pas enregistre.
+            // Le refus porte sur l'ensemble : le prénom non plus n'est pas enregistré.
             assertThat(relire().getRue()).isNull();
         }
 
@@ -168,8 +168,8 @@ class ProfilIT extends SocleIntegration {
          * <b>Le test qui solde F6.</b> Deux moities à distinguer : la langue doit
          * s'appliquer <b>aussitôt</b> (sans quoi le membre verrait sa confirmation
          * dans l'ancienne langue et croirait son choix perdu) et elle doit <b>revenir
-         * seule</b> a la connexion suivante. C'est l'aller-retour de session qui separe
-         * « applique » de « memorise » : la colonne était déjà lue a la connexion, mais
+         * seule</b> à la connexion suivante. C'est l'aller-retour de session qui sépare
+         * « appliqué » de « mémorisé » : la colonne était déjà lue à la connexion, mais
          * aucun écran ne l'écrivait, si bien qu'elle valait {@code fr} pour tout le
          * monde.
          */
@@ -191,17 +191,17 @@ class ProfilIT extends SocleIntegration {
             assertThat(page).contains("Mijn profiel");
             assertThat(page).contains("lang=\"nl\"");
 
-            // 2. memorisee : la colonne que F6 lisait sans que rien ne l'ecrive
+            // 2. mémorisée : la colonne que F6 lisait sans que rien ne l'écrive
             assertThat(relire().getLangue()).isEqualTo(Langue.nl);
 
-            // 3. retrouvee a la connexion SUIVANTE, sur une session neuve et avec un
-            //    navigateur qui reclame du français. C'est la moitie que F6 n'avait
+            // 3. retrouvée à la connexion SUIVANTE, sur une session neuve et avec un
+            //    navigateur qui réclame du français. C'est la moitié que F6 n'avait
             //    pas : la préférence est relue sans que le membre redemande rien.
             //
             //    La connexion passe par le VRAI formulaire. Les post-processeurs
             //    d'authentification de MockMvc ne publient aucun événement de
             //    connexion, donc LangueApresConnexionHandler ne tournerait pas et le
-            //    test passerait au vert sans rien prouver : piege déjà rencontre au
+            //    test passerait au vert sans rien prouver : piège déjà rencontré au
             //    lot F6.
             MockHttpSession nouvelleSession = new MockHttpSession();
             mvc.perform(post("/connexion").with(csrf()).session(nouvelleSession)

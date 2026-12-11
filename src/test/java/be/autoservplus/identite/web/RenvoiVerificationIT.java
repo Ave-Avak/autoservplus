@@ -31,11 +31,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Renvoi du courriel de vérification, de bout en bout.
  *
  * <p>Test d'intégration et non {@code @WebMvcTest} : le défaut à corriger était qu'une
- * méthode de service existait sans qu'aucun écran ne l'atteigne. Un test a doublures
+ * méthode de service existait sans qu'aucun écran ne l'atteigne. Un test à doublures
  * aurait vérifié la méthode (celle-la était déjà verte) sans jamais dire qu'elle
  * était inatteignable. C'est le rendu HTTP complet qui fait foi.</p>
  *
- * <p>{@code Accept-Language: fr} est fixe partout : sans cela ces cas dependraient de
+ * <p>{@code Accept-Language: fr} est fixé partout : sans cela ces cas dépendraient de
  * la langue de la machine de build.</p>
  */
 @SpringBootTest
@@ -47,8 +47,8 @@ class RenvoiVerificationIT extends SocleIntegration {
     private static final String MOT_DE_PASSE = "MotDePasseSolide2026!";
 
     /**
-     * IP fixe et propre à cette classe : le plafond de debit compte par adresse IP, et
-     * MockMvc attribue {@code 127.0.0.1} a tout le monde. Sans cette epingle, les cas
+     * IP fixe et propre à cette classe : le plafond de débit compte par adresse IP, et
+     * MockMvc attribue {@code 127.0.0.1} à tout le monde. Sans cette épingle, les cas
      * de classes différentes se partageraient un budget et se feraient échouer
      * mutuellement. Plage réservée à la documentation (RFC 5737).
      */
@@ -63,9 +63,9 @@ class RenvoiVerificationIT extends SocleIntegration {
     class Servis {
 
         /**
-         * Anonyme, et pas seulement « non authentifie » : le membre vise ici est
-         * précisément celui qui ne PEUT pas se connecter, faute d'avoir active son
-         * compte. Un écran protege serait inaccessible a son unique destinataire.
+         * Anonyme, et pas seulement « non authentifié » : le membre visé ici est
+         * précisément celui qui ne PEUT pas se connecter, faute d'avoir activé son
+         * compte. Un écran protégé serait inaccessible à son unique destinataire.
          */
         @Test
         @DisplayName("le formulaire est ouvert sans compte")
@@ -79,9 +79,9 @@ class RenvoiVerificationIT extends SocleIntegration {
         }
 
         /**
-         * Le lien depuis la connexion est la moitie utile de la fonctionnalité : sans
+         * Le lien depuis la connexion est la moitié utile de la fonctionnalité : sans
          * lui l'écran existe mais reste introuvable, exactement le défaut que ce lot
-         * corrige, deplace d'un cran.
+         * corrige, déplacé d'un cran.
          */
         @Test
         @DisplayName("la page de connexion y mene")
@@ -91,7 +91,7 @@ class RenvoiVerificationIT extends SocleIntegration {
         }
 
         /**
-         * Second point d'entrée, et le plus naturel : un jeton expire (24 h) atterrit
+         * Second point d'entrée, et le plus naturel : un jeton expiré (24 h) atterrit
          * sur cet écran, et c'est exactement la que le renvoi doit être proposé.
          */
         @Test
@@ -109,12 +109,12 @@ class RenvoiVerificationIT extends SocleIntegration {
 
         /**
          * LE cas qui compte. Les trois situations (adresse inconnue, adresse déjà
-         * vérifiée, renvoi réellement effectue) doivent produire la MEME page. Si
-         * elles differaient, ce formulaire public deviendrait un oracle d'existence de
+         * vérifiée, renvoi réellement effectué) doivent produire la MÊME page. Si
+         * elles différaient, ce formulaire public deviendrait un oracle d'existence de
          * compte : il suffirait de le soumettre en boucle pour énumérer les membres.
          *
-         * <p>La comparaison porte sur le corps ENTIER, jetons CSRF neutralises : eux
-         * seuls varient legitimement d'une requête a l'autre. Comparer trois fragments
+         * <p>La comparaison porte sur le corps ENTIER, jetons CSRF neutralisés : eux
+         * seuls varient légitimement d'une requête a l'autre. Comparer trois fragments
          * choisis à la main laisserait passer une différence ailleurs dans la page.</p>
          */
         @Test
@@ -130,7 +130,7 @@ class RenvoiVerificationIT extends SocleIntegration {
 
         /**
          * L'adresse soumise n'est même pas reaffichee. La reafficher ne dirait rien de
-         * plus a son titulaire (il vient de la taper) mais elle ferait de la page un
+         * plus à son titulaire (il vient de la taper) mais elle ferait de la page un
          * echo exploitable, et rendrait la comparaison ci-dessus impossible à tenir.
          */
         @Test
@@ -156,7 +156,7 @@ class RenvoiVerificationIT extends SocleIntegration {
 
         /**
          * La neutralité de l'écran ne doit pas se payer d'une inaction : le compte non
-         * verifie reçoit bien un jeton NEUF. Verifie en base et non sur la page : la
+         * vérifié reçoit bien un jeton NEUF. Vérifié en base et non sur la page : la
          * page, elle, a justement pour consigne de n'en rien dire.
          */
         @Test
@@ -174,7 +174,7 @@ class RenvoiVerificationIT extends SocleIntegration {
         }
 
         /**
-         * Le pendant du cas précédent : un compte déjà verifie ne doit pas voir son état
+         * Le pendant du cas précédent : un compte déjà vérifié ne doit pas voir son état
          * bouger. Sans ce cas, une implémentation qui regenererait un jeton pour tout le
          * monde passerait le test de neutralité sans que rien ne le signale.
          */
@@ -190,7 +190,7 @@ class RenvoiVerificationIT extends SocleIntegration {
         }
     }
 
-    /** Corps de la réponse, jetons CSRF neutralises : eux seuls varient legitimement. */
+    /** Corps de la réponse, jetons CSRF neutralisés : eux seuls varient légitimement. */
     private String corpsApresDemande(String email) throws Exception {
         String corps = mvc.perform(post("/inscription/renvoyer-verification").param(PiegeAntiBot.CHAMP_HORODATAGE, affiche()).param("email", email)
                         .with(anonymous()).with(csrf()).header("Accept-Language", "fr")
@@ -218,7 +218,7 @@ class RenvoiVerificationIT extends SocleIntegration {
     }
 
     /**
-     * Horodatage d'affichage d'un formulaire, place assez loin dans le passe pour
+     * Horodatage d'affichage d'un formulaire, placé assez loin dans le passé pour
      * satisfaire le délai minimal de {@code PiegeAntiBot} sans faire attendre le test.
      * Un formulaire servi par l'application porte ce champ. Ne pas l'envoyer
      * reviendrait à tester un robot.

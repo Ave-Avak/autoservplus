@@ -36,8 +36,8 @@ import static org.mockito.Mockito.*;
 /**
  * Tests unitaires de la réinitialisation de mot de passe.
  *
- * <p>Verifie notamment que le service ne revele jamais l'existence d'un compte et que le
- * courriel émis s'adapte a l'état réel du compte.</p>
+ * <p>Vérifie notamment que le service ne révèle jamais l'existence d'un compte et que le
+ * courriel émis s'adapte à l'état réel du compte.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("MotDePasseService")
@@ -278,7 +278,7 @@ class MotDePasseServiceTest {
         }
     }
 
-    /** Arme un jeton de réinitialisation, retrouve par son empreinte comme en base. */
+    /** Arme un jeton de réinitialisation, retrouvé par son empreinte comme en base. */
     private void armer(Utilisateur membre, String clair, Instant expiration) {
         membre.preparerReinitialisation(JetonLien.empreinte(clair), expiration);
         when(repository.findByJetonReinitialisationHache(JetonLien.empreinte(clair)))

@@ -21,7 +21,7 @@ class PolitiqueMotDePasseTest {
     private final PolitiqueMotDePasse politique =
             new PolitiqueMotDePasse(new MotsDePasseCourants(), motDePasse -> false);
 
-    /** Phrase hors liste de refus, a la longueur exacte demandée. */
+    /** Phrase hors liste de refus, à la longueur exacte demandée. */
     private static String phrase(int longueur) {
         return "atelier du garage de la rue haute ".repeat(5).substring(0, longueur);
     }

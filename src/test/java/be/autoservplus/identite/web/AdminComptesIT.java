@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Gestion des comptes depuis le back-office (CdC 5.2.3), de bout en bout.
  *
- * <p>Le point que seul un test d'intégration etablit : une suspension écrite par
+ * <p>Le point que seul un test d'intégration établit : une suspension écrite par
  * l'écran <b>refuse effectivement la connexion suivante</b>. Le service ne fait
  * qu'écrire un statut. C'est {@code UtilisateurDetailsService} qui en tire
  * {@code disabled}, et rien dans le service ne le prouve.</p>
@@ -90,10 +90,10 @@ class AdminComptesIT extends SocleIntegration {
     class Suspension {
 
         /**
-         * <b>Le cas que seul un test d'intégration etablit.</b> Le service écrit un
+         * <b>Le cas que seul un test d'intégration établit.</b> Le service écrit un
          * statut. C'est {@code UtilisateurDetailsService} qui en tire {@code disabled}.
-         * Vérifier l'un sans l'autre laisserait croire qu'une suspension protege, alors
-         * que le lien entre les deux n'est atteste nulle part ailleurs.
+         * Vérifier l'un sans l'autre laisserait croire qu'une suspension protège, alors
+         * que le lien entre les deux n'est attesté nulle part ailleurs.
          */
         @Test
         @DisplayName("le compte suspendu ne peut plus se connecter")
@@ -156,7 +156,7 @@ class AdminComptesIT extends SocleIntegration {
     class Liste {
 
         /**
-         * <b>Le cas qui manquait, et que la recette a trouvé a ma place.</b> Aucun test
+         * <b>Le cas qui manquait, et que la recette a trouvé avant les tests.</b> Aucun test
          * n'ouvrait cet écran : la requête testait {@code :filtre is null} pour rendre
          * tout le monde, et PostgreSQL, incapable d'inférer le type d'un paramètre nul,
          * répondait {@code function lower(bytea) does not exist}, 500 dès l'ouverture.
@@ -183,7 +183,7 @@ class AdminComptesIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(membre.getEmail())));
 
-            // Une recherche qui ne correspond a rien rend la page, pas une erreur.
+            // Une recherche qui ne correspond à rien rend la page, pas une erreur.
             mvc.perform(get("/admin/comptes").param("recherche", "zzz-aucun-membre-zzz")
                             .with(user(admin.getEmail()).roles("ADMINISTRATEUR"))
                             .locale(Locale.FRENCH))
@@ -219,7 +219,7 @@ class AdminComptesIT extends SocleIntegration {
         }
 
         /**
-         * L'écran des comptes privilegies est gardé par le SERVICE et non par le
+         * L'écran des comptes privilégiés est gardé par le SERVICE et non par le
          * matcher d'URL : {@code /admin/**} admet tout administrateur.
          */
         @Test

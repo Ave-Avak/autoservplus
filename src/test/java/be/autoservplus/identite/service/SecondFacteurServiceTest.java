@@ -92,7 +92,7 @@ class SecondFacteurServiceTest {
         service = service(new ChiffrementSecretMfa(Map.of((short) 1, cle1), (short) 1));
     }
 
-    /** Enrole le titulaire et rend le secret, comme l'application d'authentification le lirait. */
+    /** Enrôle le titulaire et rend le secret, comme l'application d'authentification le lirait. */
     private byte[] enroler(SecondFacteurService avec) {
         String cle = avec.preparerEnrolement(EMAIL).cleBase32();
         byte[] secret = Base32.decoder(cle);
@@ -247,7 +247,7 @@ class SecondFacteurServiceTest {
     @DisplayName("un secret indéchiffrable donne un refus propre, sans compter d'échec")
     void secretIndechiffrable() {
         byte[] secret = enroler(service);
-        // Même version de clé, autre valeur : le tag GCM ne se verifie plus.
+        // Même version de clé, autre valeur : le tag GCM ne se vérifie plus.
         SecondFacteurService cleRemplacee = service(new ChiffrementSecretMfa(
                 Map.of((short) 1, new SecretKeySpec(new byte[] {
                         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,

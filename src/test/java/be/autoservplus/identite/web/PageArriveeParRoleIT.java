@@ -32,12 +32,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 /**
- * Page d'arrivée selon le rôle, a la fin de chaque parcours de connexion.
+ * Page d'arrivée selon le rôle, à la fin de chaque parcours de connexion.
  *
  * <p>Le back-office arrive sur {@code /admin}, le membre sur {@code /mon-compte}. Le
  * super-administrateur est le cas qui discrimine : il ne porte que
  * {@code ROLE_SUPER_ADMINISTRATEUR}, et seule la hiérarchie des rôles l'envoie au
- * back-office. Les parcours avec second facteur et changement impose sont tenus par
+ * back-office. Les parcours avec second facteur et changement imposé sont tenus par
  * {@code ConnexionSecondFacteurIT}. Ici, les fins qui n'y figuraient pas.</p>
  */
 @SpringBootTest

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * renvoyant l'adresse saisie au modèle.</p>
  *
  * <p>Test d'intégration et non {@code @WebMvcTest} : c'est le HTML réellement rendu
- * qui doit taire l'adresse, et un test a doublures ne rendrait aucun HTML. Même
+ * qui doit taire l'adresse, et un test à doublures ne rendrait aucun HTML. Même
  * raisonnement que {@link RenvoiVerificationIT}, dont ce parcours est le jumeau.</p>
  */
 @SpringBootTest
@@ -43,10 +43,10 @@ class MotDePasseDemandeIT extends SocleIntegration {
     private static final String MOT_DE_PASSE = "MotDePasseSolide2026!";
 
     /**
-     * IP fixe et propre à cette classe. Le plafond de debit des formulaires publics
-     * compte par adresse IP. Sans cette epingle, tous les cas de tous les tests
+     * IP fixe et propre à cette classe. Le plafond de débit des formulaires publics
+     * compte par adresse IP. Sans cette épingle, tous les cas de tous les tests
      * partageraient le budget de {@code 127.0.0.1}, que MockMvc attribue par défaut,
-     * et un cas ajoute plus tard ferait échouer un cas écrit avant lui.
+     * et un cas ajouté plus tard ferait échouer un cas écrit avant lui.
      * {@code 203.0.113.0/24} est la plage réservée à la documentation (RFC 5737).
      */
     private static final String IP = "203.0.113.41";
@@ -61,7 +61,7 @@ class MotDePasseDemandeIT extends SocleIntegration {
         String email = creerMembreActif();
 
         assertThat(corpsApresDemande(email)).doesNotContain(email);
-        // Une adresse inconnue non plus : sinon un lien forge menant ici donnerait a
+        // Une adresse inconnue non plus : sinon un lien forgé menant ici donnerait à
         // n'importe quelle saisie l'apparence d'une confirmation émise par le site.
         String inconnue = adresseInconnue();
         assertThat(corpsApresDemande(inconnue)).doesNotContain(inconnue);
@@ -82,7 +82,7 @@ class MotDePasseDemandeIT extends SocleIntegration {
 
     /**
      * Le pendant : la neutralité ne doit pas être obtenue en ne faisant rien. Une
-     * adresse servie voit son jeton pose, une inconnue ne cree evidemment rien : la
+     * adresse servie voit son jeton posé, une inconnue ne crée évidemment rien : la
      * différence existe en base, elle ne sort simplement pas par la réponse.
      */
     @Test
@@ -99,9 +99,9 @@ class MotDePasseDemandeIT extends SocleIntegration {
     }
 
     /**
-     * Corps de la réponse, <b>jetons CSRF neutralises</b> : ils changent à chaque
+     * Corps de la réponse, <b>jetons CSRF neutralisés</b> : ils changent à chaque
      * requête pour des raisons qui n'ont rien à voir avec la neutralité, et les
-     * comparer ferait échouer le test pour la seule différence legitime entre deux
+     * comparer ferait échouer le test pour la seule différence légitime entre deux
      * réponses. La normalisation est écrite ici, en clair, plutôt que cachee dans un
      * utilitaire : ce qu'un test de neutralité choisit d'ignorer fait partie de ce
      * qu'il affirme.
@@ -120,9 +120,9 @@ class MotDePasseDemandeIT extends SocleIntegration {
 
     /**
      * Adresse inconnue NEUVE à chaque appel. Une constante partagée verrait son quota
-     * de debit consomme par les cas précédents : le dernier a s'exécuter recevrait la
+     * de débit consommé par les cas précédents : le dernier à s'exécuter recevrait la
      * page de plafond quand son terme de comparaison recevrait celle du succès, et la
-     * comparaison de neutralité échouerait pour une raison etrangere a la neutralité.
+     * comparaison de neutralité échouerait pour une raison étrangère à la neutralité.
      */
     private String adresseInconnue() {
         return "personne-sans-compte-" + COMPTEUR.getAndIncrement() + "@exemple.be";
@@ -138,7 +138,7 @@ class MotDePasseDemandeIT extends SocleIntegration {
     }
 
     /**
-     * Horodatage d'affichage d'un formulaire, place assez loin dans le passe pour
+     * Horodatage d'affichage d'un formulaire, placé assez loin dans le passé pour
      * satisfaire le délai minimal de {@code PiegeAntiBot} sans faire attendre le test.
      * Un formulaire servi par l'application porte ce champ. Ne pas l'envoyer
      * reviendrait à tester un robot.

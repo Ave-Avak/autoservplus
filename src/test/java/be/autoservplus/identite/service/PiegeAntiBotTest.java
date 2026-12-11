@@ -11,10 +11,10 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Controles passifs : champ piege et délai minimal.
+ * Contrôles passifs : champ piège et délai minimal.
  *
  * <p>Horloge figée : le délai minimal est une durée, et le tester avec une horloge
- * système reviendrait à faire attendre le test ou a le rendre sensible a la charge de
+ * système reviendrait à faire attendre le test ou à le rendre sensible à la charge de
  * la machine.</p>
  */
 @DisplayName("PiegeAntiBot")
@@ -66,7 +66,7 @@ class PiegeAntiBotTest {
         }
 
         /**
-         * Un horodatage absent, illisible ou situe dans le futur ne vient pas d'un
+         * Un horodatage absent, illisible ou situé dans le futur ne vient pas d'un
          * formulaire servi par ce site : il a été fabriqué. Le traiter comme « assez
          * ancien » laisserait passer la falsification la plus évidente.
          */

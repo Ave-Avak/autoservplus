@@ -14,7 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * Politique de mot de passe : longueur, listes de refus, absence de regle de
+ * Politique de mot de passe : longueur, listes de refus, absence de règle de
  * composition.
  */
 @DisplayName("Politique de mot de passe")
@@ -44,7 +44,7 @@ class ValidateurMotDePasseSolideTest {
 
         /**
          * Le dépassement a son propre message : « trop court ou compromis » serait
-         * incomprehensible pour une phrase trop longue, et la longueur n'apprend rien.
+         * incompréhensible pour une phrase trop longue, et la longueur n'apprend rien.
          */
         @Test
         @DisplayName("au-delà de 72 octets : refusé, avec le message de longueur")
@@ -58,7 +58,7 @@ class ValidateurMotDePasseSolideTest {
         }
 
         /**
-         * Le champ vide releve de {@code @NotBlank} : rendre deux messages pour une
+         * Le champ vide relève de {@code @NotBlank} : rendre deux messages pour une
          * seule saisie manquante embrouillerait la page.
          */
         @Test
@@ -114,7 +114,7 @@ class ValidateurMotDePasseSolideTest {
         }
 
         /**
-         * Ce qui est déjà refuse par la liste embarquée n'a pas à être soumis à un
+         * Ce qui est déjà refusé par la liste embarquée n'a pas à être soumis à un
          * tiers : moins de données sortent, et le refus ne dépend pas d'un service.
          */
         @Test

@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Connexion en plusieurs étapes, de bout en bout, par le VRAI formulaire de connexion.
  *
  * <p>Aucun cas n'emploie {@code user(...)} pour établir la connexion : ce raccourci
- * installe une authentification complete et sauterait précisément ce qui est à prouver,
+ * installe une authentification complète et sauterait précisément ce qui est à prouver,
  * que le mot de passe seul n'ouvre rien. Un test qui court-circuite une couche ne voit
  * pas ce qu'elle fait : le décalage de fuseau et le 404 du paiement fictif sont passés au
  * vert de cette façon.</p>
@@ -123,7 +123,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         MockHttpSession session = session(connecter(membre, MOT_DE_PASSE));
 
         // Route publique MUTANTE : le choix des cookies ne s'écrit en base que pour un
-        // compte connecte. Une connexion partielle ne doit pas agir au nom du compte.
+        // compte connecté. Une connexion partielle ne doit pas agir au nom du compte.
         mvc.perform(post("/cookies/preferences").session(session).with(csrf())
                         .param("action", "accepter"))
                 .andExpect(status().is3xxRedirection());
@@ -139,7 +139,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         MvcResult fin = saisirCode(session, codeCourant(SECRET));
         assertThat(fin.getResponse().getRedirectedUrl()).isEqualTo("/mon-compte");
 
-        // Contre-epreuve : connexion aboutie, le même geste écrit bien la preuve.
+        // Contre-épreuve : connexion aboutie, le même geste écrit bien la preuve.
         mvc.perform(post("/cookies/preferences").session(session).with(csrf())
                         .param("action", "accepter"))
                 .andExpect(status().is3xxRedirection());
@@ -178,8 +178,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Le coeur du lot : le mot de passe seul n'ouvre ni le back-office, ni l'espace
-     * membre. Chaque refus renvoie a l'étape, et aucun ne rend la page demandée.
+     * Le cœur du lot : le mot de passe seul n'ouvre ni le back-office, ni l'espace
+     * membre. Chaque refus renvoie à l'étape, et aucun ne rend la page demandée.
      */
     @Test
     @DisplayName("en état partiel, /admin/** et l'espace membre sont refusés et renvoient à l'étape")
@@ -198,7 +198,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         }
         mvc.perform(get(EtapeConnexion.PREFIXE).session(session))
                 .andExpect(redirectedUrl("/connexion/etape/second-facteur"));
-        // La dernière connexion n'est pas datée au mot de passe : elle ne l'est qu'a
+        // La dernière connexion n'est pas datée au mot de passe : elle ne l'est qu'à
         // l'aboutissement.
         assertThat(relire(admin).getDerniereConnexion()).isNull();
     }
@@ -381,7 +381,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Ordre impose : pour un compte déjà enrole, le second facteur precede le changement.
+     * Ordre imposé : pour un compte déjà enrôlé, le second facteur précède le changement.
      * Sinon, qui ne détient que le mot de passe remis pourrait le remplacer par le sien.
      */
     @Test
@@ -398,7 +398,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         mvc.perform(get("/connexion/etape/mot-de-passe").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk());
 
-        // Le mot de passe remis ne leve pas l'obligation.
+        // Le mot de passe remis ne lève pas l'obligation.
         mvc.perform(post("/connexion/etape/mot-de-passe").session(session).with(csrf())
                         .locale(Locale.FRENCH)
                         .param("motDePasse", MOT_DE_PASSE).param("confirmation", MOT_DE_PASSE))

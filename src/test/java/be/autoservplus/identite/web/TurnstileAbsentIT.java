@@ -27,15 +27,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Déploiement <b>sans</b> Turnstile : le cas par défaut, et celui qui était casse.
  *
- * <p>{@code application.yml} declare {@code cle-secrete} avec une valeur par défaut
+ * <p>{@code application.yml} déclare {@code cle-secrete} avec une valeur par défaut
  * vide. Un {@code @ConditionalOnProperty} sur le seul nom la jugeait présente : le
  * vérificateur naissait avec une clé vide, aucun jeton ne lui parvenait puisque le
  * widget n'était pas rendu, et il refusait <b>chaque soumission, en silence, sur la
- * page du cas nominal</b>. Inscription, renvoi de vérification et mot de passe oublie
+ * page du cas nominal</b>. Inscription, renvoi de vérification et mot de passe oublié
  * étaient morts sur tout déploiement sans Turnstile.</p>
  *
  * <p>Une clé vide n'est pas une clé : la condition le dit désormais, et ce test le
- * verifie par l'effet, un compte est réellement cree.</p>
+ * vérifié par l'effet, un compte est réellement créé.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
