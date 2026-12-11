@@ -2,6 +2,7 @@ package be.autoservplus.vitrine.web;
 
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.vitrine.service.HorairesOuvertureService;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,7 +43,8 @@ public class VitrineController {
 
     @GetMapping("/contact")
     public String contact(Model modele) {
-        modele.addAttribute("garage", garage);
+        // Adresse et pays dans la langue de la page, comme le pied de page du site.
+        modele.addAttribute("garage", garage.pour(LocaleContextHolder.getLocale()));
         modele.addAttribute("horaires", horaires.semaine());
         return "vitrine/contact";
     }

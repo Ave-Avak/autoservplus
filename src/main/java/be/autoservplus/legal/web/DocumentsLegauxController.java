@@ -5,6 +5,7 @@ import be.autoservplus.config.HebergeurPlateforme;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
+import be.autoservplus.legal.service.dto.TexteArchiveVue;
 import be.autoservplus.rgpd.service.CatalogueTraitements;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
@@ -12,6 +13,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+
+import java.util.Locale;
 
 /**
  * Documents légaux publics : conditions générales de vente, mentions légales et
@@ -69,7 +72,7 @@ public class DocumentsLegauxController {
 
     @GetMapping("/cgv")
     public String conditionsGenerales(Model modele) {
-        modele.addAttribute("garage", garage);
+        modele.addAttribute("garage", garageDansLaLangueDeLaPage());
         // F24 : le lecteur doit pouvoir nommer le texte qu'il lit. Sans cette mention,
         // le numéro de version figé sur sa preuve d'acceptation ne lui apprend rien :
         // il désignerait un document qu'il ne peut pas identifier.
@@ -81,7 +84,7 @@ public class DocumentsLegauxController {
 
     @GetMapping("/mentions-legales")
     public String mentionsLegales(Model modele) {
-        modele.addAttribute("garage", garage);
+        modele.addAttribute("garage", garageDansLaLangueDeLaPage());
         modele.addAttribute("hebergeur", hebergeur);
         // Les photos de la graine ne sont pas la propriété du garage : sous le profil demo,
         // la page dit d'où elles viennent et sous quelle licence (crédits complets dans
@@ -109,24 +112,34 @@ public class DocumentsLegauxController {
         TypeDocumentVersionne document = TypeDocumentVersionne.parSlug(type)
                 .orElseThrow(() -> new RessourceIntrouvableException("Document versionne", type));
 
-        modele.addAttribute("archive",
-                versionsDocuments.archive(document, version, LocaleContextHolder.getLocale())
-                        .orElseThrow(() -> new RessourceIntrouvableException(
-                                "Version de " + document.slug(), version)));
+        TexteArchiveVue archive = versionsDocuments.archive(document, version, LocaleContextHolder.getLocale())
+                .orElseThrow(() -> new RessourceIntrouvableException("Version de " + document.slug(), version));
+        modele.addAttribute("archive", archive);
         modele.addAttribute("libelleDocument", document.cleLibelle());
         if (document == TypeDocumentVersionne.CGV) {
             modele.addAttribute("lignesAvantIdentite", TypeDocumentVersionne.LIGNES_AVANT_IDENTITE_CGV);
-            modele.addAttribute("garage", garage);
+            // Langue du texte réellement servi, comme le PDF : un texte resté en français
+            // garde une identité en français, pour que la page tienne en une langue.
+            modele.addAttribute("garage", garage.pour(Locale.of(archive.langue())));
         }
         return "legal/archive";
     }
 
     @GetMapping("/confidentialite")
     public String politiqueDeConfidentialite(Model modele) {
-        modele.addAttribute("garage", garage);
+        modele.addAttribute("garage", garageDansLaLangueDeLaPage());
         modele.addAttribute("registre",
                 traitements.informationsTraitement(LocaleContextHolder.getLocale()));
         modele.addAttribute("hebergeur", hebergeur);
         return "legal/confidentialite";
+    }
+
+    /**
+     * Identité du garage telle qu'elle s'écrit dans la langue de la page : forme juridique,
+     * rue, localité, pays et mention du registre en néerlandais sur une page néerlandaise,
+     * comme sur les documents. Servie telle quelle, elle restait en français.
+     */
+    private IdentiteGarage garageDansLaLangueDeLaPage() {
+        return garage.pour(LocaleContextHolder.getLocale());
     }
 }

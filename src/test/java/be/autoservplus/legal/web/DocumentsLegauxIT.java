@@ -99,12 +99,29 @@ class DocumentsLegauxIT extends SocleIntegration {
         @Test
         @DisplayName("les mentions légales portent la forme juridique et la mention RPM d'une société")
         void formeJuridiqueEtRpm() throws Exception {
-            mvc.perform(get("/mentions-legales").with(anonymous()).header("Accept-Language", "nl"))
-                    .andExpect(content().string(Matchers.containsString("Rechtsvorm")))
+            mvc.perform(get("/mentions-legales").with(anonymous()).header("Accept-Language", "fr"))
+                    .andExpect(content().string(Matchers.containsString("Forme juridique")))
                     .andExpect(content().string(Matchers.containsString("SRL")))
-                    .andExpect(content().string(
-                            Matchers.containsString("Rechtspersonenregister")))
                     .andExpect(content().string(Matchers.containsString("RPM Bruxelles")));
+        }
+
+        /**
+         * Une page néerlandaise porte l'identité écrite en néerlandais, comme les documents
+         * ({@code autoservplus.garage.nl.*}). Le texte archivé suit la langue du texte servi,
+         * ici le néerlandais puisque CGV-2026-05 existe dans cette langue.
+         */
+        @ParameterizedTest(name = "{0} en néerlandais")
+        @ValueSource(strings = {"/cgv", "/mentions-legales", "/confidentialite", "/contact",
+                "/documents/cgv/CGV-2026-05"})
+        @DisplayName("une page en néerlandais porte la forme juridique, l'adresse et le registre en néerlandais")
+        void identiteEnNeerlandais(String adresse) throws Exception {
+            mvc.perform(get(adresse).with(anonymous()).header("Accept-Language", "nl"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(Matchers.containsString("Rechtspersonenregister")))
+                    .andExpect(content().string(Matchers.containsString("RPR Brussel")))
+                    .andExpect(content().string(Matchers.containsString("Werkplaatsstraat 12")))
+                    .andExpect(content().string(Matchers.not(Matchers.containsString("RPM Bruxelles"))))
+                    .andExpect(content().string(Matchers.not(Matchers.containsString("Bruxelles, Belgique"))));
         }
 
         /**
