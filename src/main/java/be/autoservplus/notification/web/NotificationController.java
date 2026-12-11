@@ -15,18 +15,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Ecran « Mes notifications » (BL-6).
+ * Écran « Mes notifications » (BL-6).
  *
- * <p>La protection d URL de {@code SecuriteConfig} exige deja une authentification
+ * <p>La protection d'URL de {@code SecuriteConfig} exige déjà une authentification
  * ({@code anyRequest().authenticated()}). {@link NotificationService} redouble par
- * {@code @PreAuthorize} en defense en profondeur, et porte le controle de propriete.
- * L identite vient du contexte de securite, jamais d un parametre de requete.</p>
+ * {@code @PreAuthorize} en défense en profondeur, et porte le contrôle de propriété.
+ * L'identité vient du contexte de sécurité, jamais d'un paramètre de requête.</p>
  *
- * <p>POST-redirect-flash sur les deux actions : un rafraichissement apres marquage ne
- * doit pas rejouer la requete. Aucun {@code try/catch} :
+ * <p>POST-redirect-flash sur les deux actions : un rafraîchissement après marquage ne
+ * doit pas rejouer la requête. Aucun {@code try/catch} :
  * {@code RessourceIntrouvableException} porte {@code @ResponseStatus(NOT_FOUND)}, donc
- * un identifiant inconnu ou une notification d autrui produit un 404 sans code
- * supplementaire.</p>
+ * un identifiant inconnu ou une notification d'autrui produit un 404 sans code
+ * supplémentaire.</p>
  */
 @Controller
 @RequestMapping("/mes-notifications")

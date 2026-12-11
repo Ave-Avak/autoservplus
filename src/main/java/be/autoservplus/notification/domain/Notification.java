@@ -23,13 +23,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Notification in-app adressee a un membre (BL-6). Table {@code notification} du
- * socle V7, restee vide jusqu ici.
+ * Notification in-app adressée à un membre (BL-6). Table {@code notification} du
+ * socle V7, restée vide jusqu'ici.
  *
- * <p><b>Append-only du point de vue du contenu.</b> Le type, le membre, l argument et
- * la date d envoi sont poses a la creation et ne changent plus : une notification
- * relate un fait passe, le reecrire reviendrait a falsifier ce qui a ete annonce.
- * Seule la lecture evolue ({@link #marquerLue}), et une seule fois.</p>
+ * <p><b>Append-only du point de vue du contenu.</b> Le type, le membre, l'argument et
+ * la date d'envoi sont posés à la création et ne changent plus : une notification
+ * relate un fait passé, le réécrire reviendrait à falsifier ce qui a été annoncé.
+ * Seule la lecture évolue ({@link #marquerLue}), et une seule fois.</p>
  *
  * <p><b>Valeurs, pas de phrase.</b> La notification garde jusqu'à trois valeurs (numéros
  * métier, motif saisi par le garage) et compose son texte à l'affichage, dans la langue
@@ -41,7 +41,7 @@ import java.util.UUID;
  * son lien ({@link CibleNotification}). Une notification d'avant V89_6 n'en a pas et
  * s'affiche sans lien.</p>
  *
- * <p>La suppression logique de {@link BaseEntity} est filtree par
+ * <p>La suppression logique de {@link BaseEntity} est filtrée par
  * {@code @SQLRestriction}, comme partout dans le projet.</p>
  */
 @Entity
@@ -49,7 +49,7 @@ import java.util.UUID;
 @SQLRestriction("deleted_at IS NULL")
 public class Notification extends BaseEntity {
 
-    /** Longueur de la colonne {@code titre} du socle V7 : la trace y est tronquee. */
+    /** Longueur de la colonne {@code titre} du socle V7 : la trace y est tronquée. */
     private static final int LONGUEUR_TITRE = 150;
 
     @Id
@@ -68,9 +68,9 @@ public class Notification extends BaseEntity {
     private String titre;
 
     /**
-     * Argument metier du message (numero de commande, de rendez-vous...), stocke dans la
-     * colonne {@code corps} du socle. Ce n est pas une phrase : le texte affiche est
-     * resolu a la lecture depuis {@link TypeNotification}, dans la langue du lecteur.
+     * Argument métier du message (numéro de commande, de rendez-vous...), stocké dans la
+     * colonne {@code corps} du socle. Ce n'est pas une phrase : le texte affiché est
+     * résolu à la lecture depuis {@link TypeNotification}, dans la langue du lecteur.
      */
     @Column(name = "corps", nullable = false, updatable = false)
     private String corps;
@@ -107,12 +107,12 @@ public class Notification extends BaseEntity {
     }
 
     /**
-     * Cree une notification applicative non lue.
+     * Crée une notification applicative non lue.
      *
-     * @param traceFr libelle francais conserve dans la colonne {@code titre}, tronque
-     *                a la longueur du socle. Sert de trace lisible en base, pas
-     *                d affichage
-     * @param argument numero metier passe au message i18n. Jamais de donnee sensible
+     * @param traceFr libellé français conserve dans la colonne {@code titre}, tronque
+     *                à la longueur du socle. Sert de trace lisible en base, pas
+     *                d'affichage
+     * @param argument numéro métier passe au message i18n. Jamais de donnée sensible
      */
     public Notification(Utilisateur membre, TypeNotification type, String traceFr,
                         String argument, Instant maintenant) {
@@ -147,9 +147,9 @@ public class Notification extends BaseEntity {
     }
 
     /**
-     * Marque la notification lue. <b>Idempotent</b> : un second appel ne deplace pas la
+     * Marque la notification lue. <b>Idempotent</b> : un second appel ne déplace pas la
      * date de lecture. Le membre peut rouvrir sa liste ou rejouer le formulaire. La
-     * premiere lecture est celle qui compte, et l ecraser fausserait la seule donnee
+     * première lecture est celle qui compte, et l'ecraser fausserait la seule donnée
      * temporelle de la ligne.
      */
     public void marquerLue(Instant maintenant) {

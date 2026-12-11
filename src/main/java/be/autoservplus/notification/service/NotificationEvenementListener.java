@@ -37,11 +37,11 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Transforme les evenements metier en notifications in-app (BL-6).
+ * Transforme les événements métier en notifications in-app (BL-6).
  *
  * <p><b>AFTER_COMMIT, comme tous les listeners du projet.</b> Une notification annonce
- * un fait acquis : un rollback doit l emporter avec lui, sans quoi le membre verrait
- * « commande payee » pour un encaissement annule.</p>
+ * un fait acquis : un rollback doit l'emporter avec lui, sans quoi le membre verrait
+ * « commande payée » pour un encaissement annule.</p>
  *
  * <p><b>Toute exception est absorbée après une ligne ERROR au journal.</b> La transaction
  * métier est déjà validée et ne peut plus être défaite, faire remonter l'échec ne rendrait
@@ -49,8 +49,8 @@ import java.util.function.Supplier;
  * rendez-vous perdue serait un incident. Le courriel part par son propre chemin et n'est pas
  * affecté. Le dépôt s'exécute dans sa propre transaction, ouverte par {@code deposer}.</p>
  *
- * <p><b>Journalisation sans donnee personnelle</b> : seules les references techniques
- * et les numeros metier sont traces, jamais l adresse ni le nom du membre.</p>
+ * <p><b>Journalisation sans donnée personnelle</b> : seules les références techniques
+ * et les numéros métier sont traces, jamais l'adresse ni le nom du membre.</p>
  */
 @Component
 public class NotificationEvenementListener {
@@ -100,9 +100,9 @@ public class NotificationEvenementListener {
                 return true;
             }
             TypeNotification type = typePour(rdv.getStatut(), evenement.origine());
-            // EN_ATTENTE n est pas une transition decidee par le garage mais l etat de
-            // depart d une demande : le membre vient de la deposer, lui notifier son
-            // propre geste n apprend rien.
+            // EN_ATTENTE n'est pas une transition décidée par le garage mais l'état de
+            // départ d'une demande : le membre vient de la déposer, lui notifier son
+            // propre geste n'apprend rien.
             if (type == null) {
                 return false;
             }
@@ -335,7 +335,7 @@ public class NotificationEvenementListener {
                 return false;
             }
             // titulaire() et non getRdv().getMembre() : depuis F12-b une intervention
-            // peut naitre d une commande de services, sans aucun rendez-vous.
+            // peut naître d'une commande de services, sans aucun rendez-vous.
             var titulaire = intervention.titulaire();
             if (titulaire == null) {
                 return false;

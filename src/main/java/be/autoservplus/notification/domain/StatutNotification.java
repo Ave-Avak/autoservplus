@@ -1,13 +1,13 @@
 package be.autoservplus.notification.domain;
 
 /**
- * Cycle de vie d une notification, aligne sur le CHECK {@code ck_notification_statut}
+ * Cycle de vie d'une notification, aligné sur le CHECK {@code ck_notification_statut}
  * du socle V7.
  *
- * <p>{@code ARCHIVEE} est admis par la base mais n est pas employe en V1 : l ecran
- * ne propose que « marquer comme lue ». La valeur reste declaree pour que l enum
- * couvre le CHECK : un statut present en base et absent de l enum ferait echouer la
- * lecture d une ligne posee par une version ulterieure.</p>
+ * <p>{@code ARCHIVEE} est admis par la base mais n'est pas employé en V1 : l'écran
+ * ne propose que « marquer comme lue ». La valeur reste déclarée pour que l'enum
+ * couvre le CHECK : un statut présent en base et absent de l'enum ferait échouer la
+ * lecture d'une ligne posée par une version ultérieure.</p>
  */
 public enum StatutNotification {
 

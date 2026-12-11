@@ -33,28 +33,28 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Notifications in-app du membre (BL-6) : depot par les evenements metier, lecture et
+ * Notifications in-app du membre (BL-6) : dépôt par les événements métier, lecture et
  * marquage par le titulaire.
  *
  * <p><b>Pas de {@code @PreAuthorize} de classe, contrairement au reste du projet.</b>
- * {@link #deposer} est appele par {@code NotificationEvenementListener} <b>apres
- * commit</b>, dans une transaction neuve ou aucun contexte de securite n est etabli :
- * une transition de rendez-vous decidee par l administrateur produit une notification
- * destinee au membre, et l evenement se rejoue hors requete (tache planifiee, webhook
- * du prestataire de paiement). Une garde de classe y leverait
+ * {@link #deposer} est appelé par {@code NotificationEvenementListener} <b>après
+ * commit</b>, dans une transaction neuve ou aucun contexte de sécurité n'est établi :
+ * une transition de rendez-vous décidée par l'administrateur produit une notification
+ * destinée au membre, et l'événement se rejoue hors requête (tâche planifiée, webhook
+ * du prestataire de paiement). Une garde de classe y lèverait
  * {@code AuthenticationCredentialsNotFoundException} et ferait perdre la notification.
- * Les quatre methodes exposees au membre portent donc leur garde individuellement,
- * comme le fait deja {@code InterventionService} pour sa vue membre.</p>
+ * Les quatre méthodes exposées au membre portent donc leur garde individuellement,
+ * comme le fait déjà {@code InterventionService} pour sa vue membre.</p>
  *
  * <p><b>Ownership.</b> Toutes les lectures et le marquage passent par le couple
- * (identifiant, membre) : la table {@code notification} n a pas de reference UUID, son
- * identifiant est un entier sequentiel devinable. Une notification d autrui remonte en
- * {@link RessourceIntrouvableException}, donc 404 et non 403 : meme code qu un
- * identifiant inconnu, pour ne pas confirmer l existence de la ligne.</p>
+ * (identifiant, membre) : la table {@code notification} n'a pas de référence UUID, son
+ * identifiant est un entier séquentiel devinable. Une notification d'autrui remonte en
+ * {@link RessourceIntrouvableException}, donc 404 et non 403 : même code qu'un
+ * identifiant inconnu, pour ne pas confirmer l'existence de la ligne.</p>
  *
- * <p><b>Rendu a la lecture.</b> Le texte est resolu ici, dans la locale courante du
- * lecteur, depuis {@link TypeNotification} et l argument conserve. Meme patron que
- * {@code CatalogueTraitements}, qui resout deja ses libelles en couche service.</p>
+ * <p><b>Rendu à la lecture.</b> Le texte est résolu ici, dans la locale courante du
+ * lecteur, depuis {@link TypeNotification} et l'argument conservé. Même patron que
+ * {@code CatalogueTraitements}, qui résout déjà ses libellés en couche service.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -78,15 +78,15 @@ public class NotificationService {
         this.horloge = horloge;
     }
 
-    // --- depot (appele hors contexte de securite, apres commit) -----------------------
+    // --- dépôt (appele hors contexte de sécurité, après commit) -----------------------
 
     /**
-     * Depose une notification applicative pour un membre.
+     * Dépose une notification applicative pour un membre.
      *
-     * <p>Sans garde de securite : voir le Javadoc de classe. L appelant est un listener
-     * {@code AFTER_COMMIT}, jamais un controleur.</p>
+     * <p>Sans garde de sécurité : voir le Javadoc de classe. L'appelant est un listener
+     * {@code AFTER_COMMIT}, jamais un contrôleur.</p>
      *
-     * @param argument numero metier affiche au membre. Jamais de donnee sensible
+     * @param argument numéro métier affiche au membre. Jamais de donnée sensible
      */
     @Transactional
     public void deposer(Utilisateur membre, TypeNotification type, String argument) {
@@ -130,7 +130,7 @@ public class NotificationService {
     public static final int TAILLE_PAGE = 20;
 
     /**
-     * Notifications du membre connecte, par page, la plus recente d abord.
+     * Notifications du membre connecte, par page, la plus récente d'abord.
      *
      * @param page numéro de page à partir de zéro, borné
      */
@@ -144,7 +144,7 @@ public class NotificationService {
                 .map(notification -> vue(notification, membre.getTypeUtilisateur(), langue, zone));
     }
 
-    /** Compteur affiche dans la navigation. */
+    /** Compteur affiché dans la navigation. */
     @PreAuthorize("isAuthenticated()")
     public long nombreNonLues(String email) {
         return membres.findByEmail(email)
@@ -155,7 +155,7 @@ public class NotificationService {
     /**
      * Marque une notification du membre comme lue.
      *
-     * @throws RessourceIntrouvableException identifiant inconnu, ou notification d autrui
+     * @throws RessourceIntrouvableException identifiant inconnu, ou notification d'autrui
      */
     @Transactional
     @PreAuthorize("isAuthenticated()")
@@ -171,7 +171,7 @@ public class NotificationService {
      * se construit ici, d'après le type de l'objet et le lecteur, jamais depuis une valeur
      * stockée. La page ouverte garde son propre contrôle d'accès.
      *
-     * @throws RessourceIntrouvableException identifiant inconnu, ou notification d autrui
+     * @throws RessourceIntrouvableException identifiant inconnu, ou notification d'autrui
      */
     @Transactional
     @PreAuthorize("isAuthenticated()")
@@ -193,7 +193,7 @@ public class NotificationService {
                 .forEach(notification -> notification.marquerLue(maintenant));
     }
 
-    // --- helpers privees ---------------------------------------------------------------
+    // --- helpers privées ---------------------------------------------------------------
 
     private Utilisateur membre(String email) {
         return membres.findByEmail(email)

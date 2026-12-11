@@ -3,26 +3,26 @@ package be.autoservplus.notification.domain;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 
 /**
- * Motif d une notification in-app (BL-6). Stocke en clair dans
- * {@code notification.type} (varchar 40), et surtout <b>cle de rendu</b> : c est lui
- * qui designe les libelles i18n affiches, pas le texte fige en base.
+ * Motif d'une notification in-app (BL-6). Stocké en clair dans
+ * {@code notification.type} (varchar 40), et surtout <b>clé de rendu</b> : c'est lui
+ * qui designe les libellés i18n affiches, pas le texte fige en base.
  *
  * <p><b>Pourquoi le type porte le rendu.</b> Les colonnes {@code titre} et
- * {@code corps} du socle V7 supposaient un texte redige au moment de l ecriture. Le
- * projet est devenu trilingue depuis : un texte fige a l ecriture serait rendu dans
- * la langue de l evenement (souvent une action d administrateur), pas dans celle du
- * membre qui le lit. Le rendu se fait donc a la <b>lecture</b>, depuis ce type et
- * l argument conserve. Les deux colonnes du socle restent remplies (elles sont
+ * {@code corps} du socle V7 supposaient un texte redige au moment de l'écriture. Le
+ * projet est devenu trilingue depuis : un texte figé à l'écriture serait rendu dans
+ * la langue de l'événement (souvent une action d'administrateur), pas dans celle du
+ * membre qui le lit. Le rendu se fait donc à la <b>lecture</b>, depuis ce type et
+ * l'argument conservé. Les deux colonnes du socle restent remplies (elles sont
  * {@code NOT NULL}) et servent de trace lisible en base.</p>
  *
- * <p>Chaque valeur resout deux cles : {@code notification.type.<NOM>.titre} et
- * {@code notification.type.<NOM>.corps}, cette derniere prenant les valeurs gardees par la
- * notification (numero de rendez-vous, de commande, d intervention ou d avoir, motif) en
- * parametres, dans leur ordre.
+ * <p>Chaque valeur résout deux clés : {@code notification.type.<NOM>.titre} et
+ * {@code notification.type.<NOM>.corps}, cette dernière prenant les valeurs gardées par la
+ * notification (numéro de rendez-vous, de commande, d'intervention ou d'avoir, motif) en
+ * paramètres, dans leur ordre.
  *
- * <p>Un type par evenement, qui nomme son auteur : un meme type ne sert jamais a deux
- * evenements, sans quoi le membre lit le texte de l autre (« le garage a annule » pour sa
- * propre retractation).</p>
+ * <p>Un type par événement, qui nomme son auteur : un même type ne sert jamais à deux
+ * événements, sans quoi le membre lit le texte de l'autre (« le garage a annulé » pour sa
+ * propre rétractation).</p>
  * {@link #MESSAGE_RECU} a un second corps pour l'administrateur, voir
  * {@link #cleCorps(TypeUtilisateur)}.</p>
  */
@@ -129,12 +129,12 @@ public enum TypeNotification {
      */
     RETRACTATION_DEMANDEE;
 
-    /** Cle i18n du titre affiche. */
+    /** Clé i18n du titre affiche. */
     public String cleTitre() {
         return "notification.type." + name() + ".titre";
     }
 
-    /** Cle i18n du corps affiche. Le message attend les valeurs de la notification en {0}, {1}, {2}. */
+    /** Clé i18n du corps affiche. Le message attend les valeurs de la notification en {0}, {1}, {2}. */
     public String cleCorps() {
         return "notification.type." + name() + ".corps";
     }

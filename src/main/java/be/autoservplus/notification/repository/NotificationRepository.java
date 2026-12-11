@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    /** Notifications du membre, la plus recente d abord. */
+    /** Notifications du membre, la plus récente d'abord. */
     List<Notification> findByMembreOrderByDateEnvoiDescIdDesc(Utilisateur membre);
 
     /** Notifications du membre, par page, la plus récente d'abord. */
@@ -21,9 +21,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countByMembreAndStatut(Utilisateur membre, StatutNotification statut);
 
     /**
-     * Charge une notification <b>par son identifiant et son proprietaire a la fois</b>.
-     * Le membre n est pas un filtre de confort : sans lui, l identifiant numerique
-     * sequentiel de la table suffirait a lire ou marquer la notification d autrui.
+     * Charge une notification <b>par son identifiant et son propriétaire à la fois</b>.
+     * Le membre n'est pas un filtre de confort : sans lui, l'identifiant numérique
+     * séquentiel de la table suffirait à lire ou marquer la notification d'autrui.
      */
     Optional<Notification> findByIdAndMembre(Long id, Utilisateur membre);
 
