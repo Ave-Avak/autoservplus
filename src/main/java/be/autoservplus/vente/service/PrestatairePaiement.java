@@ -72,7 +72,7 @@ public interface PrestatairePaiement {
     /**
      * Remboursements du paiement, relus chez le prestataire. Mollie notifie un remboursement qui
      * passe processing, refunded ou failed par l'adresse de notification du paiement, avec
-     * l'identifiant du paiement et non celui du remboursement (docs.mollie.com/reference/webhooks) :
+     * l'identifiant du paiement et non celui du remboursement (docs.mollie.com/référence/webhooks) :
      * la notification ne dit pas ce qui a changé, cette relecture le dit.
      */
     List<EtatRemboursement> lireRemboursements(String referencePrestataire);

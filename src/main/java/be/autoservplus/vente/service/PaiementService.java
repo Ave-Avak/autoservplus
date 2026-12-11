@@ -444,7 +444,7 @@ public class PaiementService {
         // fait avancer le paiement que vers un état qu'il n'a pas encore.
         EtatPaiement etat = prestataire.lireEtat(referencePrestataire);
         // Mollie notifie aussi par cette adresse un remboursement qui passe processing,
-        // refunded ou failed, avec l'identifiant du paiement (docs.mollie.com/reference/webhooks).
+        // refunded ou failed, avec l'identifiant du paiement (docs.mollie.com/référence/webhooks).
         // Le statut du paiement reste « paid » : seule la liste de ses remboursements dit ce qui
         // a changé. Relue avant le verrou, comme l'état, et seulement si un remboursement est
         // passé par le prestataire.

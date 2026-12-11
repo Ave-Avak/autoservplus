@@ -304,7 +304,7 @@ public class CommandeController {
             // est ramené sur elle avec un message qui invite à réessayer, et non un 500.
             // Le message de l'exception n'est PAS affiché : il peut porter des détails
             // du prestataire.
-            // Il est en revanche JOURNALISE, avec sa cause. Sans cela l'exploitant voit
+            // Il est en revanche JOURNALISÉ, avec sa cause. Sans cela l'exploitant voit
             // un parcours qui échoue et n'a rien pour dire pourquoi : c'est ce qui s'est
             // produit en répétition avec un jeton mal collé, où seul l'écran parlait.
             // Un refus du prestataire (réponse 4xx) ne se règle pas en réessayant : clé ou

@@ -217,7 +217,7 @@ public class CommandeService {
         // TVA = TVAC - HTVA par construction, et le CHECK ck_commande_coherence passera.
         // VI.53 (F12) : la renonciation n'a de sens que pour un panier de services.
         // Sur un panier de pièces, une case cochée par un client bricolant le
-        // formulaire est IGNOREE : validation serveur, jamais confiance au client.
+        // formulaire est IGNORÉE : validation serveur, jamais confiance au client.
         boolean panierDeServices = panier.estPanierDeServices();
         boolean renonciationRetenue = panierDeServices && renonciationVi53;
         Map<Long, Instant> creneaux = Map.of();

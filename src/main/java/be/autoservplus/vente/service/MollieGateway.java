@@ -350,7 +350,7 @@ public class MollieGateway implements PrestatairePaiement {
 
     /**
      * Remboursements du paiement : {@code GET /v2/payments/{id}/refunds}
-     * (docs.mollie.com/reference/list-refunds). Une page suffit : un paiement n'a ici qu'un
+     * (docs.mollie.com/référence/list-refunds). Une page suffit : un paiement n'a ici qu'un
      * remboursement, total, et la page par défaut en rend cinquante.
      */
     @Override
