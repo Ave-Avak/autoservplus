@@ -1,7 +1,7 @@
 package be.autoservplus.stockage.service;
 
 /**
- * Levee quand un fichier depasse le plafond applicatif (fondation upload).
+ * Levée quand un fichier dépasse le plafond applicatif (fondation upload).
  *
  * <p>Ce plafond est le seul que l'administrateur voit : celui du conteneur
  * ({@code spring.servlet.multipart}) est porté à la taille de la requête entière, parce

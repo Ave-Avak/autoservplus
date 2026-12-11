@@ -16,25 +16,25 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Stockage des fichiers deposes par le back-office (fondation upload, prerequis BL-9
+ * Stockage des fichiers deposes par le back-office (fondation upload, prérequis BL-9
  * et BL-2).
  *
- * <p><b>Hors du webroot.</b> La racine par defaut est {@code ./data/uploads}, un
- * repertoire que rien ne sert statiquement : aucun fichier depose n est atteignable par
- * son chemin. Les images passent par un controleur qui verifie ce qu il sert : c est
- * ce qui permet a la CSP de rester {@code img-src 'self'} sans rien relacher, puisque
- * les images sont servies par l application elle-meme.</p>
+ * <p><b>Hors du webroot.</b> La racine par défaut est {@code ./data/uploads}, un
+ * répertoire que rien ne sert statiquement : aucun fichier depose n'est atteignable par
+ * son chemin. Les images passent par un contrôleur qui vérifie ce qu'il sert : c'est
+ * ce qui permet à la CSP de rester {@code img-src 'self'} sans rien relâcher, puisque
+ * les images sont servies par l'application elle-même.</p>
  *
- * <p><b>Le nom d origine n est jamais reutilise.</b> Ni comme nom de fichier, ni pour
- * en deduire un type. Un nom fourni par le client peut contenir {@code ../}, un octet
- * nul, un nom reserve Windows ({@code CON}, {@code PRN}) ou 4 000 caracteres. Le
- * fichier est enregistre sous un UUID, avec l extension du type <b>reconnu aux octets
- * d en-tete</b> : il n existe donc aucun chemin par lequel une valeur du client
- * atteigne le systeme de fichiers.</p>
+ * <p><b>Le nom d'origine n'est jamais réutilisé.</b> Ni comme nom de fichier, ni pour
+ * en déduire un type. Un nom fourni par le client peut contenir {@code ../}, un octet
+ * nul, un nom reserve Windows ({@code CON}, {@code PRN}) ou 4 000 caractères. Le
+ * fichier est enregistré sous un UUID, avec l'extension du type <b>reconnu aux octets
+ * d'en-tête</b> : il n'existe donc aucun chemin par lequel une valeur du client
+ * atteigne le système de fichiers.</p>
  *
- * <p><b>Trois controles, dans cet ordre</b> : fichier non vide, taille sous le plafond,
- * type reconnu. Le plafond est verifie avant la lecture du contenu pour ne pas charger
- * en memoire ce qu on va refuser.</p>
+ * <p><b>Trois contrôles, dans cet ordre</b> : fichier non vide, taille sous le plafond,
+ * type reconnu. Le plafond est vérifié avant la lecture du contenu pour ne pas charger
+ * en mémoire ce qu'on va refuser.</p>
  */
 @Service
 public class StockageMedia {
@@ -55,15 +55,15 @@ public class StockageMedia {
     }
 
     /**
-     * Enregistre un fichier et rend son chemin <b>relatif</b> a la racine.
+     * Enregistre un fichier et rend son chemin <b>relatif</b> à la racine.
      *
-     * <p>Relatif et non absolu, comme pour l archive des factures : un chemin absolu
-     * stocke en base casserait au premier changement de machine ou de volume.</p>
+     * <p>Relatif et non absolu, comme pour l'archive des factures : un chemin absolu
+     * stocké en base casserait au premier changement de machine ou de volume.</p>
      *
      * @param sousDossier rangement logique ({@code prestations}, {@code interventions})
      * @return chemin relatif du type {@code prestations/3f2a....jpg}
      * @throws TypeFichierRefuseException      contenu non reconnu comme image admise
-     * @throws FichierTropVolumineuxException  au-dela du plafond applicatif
+     * @throws FichierTropVolumineuxException  au-delà du plafond applicatif
      */
     public String enregistrer(MultipartFile fichier, String sousDossier) {
         if (fichier == null || fichier.isEmpty()) {
@@ -74,7 +74,7 @@ public class StockageMedia {
         }
 
         TypeMedia type = reconnaitre(fichier);
-        // Nom entierement fabrique : rien de ce que le client a envoye ne s y retrouve.
+        // Nom entièrement fabrique : rien de ce que le client a envoyé ne s'y retrouve.
         String nom = UUID.randomUUID() + type.extension();
         Path dossier = resoudre(sousDossier);
 
@@ -89,7 +89,7 @@ public class StockageMedia {
         return sousDossier + "/" + nom;
     }
 
-    /** Contenu d un fichier deja enregistre, adresse par son chemin relatif. */
+    /** Contenu d'un fichier déjà enregistre, adresse par son chemin relatif. */
     public byte[] lire(String cheminRelatif) {
         try {
             return Files.readAllBytes(cheminSur(cheminRelatif));
@@ -135,8 +135,8 @@ public class StockageMedia {
     }
 
     /**
-     * Supprime un fichier. L absence n est pas une erreur : la ligne de base a pu etre
-     * effacee avant le fichier, ou le fichier avoir deja disparu d un volume restaure.
+     * Supprime un fichier. L'absence n'est pas une erreur : la ligne de base a pu être
+     * effacée avant le fichier, ou le fichier avoir déjà disparu d'un volume restaure.
      */
     public void supprimer(String cheminRelatif) {
         try {
@@ -146,7 +146,7 @@ public class StockageMedia {
         }
     }
 
-    /** Type MIME a servir, deduit de l extension que nous avons nous-memes posee. */
+    /** Type MIME à servir, déduit de l'extension que nous avons nous-mêmes posée. */
     public String typeMimeDe(String cheminRelatif) {
         for (TypeMedia type : TypeMedia.values()) {
             if (cheminRelatif.endsWith(type.extension())) {
@@ -172,12 +172,12 @@ public class StockageMedia {
     }
 
     /**
-     * Resout un chemin sous la racine en <b>refusant toute evasion</b>.
+     * Résout un chemin sous la racine en <b>refusant toute evasion</b>.
      *
-     * <p>Ceinture et bretelles : les noms de fichiers sont deja fabriques par nous, mais
+     * <p>Ceinture et bretelles : les noms de fichiers sont déjà fabriques par nous, mais
      * le sous-dossier vient du code appelant et une faute de frappe future ne doit pas
-     * pouvoir ecrire ailleurs. La normalisation puis la verification d appartenance
-     * arretent {@code ../} comme les chemins absolus.</p>
+     * pouvoir écrire ailleurs. La normalisation puis la vérification d'appartenance
+     * arrêtent {@code ../} comme les chemins absolus.</p>
      */
     private Path resoudre(String relatif) {
         Path cible = racine.resolve(relatif).normalize();
