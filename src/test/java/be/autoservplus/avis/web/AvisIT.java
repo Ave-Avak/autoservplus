@@ -60,10 +60,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Trois choses ne peuvent se vérifier qu'ici : les contraintes du socle V7 jamais
  * exercées jusqu'à présent ({@code ck_avis_note}, {@code uq_avis_intervention}),
- * l <b>extension de F23</b> qui neutralise le commentaire a l'anonymisation, et la
+ * l <b>extension de F23</b> qui neutralise le commentaire à l'anonymisation, et la
  * double garde de l'écran de modération (URL puis méthode).</p>
  *
- * <p>Sans {@code @Transactional} de classe : l'anonymisation flushe et enchaine
+ * <p>Sans {@code @Transactional} de classe : l'anonymisation flushe et enchaîne
  * plusieurs écritures, qu'une transaction de test rollbackee masquerait.</p>
  */
 @SpringBootTest
@@ -109,7 +109,7 @@ class AvisIT extends SocleIntegration {
             return interventions.saveAndFlush(new Intervention(numeros.prochain(), rdv))
                     .getReference();
         });
-        // démarrer et terminer sont réservés a l'administrateur. C'est la fixture, pas
+        // démarrer et terminer sont réservés à l'administrateur. C'est la fixture, pas
         // l'objet du test : on lui donne son propre contexte plutôt que d'imposer le
         // rôle ADMINISTRATEUR aux tests qui doivent justement s'en passer.
         enAdministrateur(() -> {
@@ -159,7 +159,7 @@ class AvisIT extends SocleIntegration {
 
             // Écriture directe par le repository : on court-circuite volontairement la
             // garde du service pour vérifier que la BASE tient seule. C'est elle qui
-            // protege de la course entre deux onglets, pas le controle applicatif.
+            // protège de la course entre deux onglets, pas le contrôle applicatif.
             assertThatThrownBy(() -> transactions.executeWithoutResult(statut -> {
                 Utilisateur membre = utilisateurs.findByEmail(c.email()).orElseThrow();
                 Intervention it = interventions.findByReference(c.referenceIntervention())
@@ -260,8 +260,8 @@ class AvisIT extends SocleIntegration {
         @DisplayName("masquer retire de la fiche publique sans effacer la ligne")
         void masquageRetireDeLaSynthese() throws Exception {
             Contexte c = contexteNotable();
-            // déposer identifie le membre par son parametre, pas par le contexte de
-            // sécurité : l'administrateur authentifie ici satisfait isAuthenticated()
+            // déposer identifie le membre par son paramètre, pas par le contexte de
+            // sécurité : l'administrateur authentifié ici satisfait isAuthenticated()
             // et l'ownership est vérifié contre c.email().
             Avis depose = service.deposer(c.email(), c.referenceIntervention(),
                     (short) 2, "A revoir.");
