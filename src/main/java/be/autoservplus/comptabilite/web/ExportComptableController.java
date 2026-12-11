@@ -20,16 +20,16 @@ import java.time.LocalDate;
 /**
  * Export comptable CSV (BL-3), sous {@code /admin/export}.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link ExportComptableService} redouble par {@code @PreAuthorize}.</p>
  *
- * <p><b>Que des {@code GET}</b> : un export est une lecture, et l URL doit pouvoir
- * etre remise en favori ou rejouee par le comptable. Aucun etat n est modifie, donc
- * rien a proteger par CSRF.</p>
+ * <p><b>Que des {@code GET}</b> : un export est une lecture, et l'URL doit pouvoir
+ * être remise en favori ou rejouée par le comptable. Aucun état n'est modifié, donc
+ * rien à protéger par CSRF.</p>
  *
- * <p>Les dates sont liees en ISO explicite, jamais par {@code th:field} : le format
- * belge casserait la validation du champ {@code <input type="date">}, piege deja
- * documente sur les ecrans de reservation.</p>
+ * <p>Les dates sont liées en ISO explicite, jamais par {@code th:field} : le format
+ * belge casserait la validation du champ {@code <input type="date">}, piège déjà
+ * documente sur les écrans de réservation.</p>
  */
 @Controller
 @RequestMapping("/admin/export")
@@ -75,7 +75,7 @@ public class ExportComptableController {
 
     /**
      * {@code text/csv} en UTF-8 et {@code attachment} : le navigateur propose
-     * l enregistrement au lieu d afficher le contenu dans la page.
+     * l'enregistrement au lieu d'afficher le contenu dans la page.
      */
     private ResponseEntity<byte[]> fichier(String csv, String nom) {
         ContentDisposition disposition = ContentDisposition.attachment()
@@ -84,7 +84,7 @@ public class ExportComptableController {
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                // Donnees nominatives de tous les clients : aucun cache partage ne doit
+                // Données nominatives de tous les clients : aucun cache partage ne doit
                 // les conserver.
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .body(csv.getBytes(StandardCharsets.UTF_8));

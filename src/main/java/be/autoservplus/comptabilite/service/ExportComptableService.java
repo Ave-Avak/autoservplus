@@ -27,18 +27,18 @@ import java.util.stream.Collectors;
 /**
  * Export comptable au format CSV (BL-3).
  *
- * <p><b>Complete l export RGPD, ne le remplace pas.</b> Celui de F22 sert un droit de
- * la personne : il est declenche par le membre, ne contient que ses propres donnees,
- * et sort en JSON structure pour la portabilite (art. 20). Celui-ci sert le garage :
- * il est declenche par l administrateur, porte toutes les pieces d une periode, et
- * sort en CSV parce que le destinataire est un tableur comptable. Meme mot, deux
- * finalites, deux bases legales, d ou deux dispositifs.</p>
+ * <p><b>Complète l'export RGPD, ne le remplace pas.</b> Celui de F22 sert un droit de
+ * la personne : il est déclenché par le membre, ne contient que ses propres données,
+ * et sort en JSON structuré pour la portabilité (art. 20). Celui-ci sert le garage :
+ * il est déclenché par l'administrateur, porte toutes les pièces d'une période, et
+ * sort en CSV parce que le destinataire est un tableur comptable. Même mot, deux
+ * finalités, deux bases légales, d'où deux dispositifs.</p>
  *
- * <p>{@code @PreAuthorize} de classe en defense en profondeur : la protection d URL
- * {@code /admin/**} filtre deja le role, le service refuse en second. Ces fichiers
- * contiennent le nom et le chiffre d affaires de tous les clients.</p>
+ * <p>{@code @PreAuthorize} de classe en défense en profondeur : la protection d'URL
+ * {@code /admin/**} filtre déjà le rôle, le service refuse en second. Ces fichiers
+ * contiennent le nom et le chiffre d'affaires de tous les clients.</p>
  *
- * <p>Bornes de periode converties dans le fuseau de l atelier, et {@code jusqua} rendu
+ * <p>Bornes de période converties dans le fuseau de l'atelier, et {@code jusqua} rendu
  * <b>inclusif</b> : un comptable qui demande « du 1er au 31 » attend le 31 compris.</p>
  */
 @Service
@@ -67,7 +67,7 @@ public class ExportComptableService {
     }
 
     /**
-     * Journal des factures emises sur la periode, une ligne par facture et par taux de TVA :
+     * Journal des factures émises sur la période, une ligne par facture et par taux de TVA :
      * la base, la TVA et le total de ce taux. Une facture à 6 et à 21 % occupe deux lignes
      * sous le même numéro, et leur somme est le total du document. Une seule ligne par
      * facture laissait la colonne du taux vide dès que la facture en mêlait deux, et le
@@ -143,7 +143,7 @@ public class ExportComptableService {
         return csv.texte();
     }
 
-    /** Journal des commandes conclues sur la periode, annulations comprises. */
+    /** Journal des commandes conclues sur la période, annulations comprises. */
     public String commandesEnCsv(LocalDate depuis, LocalDate jusqua) {
         ZoneId zone = zone();
         RedacteurCsv csv = new RedacteurCsv(
@@ -186,11 +186,11 @@ public class ExportComptableService {
     }
 
     /**
-     * Nom du client tel qu il figure sur la piece.
+     * Nom du client tel qu'il figure sur la pièce.
      *
-     * <p>Un compte anonymise (F23) porte deja un prenom et un nom neutralises : la
-     * ligne comptable reste, le titulaire n est plus identifiable. C est exactement
-     * l effet recherche, et rien n est a filtrer ici.</p>
+     * <p>Un compte anonymise (F23) porte déjà un prénom et un nom neutralises : la
+     * ligne comptable reste, le titulaire n'est plus identifiable. C'est exactement
+     * l'effet recherche, et rien n'est à filtrer ici.</p>
      */
     private static String nom(Utilisateur membre) {
         return "%s %s".formatted(membre.getPrenom(), membre.getNom());

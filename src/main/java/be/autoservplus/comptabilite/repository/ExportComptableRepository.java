@@ -12,13 +12,13 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Lecture des pieces a exporter pour le comptable (BL-3).
+ * Lecture des pièces à exporter pour le comptable (BL-3).
  *
- * <p>Les entites sont chargees <b>avec leur titulaire</b> ({@code JOIN FETCH}) : le CSV
- * porte le nom du client sur chaque ligne, et sans le fetch chaque ligne declencherait
- * sa propre requete. Un export d exercice en produirait des milliers.</p>
+ * <p>Les entités sont chargées <b>avec leur titulaire</b> ({@code JOIN FETCH}) : le CSV
+ * porte le nom du client sur chaque ligne, et sans le fetch chaque ligne déclencherait
+ * sa propre requête. Un export d'exercice en produirait des milliers.</p>
  *
- * <p>Ce repository ne rend jamais ses entites au-dela du service, qui les projette en
+ * <p>Ce repository ne rend jamais ses entités au-delà du service, qui les projette en
  * lignes de CSV.</p>
  */
 @Repository
@@ -27,7 +27,7 @@ public class ExportComptableRepository {
     @PersistenceContext
     private EntityManager em;
 
-    /** Factures emises sur la periode, de la plus ancienne a la plus recente. */
+    /** Factures émises sur la période, de la plus ancienne à la plus récente. */
     public List<Facture> facturesEmises(Instant debut, Instant fin) {
         return em.createQuery("""
                         SELECT f FROM Facture f
@@ -79,10 +79,10 @@ public class ExportComptableRepository {
     }
 
     /**
-     * Commandes conclues sur la periode, tous statuts confondus.
+     * Commandes conclues sur la période, tous statuts confondus.
      *
-     * <p>Les annulees et remboursees sont <b>incluses</b> : le comptable doit voir ce
-     * qui a ete annule autant que ce qui a ete vendu, et un export qui masquerait les
+     * <p>Les annulées et remboursées sont <b>incluses</b> : le comptable doit voir ce
+     * qui a été annulé autant que ce qui a été vendu, et un export qui masquerait les
      * annulations ne se rapprocherait pas du journal des ventes.</p>
      */
     public List<Commande> commandesConclues(Instant debut, Instant fin) {
