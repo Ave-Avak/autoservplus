@@ -12,18 +12,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Un envoi de courriel doit être câblé dans TOUT environnement, et ce test le
- * verifie a la structure plutôt qu'au démarrage.
+ * vérifie à la structure plutôt qu'au démarrage.
  *
- * <p><b>Le défaut qu'il verrouille a réellement existe.</b>
+ * <p><b>Le défaut qu'il verrouille a réellement existé.</b>
  * L'implémentation console, alors seule implémentation de {@link ServiceCourriel},
  * portait {@code @Profile("!prod")} : démarrer en profil {@code prod} échouait
  * au cablage, faute de bean à injecter. Le problème ne se voyait dans aucun test,
- * puisqu'aucun ne demarre sous ce profil. Il ne serait apparu qu'au premier
+ * puisqu'aucun ne démarre sous ce profil. Il ne serait apparu qu'au premier
  * déploiement réel, c'est-à-dire au pire moment.</p>
  *
- * <p>La regle est generale et se lit telle quelle : tant qu'il n'existe qu'une
- * implémentation, elle ne peut être conditionnee par rien. Le relais SMTP n'en a pas
- * ajoute une seconde : {@link CourrielSortant} reste l'unique implémentation, et le
+ * <p>La règle est générale et se lit telle quelle : tant qu'il n'existe qu'une
+ * implémentation, elle ne peut être conditionnée par rien. Le relais SMTP n'en a pas
+ * ajouté une seconde : {@link CourrielSortant} reste l'unique implémentation, et le
  * choix entre relais et journal se fait en dessous, par {@link TransportCourriel}, dans
  * une seule méthode de configuration.</p>
  */
