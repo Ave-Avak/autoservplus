@@ -6,6 +6,7 @@
     <title th:text="#{admin.export.titre} + ' | AutoServ+'">Export comptable | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 <a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>

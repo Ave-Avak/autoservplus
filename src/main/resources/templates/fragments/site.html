@@ -15,9 +15,18 @@
   l'en-tête, visibles sans défiler, et repris au pied.
 */-->
 
+<!--/* L'icône du site, tirée du monogramme, déclarée par toutes les pages, site et
+     back-office. Le SVG pour les navigateurs qui le lisent, l'ICO (16, 32 et 48 px) pour
+     les autres et pour qui demande /favicon.ico sans lire la page, un PDF ouvert dans un
+     onglet par exemple : sans lui, chaque page du back-office valait un 404. */-->
+<th:block th:fragment="icone">
+    <link rel="icon" th:href="@{/favicon.ico}" sizes="16x16 32x32 48x48">
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/logo/monogramme-autoservplus.svg}">
+</th:block>
+
 <th:block th:fragment="ressources">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/logo/monogramme-autoservplus.svg}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
     <!--/* Les deux graisses du premier écran, préchargées : sans cela le texte s'affiche
          d'abord dans la police de repli, puis change de largeur au chargement d'Inter. */-->
     <link rel="preload" th:href="@{/css/polices/inter-regular.woff2}" as="font" type="font/woff2" crossorigin>

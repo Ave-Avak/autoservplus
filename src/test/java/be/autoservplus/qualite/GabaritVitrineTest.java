@@ -29,6 +29,8 @@ class GabaritVitrineTest {
 
     private static final String ENTETE_DU_SITE = "fragments/site :: entete";
     private static final String ENTETE_DU_BACK_OFFICE = "fragments/back-office :: entete";
+    private static final String RESSOURCES_DU_SITE = "fragments/site :: ressources";
+    private static final String ICONE_DU_SITE = "fragments/site :: icone";
 
     @Test
     @DisplayName("chaque page insère l'en-tête du site ou celui du back-office")
@@ -40,6 +42,24 @@ class GabaritVitrineTest {
                 .toList();
 
         assertThat(sansEntete).as("pages sans l'en-tête de la vitrine ni celui du back-office").isEmpty();
+    }
+
+    /**
+     * Une page qui ne déclare aucune icône fait demander {@code /favicon.ico} au navigateur :
+     * les pages du back-office, qui ont leur propre en-tête HTML, valaient chacune un 404.
+     */
+    @Test
+    @DisplayName("chaque page déclare l'icône du site, par les ressources du site ou par le fragment de l'icône")
+    void chaquePageDeclareLIcone() {
+        List<String> sansIcone = pages()
+                .filter(page -> !contenu(page).contains(RESSOURCES_DU_SITE)
+                        && !contenu(page).contains(ICONE_DU_SITE))
+                .map(GabaritVitrineTest::nom)
+                .toList();
+
+        assertThat(sansIcone).as("pages sans icône déclarée").isEmpty();
+        assertThat(contenu(GABARITS.resolve("fragments/site.html")))
+                .contains("th:fragment=\"icone\"", "th:replace=\"~{" + ICONE_DU_SITE + "}\"");
     }
 
     @Test
