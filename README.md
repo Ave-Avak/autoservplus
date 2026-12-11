@@ -229,6 +229,7 @@ src/main/java/be/autoservplus/
 ├── intervention/    dossiers d'atelier, machine à six états, accord sur devis
 ├── catalogue/       prestations, pièces, stock, back-office
 ├── vente/           panier, commande, paiement
+├── devis/           devis tirés du panier, en PDF
 ├── facturation/     factures, notes de crédit, PDF, archivage
 ├── retractation/    demandes d'annulation et remboursements
 ├── legal/           documents contractuels et versionnage du texte
@@ -247,12 +248,13 @@ src/main/java/be/autoservplus/
 ├── api/             API REST : lecture publique, écriture par clé d'API
 ├── stockage/        stockage des fichiers déposés
 ├── i18n/            résolution de la langue
+├── navigation/      fil d'Ariane des pages
 ├── common/          types et exceptions partagés
 └── config/          sécurité, horloge, propriétés
 
 src/main/resources/db/
-├── migration/       schéma et données de référence, toujours appliqués (V1 à V67, sans V34)
-└── demo/            jeu de démonstration, appliqué sous le profil `demo` seulement (V899 à V906)
+├── migration/       schéma et données de référence, toujours appliqués (V1 à V90 et ses sous-versions, puis V993, V997 et V1000 à V1004, sans V34)
+└── demo/            jeu de démonstration, appliqué sous le profil `demo` seulement (V897 à V999_1)
 ```
 
 La séparation entre `migration` et `demo` a une raison. Les tests d'intégration partent
