@@ -58,11 +58,8 @@
                     <div th:each="jour : ${horaires}">
                         <dt th:text="#{__${jour.cleJour()}__}">Lundi</dt>
                         <dd th:if="${jour.ferme()}" class="horaires-semaine__ferme" th:text="#{vitrine.horaires.ferme}">Fermé</dd>
-                        <dd th:unless="${jour.ferme()}" class="chiffres">
-                            <span th:each="plage, statut : ${jour.plages()}">
-                                <span th:text="${plage}">08:00 - 12:00</span><span th:unless="${statut.last}">, </span>
-                            </span>
-                        </dd>
+                        <dd th:unless="${jour.ferme()}" class="chiffres"
+                            th:insert="~{fragments/site :: plages(${jour.plages()})}">08:00 - 12:00, 13:00 - 18:00</dd>
                     </div>
                 </dl>
                 <p class="contact__note" th:text="#{vitrine.contact.horaires.source}">

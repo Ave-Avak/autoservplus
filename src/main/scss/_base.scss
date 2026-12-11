@@ -50,3 +50,10 @@ h3 {
 .identifiant {
   white-space: nowrap;
 }
+
+// Une plage d'ouverture (« 13:00 - 18:00 ») ne se coupe pas : au téléphone, « 13:00 - » au
+// bout d'une ligne et « 18:00 » sur la suivante se lisaient comme deux heures. Posé par le
+// fragment des plages du site.
+.plage-horaire {
+  white-space: nowrap;
+}

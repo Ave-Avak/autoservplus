@@ -206,7 +206,9 @@
                         <dl class="carte-horaires__jours">
                             <th:block th:each="jour : ${horaires}">
                                 <dt th:text="#{${jour.cleJour()}}">Lundi</dt>
-                                <dd class="chiffres" th:text="${jour.ferme()} ? #{vitrine.horaires.ferme} : ${#strings.listJoin(jour.plages(), ', ')}">08:00 - 12:00, 13:00 - 18:00</dd>
+                                <dd class="chiffres" th:if="${jour.ferme()}" th:text="#{vitrine.horaires.ferme}">Fermé</dd>
+                                <dd class="chiffres" th:unless="${jour.ferme()}"
+                                    th:insert="~{fragments/site :: plages(${jour.plages()})}">08:00 - 12:00, 13:00 - 18:00</dd>
                             </th:block>
                         </dl>
                     </div>

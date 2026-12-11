@@ -204,6 +204,10 @@
 </div>
 </th:block>
 
+<!--/* Les plages d'un jour séparées par une virgule. Une plage se lit d'un tenant : au
+     téléphone, la ligne ne se coupe qu'entre deux plages, jamais dans « 13:00 - 18:00 ». */-->
+<th:block th:fragment="plages(plages)"><th:block th:each="plage, statut : ${plages}"><span class="plage-horaire" th:text="${plage}">08:00 - 12:00</span><th:block th:unless="${statut.last}">, </th:block></th:block></th:block>
+
 <!--/* Un groupe de jours : « lun. au ven. », ou le jour seul. */-->
 <th:block th:fragment="jours(groupe)">
     <span class="horaires-resume__jours" th:if="${groupe.unSeulJour()}"
@@ -234,7 +238,7 @@
                 <ul class="pied-site__liste" th:unless="${#lists.isEmpty(horairesResume)}">
                     <li th:each="groupe : ${horairesResume}">
                         <span th:replace="~{fragments/site :: jours(${groupe})}"></span>
-                        <span class="chiffres" th:text="${#strings.listJoin(groupe.plages(), ', ')}">08:00 - 12:00</span>
+                        <span class="chiffres" th:insert="~{fragments/site :: plages(${groupe.plages()})}">08:00 - 12:00</span>
                     </li>
                 </ul>
                 <p><a th:href="@{/contact}" th:text="#{site.horaires.complets}">Horaires complets et accès</a></p>

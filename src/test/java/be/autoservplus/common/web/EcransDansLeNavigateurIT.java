@@ -818,6 +818,49 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     }
 
     /**
+     * Les heures d'ouverture au téléphone, dans les trois langues : une plage « 08:00 -
+     * 12:00 » se lit d'un tenant, la ligne ne se coupe qu'entre deux plages. Sur la page de
+     * contact, « 13:00 - » restait au bout d'une ligne et « 18:00 » passait à la suivante.
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"fr", "nl", "en"})
+    @DisplayName("heures d'ouverture à 320 px : aucune plage coupée sur deux lignes")
+    void plagesHorairesEntieres(String langue) {
+        navigateur.parcourir("plages-horaires-" + langue, ETROIT, null, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/?lang=" + langue);
+            List<String> defauts = new ArrayList<>();
+            for (String ecran : List.of("/", "/contact")) {
+                page.navigate(ecran);
+                Navigateur.garder(page, "horaires-" + langue + ecran);
+                Object coupee = page.evaluate(PLAGE_HORAIRE_COUPEE);
+                if (coupee != null) {
+                    defauts.add(ecran + " : plage coupée sur deux lignes : « " + coupee + " »");
+                }
+            }
+            assertThat(defauts).isEmpty();
+        });
+    }
+
+    private static final String PLAGE_HORAIRE_COUPEE = """
+            () => {
+                const parcours = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                for (let noeud = parcours.nextNode(); noeud; noeud = parcours.nextNode()) {
+                    for (const plage of noeud.textContent.matchAll(/\\d\\d:\\d\\d\\s*-\\s*\\d\\d:\\d\\d/g)) {
+                        const etendue = document.createRange();
+                        etendue.setStart(noeud, plage.index);
+                        etendue.setEnd(noeud, plage.index + plage[0].length);
+                        const lignes = new Set([...etendue.getClientRects()]
+                                .filter(r => r.width > 0).map(r => Math.round(r.top)));
+                        if (lignes.size > 1) {
+                            return plage[0];
+                        }
+                    }
+                }
+                return null;
+            }""";
+
+    /**
      * Un mot d'un titre dont le texte occupe plus d'une ligne. Un mot est une suite sans
      * espace : un identifiant coupé à son tiret y compte comme un mot coupé.
      */
