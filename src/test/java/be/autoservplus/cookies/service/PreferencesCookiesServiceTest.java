@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 /**
  * Écriture de la preuve de consentement aux cookies (F25). Le comportement
  * append-only de bout en bout, contre une vraie base, est couvert par
- * {@code ConsentementCookiesIT}. Ici on verifie la regle de granularité.
+ * {@code ConsentementCookiesIT}. Ici on vérifie la règle de granularité.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("PreferencesCookiesService")
@@ -115,7 +115,7 @@ class PreferencesCookiesServiceTest {
         }
 
         /**
-         * Le cas qui justifie a lui seul une preuve par finalité : un booléen unique
+         * Le cas qui justifie à lui seul une preuve par finalité : un booléen unique
          * ne saurait pas restituer ce choix la.
          */
         @Test
@@ -181,7 +181,7 @@ class PreferencesCookiesServiceTest {
     class VisiteurSansCompte {
 
         /**
-         * Rattacher un anonyme a une ligne supposerait de l'identifier, c'est-à-dire
+         * Rattacher un anonyme à une ligne supposerait de l'identifier, c'est-à-dire
          * de collecter une donnée personnelle pour prouver qu'il refuse d'être suivi.
          */
         @Test

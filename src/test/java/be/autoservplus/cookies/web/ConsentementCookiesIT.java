@@ -39,17 +39,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Bandeau de consentement aux cookies de bout en bout (F25), sur un PostgreSQL réel.
  *
- * <p>Ce que seule une chaine complete peut établir : que la décision d'afficher le
+ * <p>Ce que seule une chaîne complète peut établir : que la décision d'afficher le
  * bandeau se prend bien au rendu serveur, que le CHECK de la base accepte les deux
  * nouvelles finalités, et surtout que modifier son choix <b>ajoute</b> des preuves
  * sans toucher aux précédentes.</p>
  *
  * <p>Les attributs du cookie sont vérifiés sur l'en-tête {@code Set-Cookie} lui-même
- * plutôt que sur l'objet {@code Cookie} reconstitue : c'est cette chaine que le
+ * plutôt que sur l'objet {@code Cookie} reconstitué : c'est cette chaîne que le
  * navigateur reçoit, et donc elle qui fait foi.</p>
  *
- * <p>Sans {@code @Transactional} de classe : les cookies et l'enchainement de deux
- * requêtes ne se constatent qu'après de vrais cycles. D'ou des adresses uniques par
+ * <p>Sans {@code @Transactional} de classe : les cookies et l'enchaînement de deux
+ * requêtes ne se constatent qu'après de vrais cycles. D'où des adresses uniques par
  * test, les données restant dans le conteneur.</p>
  */
 @SpringBootTest
@@ -77,7 +77,7 @@ class ConsentementCookiesIT extends SocleIntegration {
         });
     }
 
-    /** Preuves d'une finalité, de la plus ancienne a la plus récente. */
+    /** Preuves d'une finalité, de la plus ancienne à la plus récente. */
     private List<Consentement> preuves(String email, TypeDocumentConsentement finalite) {
         return transactions.execute(statut ->
                 consentements.findByUtilisateurEmailAndTypeDocument(email, finalite)
@@ -92,7 +92,7 @@ class ConsentementCookiesIT extends SocleIntegration {
 
     private String pageAccueil(Cookie... cookies) throws Exception {
         // MockMvc refuse un tableau de cookies vide : la première visite se joue donc
-        // sans appel a .cookie(), exactement comme un navigateur qui n'en a aucun.
+        // sans appel à .cookie(), exactement comme un navigateur qui n'en a aucun.
         MockHttpServletRequestBuilder requete = get("/");
         if (cookies.length > 0) {
             requete = requete.cookie(cookies);
@@ -108,7 +108,7 @@ class ConsentementCookiesIT extends SocleIntegration {
         return enTete;
     }
 
-    /** État coche, lu sur la balise de la finalité quel que soit le rendu de l'attribut. */
+    /** État coché, lu sur la balise de la finalité quel que soit le rendu de l'attribut. */
     private boolean caseCochee(String page, String finalite) {
         Matcher balise = Pattern.compile("<input[^>]*name=\"" + finalite + "\"[^>]*>").matcher(page);
         assertThat(balise.find()).as("case %s presente dans la page", finalite).isTrue();
@@ -126,9 +126,9 @@ class ConsentementCookiesIT extends SocleIntegration {
         }
 
         /**
-         * Le bandeau est absent du HTML lui-même, pas seulement masque : c'est ce qui
+         * Le bandeau est absent du HTML lui-même, pas seulement masqué : c'est ce qui
          * distingue une décision prise au serveur d'un masquage fait après coup, et ce
-         * qui evite qu'il clignote à chaque page pour qui a déjà répondu.
+         * qui évite qu'il clignote à chaque page pour qui a déjà répondu.
          */
         @Test
         @DisplayName("visite suivante : le bandeau n'est meme pas envoye")
@@ -185,10 +185,10 @@ class ConsentementCookiesIT extends SocleIntegration {
             assertThat(enTete).contains(PreferencesCookies.NOM_COOKIE + "=v1-11");
             assertThat(enTete).contains("Path=/");
             // Inaccessible au JavaScript : aucun script ne le lit, c'est le serveur qui
-            // decide du rendu du bandeau.
+            // décide du rendu du bandeau.
             assertThat(enTete).contains("HttpOnly");
-            // Lax et non Strict : Strict ne serait pas envoye sur une arrivée depuis un
-            // site tiers, et le bandeau reviendrait harceler qui a déjà refuse.
+            // Lax et non Strict : Strict ne serait pas envoyé sur une arrivée depuis un
+            // site tiers, et le bandeau reviendrait harceler qui a déjà refusé.
             assertThat(enTete).contains("SameSite=Lax");
 
             Matcher maxAge = MAX_AGE.matcher(enTete);
@@ -199,7 +199,7 @@ class ConsentementCookiesIT extends SocleIntegration {
         }
 
         /**
-         * Le champ « retour » est un parametre de requête : il peut être fabriqué. Sans
+         * Le champ « retour » est un paramètre de requête : il peut être fabriqué. Sans
          * filtre, il offrirait une redirection ouverte depuis une adresse AutoServ+,
          * point de départ classique d'un hameconnage.
          */
@@ -247,7 +247,7 @@ class ConsentementCookiesIT extends SocleIntegration {
         }
 
         /**
-         * Le coeur du modèle : une preuve qu'on ecrase cesse d'être une preuve. Deux
+         * Le cœur du modèle : une preuve qu'on écrase cesse d'être une preuve. Deux
          * passages successifs par « Gérer mes cookies » doivent laisser deux lignes par
          * finalité, la première inchangée.
          */
@@ -335,8 +335,8 @@ class ConsentementCookiesIT extends SocleIntegration {
             String page = mvc.perform(get("/cookies"))
                     .andReturn().getResponse().getContentAsString();
 
-            // Case cochée ET désactivée, et aucun parametre correspondant : l'écran ne
-            // peut pas laisser croire a un choix que le serveur ne lit pas.
+            // Case cochée ET désactivée, et aucun paramètre correspondant : l'écran ne
+            // peut pas laisser croire à un choix que le serveur ne lit pas.
             assertThat(page).contains("disabled");
             assertThat(page).doesNotContain("name=\"necessaires\"");
         }

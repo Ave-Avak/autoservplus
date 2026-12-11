@@ -23,20 +23,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Preuve de consentement aux cookies contre un PostgreSQL réel (F25).
  *
  * <p>Ce test existe pour que le commit qui livre le modèle porte lui-même sa preuve
- * base, sans dépendre du bandeau : ce qu'il etablit, aucun test a doublure ne le
+ * base, sans dépendre du bandeau : ce qu'il établit, aucun test à doublure ne le
  * peut. Les deux finalités {@code COOKIES_ANALYTIQUE} et {@code COOKIES_MARKETING}
  * n'existaient pas avant la migration V29. Une insertion les portant aurait été
- * rejetee par le CHECK {@code ck_consentement_type}. Qu'elles s'écrivent et se
+ * rejetée par le CHECK {@code ck_consentement_type}. Qu'elles s'écrivent et se
  * relisent <b>est</b> la vérification que V29 a bien élargi la contrainte, et si
- * quelqu'un revenait dessus, ce test tomberait, la ou le service en doublure
+ * quelqu'un revenait dessus, ce test tomberait, là où le service en doublure
  * continuerait de passer.</p>
  *
- * <p>Le cas choisi est asymetrique (accorde d'un cote, refuse de l'autre) parce
- * qu'il est le seul qu'un modèle a ligne unique ne saurait pas restituer : c'est
+ * <p>Le cas choisi est asymétrique (accordé d'un côté, refusé de l'autre) parce
+ * qu'il est le seul qu'un modèle à ligne unique ne saurait pas restituer : c'est
  * lui qui justifie la granularité par finalité.</p>
  *
- * <p>Le comportement append-only et le parcours HTTP complet relevent de
- * {@code ConsentementCookiesIT}, livre avec le bandeau.</p>
+ * <p>Le comportement append-only et le parcours HTTP complet relèvent de
+ * {@code ConsentementCookiesIT}, livré avec le bandeau.</p>
  */
 @SpringBootTest
 @DisplayName("Preuve de consentement aux cookies (integration)")
@@ -83,7 +83,7 @@ class PreuveConsentementCookiesIT extends SocleIntegration {
         assertThat(analytique.getDateConsentement()).isNotNull();
 
         // Le refus est écrit, pas omis : sans cette ligne, une absence resterait
-        // ambigue entre « a refusé » et « n'a jamais été interrogé ».
+        // ambiguë entre « a refusé » et « n'a jamais été interrogé ».
         Consentement marketing =
                 preuveUnique(marie.getEmail(), TypeDocumentConsentement.COOKIES_MARKETING);
         assertThat(marketing.isAccorde()).isFalse();
