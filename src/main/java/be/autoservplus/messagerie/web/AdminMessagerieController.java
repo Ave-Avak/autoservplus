@@ -25,10 +25,10 @@ import java.time.Clock;
 import java.util.UUID;
 
 /**
- * Messagerie cote garage (BL-5), sous {@code /admin/messages}.
+ * Messagerie côté garage (BL-5), sous {@code /admin/messages}.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
- * {@link AdminMessagerieService} redouble par {@code @PreAuthorize} en defense en
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
+ * {@link AdminMessagerieService} redouble par {@code @PreAuthorize} en défense en
  * profondeur.</p>
  */
 @Controller

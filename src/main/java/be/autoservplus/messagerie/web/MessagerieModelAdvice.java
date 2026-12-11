@@ -8,10 +8,10 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 /**
- * Expose le nombre de conversations a lire ({@code nombreFilsNonLus}) a toutes les
- * pages, pour l en-tete commun. Seule la liste des conversations le posait jusque-la.
+ * Expose le nombre de conversations à lire ({@code nombreFilsNonLus}) à toutes les
+ * pages, pour l'en-tête commun. Seule la liste des conversations le posait jusque-la.
  *
- * <p>Meme patron que {@code NotificationModelAdvice} : connexion partielle a zero,
+ * <p>Même patron que {@code NotificationModelAdvice} : connexion partielle à zéro,
  * service fourni par {@link ObjectProvider} pour les tests {@code @WebMvcTest}.</p>
  */
 @ControllerAdvice

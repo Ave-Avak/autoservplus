@@ -19,15 +19,15 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Message d un fil de discussion (BL-5). Table {@code message} du socle V7.
+ * Message d'un fil de discussion (BL-5). Table {@code message} du socle V7.
  *
- * <p><b>Immuable une fois envoye</b>, a l exception du drapeau de lecture. Un fil de
- * discussion est une trace de ce qui a ete dit : autoriser la reecriture permettrait
- * de modifier apres coup un accord donne sur un devis ou une consigne de reparation.
- * Le correctif normal est un nouveau message, pas la reecriture du precedent.</p>
+ * <p><b>Immuable une fois envoye</b>, à l'exception du drapeau de lecture. Un fil de
+ * discussion est une trace de ce qui a été dit : autoriser la reecriture permettrait
+ * de modifier après coup un accord donne sur un devis ou une consigne de reparation.
+ * Le correctif normal est un nouveau message, pas la reecriture du précédent.</p>
  *
- * <p>{@code lu} vaut faux a l envoi et ne concerne que le <b>destinataire</b> : c est
- * le cote oppose a {@link #role} qui le passera a vrai. Un expediteur n a pas a lire
+ * <p>{@code lu} vaut faux à l'envoi et ne concerne que le <b>destinataire</b> : c'est
+ * le côté opposé à {@link #role} qui le passera à vrai. Un expéditeur n'a pas à lire
  * son propre message.</p>
  */
 @Entity
@@ -69,7 +69,7 @@ public class Message extends BaseEntity {
     }
 
     /**
-     * @throws IllegalArgumentException corps vide : un message sans texte n a rien a
+     * @throws IllegalArgumentException corps vide : un message sans texte n'a rien à
      *                                  transmettre et la colonne est {@code NOT NULL}
      */
     public Message(Conversation conversation, Utilisateur expediteur, RoleExpediteur role,
@@ -88,8 +88,8 @@ public class Message extends BaseEntity {
     }
 
     /**
-     * Marque le message lu par le camp oppose. <b>Sans effet si c est l expediteur qui
-     * le relit</b> : le compteur de non-lus doit compter ce que l autre n a pas encore
+     * Marque le message lu par le camp oppose. <b>Sans effet si c'est l'expéditeur qui
+     * le relit</b> : le compteur de non-lus doit compter ce que l'autre n'a pas encore
      * vu, pas ce que son auteur revisite. Une seconde lecture garde la date de la première.
      */
     public void marquerLuPar(RoleExpediteur lecteur, Instant maintenant) {

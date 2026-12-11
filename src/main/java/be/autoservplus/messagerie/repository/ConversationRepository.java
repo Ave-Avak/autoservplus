@@ -15,11 +15,11 @@ import java.util.UUID;
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
 
     /**
-     * Fil adresse par sa reference publique, messages charges.
+     * Fil adresse par sa référence publique, messages charges.
      *
-     * <p>{@code LEFT JOIN FETCH} et non {@code JOIN FETCH} : un fil vient d etre ouvert
-     * sans encore porter de message dans la meme requete, et un {@code JOIN} l aurait
-     * fait disparaitre du resultat.</p>
+     * <p>{@code LEFT JOIN FETCH} et non {@code JOIN FETCH} : un fil vient d'être ouvert
+     * sans encore porter de message dans la même requête, et un {@code JOIN} l'aurait
+     * fait disparaître du résultat.</p>
      */
     @Query("""
             SELECT DISTINCT c FROM Conversation c
@@ -37,7 +37,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
     /** Fils d'un dossier, du plus récent au plus ancien. */
     List<Conversation> findByIntervention_IdOrderByIdDesc(Long interventionId);
 
-    /** Fils du membre, le plus recemment remue d abord. */
+    /** Fils du membre, le plus récemment remue d'abord. */
     @Query("""
             SELECT c FROM Conversation c
             WHERE c.membre = :membre
@@ -75,8 +75,8 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
      * Nombre de fils du membre comportant au moins un message non lu venu du garage.
      *
      * <p>Compte des <b>fils</b> et non des messages : le compteur de navigation dit
-     * combien de conversations reclament une lecture, pas combien de phrases y ont ete
-     * ecrites.</p>
+     * combien de conversations réclament une lecture, pas combien de phrases y ont été
+     * écrites.</p>
      */
     @Query("""
             SELECT COUNT(DISTINCT c) FROM Conversation c

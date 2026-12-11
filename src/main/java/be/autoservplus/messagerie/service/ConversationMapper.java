@@ -15,13 +15,13 @@ import java.util.List;
 /**
  * Projection des fils de discussion vers leurs DTO (BL-5).
  *
- * <p><b>Composant separe et non methodes partagees entre les deux services.</b> Les
- * deux services portent un {@code @PreAuthorize} de classe (l un
- * {@code isAuthenticated()}, l autre {@code hasRole('ADMINISTRATEUR')}) et se
- * passer une methode de projection de l un a l autre la ferait traverser un proxy de
- * securite dont ce n est pas le role. La conversion n a aucune autorisation a
- * verifier : elle recoit une entite deja chargee par un appelant qui, lui, a fait le
- * controle.</p>
+ * <p><b>Composant séparé et non méthodes partagées entre les deux services.</b> Les
+ * deux services portent un {@code @PreAuthorize} de classe (l'un
+ * {@code isAuthenticated()}, l'autre {@code hasRole('ADMINISTRATEUR')}) et se
+ * passer une méthode de projection de l'un à l'autre la ferait traverser un proxy de
+ * sécurité dont ce n'est pas le rôle. La conversion n'a aucune autorisation à
+ * vérifier : elle reçoit une entité déjà chargée par un appelant qui, lui, a fait le
+ * contrôle.</p>
  */
 @Component
 public class ConversationMapper {
@@ -32,12 +32,12 @@ public class ConversationMapper {
         this.messages = messages;
     }
 
-    /** Ligne de liste : les messages ne sont pas charges, seul leur compte importe. */
+    /** Ligne de liste : les messages ne sont pas chargés, seul leur compte importe. */
     public ConversationVue resume(Conversation fil, RoleExpediteur lecteur, ZoneId zone) {
         return vue(fil, lecteur, zone, List.of());
     }
 
-    /** Vue de detail, messages compris. */
+    /** Vue de détail, messages compris. */
     public ConversationVue detail(Conversation fil, RoleExpediteur lecteur, ZoneId zone) {
         return suite(fil, lecteur, zone, 0L);
     }

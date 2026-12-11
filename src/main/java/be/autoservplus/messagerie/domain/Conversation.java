@@ -26,27 +26,27 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Fil de discussion entre un membre et l administration du garage (BL-5). Table
- * {@code conversation} du socle V7, restee vide jusqu ici.
+ * Fil de discussion entre un membre et l'administration du garage (BL-5). Table
+ * {@code conversation} du socle V7, restée vide jusqu'ici.
  *
- * <p><b>Membre et garage, jamais membre et membre.</b> Le schema le dit deja : un seul
- * {@code membre_id}, et le camp d en face est designe par un role
- * ({@link RoleExpediteur#ADMINISTRATEUR}) et non par un second titulaire. Il n existe
- * donc aucun chemin par lequel deux clients se parleraient, et rien a bloquer entre
+ * <p><b>Membre et garage, jamais membre et membre.</b> Le schéma le dit déjà : un seul
+ * {@code membre_id}, et le camp d'en face est désigné par un rôle
+ * ({@link RoleExpediteur#ADMINISTRATEUR}) et non par un second titulaire. Il n'existe
+ * donc aucun chemin par lequel deux clients se parleraient, et rien à bloquer entre
  * eux.</p>
  *
- * <p><b>Rattachement a une intervention, facultatif.</b> {@code intervention_id} est
- * la seule accroche prevue au socle et elle est nullable : un fil peut donc porter sur
- * des travaux precis ou rester libre. <b>Aucun rattachement a un rendez-vous ni a une
- * commande</b> : le schema n a pas ces colonnes, et le membre qui veut parler d une
- * commande ouvre un fil libre en citant sa reference dans le message. Ajouter ces
- * accroches supposerait une migration et un ecran qui fasse choisir le contexte
- * (evolution documentee, arbitree en faveur de l option sans migration).</p>
+ * <p><b>Rattachement à une intervention, facultatif.</b> {@code intervention_id} est
+ * la seule accroche prévue au socle et elle est nullable : un fil peut donc porter sur
+ * des travaux précis ou rester libre. <b>Aucun rattachement à un rendez-vous ni à une
+ * commande</b> : le schéma n'a pas ces colonnes, et le membre qui veut parler d'une
+ * commande ouvre un fil libre en citant sa référence dans le message. Ajouter ces
+ * accroches supposerait une migration et un écran qui fasse choisir le contexte
+ * (évolution documentée, arbitree en faveur de l'option sans migration).</p>
  *
- * <p><b>Cloture reversible.</b> {@code cloturee} ferme le fil sans le supprimer : la
+ * <p><b>Clôture réversible.</b> {@code cloturee} ferme le fil sans le supprimer : la
  * trace reste lisible, et le garage peut rouvrir si le sujet revient. Un fil clos
- * n accepte plus de message : la garde vit ici et non dans le service, pour qu aucun
- * appelant ne puisse l oublier.</p>
+ * n'accepte plus de message : la garde vit ici et non dans le service, pour qu'aucun
+ * appelant ne puisse l'oublier.</p>
  */
 @Entity
 @Table(name = "conversation")
@@ -107,7 +107,7 @@ public class Conversation extends BaseEntity {
      * Ouvre un fil au nom du membre.
      *
      * @param numero       numéro {@code FIL-AAAA-NNNN} attribué par le compteur annuel
-     * @param intervention travaux concernes, ou {@code null} pour un fil libre
+     * @param intervention travaux concernés, ou {@code null} pour un fil libre
      * @throws IllegalArgumentException sujet vide
      */
     public Conversation(String numero, Utilisateur membre, Intervention intervention, String sujet) {
@@ -140,7 +140,7 @@ public class Conversation extends BaseEntity {
      * Ajoute un message au fil.
      *
      * @throws IllegalStateException fil clos : rouvrir est un geste explicite du
-     *                               garage, pas un effet de bord de la reponse
+     *                               garage, pas un effet de bord de la réponse
      */
     public Message ajouter(Utilisateur expediteur, RoleExpediteur role, String corps,
                            Instant maintenant) {
@@ -152,7 +152,7 @@ public class Conversation extends BaseEntity {
         return message;
     }
 
-    /** Marque lus les messages venus du camp oppose au lecteur. */
+    /** Marque lus les messages venus du camp opposé au lecteur. */
     public void marquerLuPar(RoleExpediteur lecteur, Instant maintenant) {
         messages.forEach(message -> message.marquerLuPar(lecteur, maintenant));
     }

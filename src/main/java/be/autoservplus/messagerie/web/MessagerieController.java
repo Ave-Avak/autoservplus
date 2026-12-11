@@ -27,15 +27,15 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
- * Messagerie cote membre (BL-5), sous {@code /mes-messages}.
+ * Messagerie côté membre (BL-5), sous {@code /mes-messages}.
  *
- * <p>La protection d URL exige l authentification. {@link MessagerieService} redouble
- * par {@code @PreAuthorize} de classe et porte le controle de propriete. L identite
- * vient du contexte de securite, jamais de l URL.</p>
+ * <p>La protection d'URL exige l'authentification. {@link MessagerieService} redouble
+ * par {@code @PreAuthorize} de classe et porte le contrôle de propriété. L'identité
+ * vient du contexte de sécurité, jamais de l'URL.</p>
  *
- * <p>POST-redirect-flash sur les deux ecritures. Aucun {@code try/catch} :
+ * <p>POST-redirect-flash sur les deux écritures. Aucun {@code try/catch} :
  * {@code RessourceIntrouvableException} porte {@code @ResponseStatus(NOT_FOUND)}, un
- * fil inconnu ou d autrui produit donc un 404 sans code supplementaire.</p>
+ * fil inconnu ou d'autrui produit donc un 404 sans code supplémentaire.</p>
  */
 @Controller
 @RequestMapping("/mes-messages")
@@ -185,7 +185,7 @@ public class MessagerieController {
         try {
             messagerie.repondre(membre.getUsername(), reference, formulaire.getCorps());
         } catch (IllegalStateException e) {
-            // Fil cloture entre l'affichage et l'envoi : cas metier, pas une panne.
+            // Fil cloture entre l'affichage et l'envoi : cas métier, pas une panne.
             redirection.addFlashAttribute("erreur", msg("messagerie.cloture.refus"));
             return "redirect:/mes-messages/" + reference;
         }

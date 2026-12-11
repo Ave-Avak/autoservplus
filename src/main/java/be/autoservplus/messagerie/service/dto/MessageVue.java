@@ -6,11 +6,11 @@ import be.autoservplus.messagerie.domain.RoleExpediteur;
 import java.time.LocalDateTime;
 
 /**
- * Un message tel qu il s affiche dans un fil (BL-5).
+ * Un message tel qu'il s'affiche dans un fil (BL-5).
  *
- * <p>{@code duGarage} plutot que le nom de l expediteur : cote membre, le garage
- * parle d une seule voix, savoir quel employe a repondu n apporte rien au client et
- * exposerait le personnel. Cote garage, le prenom du membre suffit a situer le fil.</p>
+ * <p>{@code duGarage} plutôt que le nom de l'expéditeur : côté membre, le garage
+ * parle d'une seule voix, savoir quel employé a répondu n'apporte rien au client et
+ * exposerait le personnel. Côté garage, le prénom du membre suffit à situer le fil.</p>
  */
 public record MessageVue(
         /** Identifiant du message, curseur du rafraîchissement : le fil ne rend que les suivants. */

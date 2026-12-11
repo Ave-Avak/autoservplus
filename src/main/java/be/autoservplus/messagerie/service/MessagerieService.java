@@ -38,22 +38,22 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Messagerie entre un membre et le garage (BL-5), cote membre.
+ * Messagerie entre un membre et le garage (BL-5), côté membre.
  *
- * <p><b>Ownership systematique.</b> Chaque acces passe par le couple (reference,
- * membre). Le fil d autrui remonte en {@link RessourceIntrouvableException}, donc 404
- * et non 403 : repondre « interdit » confirmerait que la reference existe.</p>
+ * <p><b>Ownership systématique.</b> Chaque accès passe par le couple (référence,
+ * membre). Le fil d'autrui remonte en {@link RessourceIntrouvableException}, donc 404
+ * et non 403 : répondre « interdit » confirmerait que la référence existe.</p>
  *
- * <p><b>Rattachement facultatif a une intervention seulement.</b> Le socle V7 ne
- * prevoit que {@code conversation.intervention_id}. Il n existe ni {@code rdv_id} ni
+ * <p><b>Rattachement facultatif à une intervention seulement.</b> Le socle V7 ne
+ * prévoit que {@code conversation.intervention_id}. Il n'existe ni {@code rdv_id} ni
  * {@code commande_id}. Un fil peut donc porter sur des travaux, ou rester libre. Le
- * membre qui veut parler d une commande ouvre un fil libre et cite sa reference dans
- * le message, arbitrage retenu contre l ajout d une migration et d un ecran de choix
+ * membre qui veut parler d'une commande ouvre un fil libre et cite sa référence dans
+ * le message, arbitrage retenu contre l'ajout d'une migration et d'un écran de choix
  * de contexte.</p>
  *
- * <p><b>Notification dans la transaction</b>, contrairement aux listeners d evenement :
- * il n y a pas d evenement ici, l envoi est l action elle-meme. Un echec doit annuler
- * l ensemble plutot que laisser un message que personne ne verra jamais.</p>
+ * <p><b>Notification dans la transaction</b>, contrairement aux listeners d'événement :
+ * il n'y a pas d'événement ici, l'envoi est l'action elle-même. Un échec doit annuler
+ * l'ensemble plutôt que laisser un message que personne ne verra jamais.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -121,9 +121,9 @@ public class MessagerieService {
     }
 
     /**
-     * Detail d un fil du membre. <b>Marque au passage les messages du garage comme
-     * lus</b> : ouvrir le fil, c est le lire. Une action distincte « marquer comme lu »
-     * obligerait a un second geste pour un effet que la consultation vient de produire.
+     * Détail d'un fil du membre. <b>Marque au passage les messages du garage comme
+     * lus</b> : ouvrir le fil, c'est le lire. Une action distincte « marquer comme lu »
+     * obligerait à un second geste pour un effet que la consultation vient de produire.
      */
     @Transactional
     public ConversationVue lire(String email, UUID reference) {
@@ -146,13 +146,13 @@ public class MessagerieService {
         return mapper.suite(fil, RoleExpediteur.MEMBRE, parametres.courants().zone(), apres);
     }
 
-    // --- ecriture -----------------------------------------------------------------------
+    // --- écriture -----------------------------------------------------------------------
 
     /**
-     * Ouvre un fil et y depose le premier message.
+     * Ouvre un fil et y dépose le premier message.
      *
-     * @param referenceIntervention travaux concernes, ou {@code null} pour un fil libre
-     * @throws RessourceIntrouvableException intervention inconnue ou d autrui
+     * @param referenceIntervention travaux concernés, ou {@code null} pour un fil libre
+     * @throws RessourceIntrouvableException intervention inconnue ou d'autrui
      */
     @Transactional
     public UUID ouvrir(String email, String sujet, String corps, UUID referenceIntervention) {
@@ -226,7 +226,7 @@ public class MessagerieService {
                 .orElseThrow(() -> new RessourceIntrouvableException("Rdv", referenceRdv));
     }
 
-    /** Repond dans un fil du membre. */
+    /** Répond dans un fil du membre. */
     @Transactional
     public void repondre(String email, UUID reference, String corps) {
         Conversation fil = filDuMembre(email, reference);
@@ -235,7 +235,7 @@ public class MessagerieService {
         prevenirLeGarage(fil, membre);
     }
 
-    // --- helpers privees -----------------------------------------------------------------
+    // --- helpers privées -----------------------------------------------------------------
 
     private Conversation filDuMembre(String email, UUID reference) {
         Conversation fil = conversations.findByReferenceAvecMessages(reference)

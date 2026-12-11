@@ -30,18 +30,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Cote garage de la messagerie (BL-5).
+ * Côté garage de la messagerie (BL-5).
  *
- * <p>Aucun controle de propriete ici, et c est voulu : le garage est le second
+ * <p>Aucun contrôle de propriété ici, et c'est voulu : le garage est le second
  * interlocuteur de <b>tous</b> les fils. Le cloisonnement porte sur le membre, pas sur
- * l administration.</p>
+ * l'administration.</p>
  *
- * <p>{@code @PreAuthorize} de classe en defense en profondeur : la protection d URL
- * {@code /admin/**} filtre deja le role, le service refuse en second.</p>
+ * <p>{@code @PreAuthorize} de classe en défense en profondeur : la protection d'URL
+ * {@code /admin/**} filtre déjà le rôle, le service refuse en second.</p>
  *
- * <p><b>La cloture est reversible</b> : elle ferme le fil sans effacer la trace, et le
- * garage peut rouvrir si le sujet revient. Repondre ne rouvre pas automatiquement :
- * la reouverture est un geste explicite, sans quoi une reponse malencontreuse
+ * <p><b>La clôture est réversible</b> : elle ferme le fil sans effacer la trace, et le
+ * garage peut rouvrir si le sujet revient. Répondre ne rouvre pas automatiquement :
+ * la reouverture est un geste explicite, sans quoi une réponse malencontreuse
  * relancerait un dossier que le garage venait de clore.</p>
  */
 @Service
@@ -97,7 +97,7 @@ public class AdminMessagerieService {
     /** Fils par page au back-office. */
     public static final int TAILLE_PAGE = 50;
 
-    /** Detail d un fil. Ouvrir vaut lecture, comme cote membre. */
+    /** Détail d'un fil. Ouvrir vaut lecture, comme côté membre. */
     @Transactional
     public ConversationVue lire(UUID reference) {
         Conversation fil = charger(reference);

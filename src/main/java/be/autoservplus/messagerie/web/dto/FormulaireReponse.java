@@ -3,7 +3,7 @@ package be.autoservplus.messagerie.web.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Reponse dans un fil existant (BL-5), cote membre comme cote garage. */
+/** Réponse dans un fil existant (BL-5), côté membre comme côté garage. */
 public class FormulaireReponse {
 
     @NotBlank
