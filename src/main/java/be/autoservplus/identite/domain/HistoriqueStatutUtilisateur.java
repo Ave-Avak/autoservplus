@@ -23,24 +23,24 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Une suspension ou une reactivation de compte, telle qu elle s est produite
+ * Une suspension ou une réactivation de compte, telle qu'elle s'est produite
  * (CdC 5.2.3).
  *
  * <p>Journal append-only, sur le patron de {@code HistoriqueStatutIntervention} : une
- * ligne par transition, ecrite dans la transaction de la transition, jamais modifiee
+ * ligne par transition, écrite dans la transaction de la transition, jamais modifiée
  * ensuite. Aucun {@code deleted_at}. Rien ne se supprime dans un journal.</p>
  *
- * <p><b>Pourquoi cette table alors que {@code utilisateur} porte deja
- * {@code updated_by}.</b> Les colonnes d audit gardent le DERNIER geste, jamais la
- * suite : suspendre, reactiver, resuspendre n y laisse qu une ligne. Or la question
- * qu on pose a un journal (qui a suspendu ce compte, quand, et pourquoi) porte
- * precisement sur ce que l audit ecrase.</p>
+ * <p><b>Pourquoi cette table alors que {@code utilisateur} porte déjà
+ * {@code updated_by}.</b> Les colonnes d'audit gardent le DERNIER geste, jamais la
+ * suite : suspendre, réactiver, resuspendre n'y laisse qu'une ligne. Or la question
+ * qu'on pose à un journal (qui a suspendu ce compte, quand, et pourquoi) porte
+ * précisément sur ce que l'audit écrase.</p>
  *
- * <p>{@code horodatage} est l instant <b>metier</b>, fourni par l horloge injectee du
+ * <p>{@code horodatage} est l'instant <b>métier</b>, fourni par l'horloge injectée du
  * service, distinct de {@code createdAt} que la base pose. {@code auteur} est
- * nullable et sa cle etrangere est en {@code ON DELETE SET NULL} : la trace doit
- * survivre a la disparition de son auteur, faute de quoi supprimer un compte
- * effacerait l historique des decisions qu il a prises sur les autres.</p>
+ * nullable et sa clé étrangère est en {@code ON DELETE SET NULL} : la trace doit
+ * survivre à la disparition de son auteur, faute de quoi supprimer un compte
+ * effacerait l'historique des décisions qu'il a prises sur les autres.</p>
  */
 @Entity
 @Table(name = "historique_statut_utilisateur")
@@ -97,8 +97,8 @@ public class HistoriqueStatutUtilisateur {
     }
 
     /**
-     * @param motif obligatoire a la suspension, sans objet a la reactivation :
-     *              l obligation est portee par le service, la ou la distinction entre
+     * @param motif obligatoire à la suspension, sans objet à la réactivation :
+     *              l'obligation est portée par le service, là où la distinction entre
      *              les deux gestes existe, et non par la base qui sert les deux
      */
     public HistoriqueStatutUtilisateur(Utilisateur utilisateur, StatutUtilisateur statutAvant,

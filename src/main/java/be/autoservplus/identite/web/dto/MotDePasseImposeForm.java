@@ -2,7 +2,7 @@ package be.autoservplus.identite.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-/** Premier mot de passe choisi a la connexion, quand celui en vigueur a ete remis. */
+/** Premier mot de passe choisi à la connexion, quand celui en vigueur a été remis. */
 public class MotDePasseImposeForm {
 
     @NotBlank(message = "{validation.motDePasse.obligatoire}")

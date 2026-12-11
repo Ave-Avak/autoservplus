@@ -32,10 +32,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Parcours d inscription et de verification d adresse.
+ * Parcours d'inscription et de vérification d'adresse.
  *
- * <p>Le controleur ne porte aucune regle metier : il valide la forme des donnees,
- * delegue au service, et traduit le resultat en vue. Toute logique reste dans
+ * <p>Le contrôleur ne porte aucune règle métier : il valide la forme des données,
+ * délègue au service, et traduit le résultat en vue. Toute logique reste dans
  * {@link InscriptionService}.</p>
  */
 @Controller
@@ -45,7 +45,7 @@ public class InscriptionController {
     private final LimiteurDemandesCourriel limiteur;
     private final MessageSource messages;
     private final PiegeAntiBot pieges;
-    /** Absent quand aucune cle secrete n est configuree : voir TurnstileClientConfig. */
+    /** Absent quand aucune clé secrète n'est configurée : voir TurnstileClientConfig. */
     private final Optional<VerificateurTurnstile> turnstile;
     private final String cleTurnstile;
     private final VersionsDocumentsService versionsDocuments;
@@ -68,8 +68,8 @@ public class InscriptionController {
     }
 
     /**
-     * Jeton refuse, ou absent alors que Turnstile est configure. Rend {@code false}
-     * quand Turnstile n est pas configure : les trois autres couches suffisent alors.
+     * Jeton refusé, ou absent alors que Turnstile est configuré. Rend {@code false}
+     * quand Turnstile n'est pas configuré : les trois autres couches suffisent alors.
      */
     private boolean turnstileRefuse(String jeton, HttpServletRequest requete) {
         return turnstile.isPresent()
@@ -109,11 +109,11 @@ public class InscriptionController {
     }
 
     /**
-     * Traite l inscription.
+     * Traite l'inscription.
      *
-     * <p>Le plafond est consomme <b>avant</b> la validation et avant tout acces a la
-     * base : un formulaire rejete pour saisie invalide coute donc autant qu un autre,
-     * sans quoi il suffirait d envoyer des saisies fautives pour sonder sans limite.</p>
+     * <p>Le plafond est consommé <b>avant</b> la validation et avant tout accès à la
+     * base : un formulaire rejeté pour saisie invalide coûte donc autant qu'un autre,
+     * sans quoi il suffirait d'envoyer des saisies fautives pour sonder sans limite.</p>
      */
     @PostMapping("/inscription")
     public String traiterFormulaire(@Valid @ModelAttribute("formulaire") InscriptionForm formulaire,
@@ -128,8 +128,8 @@ public class InscriptionController {
                                     @RequestParam(name = VerificateurTurnstile.CHAMP_JETON,
                                             required = false) String jetonTurnstile) {
 
-        // Ecarte en silence : dire au robot ce qui l a trahi, c est lui dire quoi
-        // corriger. Un visiteur legitime ne peut pas atteindre ce cas.
+        // Écarté en silence : dire au robot ce qui l'a trahi, c'est lui dire quoi
+        // corriger. Un visiteur légitime ne peut pas atteindre ce cas.
         if (pieges.soumissionAutomatique(piege, horodatage)
                 || turnstileRefuse(jetonTurnstile, requete)) {
             return versConfirmation(formulaire, erreurs, redirection);
@@ -206,11 +206,11 @@ public class InscriptionController {
     }
 
     /**
-     * Formulaire public de renvoi du courriel de verification.
+     * Formulaire public de renvoi du courriel de vérification.
      *
-     * <p>La route vit sous /inscription, deja ouverte a l anonyme par
-     * SecuriteConfig : c est la suite du parcours d inscription, et la placer ailleurs
-     * obligerait a elargir la surface publique pour un ecran qui n en a pas besoin.</p>
+     * <p>La route vit sous /inscription, déjà ouverte à l'anonyme par
+     * SecuriteConfig : c'est la suite du parcours d'inscription, et la placer ailleurs
+     * obligerait à élargir la surface publique pour un écran qui n'en a pas besoin.</p>
      */
     @FormulairePublic
     @GetMapping("/inscription/renvoyer-verification")
@@ -222,8 +222,8 @@ public class InscriptionController {
     /**
      * Traite la demande de renvoi.
      *
-     * <p>Rend TOUJOURS la meme vue, sans exposer l adresse saisie ni le sort reel de la
-     * demande : le service ne remonte rien qui permettrait de les distinguer. C est le
+     * <p>Rend TOUJOURS la même vue, sans exposer l'adresse saisie ni le sort réel de la
+     * demande : le service ne remonte rien qui permettrait de les distinguer. C'est le
      * courriel, et lui seul, qui renseigne le titulaire du compte.</p>
      */
     @PostMapping("/inscription/renvoyer-verification")
@@ -235,15 +235,15 @@ public class InscriptionController {
                                                     required = false) String horodatage,
                                             @RequestParam(name = VerificateurTurnstile.CHAMP_JETON,
                                                     required = false) String jetonTurnstile) {
-        // Meme page que le cas nominal : la neutralite de cet ecran vaut aussi face a
-        // un robot, qui ne doit pas apprendre qu il a ete repere.
+        // Même page que le cas nominal : la neutralité de cet écran vaut aussi face à
+        // un robot, qui ne doit pas apprendre qu'il a été repéré.
         if (pieges.soumissionAutomatique(piege, horodatage)
                 || turnstileRefuse(jetonTurnstile, requete)) {
             return "identite/renvoyer-verification-envoye";
         }
-        // Decompte AVANT le service, donc avant toute recherche en base : le compteur
+        // Décompte AVANT le service, donc avant toute recherche en base : le compteur
         // monte pareil pour une adresse inconnue, ce qui est la condition pour que le
-        // plafond n introduise pas l oracle que cet ecran est fait pour taire.
+        // plafond n'introduise pas l'oracle que cet écran est fait pour taire.
         if (limiteur.autoriser(email, requete.getRemoteAddr())) {
             service.demanderRenvoiVerification(email);
         } else {

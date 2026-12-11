@@ -18,29 +18,29 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Acces aux comptes de la plateforme.
+ * Accès aux comptes de la plateforme.
  *
- * <p>Spring Data construit les requetes a partir du nom des methodes. Le filtre sur la
- * suppression logique est applique automatiquement par l annotation SQLRestriction posee
- * sur l entite : aucune methode n a besoin de le repeter.</p>
+ * <p>Spring Data construit les requêtes à partir du nom des méthodes. Le filtre sur la
+ * suppression logique est appliqué automatiquement par l'annotation SQLRestriction posée
+ * sur l'entité : aucune méthode n'a besoin de le répéter.</p>
  */
 public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> {
 
     Optional<Utilisateur> findByEmail(String email);
 
     /**
-     * Le compte, verrou de ligne pose jusqu a la fin de la transaction, pour verifier un
-     * second facteur. Sans lui, deux verifications simultanees lisent le meme etat : le
-     * meme code passe deux fois, et des echecs paralleles s ecrasent au lieu de s ajouter,
-     * ce qui permettrait d essayer des codes sans jamais atteindre le seuil.
+     * Le compte, verrou de ligne pose jusqu'à la fin de la transaction, pour vérifier un
+     * second facteur. Sans lui, deux vérifications simultanées lisent le même état : le
+     * même code passe deux fois, et des échecs paralleles s'ecrasent au lieu de s'ajouter,
+     * ce qui permettrait d'essayer des codes sans jamais atteindre le seuil.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Utilisateur> findForUpdateByEmail(String email);
 
     /**
-     * Anti-rejeu atomique : le pas n est enregistre que s il depasse strictement le
-     * dernier accepte. Zero ligne modifiee signifie qu une autre verification l a
-     * deja consomme.
+     * Anti-rejeu atomique : le pas n'est enregistré que s'il dépasse strictement le
+     * dernier accepte. Zéro ligne modifiée signifie qu'une autre vérification l'a
+     * déjà consomme.
      */
     @Modifying(flushAutomatically = true)
     @Query("""
@@ -64,11 +64,11 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
     Optional<Utilisateur> findByJetonDefinitionHache(String empreinte);
 
     /**
-     * Une demande de changement vise-t-elle deja cette adresse ?
+     * Une demande de changement vise-t-elle déjà cette adresse ?
      *
      * <p>Distinct de {@link #existsByEmail(String)} : une adresse peut
-     * n appartenir a personne et etre pourtant reservee par une demande en cours. Les
-     * deux controles sont necessaires, et l index partiel
+     * n'appartenir a personne et être pourtant réservée par une demande en cours. Les
+     * deux contrôles sont nécessaires, et l'index partiel
      * {@code uq_utilisateur_email_en_attente} reprend celui-ci en base.</p>
      */
     boolean existsByEmailEnAttente(String emailEnAttente);
@@ -77,18 +77,18 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
 
     long countByStatut(StatutUtilisateur statut);
 
-    /** Comptes du back-office, pour l ecran de gestion des administrateurs. */
+    /** Comptes du back-office, pour l'écran de gestion des administrateurs. */
     List<Utilisateur> findByTypeUtilisateurInOrderByNomAscPrenomAsc(
             Collection<TypeUtilisateur> types);
 
     /**
-     * Combien de super-administrateurs ACTIFS, en excluant un compte donne ?
+     * Combien de super-administrateurs ACTIFS, en excluant un compte donné ?
      *
-     * <p>Sert l invariant  il doit rester un super-administrateur actif  : la question
-     * posee avant de suspendre est  combien en resterait-il ? , donc le compte vise
-     * doit sortir du decompte. L exclusion est faite ICI plutot que par une
-     * soustraction cote service : soustraire un supposerait que le compte vise est
-     * lui-meme actif, ce qui est vrai a la suspension et faux partout ailleurs.</p>
+     * <p>Sert l'invariant  il doit rester un super-administrateur actif  : la question
+     * posée avant de suspendre est  combien en resterait-il ? , donc le compte vise
+     * doit sortir du décompte. L'exclusion est faite ICI plutôt que par une
+     * soustraction côté service : soustraire un supposerait que le compte visé est
+     * lui-même actif, ce qui est vrai à la suspension et faux partout ailleurs.</p>
      */
     @Query("""
            select count(u) from Utilisateur u
@@ -99,21 +99,21 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
     long compterSuperAdministrateursActifsSauf(@Param("exclu") Long exclu);
 
     /**
-     * Recherche des membres par nom, prenom ou adresse, pour l ecran de gestion.
+     * Recherche des membres par nom, prénom ou adresse, pour l'écran de gestion.
      *
      * <p><b>Le motif est un MOTIF, jamais un terme, et jamais nul.</b> La version
-     * precedente testait {@code :filtre is null} pour rendre tout le monde quand rien
-     * n etait cherche : PostgreSQL ne sait pas inferer le type d un parametre nul et
-     * echouait sur {@code function lower(bytea) does not exist}. L ecran repondait
-     * 500 des son ouverture. Meme piege que celui deja consigne pour le journal
-     * d audit (BL-7).
+     * précédente testait {@code :filtre is null} pour rendre tout le monde quand rien
+     * n'était cherché : PostgreSQL ne sait pas inférer le type d'un paramètre nul et
+     * échouait sur {@code function lower(bytea) does not exist}. L'écran répondait
+     * 500 dès son ouverture. Même piège que celui déjà consigné pour le journal
+     * d'audit (BL-7).
      *
-     * <p>Plutot que de caster le parametre, l appelant compose le motif et passe
-     * {@code %} quand il n y a pas de recherche : la requete n a plus de branche
-     * nulle du tout, donc plus rien a inferer. Une condition en moins vaut mieux
-     * qu une condition rendue correcte.</p>
+     * <p>Plutôt que de caster le paramètre, l'appelant compose le motif et passe
+     * {@code %} quand il n'y a pas de recherche : la requête n'a plus de branche
+     * nulle du tout, donc plus rien à inferer. Une condition en moins vaut mieux
+     * qu'une condition rendue correcte.</p>
      *
-     * @param motif motif SQL deja borne par des {@code %}, en minuscules
+     * @param motif motif SQL déjà borne par des {@code %}, en minuscules
      */
     @Query("""
            select u from Utilisateur u

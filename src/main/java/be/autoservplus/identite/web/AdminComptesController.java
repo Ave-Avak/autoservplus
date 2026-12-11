@@ -44,14 +44,14 @@ import java.util.UUID;
 /**
  * Gestion des comptes depuis le back-office (CdC 5.2.3).
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR. Le service
- * redouble par {@code @PreAuthorize}, et c est lui qui porte l exclusivite des
- * pouvoirs sur les comptes privilegies. Le controleur n arbitre rien : il affiche,
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR. Le service
+ * redoublé par {@code @PreAuthorize}, et c'est lui qui porte l'exclusivité des
+ * pouvoirs sur les comptes privilégiés. Le contrôleur n'arbitre rien : il affiche,
  * transmet, et traduit les refus.</p>
  *
- * <p>Toutes les mutations passent par POST puis redirection : un rafraichissement ne
- * doit pas rejouer une suspension, et le message de confirmation doit survivre a la
- * redirection sans que l URL en porte la trace.</p>
+ * <p>Toutes les mutations passent par POST puis redirection : un rafraîchissement ne
+ * doit pas rejouer une suspension, et le message de confirmation doit survivre à la
+ * redirection sans que l'URL en porte la trace.</p>
  */
 @Controller
 @RequestMapping("/admin/comptes")
@@ -98,7 +98,7 @@ public class AdminComptesController {
         return "admin/comptes";
     }
 
-    /** Comptes du back-office. La garde est au service : lui seul connaît l auteur. */
+    /** Comptes du back-office. La garde est au service : lui seul connaît l'auteur. */
     @GetMapping("/administrateurs")
     public String administrateurs(Model modele) {
         modele.addAttribute("comptes", service.comptesPrivilegies().stream()
@@ -214,9 +214,9 @@ public class AdminComptesController {
     }
 
     /**
-     * Formulaire de creation d un administrateur. La garde est posee ICI, et non au seul
-     * service : ce GET n appelle aucun service, et sans elle un administrateur ordinaire
-     * verrait le formulaire avant d etre refuse a l envoi.
+     * Formulaire de création d'un administrateur. La garde est posée ICI, et non au seul
+     * service : ce GET n'appelle aucun service, et sans elle un administrateur ordinaire
+     * verrait le formulaire avant d'être refusé à l'envoi.
      */
     @GetMapping("/administrateurs/nouveau")
     @PreAuthorize("hasRole('SUPER_ADMINISTRATEUR')")
@@ -226,7 +226,7 @@ public class AdminComptesController {
         return "admin/administrateur-nouveau";
     }
 
-    /** Meme garde qu au GET : un envoi invalide re-rend le formulaire avant tout appel au service. */
+    /** Même garde qu'au GET : un envoi invalide re-rend le formulaire avant tout appel au service. */
     @PostMapping("/administrateurs/nouveau")
     @PreAuthorize("hasRole('SUPER_ADMINISTRATEUR')")
     public String creerAdministrateur(
@@ -278,7 +278,7 @@ public class AdminComptesController {
             service.suspendre(reference, motif);
             redirection.addFlashAttribute("message", msg("admin.comptes.suspendu"));
         } catch (RefusTraduit refus) {
-            // Le refus PORTE sa cle : le controleur traduit, sans table a tenir.
+            // Le refus PORTE sa clé : le contrôleur traduit, sans table à tenir.
             redirection.addFlashAttribute("erreur", msg(refus.getCleMessage()));
         }
         return "redirect:/admin/comptes/" + reference;

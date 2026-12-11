@@ -2,7 +2,7 @@ package be.autoservplus.identite.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-/** Saisie d un nouveau mot de passe depuis un lien de reinitialisation. */
+/** Saisie d'un nouveau mot de passe depuis un lien de réinitialisation. */
 public class NouveauMotDePasseForm {
 
     @NotBlank

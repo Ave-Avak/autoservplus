@@ -19,28 +19,28 @@ import java.util.Locale;
  *
  * <h2>Ce qui sort, et ce qui ne sort pas</h2>
  *
- * <p>Le mot de passe est hache en SHA-1 localement. <b>seuls les cinq premiers
- * caracteres hexadecimaux de l empreinte</b> quittent le serveur. Le service repond
- * la liste des suffixes qu il connait pour ce prefixe (plusieurs centaines) et la
- * comparaison se fait ici. Le service ne peut donc pas savoir quel mot de passe a ete
- * verifie, et <b>aucune adresse ni aucun identifiant ne l accompagne</b> : la requete
- * ne porte que cinq caracteres.</p>
+ * <p>Le mot de passe est haché en SHA-1 localement. <b>seuls les cinq premiers
+ * caractères hexadécimaux de l'empreinte</b> quittent le serveur. Le service répond
+ * la liste des suffixes qu'il connaît pour ce préfixe (plusieurs centaines) et la
+ * comparaison se fait ici. Le service ne peut donc pas savoir quel mot de passe a été
+ * vérifié, et <b>aucune adresse ni aucun identifiant ne l'accompagne</b> : la requête
+ * ne porte que cinq caractères.</p>
  *
- * <p>SHA-1 n est pas un choix de securite mais le format impose par l interface du
- * service. Il ne sert pas a proteger le mot de passe (c est BCrypt qui le fait) mais
- * a l indexer.</p>
+ * <p>SHA-1 n'est pas un choix de sécurité mais le format impose par l'interface du
+ * service. Il ne sert pas à protéger le mot de passe (c'est BCrypt qui le fait) mais
+ * a l'indexer.</p>
  *
  * <h2>Panne et lenteur</h2>
  *
  * <p>Deux secondes au plus, et <b>toute erreur rend {@code false}</b> : un service
- * injoignable ne bloque pas une inscription. La liste embarquee a deja tranche, et
- * refuser un mot de passe correct parce qu un tiers est en panne serait un deni de
- * service inflige a l utilisateur. L echec est journalise, silencieux pour le
- * visiteur, pas pour l exploitant.</p>
+ * injoignable ne bloque pas une inscription. La liste embarquée a déjà tranche, et
+ * refuser un mot de passe correct parce qu'un tiers est en panne serait un déni de
+ * service inflige à l'utilisateur. L'échec est journalisé, silencieux pour le
+ * visiteur, pas pour l'exploitant.</p>
  *
- * <p>Le delai est plus court que les cinq secondes de la passerelle de paiement : ici
- * le visiteur attend devant un formulaire, et la verification est un supplement, non
- * une etape du parcours.</p>
+ * <p>Le délai est plus court que les cinq secondes de la passerelle de paiement : ici
+ * le visiteur attend devant un formulaire, et la vérification est un supplément, non
+ * une étape du parcours.</p>
  */
 @Service
 @ConditionalOnProperty(name = "autoservplus.securite.compromission.activee",
@@ -50,7 +50,7 @@ public class VerificateurHaveIBeenPwned implements VerificateurCompromission {
     private static final Logger JOURNAL =
             LoggerFactory.getLogger(VerificateurHaveIBeenPwned.class);
 
-    /** Longueur du prefixe d empreinte transmis, imposee par l interface du service. */
+    /** Longueur du préfixe d'empreinte transmis, imposée par l'interface du service. */
     private static final int LONGUEUR_PREFIXE = 5;
 
     private final RestClient client;
@@ -72,8 +72,8 @@ public class VerificateurHaveIBeenPwned implements VerificateurCompromission {
                     .retrieve().body(String.class);
             return contient(reponse, suffixeCherche);
         } catch (RuntimeException echec) {
-            // Ni le mot de passe, ni son empreinte, ni meme le prefixe : une trace
-            // d exploitation n a pas besoin d en porter pour etre utile.
+            // Ni le mot de passe, ni son empreinte, ni même le préfixe : une trace
+            // d'exploitation n'a pas besoin d'en porter pour être utile.
             JOURNAL.warn("Vérification des mots de passe compromis indisponible :"
                     + " l'inscription se poursuit sur la seule liste embarquée. ({}, cause : {})",
                     echec.getClass().getSimpleName(), TraceSansMessage.classeRacine(echec));
@@ -82,9 +82,9 @@ public class VerificateurHaveIBeenPwned implements VerificateurCompromission {
     }
 
     /**
-     * La reponse liste un suffixe et un compte par ligne, separes par deux-points.
-     * Comparaison insensible a la casse : le service repond en majuscules, mais rien
-     * dans son contrat ne l y engage.
+     * La réponse liste un suffixe et un compte par ligne, séparés par deux-points.
+     * Comparaison insensible à la casse : le service répond en majuscules, mais rien
+     * dans son contrat ne l'y engage.
      */
     private static boolean contient(String reponse, String suffixeCherche) {
         if (reponse == null) {

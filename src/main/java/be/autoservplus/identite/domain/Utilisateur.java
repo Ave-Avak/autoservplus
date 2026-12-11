@@ -20,11 +20,11 @@ import java.util.UUID;
 /**
  * Compte de la plateforme AutoServ+.
  *
- * <p>Heritage a table unique : membres et administrateurs partagent la table
- * {@code utilisateur}, distingues par la colonne {@code type_utilisateur}. Ce choix est
- * documente au chapitre 4.1 du schema de base de donnees : les deux profils partagent
- * l essentiel de leurs attributs, et le nombre de colonnes propres a l administrateur
- * est trop faible pour justifier une table dediee.</p>
+ * <p>Héritage à table unique : membres et administrateurs partagent la table
+ * {@code utilisateur}, distingués par la colonne {@code type_utilisateur}. Ce choix est
+ * documente au chapitre 4.1 du schéma de base de données : les deux profils partagent
+ * l'essentiel de leurs attributs, et le nombre de colonnes propres à l'administrateur
+ * est trop faible pour justifier une table dédiée.</p>
  */
 @Entity
 @Table(name = "utilisateur")
@@ -35,7 +35,7 @@ public class Utilisateur extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Identifiant public, expose dans les URL a la place de la cle primaire. */
+    /** Identifiant public, expose dans les URL à la place de la clé primaire. */
     @Column(name = "reference", nullable = false, updatable = false)
     private UUID reference;
 
@@ -49,7 +49,7 @@ public class Utilisateur extends BaseEntity {
     @Column(name = "email", nullable = false, length = 180, unique = true)
     private String email;
 
-    /** Empreinte BCrypt, facteur de cout 12. Le mot de passe en clair n existe jamais en base. */
+    /** Empreinte BCrypt, facteur de coût 12. Le mot de passe en clair n'existe jamais en base. */
     @Column(name = "mot_de_passe_hache", nullable = false, length = 60)
     private String motDePasseHache;
 
@@ -124,10 +124,10 @@ public class Utilisateur extends BaseEntity {
     private Instant jetonReinitialisationExpiration;
 
     /**
-     * Nouvelle adresse demandee et <b>pas encore prouvee</b> (CdC 5.2.2). L adresse en
-     * vigueur reste {@link #email} jusqu a la confirmation : appliquer d abord et
-     * verifier ensuite enfermerait hors de son compte tout membre qui se trompe d une
-     * lettre, puisque plus aucune adresse joignable ne le rattacherait a sa ligne.
+     * Nouvelle adresse demandée et <b>pas encore prouvée</b> (CdC 5.2.2). L'adresse en
+     * vigueur reste {@link #email} jusqu'à la confirmation : appliquer d'abord et
+     * vérifier ensuite enfermerait hors de son compte tout membre qui se trompe d'une
+     * lettre, puisque plus aucune adresse joignable ne le rattacherait à sa ligne.
      */
     @Column(name = "email_en_attente", length = 180)
     private String emailEnAttente;
@@ -155,36 +155,36 @@ public class Utilisateur extends BaseEntity {
     @Column(name = "premier_echec_le")
     private Instant premierEchecLe;
 
-    /** Fonction occupee dans le garage. Renseigne uniquement pour les administrateurs. */
+    /** Fonction occupée dans le garage. Renseigne uniquement pour les administrateurs. */
     @Size(max = 80)
     @Column(name = "fonction", length = 80)
     private String fonction;
 
     /**
-     * Horodatage de l anonymisation (F23, art. 17 RGPD). Marqueur d etat, <b>pas</b>
+     * Horodatage de l'anonymisation (F23, art. 17 RGPD). Marqueur d'état, <b>pas</b>
      * une suppression logique : {@code deleted_at} reste vide pour que la ligne
-     * demeure jointe par les factures conservees.
+     * demeure jointe par les factures conservées.
      */
     @Column(name = "anonymise_le")
     private Instant anonymiseLe;
 
     /**
-     * Le mot de passe en vigueur n a pas ete choisi par le titulaire : celui du compte
-     * exploitant vient d un fichier {@code .env}, celui d un administrateur cree au
-     * back-office n existe pas encore. Tant qu il est pose, la connexion s arrete a
-     * l ecran de changement.
+     * Le mot de passe en vigueur n'a pas été choisi par le titulaire : celui du compte
+     * exploitant vient d'un fichier {@code .env}, celui d'un administrateur créé au
+     * back-office n'existe pas encore. Tant qu'il est posé, la connexion s'arrête à
+     * l'écran de changement.
      */
     @Column(name = "doit_changer_mot_de_passe", nullable = false)
     private boolean doitChangerMotDePasse;
 
-    /** Secret TOTP chiffre (AES-256-GCM). Ne sort jamais du service du second facteur. */
+    /** Secret TOTP chiffré (AES-256-GCM). Ne sort jamais du service du second facteur. */
     @Column(name = "mfa_secret_chiffre")
     private byte[] mfaSecretChiffre;
 
     @Column(name = "mfa_cle_version")
     private Short mfaCleVersion;
 
-    /** Nul avec un secret present : enrolement commence, pas encore confirme par un code. */
+    /** Nul avec un secret présent : enrôlement commence, pas encore confirme par un code. */
     @Column(name = "mfa_active_le")
     private Instant mfaActiveLe;
 
@@ -197,7 +197,7 @@ public class Utilisateur extends BaseEntity {
     @Column(name = "mfa_verrouillages", nullable = false)
     private short mfaVerrouillages;
 
-    /** Empreinte SHA-256 du jeton de definition. Le jeton en clair ne vit que dans le lien. */
+    /** Empreinte SHA-256 du jeton de définition. Le jeton en clair ne vit que dans le lien. */
     @Column(name = "jeton_definition_hache", length = 64)
     private String jetonDefinitionHache;
 
@@ -218,7 +218,7 @@ public class Utilisateur extends BaseEntity {
         this.typeUtilisateur = Objects.requireNonNull(typeUtilisateur, "typeUtilisateur");
     }
 
-    // --- comportements metier -------------------------------------------------------
+    // --- comportements métier -------------------------------------------------------
 
     /**
      * Active le compte après la vérification de l'adresse par le lien reçu, et date
@@ -278,11 +278,11 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Enregistre une demande de changement d adresse, sans rien appliquer.
+     * Enregistre une demande de changement d'adresse, sans rien appliquer.
      *
-     * <p>Remplace une demande precedente encore en cours : le dernier choix du membre
-     * fait foi, et le lien deja parti cesse d etre exploitable. C est voulu : laisser
-     * deux liens vivants ferait dependre l adresse finale de l ordre des clics.</p>
+     * <p>Remplace une demande précédente encore en cours : le dernier choix du membre
+     * fait foi, et le lien déjà parti cesse d'être exploitable. C'est voulu : laisser
+     * deux liens vivants ferait dépendre l'adresse finale de l'ordre des clics.</p>
      */
     public void demanderChangementEmail(String nouvelleAdresse, String empreinteJeton,
                                         Instant expiration) {
@@ -297,14 +297,14 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Bascule sur l adresse confirmee.
+     * Bascule sur l'adresse confirmée.
      *
-     * <p>{@code emailVerifie} passe a vrai sans autre controle : le clic sur un lien
-     * recu a cette adresse EST la preuve qu elle est joignable et controlee. C est le
-     * meme raisonnement qu a l activation du compte.</p>
+     * <p>{@code emailVerifie} passe à vrai sans autre contrôle : le clic sur un lien
+     * reçu à cette adresse EST la preuve qu'elle est joignable et contrôlée. C'est le
+     * même raisonnement qu'à l'activation du compte.</p>
      *
-     * @return l ancienne adresse, que l appelant doit avoir capturee pour l aviser :
-     *         apres cet appel, la ligne ne la porte plus nulle part
+     * @return l'ancienne adresse, que l'appelant doit avoir capturée pour l'aviser :
+     *         après cet appel, la ligne ne la porte plus nulle part
      */
     public String appliquerChangementEmail() {
         if (emailEnAttente == null) {
@@ -328,9 +328,9 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Appelee a la fin de la DERNIERE etape de connexion, jamais apres le seul mot de
-     * passe : remettre les compteurs a zero des la premiere etape offrirait un budget
-     * d essais neuf a qui ne detient que le mot de passe.
+     * Appelée à la fin de la DERNIÈRE étape de connexion, jamais après le seul mot de
+     * passe : remettre les compteurs à zéro dès la première étape offrirait un budget
+     * d'essais neuf à qui ne détient que le mot de passe.
      */
     public void enregistrerConnexionReussie(Instant maintenant) {
         this.derniereConnexion = maintenant;
@@ -375,7 +375,7 @@ public class Utilisateur extends BaseEntity {
         return true;
     }
 
-    /** Verrouille immediatement le compte jusqu a la date indiquee. */
+    /** Verrouille immédiatement le compte jusqu'à la date indiquée. */
     public void verrouillerJusqu(Instant echeance) {
         this.verrouilleJusquA = echeance;
     }
@@ -387,20 +387,20 @@ public class Utilisateur extends BaseEntity {
     /**
      * Applique les champs modifiables du profil.
      *
-     * <p>Une methode de domaine plutot que des accesseurs : {@code nom} et
-     * {@code prenom} n en avaient aucun, et leur en donner aurait ouvert l entite a
-     * des modifications partielles depuis n importe quelle couche. Ici l ensemble
-     * change d un coup, ou pas du tout.</p>
+     * <p>Une méthode de domaine plutôt que des accesseurs : {@code nom} et
+     * {@code prenom} n'en avaient aucun, et leur en donner aurait ouvert l'entité a
+     * des modifications partielles depuis n'importe quelle couche. Ici l'ensemble
+     * change d'un coup, ou pas du tout.</p>
      *
-     * <p><b>Ce qui n est PAS modifiable ici</b> : l adresse de courriel, qui est
-     * l identifiant de connexion et suit une procedure de verification propre. Le
-     * statut, qui releve de l administration. Le type d utilisateur, qui ne change
+     * <p><b>Ce qui n'est PAS modifiable ici</b> : l'adresse de courriel, qui est
+     * l'identifiant de connexion et suit une procédure de vérification propre. Le
+     * statut, qui relève de l'administration. Le type d'utilisateur, qui ne change
      * jamais.</p>
      *
-     * <p>L adresse postale est <b>complete ou vide</b>. La garde est portee par le
-     * formulaire, qui peut dire a l utilisateur ce qui manque. L entite accepte les
-     * deux etats parce que le schema les accepte : les colonnes sont nullables depuis
-     * le socle et des comptes anciens n ont jamais renseigne d adresse.</p>
+     * <p>L'adresse postale est <b>complete ou vide</b>. La garde est portée par le
+     * formulaire, qui peut dire à l'utilisateur ce qui manque. L'entité accepte les
+     * deux états parce que le schéma les accepte : les colonnes sont nullables depuis
+     * le socle et des comptes anciens n'ont jamais renseigné d'adresse.</p>
      *
      * @return les champs réellement changés, valeurs normalisées, pour l'historique
      *         du compte. Vide si le formulaire a été renvoyé tel quel.
@@ -443,10 +443,10 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Vide devient {@code null} : la base distingue les deux, pas l utilisateur. Sans
-     * cela, un champ efface au formulaire vaudrait la chaine vide, et
+     * Vide devient {@code null} : la base distingue les deux, pas l'utilisateur. Sans
+     * cela, un champ effacé au formulaire vaudrait la chaîne vide, et
      * {@code adresseLisible()} de la facture (qui teste {@code null}) imprimerait
-     * une adresse faite d espaces.
+     * une adresse faite d'espaces.
      */
     private static String normaliser(String valeur) {
         if (valeur == null) {
@@ -481,14 +481,14 @@ public class Utilisateur extends BaseEntity {
     /**
      * Le compte relève-t-il du back-office ?
      *
-     * <p><b>Couvre les DEUX natures privilegiees</b>, et ce n est pas un detail de
-     * confort : l unique appelant de ce predicat est la garde de {@link #anonymiser}
-     * qui refuse d effacer un compte dont les decisions sont tracees. Le limiter a
+     * <p><b>Couvre les DEUX natures privilegiees</b>, et ce n'est pas un détail de
+     * confort : l'unique appelant de ce prédicat est la garde de {@link #anonymiser}
+     * qui refuse d'effacer un compte dont les décisions sont tracées. Le limiter à
      * {@code ADMINISTRATEUR} rendrait un super-administrateur <b>anonymisable</b>,
-     * c est-a-dire exactement l inverse de ce que la garde protege : ses decisions
-     * sont les plus engageantes du systeme, puisqu il cree et suspend les autres
-     * administrateurs. Le piege est etroit et silencieux : ajouter une valeur a
-     * l enumeration n aurait rien casse, la garde aurait simplement cesse de couvrir
+     * c'est-à-dire exactement l'inverse de ce que la garde protege : ses décisions
+     * sont les plus engageantes du système, puisqu'il crée et suspend les autres
+     * administrateurs. Le piège est étroit et silencieux : ajouter une valeur a
+     * l'énumération n'aurait rien casse, la garde aurait simplement cesse de couvrir
      * le cas le plus sensible.</p>
      */
     public boolean estAdministrateur() {
@@ -505,17 +505,17 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Nom affichable dans la langue d un document.
+     * Nom affichable dans la langue d'un document.
      *
-     * <p>Un compte anonymise rend le marqueur <b>traduit</b>. Un compte ordinaire rend
-     * son vrai nom, qui ne se traduit pas. Utile partout ou le document a une langue
-     * propre : une facture est emise dans celle du client, pas dans celle de la session
-     * qui la telecharge, et le PDF regenere apres anonymisation doit suivre la meme
-     * regle. Un client neerlandophone ne doit pas recevoir « Client supprime ».</p>
+     * <p>Un compte anonymisé rend le marqueur <b>traduit</b>. Un compte ordinaire rend
+     * son vrai nom, qui ne se traduit pas. Utile partout où le document a une langue
+     * propre : une facture est émise dans celle du client, pas dans celle de la session
+     * qui la télécharge, et le PDF régénéré après anonymisation doit suivre la même
+     * règle. Un client néerlandophone ne doit pas recevoir « Client supprimé ».</p>
      *
-     * <p>Le {@link MessageSource} arrive en <b>parametre</b> et non en champ : l entite
-     * reste un POJO, sans dependance vers le contexte Spring. C est l appelant, qui
-     * connait deja la langue du document, qui fournit les deux.</p>
+     * <p>Le {@link MessageSource} arrive en <b>paramètre</b> et non en champ : l'entité
+     * reste un POJO, sans dépendance vers le contexte Spring. C'est l'appelant, qui
+     * connaît déjà la langue du document, qui fournit les deux.</p>
      */
     public String nomComplet(MessageSource messages, Locale locale) {
         return estAnonymise()
@@ -526,31 +526,31 @@ public class Utilisateur extends BaseEntity {
     // --- anonymisation (F23, article 17 RGPD) ---------------------------------------
 
     /**
-     * Prenom et nom stockes pour un compte anonymise. Ils composent le marqueur dans la
-     * langue <b>par defaut</b> du projet (le francais), qui est celle du back-office :
+     * Prénom et nom stockés pour un compte anonymisé. Ils composent le marqueur dans la
+     * langue <b>par défaut</b> du projet (le français), qui est celle du back-office :
      * {@code nomComplet()} rend « Client supprimé ». Les documents multilingues, eux,
-     * passent par {@link #nomComplet(MessageSource, Locale)} et resolvent
+     * passent par {@link #nomComplet(MessageSource, Locale)} et résolvent
      * {@value #CLE_MARQUEUR_ANONYME}.
      *
-     * <p>Un test verifie que ces deux constantes composent exactement la valeur
-     * francaise de la cle : les deux representations du marqueur ne peuvent pas
+     * <p>Un test vérifie que ces deux constantes composent exactement la valeur
+     * française de la clé : les deux représentations du marqueur ne peuvent pas
      * diverger sans casser la build.</p>
      */
     public static final String PRENOM_ANONYME = "Client";
     public static final String NOM_ANONYME = "supprimé";
 
-    /** Cle i18n du marqueur, pour les documents qui ont une langue propre. */
+    /** Clé i18n du marqueur, pour les documents qui ont une langue propre. */
     public static final String CLE_MARQUEUR_ANONYME = "compte.anonyme.nom-complet";
 
     /**
-     * Pays d un compte anonymise. Marqueur d absence, et non un pays de substitution :
-     * reecrire « Belgique » sur le dossier d une personne qui resida ailleurs
-     * n anonymise pas, cela <b>affirme</b> une donnee peut-etre fausse. La colonne est
-     * NOT NULL, d ou un marqueur plutot que NULL.
+     * Pays d'un compte anonymisé. Marqueur d'absence, et non un pays de substitution :
+     * réécrire « Belgique » sur le dossier d'une personne qui resida ailleurs
+     * n'anonymise pas, cela <b>affirme</b> une donnée peut-être fausse. La colonne est
+     * NOT NULL, d'où un marqueur plutôt que NULL.
      *
-     * <p>Valeur stockee et jamais affichee : l adresse etant videe, aucun document ne
-     * l imprime. Elle reste le tiret long, ecrit en sequence d echappement, pour que les
-     * comptes deja anonymises et les suivants portent le meme marqueur.</p>
+     * <p>Valeur stockée et jamais affichée : l'adresse étant vidée, aucun document ne
+     * l'imprime. Elle reste le tiret long, écrit en séquence d'échappement, pour que les
+     * comptes déjà anonymisés et les suivants portent le même marqueur.</p>
      */
     public static final String PAYS_ANONYME = "\u2014";
 
@@ -563,38 +563,38 @@ public class Utilisateur extends BaseEntity {
     public static final String MARQUEUR_ANONYME = "ANONYMISE";
 
     /**
-     * Vide le compte de toute donnee personnelle et le marque anonymise.
+     * Vide le compte de toute donnée personnelle et le marque anonymisé.
      *
-     * <p><b>La ligne survit.</b> {@code deleted_at} n est deliberement pas renseigne :
-     * le {@code @SQLRestriction} de cette entite masquerait sinon la ligne de toutes
-     * les requetes, et une facture conservee sept ans ne pourrait plus resoudre son
-     * titulaire. L anonymisation vide, elle ne fait pas disparaitre.</p>
+     * <p><b>La ligne survit.</b> {@code deleted_at} n'est délibérément pas renseigne :
+     * le {@code @SQLRestriction} de cette entité masquerait sinon la ligne de toutes
+     * les requêtes, et une facture conservée sept ans ne pourrait plus résoudre son
+     * titulaire. L'anonymisation vide, elle ne fait pas disparaître.</p>
      *
-     * <p><b>Les champs NOT NULL recoivent un marqueur, pas du vide.</b> {@code nom} et
-     * {@code prenom} portent {@code @NotBlank} : une chaine vide echouerait a la
-     * validation. Le couple retenu compose « Client supprime » par
-     * {@link #nomComplet()}, ce qui est exactement ce qu affichent les ecrans du
-     * back-office. {@code pays} recoit un marqueur d <b>absence</b> et non un pays de
-     * substitution : y remettre « Belgique » n anonymiserait pas, cela affirmerait une
-     * residence peut-etre fausse sur le dossier d une personne qui ne peut plus la
+     * <p><b>Les champs NOT NULL reçoivent un marqueur, pas du vide.</b> {@code nom} et
+     * {@code prenom} portent {@code @NotBlank} : une chaîne vide échouerait à la
+     * validation. Le couple retenu compose « Client supprimé » par
+     * {@link #nomComplet()}, ce qui est exactement ce qu'affichent les écrans du
+     * back-office. {@code pays} reçoit un marqueur d <b>absence</b> et non un pays de
+     * substitution : y remettre « Belgique » n'anonymiserait pas, cela affirmerait une
+     * residence peut-être fausse sur le dossier d'une personne qui ne peut plus la
      * corriger.</p>
      *
-     * <p><b>Le hachage reste un vrai BCrypt.</b> L appelant fournit l empreinte d un
-     * secret aleatoire jete aussitot : la colonne fait 60 caracteres et la
-     * verification du mot de passe passe par l encodeur, une constante hors format
-     * ferait echouer la comparaison sur une exception au lieu d un refus propre.
-     * Aucune connexion n est possible, et personne ne connait le secret.</p>
+     * <p><b>Le hachage reste un vrai BCrypt.</b> L'appelant fournit l'empreinte d'un
+     * secret aléatoire jeté aussitôt : la colonne fait 60 caractères et la
+     * vérification du mot de passe passe par l'encodeur, une constante hors format
+     * ferait échouer la comparaison sur une exception au lieu d'un refus propre.
+     * Aucune connexion n'est possible, et personne ne connaît le secret.</p>
      *
-     * <p>Les traces de connexion (derniere connexion, tentatives, verrouillage) sont
-     * effacees avec le reste : ce sont des donnees comportementales, pas des donnees
+     * <p>Les traces de connexion (dernière connexion, tentatives, verrouillage) sont
+     * effacées avec le reste : ce sont des données comportementales, pas des données
      * comptables.</p>
      *
      * @param jetonEmail     adresse de substitution, unique et non routable
-     * @param hachageInerte  empreinte BCrypt d un secret aleatoire perdu
-     * @throws IllegalStateException si le compte est deja anonymise, ou s il s agit
-     *         d un administrateur, F23 est un droit du membre sur son propre compte,
-     *         et anonymiser un administrateur romprait la tracabilite des decisions
-     *         qu il a signees (validations de retractation, historiques de catalogue)
+     * @param hachageInerte  empreinte BCrypt d'un secret aléatoire perdu
+     * @throws IllegalStateException si le compte est déjà anonymisé, ou s'il s'agit
+     *         d'un administrateur, F23 est un droit du membre sur son propre compte,
+     *         et anonymiser un administrateur romprait la traçabilité des décisions
+     *         qu'il a signees (validations de rétractation, historiques de catalogue)
      */
     public void anonymiser(String jetonEmail, String hachageInerte, Instant maintenant) {
         if (anonymiseLe != null) {
@@ -622,16 +622,16 @@ public class Utilisateur extends BaseEntity {
         this.jetonReinitialisationHache = null;
         this.jetonReinitialisationExpiration = null;
         // Une demande de changement porte une SECONDE adresse personnelle, tout aussi
-        // identifiante que celle qu on efface : la laisser subsister viderait
-        // l anonymisation de son objet.
+        // identifiante que celle qu'on efface : la laisser subsister viderait
+        // l'anonymisation de son objet.
         annulerChangementEmail();
         this.derniereConnexion = null;
         this.tentativesEchouees = 0;
         this.premierEchecLe = null;
         this.verrouilleJusquA = null;
         this.fonction = null;
-        // Le secret TOTP n identifie personne, mais un compte anonymise ne doit plus
-        // rien porter qui serve a s y authentifier.
+        // Le secret TOTP n'identifie personne, mais un compte anonymisé ne doit plus
+        // rien porter qui serve à s'y authentifier.
         retirerSecondFacteur();
         this.mfaEchecs = 0;
         this.mfaVerrouillages = 0;
@@ -659,20 +659,20 @@ public class Utilisateur extends BaseEntity {
         this.premierEchecLe = null;
         this.verrouilleJusquA = null;
         // Un mot de passe choisi par le titulaire, quel que soit le chemin (changement
-        // impose, reinitialisation par courriel), leve l obligation : elle ne visait que
-        // le secret qu il n avait pas choisi.
+        // imposé, réinitialisation par courriel), lève l'obligation : elle ne visait que
+        // le secret qu'il n'avait pas choisi.
         this.doitChangerMotDePasse = false;
         // Reprendre la main sur son compte doit abandonner toute demande de changement
-        // d adresse en cours : c est le geste qu on conseille au membre avise d une
-        // demande qu il n a pas faite, et il serait vain s il laissait vivre le lien
-        // deja parti vers la boite de l attaquant.
+        // d'adresse en cours : c'est le geste qu'on conseille au membre avisé d'une
+        // demande qu'il n'a pas faite, et il serait vain s'il laissait vivre le lien
+        // déjà parti vers la boîte de l'attaquant.
         annulerChangementEmail();
     }
     /**
-     * Redefinit le mot de passe et leve le verrouillage.
+     * Redéfinit le mot de passe et lève le verrouillage.
      *
-     * <p>Une personne qui prouve controler la boite de reception n est pas l attaquant
-     * que le verrouillage visait a arreter.</p>
+     * <p>Une personne qui prouve contrôler la boîte de réception n'est pas l'attaquant
+     * que le verrouillage visait à arrêter.</p>
      */
     public void reinitialiserMotDePasse(String nouvelleEmpreinte) {
         changerMotDePasse(nouvelleEmpreinte);
@@ -695,7 +695,7 @@ public class Utilisateur extends BaseEntity {
                 || maintenant.isAfter(jetonReinitialisationExpiration);
     }
 
-    // --- changement impose et definition du mot de passe ----------------------------
+    // --- changement impose et définition du mot de passe ----------------------------
 
     public void exigerChangementMotDePasse() {
         this.doitChangerMotDePasse = true;
@@ -706,8 +706,8 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Arme le lien de definition d un administrateur cree au back-office. Remplace un
-     * jeton precedent : renvoyer le lien invalide celui deja parti.
+     * Arme le lien de définition d'un administrateur créé au back-office. Remplace un
+     * jeton précédent : renvoyer le lien invalide celui déjà parti.
      */
     public void preparerDefinitionMotDePasse(String empreinteJeton, Instant expiration) {
         this.jetonDefinitionHache = Objects.requireNonNull(empreinteJeton, "empreinteJeton");
@@ -719,7 +719,7 @@ public class Utilisateur extends BaseEntity {
         return jetonDefinitionExpiration == null || maintenant.isAfter(jetonDefinitionExpiration);
     }
 
-    /** Compte cree au back-office dont le titulaire n a pas encore suivi son lien. */
+    /** Compte créé au back-office dont le titulaire n'a pas encore suivi son lien. */
     public boolean motDePasseADefinir() {
         return estAdministrateur() && statut == StatutUtilisateur.EN_ATTENTE_VALIDATION;
     }
@@ -727,9 +727,9 @@ public class Utilisateur extends BaseEntity {
     /**
      * Pose le premier mot de passe choisi par le titulaire et active le compte.
      *
-     * <p>L adresse devient verifiee : le lien n est parvenu qu a elle, et le suivre est
-     * la preuve qu elle est joignable, meme raisonnement qu a l activation d un membre.
-     * Le jeton est efface, donc a usage unique.</p>
+     * <p>L'adresse devient vérifiée : le lien n'est parvenu qu'à elle, et le suivre est
+     * la preuve qu'elle est joignable, même raisonnement qu'à l'activation d'un membre.
+     * Le jeton est effacé, donc à usage unique.</p>
      */
     public void definirMotDePasse(String empreinte) {
         changerMotDePasse(empreinte);
@@ -766,8 +766,8 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Pose un secret en attente de confirmation. Refuse si un second facteur est deja
-     * actif : le remplacer sans passer par la desactivation contournerait ses gardes.
+     * Pose un secret en attente de confirmation. Refusé si un second facteur est déjà
+     * actif : le remplacer sans passer par la désactivation contournerait ses gardes.
      */
     public void commencerEnrolement(byte[] secretChiffre, short versionCle) {
         if (secondFacteurActif()) {
@@ -780,7 +780,7 @@ public class Utilisateur extends BaseEntity {
 
     /**
      * Active le secret en attente. {@code pas} est celui du code qui vient de le
-     * confirmer : il est deja consomme et ne pourra pas servir une seconde fois.
+     * confirmer : il est déjà consomme et ne pourra pas servir une seconde fois.
      */
     public void confirmerEnrolement(Instant maintenant, long pas) {
         if (!enrolementEnCours()) {
@@ -791,8 +791,8 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Anti-rejeu : un pas inferieur ou egal au dernier accepte est refuse ici aussi, et
-     * pas seulement par le calcul qui l a trouve. L invariant appartient au compte.
+     * Anti-rejeu : un pas inférieur ou égal au dernier accepté est refusé ici aussi, et
+     * pas seulement par le calcul qui l'a trouvé. L'invariant appartient au compte.
      */
     public void accepterPas(long pas) {
         if (!secondFacteurActif()) {
@@ -812,7 +812,7 @@ public class Utilisateur extends BaseEntity {
         this.mfaCleVersion = versionCle;
     }
 
-    /** Desactivation, reinitialisation par le super-administrateur, anonymisation. */
+    /** Désactivation, réinitialisation par le super-administrateur, anonymisation. */
     public void retirerSecondFacteur() {
         this.mfaSecretChiffre = null;
         this.mfaCleVersion = null;
@@ -821,17 +821,17 @@ public class Utilisateur extends BaseEntity {
     }
 
     /**
-     * Compte un echec du second facteur, code TOTP ou code de secours confondus.
+     * Compte un échec du second facteur, code TOTP ou code de secours confondus.
      *
-     * <p>Au seuil, le compte est verrouille pour une duree qui <b>double</b> a chaque
-     * verrouillage, plafonnee. Cinq essais par quart d heure laisseraient environ 40 %
-     * de chances sur un an a qui detient le mot de passe. Le doublement ramene le
-     * budget a cinq essais par jour une fois le plafond atteint, soit moins de 1 %. Le
-     * verrouillage reste temporaire, pour la raison deja donnee par
-     * {@code TentativesConnexionService} : un blocage definitif se retournerait contre le
+     * <p>Au seuil, le compte est verrouillé pour une durée qui <b>double</b> à chaque
+     * verrouillage, plafonnée. Cinq essais par quart d'heure laisseraient environ 40 %
+     * de chances sur un an à qui détient le mot de passe. Le doublement ramène le
+     * budget à cinq essais par jour une fois le plafond atteint, soit moins de 1 %. Le
+     * verrouillage reste temporaire, pour la raison déjà donnée par
+     * {@code TentativesConnexionService} : un blocage définitif se retournerait contre le
      * titulaire.</p>
      *
-     * @return la fin du verrouillage s il vient d etre pose
+     * @return la fin du verrouillage s'il vient d'être posé
      */
     public Optional<Instant> enregistrerEchecSecondFacteur(int seuil, Duration dureeInitiale,
                                                            Duration plafond, Instant maintenant) {

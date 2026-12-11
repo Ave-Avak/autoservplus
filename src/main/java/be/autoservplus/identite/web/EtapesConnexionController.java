@@ -30,7 +30,7 @@ import java.util.List;
  *
  * <p>Chaque écran commence par {@link ParcoursConnexion#garder} : une connexion partielle
  * ne choisit pas son étape, et un compte connecté n'a rien à faire ici. Ce sont les seules
- * routes, avec la deconnexion, qu'une connexion partielle peut atteindre.</p>
+ * routes, avec la déconnexion, qu'une connexion partielle peut atteindre.</p>
  */
 @Controller
 @RequestMapping(EtapeConnexion.PREFIXE)

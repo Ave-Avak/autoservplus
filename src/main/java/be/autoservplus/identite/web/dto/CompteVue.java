@@ -9,21 +9,21 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Un compte tel que le back-office l affiche (CdC 5.2.3).
+ * Un compte tel que le back-office l'affiche (CdC 5.2.3).
  *
- * <p>L entite ne franchit pas la couche service. Ce qui est <b>volontairement absent</b>
- * importe autant que ce qui est present : ni empreinte de mot de passe, ni jeton de
- * verification, ni jeton de changement d adresse. Un ecran de gestion n a aucun usage
- * de secrets d authentification, et les y faire transiter suffirait a les exposer au
+ * <p>L'entité ne franchit pas la couche service. Ce qui est <b>volontairement absent</b>
+ * importe autant que ce qui est présent : ni empreinte de mot de passe, ni jeton de
+ * vérification, ni jeton de changement d'adresse. Un écran de gestion n'a aucun usage
+ * de secrets d'authentification, et les y faire transiter suffirait à les exposer au
  * rendu.</p>
  *
- * <p>Du second facteur, l ecran ne recoit que deux booleens : s il est actif, et si un
- * enrolement est commence. Ni secret, ni version de cle, ni dernier pas.</p>
+ * <p>Du second facteur, l'écran ne reçoit que deux booleens : s'il est actif, et si un
+ * enrôlement est commencé. Ni secret, ni version de clé, ni dernier pas.</p>
  *
  * <p>Les coordonnées (téléphone, adresse, langue) servent la fiche d'un membre, où
  * l'administrateur les corrige à sa demande.</p>
  *
- * @param suspendu   etat derive, pour que le gabarit n ait pas a comparer une enumeration
+ * @param suspendu   état dérivé, pour que le gabarit n'ait pas à comparer une énumération
  * @param modifiable membre non supprimé, dont les coordonnées se modifient depuis la fiche
  */
 public record CompteVue(UUID reference, String nom, String prenom, String email,

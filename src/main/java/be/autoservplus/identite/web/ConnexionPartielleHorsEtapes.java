@@ -18,7 +18,7 @@ import java.io.IOException;
  *
  * <p>Le jeton partiel porte le {@code UserDetails} du compte, pour que les étapes
  * sachent qui elles servent. Sur une route publique, il était donc lu comme une
- * connexion : {@code @AuthenticationPrincipal} le resolvait, et le choix des cookies
+ * connexion : {@code @AuthenticationPrincipal} le résolvait, et le choix des cookies
  * s'enregistrait au nom du compte, les compteurs du panier et des notifications
  * s'affichaient, avant que le second facteur ait été fourni.</p>
  *

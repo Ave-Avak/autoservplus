@@ -17,13 +17,13 @@ import java.time.Clock;
 import java.time.Duration;
 
 /**
- * Le premier mot de passe que le titulaire choisit lui-meme : definition depuis le lien
- * recu a la creation d un compte administrateur, ou changement impose a la premiere
+ * Le premier mot de passe que le titulaire choisit lui-même : définition depuis le lien
+ * reçu à la création d'un compte administrateur, ou changement imposé à la première
  * connexion du compte exploitant.
  *
- * <p>Deux chemins, un seul ecran : dans les deux cas, le secret en vigueur n a pas ete
- * choisi par la personne qui va s en servir. Seule change la preuve d identite : le
- * jeton du lien dans un cas, le mot de passe initial dans l autre.</p>
+ * <p>Deux chemins, un seul écran : dans les deux cas, le secret en vigueur n'a pas été
+ * choisi par la personne qui va s'en servir. Seule change la preuve d'identité : le
+ * jeton du lien dans un cas, le mot de passe initial dans l'autre.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -31,7 +31,7 @@ public class PremierMotDePasseService {
 
     private static final Logger JOURNAL = LoggerFactory.getLogger(PremierMotDePasseService.class);
 
-    /** Une journee : le temps qu un nouvel administrateur ouvre sa boite, pas davantage. */
+    /** Une journée : le temps qu'un nouvel administrateur ouvre sa boîte, pas davantage. */
     public static final Duration VALIDITE_LIEN = Duration.ofHours(24);
 
     private final UtilisateurRepository utilisateurs;
@@ -52,7 +52,7 @@ public class PremierMotDePasseService {
         this.horloge = horloge;
     }
 
-    /** Verifie le jeton sans le consommer : un GET ne doit rien changer. */
+    /** Vérifie le jeton sans le consommer : un GET ne doit rien changer. */
     public void verifierJeton(String jeton) {
         chargerParJeton(jeton);
     }
@@ -60,10 +60,10 @@ public class PremierMotDePasseService {
     /**
      * Pose le mot de passe et consomme le jeton.
      *
-     * @throws RessourceIntrouvableException jeton inconnu ou deja consomme, les deux cas
-     *         sont indiscernables, et c est voulu : l ecran n a pas a dire qu un lien a
+     * @throws RessourceIntrouvableException jeton inconnu ou déjà consomme, les deux cas
+     *         sont indiscernables, et c'est voulu : l'écran n'a pas à dire qu'un lien a
      *         existe
-     * @throws RefusTraduit                  jeton expire, ou mot de passe hors
+     * @throws RefusTraduit                  jeton expiré, ou mot de passe hors
      *                                       {@link PolitiqueMotDePasse}
      */
     @Transactional
@@ -76,8 +76,8 @@ public class PremierMotDePasseService {
     }
 
     /**
-     * Changement impose a la premiere connexion. Refuse le mot de passe en vigueur : le
-     * reprendre a l identique leverait l obligation sans rien changer au secret.
+     * Changement imposé à la première connexion. Refuse le mot de passe en vigueur : le
+     * reprendre à l'identique lèverait l'obligation sans rien changer au secret.
      */
     @Transactional
     public void changerImpose(String email, String motDePasse) {
@@ -99,8 +99,8 @@ public class PremierMotDePasseService {
             throw new RessourceIntrouvableException("Lien de definition", "absent");
         }
         Utilisateur compte = utilisateurs.findByJetonDefinitionHache(JetonLien.empreinte(jeton))
-                // Le jeton ne figure pas dans le message : il ouvrirait le compte a qui lit
-                // les journaux d erreur.
+                // Le jeton ne figure pas dans le message : il ouvrirait le compte à qui lit
+                // les journaux d'erreur.
                 .orElseThrow(() -> new RessourceIntrouvableException("Lien de definition", "inconnu"));
         if (compte.jetonDefinitionExpire(horloge.instant())) {
             throw new RefusTraduit("definition.erreur.expire",

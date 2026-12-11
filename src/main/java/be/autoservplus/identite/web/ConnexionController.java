@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <p>La soumission n'est pas traitée ici : Spring Security intercepte le POST vers
  * /connexion avant qu'il n'atteigne un contrôleur. Ce contrôleur ne sert donc qu'à
- * afficher la page et les messages associes.</p>
+ * afficher la page et les messages associés.</p>
  *
  * <p>Le widget Turnstile n'apparaît que lorsque la prochaine tentative l'exigera : d'après
  * l'IP, ou d'après l'adresse saisie à la tentative précédente, que le refus a notée en

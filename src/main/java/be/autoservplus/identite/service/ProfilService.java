@@ -10,11 +10,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consultation et modification du profil par le membre lui-meme.
+ * Consultation et modification du profil par le membre lui-même.
  *
- * <p>L identite vient toujours du contexte de securite : aucune methode ne recoit un
- * identifiant de compte a modifier. Un membre ne peut donc editer que le sien, sans
- * qu aucun controle d appartenance soit a ecrire.</p>
+ * <p>L'identité vient toujours du contexte de sécurité : aucune méthode ne reçoit un
+ * identifiant de compte à modifier. Un membre ne peut donc editer que le sien, sans
+ * qu'aucun contrôle d'appartenance soit à écrire.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -38,11 +38,11 @@ public class ProfilService {
     }
 
     /**
-     * Enregistre le profil et rend l entite a jour.
+     * Enregistre le profil et rend l'entité à jour.
      *
-     * <p>Le message porte par l exception est une <b>phrase francaise affichable</b>,
-     * conformement au contrat de {@link RegleMetierException} : il sert aux journaux
-     * et a tout appelant non web. L ecran, lui, rend sa propre cle i18n pour suivre la
+     * <p>Le message porte par l'exception est une <b>phrase française affichable</b>,
+     * conformément au contrat de {@link RegleMetierException} : il sert aux journaux
+     * et à tout appelant non web. L'écran, lui, rend sa propre clé i18n pour suivre la
      * langue de session (F6).</p>
      *
      * @throws RegleMetierException si le membre vide son adresse postale alors qu'une

@@ -23,26 +23,26 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Changement d adresse de courriel avec verification prealable (CdC 5.2.2).
+ * Changement d'adresse de courriel avec vérification préalable (CdC 5.2.2).
  *
- * <p><b>L adresse ne bascule qu une fois la nouvelle prouvee.</b> L alternative
- * (appliquer tout de suite, verifier ensuite) enferme hors de son compte tout membre
- * qui se trompe d une lettre : l adresse en base ne lui appartient plus, la
- * reinitialisation de mot de passe part vers une boite qui n existe pas, et plus rien
- * ne le rattache a sa ligne. L erreur de saisie n est pas un cas rare, c est le cas
+ * <p><b>L'adresse ne bascule qu'une fois la nouvelle prouvée.</b> L'alternative
+ * (appliquer tout de suite, vérifier ensuite) enferme hors de son compte tout membre
+ * qui se trompe d'une lettre : l'adresse en base ne lui appartient plus, la
+ * réinitialisation de mot de passe part vers une boîte qui n'existe pas, et plus rien
+ * ne le rattache à sa ligne. L'erreur de saisie n'est pas un cas rare, c'est le cas
  * ordinaire.</p>
  *
- * <p><b>Trois gardes, de natures differentes.</b> Le mot de passe etablit QUI agit :
- * une session volee ne suffit pas a deplacer l adresse, qui est la cle de toutes les
- * recuperations ulterieures. L exigence d une adresse d origine deja verifiee empeche
- * d enchainer les adresses sans jamais en prouver aucune. Le lien envoye a la nouvelle
- * adresse etablit enfin qu elle est joignable et controlee.</p>
+ * <p><b>Trois gardes, de natures différentes.</b> Le mot de passe etablit QUI agit :
+ * une session volée ne suffit pas à déplacer l'adresse, qui est la clé de toutes les
+ * récupérations ultérieures. L'exigence d'une adresse d'origine déjà vérifiée empêche
+ * d'enchaîner les adresses sans jamais en prouver aucune. Le lien envoyé à la nouvelle
+ * adresse établit enfin qu'elle est joignable et contrôlée.</p>
  *
- * <p><b>Neutralite.</b> Le membre qui demande ne doit jamais apprendre si l adresse
- * visee appartient deja a quelqu un : la reponse serait un oracle d existence de
- * compte, sur un formulaire accessible a tout inscrit. Le service se comporte donc a
- * l identique (meme ecran, meme avis a l ancienne adresse) et se contente de ne pas
- * envoyer le lien. Meme parti que {@link MotDePasseService#demanderReinitialisation}
+ * <p><b>Neutralité.</b> Le membre qui demande ne doit jamais apprendre si l'adresse
+ * visée appartient déjà à quelqu'un : la réponse serait un oracle d'existence de
+ * compte, sur un formulaire accessible à tout inscrit. Le service se comporte donc à
+ * l'identique (même écran, même avis à l'ancienne adresse) et se contente de ne pas
+ * envoyer le lien. Même parti que {@link MotDePasseService#demanderReinitialisation}
  * et {@link InscriptionService#demanderRenvoiVerification}.</p>
  */
 @Service
@@ -51,10 +51,10 @@ public class ChangementEmailService {
     private static final Logger JOURNAL = LoggerFactory.getLogger(ChangementEmailService.class);
 
     /**
-     * Validite volontairement courte. Ce jeton ne donne pas acces au compte (il
-     * deplace seulement l adresse) mais une demande qui traine est une prise ouverte :
-     * un lien recu il y a des semaines s applique encore alors que le membre a oublie
-     * l avoir demande, et le simple fait de le suivre par curiosite ferait basculer le
+     * Validité volontairement courte. Ce jeton ne donne pas accès au compte (il
+     * déplace seulement l'adresse) mais une demande qui traîne est une prise ouverte :
+     * un lien reçu il y a des semaines s'applique encore alors que le membre a oublié
+     * l'avoir demandé, et le simple fait de le suivre par curiosité ferait basculer le
      * compte.
      */
     public static final Duration VALIDITE_JETON = Duration.ofHours(2);
@@ -83,19 +83,19 @@ public class ChangementEmailService {
     /**
      * Enregistre une demande de changement et envoie les deux courriels.
      *
-     * <p>Ne rend rien, et c est le point : un resultat exploitable par l appelant
-     * finirait par etre affiche, donc par distinguer les cas que la neutralite doit
+     * <p>Ne rend rien, et c'est le point : un résultat exploitable par l'appelant
+     * finirait par être affiché, donc par distinguer les cas que la neutralité doit
      * confondre.</p>
      *
-     * <p>Les refus portent une phrase francaise affichable, conformement au contrat de
-     * {@link RegleMetierException}, et la cle i18n que le controleur rend a l ecran.
-     * Aucun code RM : aucune regle du CdC ne les porte.</p>
+     * <p>Les refus portent une phrase française affichable, conformément au contrat de
+     * {@link RegleMetierException}, et la clé i18n que le contrôleur rend à l'écran.
+     * Aucun code RM : aucune règle du CdC ne les porte.</p>
      *
-     * @throws ChangementEmailRefuseException si le mot de passe est faux, l adresse
-     *                              d origine non verifiee, l adresse identique a
-     *                              l actuelle, ou le plafond de demandes atteint,
+     * @throws ChangementEmailRefuseException si le mot de passe est faux, l'adresse
+     *                              d'origine non vérifiée, l'adresse identique à
+     *                              l'actuelle, ou le plafond de demandes atteint,
      *                              tous des refus qui ne parlent que du compte de
-     *                              l appelant
+     *                              l'appelant
      */
     @Transactional
     @PreAuthorize("isAuthenticated()")
@@ -111,9 +111,9 @@ public class ChangementEmailService {
                     "Mot de passe incorrect.");
         }
 
-        // Une adresse d origine non prouvee ne permet pas de conclure que le demandeur
-        // controle le compte : il pourrait s etre inscrit avec l adresse d autrui et
-        // s en detacher avant que le titulaire ne s en apercoive.
+        // Une adresse d'origine non prouvée ne permet pas de conclure que le demandeur
+        // contrôle le compte : il pourrait s'être inscrit avec l'adresse d'autrui et
+        // s'en détacher avant que le titulaire ne s'en aperçoive.
         if (!membre.isEmailVerifie()) {
             throw new ChangementEmailRefuseException("changement-email.erreur.non-verifiee",
                     "Verifiez d abord votre adresse actuelle.");
@@ -125,8 +125,8 @@ public class ChangementEmailService {
                     "Cette adresse est deja la votre.");
         }
 
-        // Le plafond precede toute lecture liee a la cible, comme pour les formulaires
-        // publics : un decompte qui dependrait de l existence de l adresse rendrait le
+        // Le plafond précède toute lecture liée à la cible, comme pour les formulaires
+        // publics : un décompte qui dépendrait de l'existence de l'adresse rendrait le
         // refus bavard.
         if (!limiteur.autoriser(cible, ip)) {
             throw new ChangementEmailRefuseException("changement-email.erreur.trop-de-demandes",
@@ -137,9 +137,9 @@ public class ChangementEmailService {
         String ancienne = membre.getEmail();
 
         if (adresseIndisponible(cible)) {
-            // Rien vers la cible : l aviser permettrait a tout inscrit d expedier un
-            // message a n importe quel membre en devinant son adresse, plafond ou non.
-            // Le journal garde le fait pour l exploitant.
+            // Rien vers la cible : l'aviser permettrait à tout inscrit d'expédier un
+            // message a n'importe quel membre en devinant son adresse, plafond ou non.
+            // Le journal garde le fait pour l'exploitant.
             JOURNAL.info("Changement d adresse sans effet pour {} : adresse cible indisponible.",
                     membre.getReference());
         } else {
@@ -152,9 +152,9 @@ public class ChangementEmailService {
                     liens.vers("/changement-adresse/confirmation?jeton=" + jeton.clair()));
         }
 
-        // L avis part dans les DEUX cas, et des la demande. Dans les deux cas, parce
-        // que son absence trahirait l indisponibilite de la cible. Des la demande,
-        // parce qu averti seulement a la bascule le titulaire legitime n aurait plus
+        // L'avis part dans les DEUX cas, et dès la demande. Dans les deux cas, parce
+        // que son absence trahirait l'indisponibilité de la cible. Dès la demande,
+        // parce qu'averti seulement à la bascule le titulaire légitime n'aurait plus
         // aucun moyen de reprendre la main.
         courriel.envoyerAvisChangementAdresse(
                 new DetailsChangementEmailCourriel(ancienne, prenom, membre.getLangue(), ancienne,
@@ -162,17 +162,17 @@ public class ChangementEmailService {
     }
 
     /**
-     * Applique un changement dont le lien vient d etre suivi.
+     * Applique un changement dont le lien vient d'être suivi.
      *
-     * <p>Contrairement a {@link #demander}, ce point d entree NOMME la situation : son
-     * appelant est le porteur d un jeton, qui sait deja de quel compte il s agit
-     * puisqu il a recu le lien. Taire l expiration ne protegerait personne et
+     * <p>Contrairement a {@link #demander}, ce point d'entrée NOMME la situation : son
+     * appelant est le porteur d'un jeton, qui sait déjà de quel compte il s'agit
+     * puisqu'il a reçu le lien. Taire l'expiration ne protégerait personne et
      * laisserait le membre sans explication.</p>
      *
-     * @return l ancienne adresse, pour que l appelant puisse la journaliser
+     * @return l'ancienne adresse, pour que l'appelant puisse la journaliser
      * @throws RessourceIntrouvableException  si aucune demande ne porte ce jeton
-     * @throws ChangementEmailRefuseException si le lien a expire, ou si l adresse a
-     *                                        ete prise entre la demande et la
+     * @throws ChangementEmailRefuseException si le lien a expiré, ou si l'adresse a
+     *                                        été prise entre la demande et la
      *                                        confirmation
      */
     /**
@@ -194,8 +194,8 @@ public class ChangementEmailService {
     @Transactional
     public String confirmer(String jeton) {
         Utilisateur membre = repository.findByJetonChangementEmailHache(JetonLien.empreinte(jeton))
-                // Le jeton ne figure pas dans le message : il ouvrirait le lien a qui lit
-                // les journaux d erreur.
+                // Le jeton ne figure pas dans le message : il ouvrirait le lien à qui lit
+                // les journaux d'erreur.
                 .orElseThrow(() -> new RessourceIntrouvableException("Changement d adresse", "inconnu"));
 
         if (membre.jetonChangementExpire(Instant.now(horloge))) {
@@ -204,9 +204,9 @@ public class ChangementEmailService {
                     "Ce lien a expire. Refaites la demande depuis votre profil.");
         }
 
-        // Revalidation obligatoire : l index partiel reserve l adresse contre une autre
-        // DEMANDE, pas contre une INSCRIPTION intervenue depuis. Sans ce controle, la
-        // bascule echouerait sur uq_utilisateur_email au flush, c est-a-dire par une
+        // Revalidation obligatoire : l'index partiel réserve l'adresse contre une autre
+        // DEMANDE, pas contre une INSCRIPTION intervenue depuis. Sans ce contrôle, la
+        // bascule échouerait sur uq_utilisateur_email au flush, c'est-à-dire par une
         // erreur technique, au pire moment et sans message exploitable.
         if (repository.existsByEmail(membre.getEmailEnAttente())) {
             membre.annulerChangementEmail();
@@ -224,7 +224,7 @@ public class ChangementEmailService {
         return ancienne;
     }
 
-    /** Une adresse deja portee par un compte, ou deja reservee par une demande. */
+    /** Une adresse déjà portée par un compte, ou déjà réservée par une demande. */
     private boolean adresseIndisponible(String adresse) {
         return repository.existsByEmail(adresse)
                 || repository.existsByEmailEnAttente(adresse);

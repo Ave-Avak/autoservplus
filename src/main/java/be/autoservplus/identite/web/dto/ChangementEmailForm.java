@@ -5,10 +5,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Demande de changement d adresse (CdC 5.2.2).
+ * Demande de changement d'adresse (CdC 5.2.2).
  *
- * <p>Le mot de passe n est pas une donnee du profil : il re-authentifie l auteur du
- * geste. Il n est donc jamais reaffiche, et le formulaire repart vide apres un refus.</p>
+ * <p>Le mot de passe n'est pas une donnée du profil : il re-authentifie l'auteur du
+ * geste. Il n'est donc jamais réaffiché, et le formulaire repart vide après un refus.</p>
  */
 public class ChangementEmailForm {
 

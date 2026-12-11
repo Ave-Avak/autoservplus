@@ -20,7 +20,7 @@ import java.time.Clock;
  *
  * <p><b>Pourquoi un secret publié, et pas une exemption.</b> Le second facteur est
  * obligatoire au back-office. L'exempter sous un profil créerait un chemin de connexion
- * qui le contourne, et ce chemin existerait dans le binaire livre. Publier le secret du
+ * qui le contourne, et ce chemin existerait dans le binaire livré. Publier le secret du
  * compte de démonstration est de même nature que publier son mot de passe, ce que le
  * projet fait déjà, et proscrit déjà en production.</p>
  *

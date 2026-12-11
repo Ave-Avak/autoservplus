@@ -33,32 +33,32 @@ import java.util.function.Consumer;
 /**
  * Gestion des comptes depuis le back-office (CdC 5.2.3).
  *
- * <p><b>La suspension n a rien a faire du chemin d authentification.</b>
- * {@code UtilisateurDetailsService} construit deja le {@code UserDetails} avec
- * {@code .disabled(statut != ACTIF)} : ecrire {@code SUSPENDU} suffit a refuser toute
- * nouvelle connexion. Ce service ecrit donc le statut, le journalise, et rien de
- * plus, aucune garde a ajouter ailleurs.</p>
+ * <p><b>La suspension n'a rien à faire du chemin d'authentification.</b>
+ * {@code UtilisateurDetailsService} construit déjà le {@code UserDetails} avec
+ * {@code .disabled(statut != ACTIF)} : écrire {@code SUSPENDU} suffit à refuser toute
+ * nouvelle connexion. Ce service écrit donc le statut, le journalise, et rien de
+ * plus, aucune garde à ajouter ailleurs.</p>
  *
- * <p><b>Ce qu il ne fait PAS, et qu il faut savoir dire.</b> {@code disabled} est lu
- * dans {@code loadUserByUsername}, donc <b>a l authentification seulement</b> : une
- * session deja ouverte survit a la suspension jusqu a son expiration. C est la limite
- * que le registre de sessions traite, et c est la meme cause que la session non
- * coupee au changement d adresse.</p>
+ * <p><b>Ce qu'il ne fait PAS, et qu'il faut savoir dire.</b> {@code disabled} est lu
+ * dans {@code loadUserByUsername}, donc <b>à l'authentification seulement</b> : une
+ * session déjà ouverte survit à la suspension jusqu'à son expiration. C'est la limite
+ * que le registre de sessions traite, et c'est la même cause que la session non
+ * coupée au changement d'adresse.</p>
  *
  * <p><b>Les quatre gardes, et pourquoi chacune.</b></p>
  * <ul>
- *   <li><b>Pas d auto-suspension</b> : un administrateur qui se suspend se ferme la
- *       porte, et personne d autre ne peut necessairement la rouvrir. Le refus est
- *       plus utile que la liberte.</li>
+ *   <li><b>Pas d'auto-suspension</b> : un administrateur qui se suspend se ferme la
+ *       porte, et personne d'autre ne peut nécessairement la rouvrir. Le refus est
+ *       plus utile que la liberté.</li>
  *   <li><b>Il doit rester un super-administrateur actif</b> : suspendre le dernier
- *       rendrait la creation d administrateurs definitivement impossible, un systeme
- *       dont on ne peut plus sortir sans acces a la base.</li>
- *   <li><b>Un administrateur n agit pas sur un autre compte privilegie</b> : les
+ *       rendrait la création d'administrateurs définitivement impossible, un système
+ *       dont on ne peut plus sortir sans accès à la base.</li>
+ *   <li><b>Un administrateur n'agit pas sur un autre compte privilégié</b> : les
  *       pouvoirs sur le back-office sont exclusifs au super-administrateur. Sans
  *       cela, deux administrateurs pourraient se suspendre mutuellement.</li>
- *   <li><b>Le motif est obligatoire a la suspension</b> : c est ce que le journal
- *       aura a montrer des mois plus tard, quand le geste ne sera plus dans la
- *       memoire de personne.</li>
+ *   <li><b>Le motif est obligatoire à la suspension</b> : c'est ce que le journal
+ *       aura à montrer des mois plus tard, quand le geste ne sera plus dans la
+ *       mémoire de personne.</li>
  * </ul>
  */
 @Service
@@ -100,8 +100,8 @@ public class GestionComptesService {
      * demandé ou dans tous les statuts.
      */
     public Page<Utilisateur> membres(String filtre, StatutUtilisateur statut, Pageable pagination) {
-        // Motif compose ICI : sans recherche il vaut simplement %, ce qui rend tout le
-        // monde sans qu aucun parametre nul n ait a etre type par la base.
+        // Motif composé ICI : sans recherche il vaut simplement %, ce qui rend tout le
+        // monde sans qu'aucun paramètre nul n'ait à être typé par la base.
         String motif = filtre == null || filtre.isBlank()
                 ? "%"
                 : "%" + filtre.strip().toLowerCase(Locale.ROOT) + "%";
@@ -109,7 +109,7 @@ public class GestionComptesService {
                 statut == null ? EnumSet.allOf(StatutUtilisateur.class) : EnumSet.of(statut), pagination);
     }
 
-    /** Comptes du back-office : les deux natures privilegiees, jamais les membres. */
+    /** Comptes du back-office : les deux natures privilégiées, jamais les membres. */
     @PreAuthorize("hasRole('SUPER_ADMINISTRATEUR')")
     public List<Utilisateur> comptesPrivilegies() {
         return utilisateurs.findByTypeUtilisateurInOrderByNomAscPrenomAsc(
@@ -148,13 +148,13 @@ public class GestionComptesService {
         return cible;
     }
 
-    // --- ecritures --------------------------------------------------------------------
+    // --- écritures --------------------------------------------------------------------
 
     /**
      * Suspend un compte : il ne pourra plus se connecter.
      *
      * @param motif obligatoire : voir la garde correspondante
-     * @throws RegleMetierException si une des quatre gardes s y oppose
+     * @throws RegleMetierException si une des quatre gardes s'y oppose
      */
     @Transactional
     public Utilisateur suspendre(UUID reference, String motif) {
@@ -180,8 +180,8 @@ public class GestionComptesService {
                     "Ce compte est supprime : il ne se suspend plus.");
         }
 
-        // Le dernier super-administrateur actif ne se suspend pas : le decompte
-        // EXCLUT la cible, donc il rend ce qu il resterait apres le geste.
+        // Le dernier super-administrateur actif ne se suspend pas : le décompte
+        // EXCLUT la cible, donc il rend ce qu'il resterait après le geste.
         if (cible.estSuperAdministrateur()
                 && utilisateurs.compterSuperAdministrateursActifsSauf(cible.getId()) == 0) {
             throw new RefusTraduit(
@@ -193,16 +193,16 @@ public class GestionComptesService {
         Utilisateur suspendu = transiter(cible, Utilisateur::suspendre, auteur,
                 motif.strip());
 
-        // Les sessions deja ouvertes tombent AUSSI. Sans cela, la suspension serait
-        // immediate pour toute nouvelle connexion et differee pour celle qui est en
-        // cours : l inverse de ce qu on attend d une mesure prise en urgence. Le
+        // Les sessions déjà ouvertes tombent AUSSI. Sans cela, la suspension serait
+        // immédiate pour toute nouvelle connexion et differee pour celle qui est en
+        // cours : l'inverse de ce qu'on attend d'une mesure prise en urgence. Le
         // registre ne porte que des sessions de cette instance : voir la limite
         // enoncee a RegistreSessionsConfig.
         revocation.revoquer(suspendu.getEmail());
         return suspendu;
     }
 
-    /** Reactive un compte suspendu. Le motif n a pas d objet ici. */
+    /** Réactive un compte suspendu. Le motif n'a pas d'objet ici. */
     @Transactional
     public Utilisateur reactiver(UUID reference) {
         Utilisateur cible = parReference(reference);
@@ -269,9 +269,9 @@ public class GestionComptesService {
         geste.accept(cible);
         StatutUtilisateur vers = cible.getStatut();
 
-        // Meme transaction que la transition : un journal ecrit apres coup pourrait
-        // manquer si la transaction echoue, et un statut sans trace est precisement
-        // ce que cette table existe pour empecher.
+        // Même transaction que la transition : un journal écrit après coup pourrait
+        // manquer si la transaction échoue, et un statut sans trace est précisément
+        // ce que cette table existe pour empêcher.
         historique.save(new HistoriqueStatutUtilisateur(
                 cible, avant, vers, Instant.now(horloge), auteur, motif));
 
@@ -283,9 +283,9 @@ public class GestionComptesService {
     // --- gardes -----------------------------------------------------------------------
 
     /**
-     * L auteur doit etre identifiable. Contrairement aux journaux d intervention, dont
-     * l auteur peut etre nul parce qu une tache planifiee les alimente, une suspension
-     * est toujours une decision humaine : une trace sans auteur y serait un defaut.
+     * L'auteur doit être identifiable. Contrairement aux journaux d'intervention, dont
+     * l'auteur peut être nul parce qu'une tache planifiée les alimente, une suspension
+     * est toujours une décision humaine : une trace sans auteur y serait un défaut.
      */
     private Utilisateur exigerAuteur() {
         Utilisateur auteur = auteurCourant.resoudre();
@@ -297,8 +297,8 @@ public class GestionComptesService {
     }
 
     /**
-     * Un administrateur ordinaire n agit que sur des membres. Les comptes du
-     * back-office sont reserves au super-administrateur.
+     * Un administrateur ordinaire n'agit que sur des membres. Les comptes du
+     * back-office sont réservés au super-administrateur.
      */
     private void exigerPouvoirSurLaCible(Utilisateur auteur, Utilisateur cible) {
         if (cible.estAdministrateur() && !auteur.estSuperAdministrateur()) {
@@ -309,8 +309,8 @@ public class GestionComptesService {
     }
 
     /**
-     * Personne ne se suspend soi-meme. Un super-administrateur qui le ferait se
-     * fermerait la porte, et rien ne garantit qu un autre puisse la rouvrir.
+     * Personne ne se suspend soi-même. Un super-administrateur qui le ferait se
+     * fermerait la porte, et rien ne garantit qu'un autre puisse la rouvrir.
      */
     private void exigerNonSoiMeme(Utilisateur auteur, Utilisateur cible) {
         if (auteur.getId().equals(cible.getId())) {

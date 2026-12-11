@@ -28,17 +28,17 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Inscription d un membre et verification de son adresse de courriel.
+ * Inscription d'un membre et vérification de son adresse de courriel.
  *
- * <p>Couvre la fonctionnalite F1 du cahier des charges. Le compte reste au statut
- * EN_ATTENTE_VALIDATION tant que l adresse n a pas ete confirmee : cela evite qu une
- * inscription faite avec l adresse d autrui donne acces au service.</p>
+ * <p>Couvre la fonctionnalité F1 du cahier des charges. Le compte reste au statut
+ * EN_ATTENTE_VALIDATION tant que l'adresse n'a pas été confirmée : cela évite qu'une
+ * inscription faite avec l'adresse d'autrui donne accès au service.</p>
  */
 @Service
 @Transactional(readOnly = true)
 public class InscriptionService {
 
-    /** Duree de validite du jeton de verification. */
+    /** Durée de validité du jeton de vérification. */
     public static final Duration VALIDITE_JETON = Duration.ofHours(24);
 
     /** Clé du refus d'une inscription sans acceptation des CGV, affiché sous la case. */
@@ -168,16 +168,16 @@ public class InscriptionService {
     }
 
     /**
-     * Confirme une adresse de courriel a partir de son jeton et active le compte.
+     * Confirme une adresse de courriel à partir de son jeton et active le compte.
      *
-     * @throws RessourceIntrouvableException si le jeton n existe pas
-     * @throws RegleMetierException          si le jeton a expire
+     * @throws RessourceIntrouvableException si le jeton n'existe pas
+     * @throws RegleMetierException          si le jeton a expiré
      */
     @Transactional
     public Utilisateur confirmerAdresse(String jeton) {
         Utilisateur membre = repository.findByJetonVerificationHache(JetonLien.empreinte(jeton))
-                // Le jeton ne figure pas dans le message : il ouvrirait le lien a qui lit
-                // les journaux d erreur.
+                // Le jeton ne figure pas dans le message : il ouvrirait le lien à qui lit
+                // les journaux d'erreur.
                 .orElseThrow(() -> new RessourceIntrouvableException("Jeton de verification", "inconnu"));
 
         if (membre.jetonEstExpire(Instant.now(horloge))) {
@@ -190,33 +190,33 @@ public class InscriptionService {
     }
 
     /**
-     * Traite une demande publique de renvoi du courriel de verification.
+     * Traite une demande publique de renvoi du courriel de vérification.
      *
-     * <p>Ne leve jamais d exception et ne rend aucun resultat : l ecran doit afficher le
-     * meme message que l adresse soit inconnue, deja verifiee, ou effectivement
-     * renvoyee. Une reponse qui differencierait ces trois cas transformerait ce
-     * formulaire public en oracle d existence de compte, permettant d enumerer les
+     * <p>Ne lève jamais d'exception et ne rend aucun résultat : l'écran doit afficher le
+     * même message que l'adresse soit inconnue, déjà vérifiée, ou effectivement
+     * renvoyée. Une réponse qui differencierait ces trois cas transformerait ce
+     * formulaire public en oracle d'existence de compte, permettant d'énumérer les
      * membres de la plateforme, exactement ce que
-     * {@link MotDePasseService#demanderReinitialisation(String)} evite deja sur le
-     * parcours voisin, dont ce point d entree reprend le patron.</p>
+     * {@link MotDePasseService#demanderReinitialisation(String)} évite déjà sur le
+     * parcours voisin, dont ce point d'entrée reprend le patron.</p>
      *
-     * <p>La neutralite est portee ICI et non dans le controleur : c est une regle du
-     * flux, pas une regle de presentation. Un second appelant du service en heriterait
-     * donc automatiquement, au lieu d avoir a la reimplementer.</p>
+     * <p>La neutralité est portée ICI et non dans le contrôleur : c'est une règle du
+     * flux, pas une règle de présentation. Un second appelant du service en hériterait
+     * donc automatiquement, au lieu d'avoir à la réimplémenter.</p>
      */
     @Transactional
     public void demanderRenvoiVerification(String email) {
         try {
             renvoyerVerification(email);
         } catch (RessourceIntrouvableException | RegleMetierException refus) {
-            // Journalise le motif reel sans jamais le remonter a l appelant : le
-            // diagnostic reste disponible a l exploitant, pas au visiteur.
+            // Journalise le motif réel sans jamais le remonter à l'appelant : le
+            // diagnostic reste disponible à l'exploitant, pas au visiteur.
             //
-            // Rattraper une RuntimeException sans compromettre la transaction n est
-            // possible que parce que l appel est INTERNE : il ne traverse pas le proxy
+            // Rattraper une RuntimeException sans compromettre la transaction n'est
+            // possible que parce que l'appel est INTERNE : il ne traverse pas le proxy
             // transactionnel, qui seul marque la transaction rollback-only. Passer un
             // jour par une auto-injection pour appeler renvoyerVerification rendrait
-            // ce catch inoperant et ferait echouer le commit.
+            // ce catch inoperant et ferait échouer le commit.
             // La classe du refus seulement : le message d'une ressource introuvable porte
             // l'adresse saisie, celle d'une personne qui n'a peut-être aucun compte.
             JOURNAL.info("Renvoi de vérification sans effet : {}", refus.getClass().getSimpleName());
@@ -224,17 +224,17 @@ public class InscriptionService {
     }
 
     /**
-     * Regenere un jeton pour un compte dont le lien precedent a expire.
+     * Régénère un jeton pour un compte dont le lien précédent a expiré.
      *
-     * <p>Seule l empreinte est en base : le jeton precedent ne peut pas etre relu pour
-     * etre renvoye. Un jeton neuf est donc tire, et l ancien cesse de valoir.</p>
+     * <p>Seule l'empreinte est en base : le jeton précédent ne peut pas être relu pour
+     * être renvoyé. Un jeton neuf est donc tire, et l'ancien cesse de valoir.</p>
      *
-     * <p>Leve une exception qui NOMME la situation reelle : reservee a un appelant de
-     * confiance. Tout point d entree public doit passer par
+     * <p>Lève une exception qui NOMME la situation réelle : réservée à un appelant de
+     * confiance. Tout point d'entrée public doit passer par
      * {@link #demanderRenvoiVerification(String)}.</p>
      *
      * @throws RessourceIntrouvableException si aucun compte ne porte cette adresse
-     * @throws RegleMetierException          si l adresse est deja verifiee (RM-04)
+     * @throws RegleMetierException          si l'adresse est déjà vérifiée (RM-04)
      */
     @Transactional
     public Utilisateur renvoyerVerification(String email) {

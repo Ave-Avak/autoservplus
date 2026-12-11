@@ -18,7 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Verrouillage temporaire du compte après des échecs repetes de connexion.
+ * Verrouillage temporaire du compte après des échecs répétés de connexion.
  *
  * <p>Réagit aux événements publiés par Spring Security. Le seuil vaut sur une fenêtre
  * ouverte par le premier échec (voir {@link Utilisateur#enregistrerEchecConnexion}), et

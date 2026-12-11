@@ -20,13 +20,13 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Reinitialisation du mot de passe.
+ * Réinitialisation du mot de passe.
  *
- * <p>Le service ne revele jamais si une adresse correspond a un compte : la reponse est
- * toujours identique. L utilisateur obtient l information par le seul canal legitime,
- * sa boite de reception. Le contenu du courriel s adapte a la situation reelle du
- * compte, ce qui evite qu un membre n ayant jamais active son inscription ne reste
- * bloque sans comprendre pourquoi.</p>
+ * <p>Le service ne révèle jamais si une adresse correspond à un compte : la réponse est
+ * toujours identique. L'utilisateur obtient l'information par le seul canal légitime,
+ * sa boîte de réception. Le contenu du courriel s'adapte à la situation réelle du
+ * compte, ce qui évite qu'un membre n'ayant jamais activé son inscription ne reste
+ * bloqué sans comprendre pourquoi.</p>
  *
  * <p>Le jeton de réinitialisation a ses propres colonnes, séparées de celles de la
  * vérification d'adresse, et seule son empreinte est stockée ({@link JetonLien}).</p>
@@ -68,11 +68,11 @@ public class MotDePasseService {
     }
 
     /**
-     * Traite une demande de reinitialisation.
+     * Traite une demande de réinitialisation.
      *
-     * <p>Ne leve jamais d exception lorsque l adresse est inconnue : la reponse doit etre
-     * indiscernable de celle d un compte existant, faute de quoi il deviendrait possible
-     * d enumerer les membres de la plateforme.</p>
+     * <p>Ne lève jamais d'exception lorsque l'adresse est inconnue : la réponse doit être
+     * indiscernable de celle d'un compte existant, faute de quoi il deviendrait possible
+     * d'énumérer les membres de la plateforme.</p>
      */
     @Transactional
     public void demanderReinitialisation(String email) {
@@ -85,7 +85,7 @@ public class MotDePasseService {
     }
 
     /**
-     * Le contenu du courriel depend de l etat reel du compte. Une adresse non vérifiée
+     * Le contenu du courriel dépend de l'état réel du compte. Une adresse non vérifiée
      * reçoit un rappel de vérification, avec un jeton de vérification de la durée
      * ordinaire : le suivre active le compte, il ne pose aucun mot de passe.
      *
@@ -115,13 +115,13 @@ public class MotDePasseService {
         }
     }
 
-    /** Verifie qu un jeton est exploitable avant d afficher le formulaire. */
+    /** Vérifie qu'un jeton est exploitable avant d'afficher le formulaire. */
     public void verifierJeton(String jeton) {
         chargerParJeton(jeton);
     }
 
     /**
-     * Applique le nouveau mot de passe et libere le compte.
+     * Applique le nouveau mot de passe et libère le compte.
      *
      * <p>Toutes les sessions ouvertes du compte sont fermées : la réinitialisation est le
      * geste de qui a perdu la main sur son mot de passe, peut-être au profit d'un tiers
@@ -129,7 +129,7 @@ public class MotDePasseService {
      * du compte en garde la trace.</p>
      *
      * @throws RessourceIntrouvableException si le jeton est inconnu
-     * @throws RegleMetierException          si le jeton a expire ou si le mot de passe ne
+     * @throws RegleMetierException          si le jeton a expiré ou si le mot de passe ne
      *                                       respecte pas {@link PolitiqueMotDePasse}
      */
     @Transactional
@@ -148,8 +148,8 @@ public class MotDePasseService {
 
     private Utilisateur chargerParJeton(String jeton) {
         Utilisateur membre = repository.findByJetonReinitialisationHache(JetonLien.empreinte(jeton))
-                // Le jeton ne figure pas dans le message : il ouvrirait le compte a qui lit
-                // les journaux d erreur.
+                // Le jeton ne figure pas dans le message : il ouvrirait le compte à qui lit
+                // les journaux d'erreur.
                 .orElseThrow(() -> new RessourceIntrouvableException("Lien de reinitialisation", "inconnu"));
         if (membre.jetonReinitialisationExpire(Instant.now(horloge))) {
             throw new RegleMetierException("RM-05", "Ce lien a expire. Demandez-en un nouveau.");

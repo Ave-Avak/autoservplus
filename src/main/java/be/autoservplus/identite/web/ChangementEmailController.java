@@ -25,12 +25,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Changement d adresse de courriel, en deux temps (CdC 5.2.2).
+ * Changement d'adresse de courriel, en deux temps (CdC 5.2.2).
  *
- * <p>La demande est authentifiee, la confirmation ne l est pas : le lien arrive dans
- * la NOUVELLE boite, souvent ouverte dans un autre navigateur, et exiger une session
- * y renverrait vers un formulaire de connexion portant l ancienne adresse. Le jeton
- * porte a lui seul l autorisation, comme pour l activation de compte.</p>
+ * <p>La demande est authentifiée, la confirmation ne l'est pas : le lien arrive dans
+ * la NOUVELLE boîte, souvent ouverte dans un autre navigateur, et exiger une session
+ * y renverrait vers un formulaire de connexion portant l'ancienne adresse. Le jeton
+ * porte à lui seul l'autorisation, comme pour l'activation de compte.</p>
  */
 @Controller
 public class ChangementEmailController {
@@ -75,9 +75,9 @@ public class ChangementEmailController {
             return "identite/changement-email";
         }
 
-        // Message NEUTRE, et volontairement le meme que l adresse visee soit libre ou
-        // deja prise : le distinguer ferait de ce formulaire un oracle d existence de
-        // compte, que le service s emploie precisement a taire.
+        // Message NEUTRE, et volontairement le même que l'adresse visée soit libre ou
+        // déjà prise : le distinguer ferait de ce formulaire un oracle d'existence de
+        // compte, que le service s'emploie précisément à taire.
         redirection.addFlashAttribute("demandeEnregistree", true);
         return "redirect:/mon-profil";
     }
@@ -85,11 +85,11 @@ public class ChangementEmailController {
     /**
      * Applique le changement puis <b>coupe la session</b>.
      *
-     * <p>Le nom d utilisateur EST l adresse de courriel : apres la bascule, le
-     * principal en session designe une adresse que plus aucune ligne ne porte. Le
-     * laisser vivre donnerait une session dont l identite ne se resout plus : mieux
-     * vaut une reconnexion explicite, qui a le merite de prouver que le membre connait
-     * toujours son mot de passe. Meme geste qu a la suppression de compte (F23).</p>
+     * <p>Le nom d'utilisateur EST l'adresse de courriel : après la bascule, le
+     * principal en session désigne une adresse que plus aucune ligne ne porte. Le
+     * laisser vivre donnerait une session dont l'identité ne se résout plus : mieux
+     * vaut une reconnexion explicite, qui a le mérite de prouver que le membre connaît
+     * toujours son mot de passe. Même geste qu'à la suppression de compte (F23).</p>
      */
     @GetMapping("/changement-adresse/confirmation")
     public String confirmer(@RequestParam("jeton") String jeton,

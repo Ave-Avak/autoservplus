@@ -15,7 +15,7 @@ import java.util.Objects;
 /**
  * Chiffre et déchiffre les secrets TOTP en AES-256-GCM.
  *
- * <p><b>Chiffre, et non hache</b> : un code TOTP se recalcule à partir du secret, qu'il
+ * <p><b>Chiffré, et non haché</b> : un code TOTP se recalcule à partir du secret, qu'il
  * faut donc pouvoir relire. Une fuite de la base seule ne doit pas suffire à fabriquer
  * des codes, d'où une clé maître hors base, tenue par l'environnement.</p>
  *

@@ -7,9 +7,9 @@ import be.autoservplus.identite.domain.Utilisateur;
 import java.time.Instant;
 
 /**
- * Une ligne du journal de securite d un compte. Meme regle que
- * {@link EvenementStatutVue} pour l auteur : son nom, jamais son adresse. Trois cas a
- * l ecran : le titulaire ({@code parTitulaire}), le systeme ({@code auteur} nul), ou un
+ * Une ligne du journal de sécurité d'un compte. Même règle que
+ * {@link EvenementStatutVue} pour l'auteur : son nom, jamais son adresse. Trois cas à
+ * l'écran : le titulaire ({@code parTitulaire}), le système ({@code auteur} nul), ou un
  * autre compte nomme.
  */
 public record EvenementSecuriteVue(Instant horodatage, TypeEvenementSecurite type,
