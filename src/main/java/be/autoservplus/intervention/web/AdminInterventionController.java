@@ -44,10 +44,10 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Ecrans d administration des interventions sous /admin/interventions.
+ * Écrans d'administration des interventions sous /admin/interventions.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
- * {@link InterventionService} redouble par {@code @PreAuthorize} en defense
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
+ * {@link InterventionService} redoublé par {@code @PreAuthorize} en défense
  * en profondeur. Pattern PRG + flash, catch des exceptions du service, comme
  * {@code AdminRdvController}.</p>
  */
@@ -448,7 +448,7 @@ public class AdminInterventionController {
         return "redirect:/admin/interventions/" + reference + "#incluses-" + ligneId;
     }
 
-    // --- helpers privees ------------------------------------------------------------
+    // --- helpers privées ------------------------------------------------------------
 
     private String appliquerTransition(UUID reference, RedirectAttributes redirection,
                                        Supplier<Intervention> action, String cleSucces) {

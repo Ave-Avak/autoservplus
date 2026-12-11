@@ -26,12 +26,12 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Suivi de l intervention par le membre proprietaire, sous /mes-interventions.
+ * Suivi de l'intervention par le membre propriétaire, sous /mes-interventions.
  *
- * <p>La page complete est rendue par {@link #suivi}. Le fragment de statut,
- * rafraichi par polling HTMX toutes les 10 secondes, est rendu par
- * {@link #blocStatut} : meme methode de chargement, meme service,
- * meme controle d ownership.</p>
+ * <p>La page complète est rendue par {@link #suivi}. Le fragment de statut,
+ * rafraîchi par polling HTMX toutes les 10 secondes, est rendu par
+ * {@link #blocStatut} : même méthode de chargement, même service,
+ * même contrôle d'ownership.</p>
  */
 @Controller
 @RequestMapping("/mes-interventions")
@@ -59,9 +59,9 @@ public class InterventionController {
         // paramètre libre.
         modele.addAttribute("retourDocuments", "documents".equals(depuis));
         InterventionVueMembre vue = service.interventionDuMembre(reference, membre.getUsername());
-        // BL-4 : le lien de depot n apparait que si le depot aboutirait, travaux
-        // termines et aucun avis deja depose. Le controle reel reste fait au depot,
-        // un lien absent n etant pas une securite.
+        // BL-4 : le lien de dépôt n'apparaît que si le dépôt aboutirait, travaux
+        // terminés et aucun avis déjà déposé. Le contrôle réel reste fait au dépôt,
+        // un lien absent n'étant pas une sécurité.
         modele.addAttribute("peutDeposerAvis", avis.peutDeposer(membre.getUsername(), reference));
         modele.addAttribute("intervention", vue);
         // Facture d'atelier, son statut et son PDF au suivi (Q-H-48).
@@ -73,8 +73,8 @@ public class InterventionController {
     }
 
     /**
-     * Fragment rafraichi par polling HTMX toutes les 10 secondes. Ne renvoie que le
-     * bloc statut, injecte a la place de son homologue dans la page complete via
+     * Fragment rafraîchi par polling HTMX toutes les 10 secondes. Ne renvoie que le
+     * bloc statut, injecté à la place de son homologue dans la page complète via
      * {@code hx-swap="outerHTML"}.
      */
     @GetMapping("/{reference}/statut")
@@ -97,8 +97,8 @@ public class InterventionController {
     }
 
     /**
-     * Resolution RDV -> intervention pour le lien « Suivre l intervention »
-     * depuis la fiche RDV. Redirige vers /mes-interventions/{ref} si trouvee,
+     * Résolution RDV -> intervention pour le lien « Suivre l'intervention »
+     * depuis la fiche RDV. Redirige vers /mes-interventions/{ref} si trouvée,
      * 404 sinon (via {@code RessourceIntrouvableException}).
      */
     @GetMapping("/depuis-rdv/{rdvReference}")
@@ -108,11 +108,11 @@ public class InterventionController {
         return "redirect:/mes-interventions/" + interventionRef;
     }
 
-    // --- RM-15 : accord du membre sur un depassement de devis ------------------------
+    // --- RM-15 : accord du membre sur un dépassement de devis ------------------------
 
     /**
-     * Ecran de decision. L identite vient du contexte de securite, jamais de l URL :
-     * la reference seule ne suffit pas a acceder au dossier d un autre membre.
+     * Écran de décision. L'identité vient du contexte de sécurité, jamais de l'URL :
+     * la référence seule ne suffit pas à accéder au dossier d'un autre membre.
      */
     @GetMapping("/{reference}/validation")
     public String validation(@AuthenticationPrincipal UserDetails membre,
@@ -142,14 +142,14 @@ public class InterventionController {
     }
 
     /**
-     * Pattern PRG commun aux deux reponses. {@link IllegalStateException} couvre le
-     * double envoi (le membre revient en arriere et re-soumet alors que la demande est
-     * deja tranchee) : le domaine refuse, le membre recoit un message, pas une 500.
+     * Pattern PRG commun aux deux réponses. {@link IllegalStateException} couvre le
+     * double envoi (le membre revient en arrière et re-soumet alors que la demande est
+     * déjà tranchée) : le domaine refuse, le membre reçoit un message, pas une 500.
      *
-     * <p>{@link RessourceIntrouvableException} n est volontairement PAS catchee : elle
-     * doit remonter en 404, comme sur les GET. La rattraper en message d erreur ferait
-     * repondre 302 a un membre qui vise le dossier d autrui : un canal qui distingue
-     * « reference inexistante » de « reference existante mais pas a vous ».</p>
+     * <p>{@link RessourceIntrouvableException} n'est volontairement PAS catchée : elle
+     * doit remonter en 404, comme sur les GET. La rattraper en message d'erreur ferait
+     * répondre 302 à un membre qui vise le dossier d'autrui : un canal qui distingue
+     * « référence inexistante » de « référence existante mais pas à vous ».</p>
      */
     private String repondre(UUID reference, RedirectAttributes redirection,
                             Supplier<Intervention> action, String cleSucces) {

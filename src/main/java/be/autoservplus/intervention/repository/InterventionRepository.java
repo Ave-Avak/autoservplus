@@ -40,10 +40,10 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
     List<ReleveAnterieur> relevesAnterieurs(@Param("vehicule") Long vehicule, @Param("sauf") Long sauf,
                                             Limit limite);
 
-    /** Sert a l idempotence de la creation depuis un RDV (un seul RDV -> une intervention). */
+    /** Sert à l'idempotence de la création depuis un RDV (un seul RDV -> une intervention). */
     Optional<Intervention> findByRdvId(Long rdvId);
 
-    /** Seconde origine (F12-b) : garantit l idempotence de la creation par commande. */
+    /** Seconde origine (F12-b) : garantit l'idempotence de la création par commande. */
     Optional<Intervention> findByCommandeId(Long commandeId);
 
     /**

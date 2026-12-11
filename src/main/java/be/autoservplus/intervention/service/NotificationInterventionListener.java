@@ -20,18 +20,18 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Envoie le courriel de cloture (F17) quand une intervention passe a TERMINEE.
+ * Envoie le courriel de clôture (F17) quand une intervention passe à TERMINEE.
  *
- * <p>{@code AFTER_COMMIT} : le courriel n annonce jamais un etat non acquis, si la
- * transaction de {@code terminer} est rollbackee, l evenement meurt avec elle. C est
- * la lecon tiree de {@code AdminRdvService.notifierSansEchouer} (envoi inline, protege
- * seulement tant que l envoi ne touche pas la base) : ici le decouplage est structurel,
- * pas seulement defensif. {@code REQUIRES_NEW} ouvre la transaction de lecture : la
- * transaction d origine est terminee, on ne peut pas s y joindre.</p>
+ * <p>{@code AFTER_COMMIT} : le courriel n'annonce jamais un état non acquis, si la
+ * transaction de {@code terminer} est rollbackee, l'événement meurt avec elle. C'est
+ * la lecon tirée de {@code AdminRdvService.notifierSansEchouer} (envoi inline, protege
+ * seulement tant que l'envoi ne touche pas la base) : ici le découplage est structurel,
+ * pas seulement défensif. {@code REQUIRES_NEW} ouvre la transaction de lecture : la
+ * transaction d'origine est terminée, on ne peut pas s'y joindre.</p>
  *
  * <p>Le listener vit dans le module {@code intervention}, pas {@code communication} :
- * ce dernier ne depend d aucun module metier (principe des records Details*), alors
- * que l intervention depend deja du courriel.</p>
+ * ce dernier ne dépend d'aucun module métier (principe des records Détails*), alors
+ * que l'intervention dépend déjà du courriel.</p>
  */
 @Component
 public class NotificationInterventionListener {
@@ -111,8 +111,8 @@ public class NotificationInterventionListener {
                     it.getNumero(),
                     vehicule.getMarque() + " " + vehicule.getModele(),
                     vehicule.getPlaque(),
-                    // BL-4 : le courriel invitait a deposer un avis alors qu aucun
-                    // ecran ne le permettait. Il porte desormais le chemin reel.
+                    // BL-4 : le courriel invitait à déposer un avis alors qu'aucun
+                    // écran ne le permettait. Il porte désormais le chemin réel.
                     "/mes-avis/" + it.getReference() + "/nouveau",
                     // Montant rédigé dans la langue du compte, comme les autres courriels au membre.
                     facture == null ? null : FormatageRdv.euros(facture.getMontantTvac(),

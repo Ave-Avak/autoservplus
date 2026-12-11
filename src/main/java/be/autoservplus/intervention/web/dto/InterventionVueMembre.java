@@ -18,9 +18,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Vue d une intervention destinee au membre proprietaire.
+ * Vue d'une intervention destinée au membre propriétaire.
  *
- * <p><b>Regle metier RM-16</b> : le membre ne voit pas la mecanique interne du
+ * <p><b>Règle métier RM-16</b> : le membre ne voit pas la mécanique interne du
  * garage. La clé {@link #cleStatutPercu()} projette les six statuts techniques
  * sur les quatre statuts perçus du CdC (« En attente », « En cours »,
  * « Terminée », « Annulée ») et c'est ce que le gabarit affiche, dans la langue de
@@ -29,7 +29,7 @@ import java.util.UUID;
  * {@link #statut()} conserve la valeur technique brute (« SUSPENDUE »,
  * « ATTENTE_VALIDATION_MEMBRE »...) uniquement pour la logique interne du
  * template (branchement de messages sur TERMINEE vs ANNULEE). Il ne doit
- * JAMAIS etre rendu comme texte visible du membre.</p>
+ * JAMAIS être rendu comme texte visible du membre.</p>
  */
 public record InterventionVueMembre(
         UUID reference,
@@ -45,14 +45,14 @@ public record InterventionVueMembre(
         LocalDateTime finReelle,
         List<LigneVue> lignes,
         String totalTvac,
-        /** Chronologie des changements de statut (F17), deja projetee sur les statuts
-         *  percus (RM-16) : les transitions internes qui ne changent pas le percu
-         *  (suspension, attente de validation, reprise) n y figurent pas. */
+        /** Chronologie des changements de statut (F17), déjà projetee sur les statuts
+         *  percus (RM-16) : les transitions internes qui ne changent pas le perçu
+         *  (suspension, attente de validation, reprise) n'y figurent pas. */
         List<EntreeChronologieVue> chronologie,
         boolean estTerminale,
-        /** RM-15 : une reponse du membre est attendue sur un depassement de devis.
-         *  Expose comme drapeau plutot que par lecture du statut technique, pour que
-         *  le template n ait jamais a tester « ATTENTE_VALIDATION_MEMBRE » (RM-16). */
+        /** RM-15 : une réponse du membre est attendue sur un dépassement de devis.
+         *  Expose comme drapeau plutôt que par lecture du statut technique, pour que
+         *  le template n'ait jamais à tester « ATTENTE_VALIDATION_MEMBRE » (RM-16). */
         boolean validationRequise) {
 
     public static InterventionVueMembre de(Intervention it,
@@ -69,9 +69,9 @@ public record InterventionVueMembre(
                 it.getCommentaireAdmin(),
                 heureLocale(it.getDebutReel(), zone),
                 heureLocale(it.getFinReelle(), zone),
-                // Seules les lignes acquises figurent dans « Travaux prevus » : une ligne
-                // en attente n est pas encore due (elle s affiche sur l ecran de
-                // validation, avec son prix), une ligne refusee ne sera pas executee.
+                // Seules les lignes acquises figurent dans « Travaux prévus » : une ligne
+                // en attente n'est pas encore due (elle s'affiche sur l'écran de
+                // validation, avec son prix), une ligne refusée ne sera pas exécutée.
                 it.getLignes().stream()
                         .filter(LigneIntervention::estFacturable)
                         .map(LigneVue::de).toList(),
@@ -86,12 +86,12 @@ public record InterventionVueMembre(
     }
 
     /**
-     * Projette la chronologie technique (F17) sur les statuts percus (RM-16) : une
-     * entree n apparait que si son statut percu differe de la derniere entree
-     * affichee. EN_COURS -&gt; SUSPENDUE -&gt; EN_COURS, tous percus « En cours »,
+     * Projette la chronologie technique (F17) sur les statuts perçus (RM-16) : une
+     * entrée n'apparaît que si son statut perçu differe de la dernière entrée
+     * affichée. EN_COURS -&gt; SUSPENDUE -&gt; EN_COURS, tous perçus « En cours »,
      * donnerait sinon trois lignes identiques : exposant au membre le rythme de la
-     * mecanique interne que RM-16 masque justement. Le journal complet reste en
-     * base, seul l affichage membre est filtre.
+     * mécanique interne que RM-16 masque justement. Le journal complet reste en
+     * base, seul l'affichage membre est filtré.
      */
     private static List<EntreeChronologieVue> chronologiePercue(
             List<HistoriqueStatutIntervention> historique, ZoneId zone) {
@@ -109,12 +109,12 @@ public record InterventionVueMembre(
     }
 
     /**
-     * Lignes vues par le membre : libelle et quantite seulement, pas de prix
-     * par ligne. Alignement avec {@code RdvVue.prestations} qui expose la meme
-     * granularite (List<String> de libelles + montant total global uniquement).
-     * Le membre voit le meme niveau de detail sur ses RDV et sur ses
+     * Lignes vues par le membre : libellé et quantité seulement, pas de prix
+     * par ligne. Alignement avec {@code RdvVue.prestations} qui expose la même
+     * granularité (List<String> de libellés + montant total global uniquement).
+     * Le membre voit le même niveau de détail sur ses RDV et sur ses
      * interventions, aucune transparence tarifaire perdue puisque {@code totalTvac}
-     * reste expose au niveau intervention.
+     * reste exposé au niveau intervention.
      */
     /**
      * @param piecesIncluses pièces comprises dans un forfait (V77), en lecture seule : le membre
@@ -132,8 +132,8 @@ public record InterventionVueMembre(
     }
 
     /**
-     * Une etape de la chronologie vue par le membre (F17). Les statuts restent les
-     * enums techniques : le template affiche leur cle i18n percue via
+     * Une étape de la chronologie vue par le membre (F17). Les statuts restent les
+     * enums techniques : le template affiche leur clé i18n percue via
      * {@link StatutIntervention#clePercue()}, jamais leur nom brut (RM-16). La date
      * est à l'heure de l'atelier, comme {@code debutReel} et {@code finReelle} : le DTO
      * connaît le fuseau, le gabarit la formate dans la langue de l'écran. L'auteur

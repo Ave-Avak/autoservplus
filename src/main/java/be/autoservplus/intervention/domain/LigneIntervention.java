@@ -23,30 +23,30 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Article facturable d une intervention : main d oeuvre (prestation du catalogue)
- * ou piece detachee. Le libelle et les prix sont figes a la creation, pour que
- * l historique reste stable meme si le catalogue evolue : invariant de conception
- * sans numero de regle au CdC, meme recopie que
+ * Article facturable d'une intervention : main d'œuvre (prestation du catalogue)
+ * ou pièce détachée. Le libellé et les prix sont figés à la création, pour que
+ * l'historique reste stable même si le catalogue evolue : invariant de conception
+ * sans numéro de règle au CdC, même recopie que
  * {@link be.autoservplus.reservation.domain.LigneRdv}.
  *
- * <p>Pas de suppression logique : la ligne n existe que par son intervention,
+ * <p>Pas de suppression logique : la ligne n'existe que par son intervention,
  * un retrait passe par {@code orphanRemoval} de la relation parente.</p>
  *
- * <p><b>Marqueurs RM-15</b> : l etat d une ligne se lit sur le <b>couple</b>
- * {@code (ajouteeEnCours, accordMembre)}, aligne sur le dictionnaire de donnees
+ * <p><b>Marqueurs RM-15</b> : l'état d'une ligne se lit sur le <b>couple</b>
+ * {@code (ajouteeEnCours, accordMembre)}, aligne sur le dictionnaire de données
  * (Livrable 09) :</p>
  * <table>
- *   <caption>Encodage des quatre etats</caption>
+ *   <caption>Encodage des quatre états</caption>
  *   <tr><td>{@code (false, null)}</td><td>ligne du RDV : le devis initial, hors RM-15</td></tr>
- *   <tr><td>{@code (true,  null)}</td><td>ajout du garage, en attente de reponse</td></tr>
- *   <tr><td>{@code (true,  true)}</td><td>ajout accepte : facturable</td></tr>
- *   <tr><td>{@code (true, false)}</td><td>ajout refuse : conserve, hors total, non execute</td></tr>
+ *   <tr><td>{@code (true,  null)}</td><td>ajout du garage, en attente de réponse</td></tr>
+ *   <tr><td>{@code (true,  true)}</td><td>ajout accepté : facturable</td></tr>
+ *   <tr><td>{@code (true, false)}</td><td>ajout refusé : conservé, hors total, non exécuté</td></tr>
  * </table>
  *
- * <p>Un champ a trois valeurs plutot que deux booleens : l etat absurde
- * « acceptee ET refusee » devient <b>inexprimable</b> au lieu d etre interdit par
+ * <p>Un champ à trois valeurs plutôt que deux booléens : l'état absurde
+ * « acceptée ET refusée » devient <b>inexprimable</b> au lieu d'être interdit par
  * un CHECK. Le seul CHECK restant, {@code ck_ligne_interv_accord}, verrouille la
- * premiere ligne du tableau : une ligne du devis initial ne porte aucun accord.</p>
+ * première ligne du tableau : une ligne du devis initial ne porte aucun accord.</p>
  */
 @Entity
 @Table(name = "ligne_intervention")
@@ -110,13 +110,13 @@ public class LigneIntervention {
     private boolean ajouteeEnCours;
 
     /**
-     * Reponse du membre sur une ligne ajoutee en cours (RM-15). {@code null} vaut
-     * « pas de reponse » : soit la ligne n en attend aucune (devis initial), soit
-     * elle attend celle du membre. C est le couple avec {@link #ajouteeEnCours} qui
-     * tranche : voir les predicats derives plus bas.
+     * Réponse du membre sur une ligne ajoutee en cours (RM-15). {@code null} vaut
+     * « pas de réponse » : soit la ligne n'en attend aucune (devis initial), soit
+     * elle attend celle du membre. C'est le couple avec {@link #ajouteeEnCours} qui
+     * tranche : voir les prédicats dérivés plus bas.
      *
-     * <p>{@link Boolean} et non {@code boolean} : le troisieme etat est porteur de
-     * sens metier, pas un trou de donnee. Aucun DEFAULT en base pour la meme raison.</p>
+     * <p>{@link Boolean} et non {@code boolean} : le troisième état est porteur de
+     * sens métier, pas un trou de donnée. Aucun DEFAULT en base pour la même raison.</p>
      */
     @Column(name = "accord_membre")
     private Boolean accordMembre;
@@ -150,10 +150,10 @@ public class LigneIntervention {
     }
 
     /**
-     * Ligne de main d oeuvre creee depuis une prestation du catalogue.
+     * Ligne de main d'œuvre créée depuis une prestation du catalogue.
      *
      * @param ajouteeEnCours {@code false} pour une ligne issue du RDV (devis initial),
-     *                       {@code true} pour un ajout du garage pendant l intervention.
+     *                       {@code true} pour un ajout du garage pendant l'intervention.
      * @param choixPieces    choix figé avec le prix, {@code null} quand aucun choix n'a été
      *                       proposé. Le prix est déjà celui de ce choix : il n'est pas relu
      *                       au catalogue.
@@ -266,7 +266,7 @@ public class LigneIntervention {
                 .toList();
     }
 
-    /** Ligne de piece detachee prelevee du catalogue. Les prix figent ceux du catalogue. */
+    /** Ligne de pièce détachée prelevee du catalogue. Les prix figent ceux du catalogue. */
     public LigneIntervention(Intervention intervention, Piece piece, int quantite,
                              boolean ajouteeEnCours) {
         this.intervention = Objects.requireNonNull(intervention, "intervention");
@@ -311,7 +311,7 @@ public class LigneIntervention {
         return quantite.intValueExact();
     }
 
-    /** Type deduit du champ non-null. */
+    /** Type déduit du champ non-null. */
     public TypeLigneIntervention getType() {
         return prestation != null ? TypeLigneIntervention.MAIN_OEUVRE : TypeLigneIntervention.PIECE;
     }
@@ -331,8 +331,8 @@ public class LigneIntervention {
     }
 
     /**
-     * La ligne sort du total facturable en attendant l accord du membre (RM-15) :
-     * la question est posee, aucune reponse n est encore donnee.
+     * La ligne sort du total facturable en attendant l'accord du membre (RM-15) :
+     * la question est posée, aucune réponse n'est encore donnée.
      */
     void mettreEnAttente() {
         this.accordMembre = null;
@@ -344,51 +344,51 @@ public class LigneIntervention {
     }
 
     /**
-     * Le membre ecarte cette ligne. Elle reste dans le dossier (elle documente le
-     * defaut constate par le garage) mais sort definitivement du total facturable
-     * et ne sera pas executee.
+     * Le membre écarte cette ligne. Elle reste dans le dossier (elle documente le
+     * défaut constate par le garage) mais sort définitivement du total facturable
+     * et ne sera pas exécutée.
      */
     void refuser() {
         this.accordMembre = Boolean.FALSE;
     }
 
-    // --- etats derives du couple (ajouteeEnCours, accordMembre) ---------------------
+    // --- états dérivés du couple (ajouteeEnCours, accordMembre) ---------------------
     //
-    // Aucun de ces quatre etats n est stocke : ils se lisent tous du couple, ce qui
-    // rend impossible la divergence entre un drapeau et la realite. Ils sont exclusifs
+    // Aucun de ces quatre états n'est stocké : ils se lisent tous du couple, ce qui
+    // rend impossible la divergence entre un drapeau et la réalité. Ils sont exclusifs
     // et exhaustifs : toute ligne est dans exactement un des quatre.
 
     /**
-     * Ligne issue du rendez-vous : elle compose le devis initial, accepte par le
-     * membre a la reservation. Hors dispositif RM-15 : on ne redemande pas un accord
-     * sur ce qui a deja ete commande. Le CHECK {@code ck_ligne_interv_accord}
-     * garantit qu une telle ligne ne porte jamais d accord.
+     * Ligne issue du rendez-vous : elle compose le devis initial, accepté par le
+     * membre à la réservation. Hors dispositif RM-15 : on ne redemande pas un accord
+     * sur ce qui a déjà été commandé. Le CHECK {@code ck_ligne_interv_accord}
+     * garantit qu'une telle ligne ne porte jamais d'accord.
      */
     public boolean estDuDevisInitial() {
         return !ajouteeEnCours;
     }
 
-    /** Ajout du garage soumis au membre, sans reponse a ce jour. */
+    /** Ajout du garage soumis au membre, sans réponse à ce jour. */
     public boolean estEnAttenteValidation() {
         return ajouteeEnCours && accordMembre == null;
     }
 
-    /** Ajout du garage accepte par le membre. */
+    /** Ajout du garage accepté par le membre. */
     public boolean estAcceptee() {
         return ajouteeEnCours && Boolean.TRUE.equals(accordMembre);
     }
 
-    /** Ajout du garage refuse par le membre : conserve au dossier, hors total. */
+    /** Ajout du garage refusé par le membre : conservé au dossier, hors total. */
     public boolean estRefusee() {
         return ajouteeEnCours && Boolean.FALSE.equals(accordMembre);
     }
 
     /**
      * La ligne entre-t-elle dans le total facturable ? Le devis initial y entre
-     * toujours. Un ajout n y entre qu une fois accepte.
+     * toujours. Un ajout n'y entre qu'une fois accepté.
      *
-     * <p>Sont donc exclues les lignes <b>en attente</b> et les lignes <b>refusees</b>,
-     * pour des raisons differentes : la premiere n est pas encore acquise, la seconde
+     * <p>Sont donc exclues les lignes <b>en attente</b> et les lignes <b>refusées</b>,
+     * pour des raisons différentes : la première n'est pas encore acquise, la seconde
      * ne le sera jamais.</p>
      */
     public boolean estFacturable() {

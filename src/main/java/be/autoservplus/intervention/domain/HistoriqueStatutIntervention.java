@@ -13,21 +13,21 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Une transition de statut d une intervention, telle qu elle s est produite (F17).
+ * Une transition de statut d'une intervention, telle qu'elle s'est produite (F17).
  *
- * <p>Journal append-only : une ligne est ecrite a chaque transition, dans la meme
- * transaction que la transition elle-meme, et n est jamais modifiee ensuite. Pas de
- * suppression logique. Rien ne se « supprime » dans un journal (meme precedent que
+ * <p>Journal append-only : une ligne est écrite à chaque transition, dans la même
+ * transaction que la transition elle-même, et n'est jamais modifiée ensuite. Pas de
+ * suppression logique. Rien ne se « supprime » dans un journal (même précédent que
  * {@link LigneIntervention}, qui ne porte pas non plus de {@code deleted_at}).</p>
  *
- * <p>{@code statutAvant} est {@code null} pour la ligne de creation : le dossier n a
- * pas d etat anterieur a sa naissance. {@code horodatage} est l instant <b>metier</b>
- * de la transition, fourni par l horloge injectee du service (deterministe en test),
- * distinct de l audit technique {@code createdAt} pose par la base.</p>
+ * <p>{@code statutAvant} est {@code null} pour la ligne de création : le dossier n'a
+ * pas d'état antérieur à sa naissance. {@code horodatage} est l'instant <b>métier</b>
+ * de la transition, fourni par l'horloge injectée du service (déterministe en test),
+ * distinct de l'audit technique {@code createdAt} posé par la base.</p>
  *
- * <p>{@code auteur} est nullable : une transition peut venir d un traitement systeme,
- * et la trace doit survivre a la disparition du compte (FK {@code ON DELETE SET NULL}).
- * Cote membre, l auteur n est jamais expose : il ne sert qu au dossier interne.</p>
+ * <p>{@code auteur} est nullable : une transition peut venir d'un traitement système,
+ * et la trace doit survivre à la disparition du compte (FK {@code ON DELETE SET NULL}).
+ * Côté membre, l'auteur n'est jamais exposé : il ne sert qu'au dossier interne.</p>
  */
 @Entity
 @Table(name = "historique_statut_intervention")

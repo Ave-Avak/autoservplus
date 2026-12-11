@@ -83,13 +83,13 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Gestion administrative des interventions : creation depuis un RDV honore
- * (idempotente), transitions gardees, edition des lignes et du commentaire
+ * Gestion administrative des interventions : création depuis un RDV honore
+ * (idempotente), transitions gardées, édition des lignes et du commentaire
  * client, vues pour le tableau de bord garage.
  *
- * <p>Point d ancrage de la creation automatique : {@link #creerDepuisRdv} est
- * appele inline dans {@code AdminRdvService.marquerHonore}, dans la meme
- * transaction : le passage HONORE et l existence de l intervention sont
+ * <p>Point d'ancrage de la création automatique : {@link #creerDepuisRdv} est
+ * appele inline dans {@code AdminRdvService.marquerHonore}, dans la même
+ * transaction : le passage HONORE et l'existence de l'intervention sont
  * atomiques.</p>
  */
 @Service
@@ -230,12 +230,12 @@ public class InterventionService {
                     StatutRdv.EXPIRE,
                     StatutRdv.ABSENT);
 
-    // --- creation depuis un RDV (idempotente) -----------------------------------------
+    // --- création depuis un RDV (idempotente) -----------------------------------------
 
     /**
-     * Cree l intervention correspondant au RDV, ou retourne celle qui existe deja.
-     * Idempotent : un second appel pour le meme RDV ne cree pas de doublon.
-     * Appele par {@code AdminRdvService.marquerHonore} dans la meme transaction.
+     * Crée l'intervention correspondant au RDV, ou retourne celle qui existe déjà.
+     * Idempotent : un second appel pour le même RDV ne crée pas de doublon.
+     * Appele par {@code AdminRdvService.marquerHonore} dans la même transaction.
      */
     @Transactional
     public Intervention creerDepuisRdv(Rdv rdv) {
@@ -243,7 +243,7 @@ public class InterventionService {
                 .orElseGet(() -> {
                     Intervention creee = ecrire(new Intervention(numeros.prochain(), rdv,
                             identite.langueDuDocument(rdv.getMembre().getLangue())));
-                    // Ligne de naissance de la chronologie (F17) : pas d etat anterieur.
+                    // Ligne de naissance de la chronologie (F17) : pas d'état antérieur.
                     // Dans la branche orElseGet uniquement : un second appel idempotent
                     // ne doit pas inventer une seconde naissance.
                     historiser(creee, null, StatutIntervention.PLANIFIEE, null);
@@ -254,30 +254,30 @@ public class InterventionService {
 
     // --- transitions -----------------------------------------------------------------
     //
-    // Chaque transition ecrit sa ligne de chronologie (F17) dans la meme transaction :
-    // l etat AVANT est capture avant l appel au domaine, qui peut refuser (auquel cas
-    // rien n est historise : l exception sort avant historiser). Un echec ulterieur de
-    // l ecriture annule transition ET chronologie ensemble : elles ne divergent jamais.
+    // Chaque transition écrit sa ligne de chronologie (F17) dans la même transaction :
+    // l'état AVANT est capturé avant l'appel au domaine, qui peut refuser (auquel cas
+    // rien n'est historise : l'exception sort avant historiser). Un échec ultérieur de
+    // l'écriture annule transition ET chronologie ensemble : elles ne divergent jamais.
 
     /**
-     * Cree une intervention depuis une commande de SERVICES payee (F12-b).
+     * Crée une intervention depuis une commande de SERVICES payée (F12-b).
      *
-     * <p><b>Seconde origine, qui ne remplace pas la premiere.</b>
-     * {@link #creerDepuisRdv} et son invariant de creation atomique au marquage HONORE
-     * restent inchanges. Celle-ci s ajoute a cote. La machine a etats est la meme, les
-     * statuts ne sont pas dedoubles, et la chronologie F17 s ouvre de la meme facon.</p>
+     * <p><b>Seconde origine, qui ne remplace pas la première.</b>
+     * {@link #creerDepuisRdv} et son invariant de création atomique au marquage HONORE
+     * restent inchangés. Celle-ci s'ajoute à côté. La machine à états est la même, les
+     * statuts ne sont pas dedoubles, et la chronologie F17 s'ouvre de la même façon.</p>
      *
-     * <p><b>Idempotent</b>, comme {@code creerDepuisRdv} : un second appel sur la meme
-     * commande rend l intervention existante plutot que d en creer une seconde. Un
-     * double-clic de l administrateur ne doit pas dedoubler un dossier d atelier.</p>
+     * <p><b>Idempotent</b>, comme {@code creerDepuisRdv} : un second appel sur la même
+     * commande rend l'intervention existante plutôt que d'en créer une seconde. Un
+     * double-clic de l'administrateur ne doit pas dédoubler un dossier d'atelier.</p>
      *
-     * <p><b>Le vehicule est choisi par le garage</b> : {@code intervention.vehicule_id}
-     * est {@code NOT NULL} et une prestation achetee en ligne n est rattachee a aucun
-     * vehicule au moment de l achat. Le vehicule doit appartenir au titulaire de la
-     * commande, sinon on creerait un dossier d atelier sur la voiture d un tiers.</p>
+     * <p><b>Le véhicule est choisi par le garage</b> : {@code intervention.vehicule_id}
+     * est {@code NOT NULL} et une prestation achetée en ligne n'est rattachée à aucun
+     * véhicule au moment de l'achat. Le véhicule doit appartenir au titulaire de la
+     * commande, sinon on créerait un dossier d'atelier sur la voiture d'un tiers.</p>
      *
-     * @throws RegleMetierException commande non payee, sans ligne de service, ou
-     *                              vehicule n appartenant pas au titulaire
+     * @throws RegleMetierException commande non payée, sans ligne de service, ou
+     *                              véhicule n'appartenant pas au titulaire
      */
     @Transactional
     public Intervention creerDepuisCommande(UUID referenceCommande, UUID referenceVehicule) {
@@ -364,10 +364,10 @@ public class InterventionService {
 
     /**
      * Terminaison des travaux. Publie {@link InterventionTermineeEvent} : le courriel
-     * « venez recuperer votre vehicule » (F17) part apres commit, via le listener
-     * {@code AFTER_COMMIT}, jamais pendant la transaction, ou un rollback annoncerait
-     * une cloture qui n a pas eu lieu. Seule cette transition publie : c est la seule
-     * qui appelle le membre a se deplacer.
+     * « venez récupérer votre véhicule » (F17) part après commit, via le listener
+     * {@code AFTER_COMMIT}, jamais pendant la transaction, où un rollback annoncerait
+     * une clôture qui n'a pas eu lieu. Seule cette transition publie : c'est la seule
+     * qui appelle le membre a se déplacer.
      *
      * <p>Le stock des pièces posées se décompte ici, puis la facture d'atelier est émise
      * (A15, RM-17), dans la même transaction : statut, stock et facture tiennent ou tombent
@@ -650,8 +650,8 @@ public class InterventionService {
     }
 
     /**
-     * Annulation definitive. Depuis PLANIFIEE, EN_COURS, SUSPENDUE ou
-     * ATTENTE_VALIDATION_MEMBRE. Refusee si l intervention est deja terminale.
+     * Annulation définitive. Depuis PLANIFIEE, EN_COURS, SUSPENDUE ou
+     * ATTENTE_VALIDATION_MEMBRE. Refusée si l'intervention est déjà terminale.
      */
     @Transactional
     public Intervention annuler(UUID reference) {
@@ -684,7 +684,7 @@ public class InterventionService {
         return annules;
     }
 
-    // --- edition des lignes et du commentaire ----------------------------------------
+    // --- édition des lignes et du commentaire ----------------------------------------
 
     @Transactional
     public Intervention modifierCommentaireAdmin(UUID reference, String texte) {
@@ -705,10 +705,10 @@ public class InterventionService {
     }
 
     /**
-     * Ajoute une prestation au dossier. Si l ajout porte le total au-dela du devis
-     * majore de 10 %, l entite bascule d elle-meme en ATTENTE_VALIDATION_MEMBRE
-     * (RM-15). Le service se contente de constater la bascule et de prevenir le
-     * membre. La regle vit dans le domaine, pas ici.
+     * Ajoute une prestation au dossier. Si l'ajout porte le total au-delà du devis
+     * majore de 10 %, l'entité bascule d'elle-même en ATTENTE_VALIDATION_MEMBRE
+     * (RM-15). Le service se contente de constater la bascule et de prévenir le
+     * membre. La règle vit dans le domaine, pas ici.
      */
     /** Pièces fournies par le garage quand la prestation propose le choix. */
     @ReserveAuxTests
@@ -891,7 +891,7 @@ public class InterventionService {
         return InterventionVueAdmin.de(it, zone, piecesACommander(it));
     }
 
-    /** Prestations actives, pour peupler le formulaire d ajout de ligne. */
+    /** Prestations actives, pour peupler le formulaire d'ajout de ligne. */
     public List<Prestation> prestationsActives() {
         return prestations.findByActifTrueOrderByLibelleAsc();
     }
@@ -923,21 +923,21 @@ public class InterventionService {
         return Set.copyOf(interventions.piecesACommander(pieceIds));
     }
 
-    // --- vue membre (accessible a tout utilisateur authentifie, ownership verifie) ----
+    // --- vue membre (accessible à tout utilisateur authentifié, ownership vérifié) ----
 
     /**
-     * Vue destinee au membre proprietaire du RDV lie a l intervention. Le
-     * {@code @PreAuthorize} au niveau methode surcharge celui de la classe
-     * (ADMINISTRATEUR) : tout membre authentifie peut appeler, l ownership est
-     * verifie par comparaison d email. Une intervention d autrui remonte comme
-     * {@link RessourceIntrouvableException} (404, meme code qu une reference
-     * inconnue) pour ne pas confirmer l existence de la reference.
+     * Vue destinée au membre propriétaire du RDV lié à l'intervention. Le
+     * {@code @PreAuthorize} au niveau méthode surcharge celui de la classe
+     * (ADMINISTRATEUR) : tout membre authentifie peut appeler, l'ownership est
+     * vérifié par comparaison d'email. Une intervention d'autrui remonte comme
+     * {@link RessourceIntrouvableException} (404, même code qu'une référence
+     * inconnue) pour ne pas confirmer l'existence de la référence.
      */
     @PreAuthorize("isAuthenticated()")
     public InterventionVueMembre interventionDuMembre(UUID reference, String email) {
         Intervention it = chargerPourMembre(reference, email);
-        // La chronologie (F17) est chargee ici, dans la transaction readOnly, et
-        // convertie par le DTO : meme controle d ownership que le reste de la vue.
+        // La chronologie (F17) est chargée ici, dans la transaction readOnly, et
+        // convertie par le DTO : même contrôle d'ownership que le reste de la vue.
         return InterventionVueMembre.de(it,
                 historiques.findByInterventionOrderByHorodatageAscIdAsc(it),
                 parametres.courants().zone());
@@ -952,11 +952,11 @@ public class InterventionService {
         chargerPourMembre(reference, email);
     }
 
-    // --- RM-15 : validation du depassement par le membre -----------------------------
+    // --- RM-15 : validation du dépassement par le membre -----------------------------
 
     /**
-     * Detail du depassement soumis au membre. Refuse si aucune reponse n est attendue :
-     * on ne presente pas un ecran de decision sur une intervention qui n a rien demande.
+     * Détail du dépassement soumis au membre. Refusé si aucune réponse n'est attendue :
+     * on ne présente pas un écran de décision sur une intervention qui n'a rien demande.
      */
     @PreAuthorize("isAuthenticated()")
     public DemandeValidationVue demandeValidation(UUID reference, String email) {
@@ -1013,8 +1013,8 @@ public class InterventionService {
     }
 
     /**
-     * Resolution RDV -> intervention pour le lien depuis la fiche RDV membre.
-     * Renvoie la reference de l intervention si elle existe et appartient au membre,
+     * Résolution RDV -> intervention pour le lien depuis la fiche RDV membre.
+     * Renvoie la référence de l'intervention si elle existe et appartient au membre,
      * sinon {@link RessourceIntrouvableException} (404).
      */
     @PreAuthorize("isAuthenticated()")
@@ -1030,10 +1030,10 @@ public class InterventionService {
     // --- helpers ---------------------------------------------------------------------
 
     /**
-     * Ecrit une ligne de chronologie (F17) : la transition telle qu elle vient de se
-     * produire, horodatee par l horloge injectee. L auteur vient de
-     * {@link AuteurCourant}, donc du contexte de securite (jamais d un parametre de
-     * requete) et vaut {@code null} pour un traitement sans utilisateur authentifie.
+     * Écrit une ligne de chronologie (F17) : la transition telle qu'elle vient de se
+     * produire, horodatée par l'horloge injectée. L'auteur vient de
+     * {@link AuteurCourant}, donc du contexte de sécurité (jamais d'un paramètre de
+     * requête) et vaut {@code null} pour un traitement sans utilisateur authentifie.
      */
     private void historiser(Intervention it, StatutIntervention avant,
                             StatutIntervention apres, String motif) {
@@ -1060,10 +1060,10 @@ public class InterventionService {
     }
 
     /**
-     * Charge une intervention en verifiant qu elle appartient bien au membre. Une
-     * intervention d autrui remonte comme {@link RessourceIntrouvableException} (404,
-     * meme code qu une reference inconnue) pour ne pas confirmer l existence de la
-     * reference a un tiers.
+     * Charge une intervention en vérifiant qu'elle appartient bien au membre. Une
+     * intervention d'autrui remonte comme {@link RessourceIntrouvableException} (404,
+     * même code qu'une référence inconnue) pour ne pas confirmer l'existence de la
+     * référence à un tiers.
      */
     private Intervention chargerPourMembre(UUID reference, String email) {
         Intervention it = charger(reference);

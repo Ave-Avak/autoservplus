@@ -35,7 +35,7 @@ import java.util.UUID;
  * dix routes.</p>
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
- * {@link InterventionService} redouble par {@code @PreAuthorize} de classe.
+ * {@link InterventionService} redoublé par {@code @PreAuthorize} de classe.
  * POST-redirect-flash : la création est idempotente côté service, mais un
  * rafraîchissement ne doit pas rejouer la requête.</p>
  */
