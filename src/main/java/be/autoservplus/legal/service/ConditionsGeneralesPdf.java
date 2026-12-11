@@ -76,7 +76,7 @@ public class ConditionsGeneralesPdf {
             Font mention = PolicesPdf.police(9, Font.ITALIC, Color.BLACK);
             document.add(paragraphe(lignes[0], titre, 4));
             document.add(paragraphe(messages.getMessage("legal.version.mention", new Object[]{
-                    archive.version(), DATE.format(archive.dateEffet().atZone(fuseau.zone()))},
+                    archive.version(), DATE.format(archive.dateEffet())},
                     langue), mention, 2));
             document.add(paragraphe(messages.getMessage("legal.pdf.acceptation", new Object[]{
                     DATE.format(accepteesLe.atZone(fuseau.zone())), numeroCommande},

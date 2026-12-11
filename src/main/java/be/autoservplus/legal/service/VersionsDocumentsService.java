@@ -1,5 +1,6 @@
 package be.autoservplus.legal.service;
 
+import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.identite.domain.Langue;
 import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.domain.VersionDocument;
@@ -36,10 +37,12 @@ public class VersionsDocumentsService {
 
     private final VersionDocumentRepository versions;
     private final Clock horloge;
+    private final FuseauGarage fuseau;
 
-    public VersionsDocumentsService(VersionDocumentRepository versions, Clock horloge) {
+    public VersionsDocumentsService(VersionDocumentRepository versions, Clock horloge, FuseauGarage fuseau) {
         this.versions = versions;
         this.horloge = horloge;
+        this.fuseau = fuseau;
     }
 
     /**
@@ -59,13 +62,17 @@ public class VersionsDocumentsService {
                                 + " : la table version_document n a pas ete amorcee (V33)."));
     }
 
-    /** Version en vigueur et sa date d'entrée en vigueur, pour l'affichage public. */
+    /**
+     * Version en vigueur et son jour d'entrée en vigueur au garage, pour l'affichage public.
+     * Le jour se lit dans le fuseau du garage : formatée par la page dans celui du serveur
+     * (UTC sous Docker), une version entrée en vigueur à 0 h 30 à Bruxelles était datée de la veille.
+     */
     public Optional<VersionEnVigueurVue> versionEnVigueur(TypeDocumentVersionne type) {
         return versions.versionsEnVigueur(type, horloge.instant(), PageRequest.of(0, 1))
                 .stream()
                 .findFirst()
                 .flatMap(version -> texteDe(type, version, Langue.fr)
-                        .map(ligne -> new VersionEnVigueurVue(ligne.getVersion(), ligne.getDateEffet())));
+                        .map(ligne -> new VersionEnVigueurVue(ligne.getVersion(), fuseau.jour(ligne.getDateEffet()))));
     }
 
     /**
@@ -90,7 +97,7 @@ public class VersionsDocumentsService {
                 .orElse(lignes.getFirst());
 
         return Optional.of(new TexteArchiveVue(
-                servie.getVersion(), servie.getDateEffet(), servie.getLangue().name(),
+                servie.getVersion(), fuseau.jour(servie.getDateEffet()), servie.getLangue().name(),
                 servie.getContenu(), servie.isActif(),
                 lignes.stream().map(ligne -> ligne.getLangue().name()).toList()));
     }

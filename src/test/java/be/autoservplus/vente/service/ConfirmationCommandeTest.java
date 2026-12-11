@@ -154,7 +154,7 @@ class ConfirmationCommandeTest {
                         "127.0.0.1", COMMANDE).pourLaCommande(42L)));
         when(versions.archive(TypeDocumentVersionne.RENONCIATION_RETRACTATION, "VI53-2026-02",
                 Locale.of("nl")))
-                .thenReturn(Optional.of(new TexteArchiveVue("VI53-2026-02", COMMANDE, "nl",
+                .thenReturn(Optional.of(new TexteArchiveVue("VI53-2026-02", LocalDate.of(2026, 9, 14), "nl",
                         "Ik vraag de onmiddellijke uitvoering.\nFacultatief.", true, List.of("nl"))));
 
         // Conclue le lundi 14 septembre à 11 h à Bruxelles, avec la demande d'exécution.
