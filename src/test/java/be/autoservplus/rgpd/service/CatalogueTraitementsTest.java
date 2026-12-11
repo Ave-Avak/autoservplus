@@ -176,6 +176,50 @@ class CatalogueTraitementsTest {
         }
     }
 
+    /**
+     * La politique publique reprend le registre de l'export, sauf deux lignes écrites pour
+     * celui qui tient déjà le fichier en main : la page les dit pour un lecteur qui ne l'a
+     * pas encore téléchargé.
+     */
+    @Nested
+    @DisplayName("Politique publique")
+    class PolitiquePublique {
+
+        @ParameterizedTest(name = "langue {0}")
+        @ValueSource(strings = {"fr", "nl", "en"})
+        @DisplayName("seules les lignes de l'accès et de la portabilité diffèrent de l'export")
+        void deuxLignesPropresALaPage(String langue) {
+            Locale locale = Locale.forLanguageTag(langue);
+            InformationsTraitement export = catalogue.informationsTraitement(locale);
+            InformationsTraitement page = catalogue.informationsPubliees(locale);
+
+            assertThat(page.droits()).extracting(InformationsTraitement.Droit::article)
+                    .containsExactlyElementsOf(export.droits().stream()
+                            .map(InformationsTraitement.Droit::article).toList());
+            for (int i = 0; i < export.droits().size(); i++) {
+                boolean propreALaPage = i == 0 || i == 4;
+                assertThat(page.droits().get(i).libelle().equals(export.droits().get(i).libelle()))
+                        .as("ligne %d", i).isEqualTo(!propreALaPage);
+            }
+            assertThat(page.finalites()).isEqualTo(export.finalites());
+            assertThat(page.dureesConservation()).isEqualTo(export.dureesConservation());
+            assertThat(page.exerciceDesDroits()).isEqualTo(export.exerciceDesDroits());
+        }
+
+        @Test
+        @DisplayName("la page parle de l'export à télécharger, une archive ZIP qui contient le JSON")
+        void texteDeLaPage() {
+            InformationsTraitement page = catalogue.informationsPubliees(Locale.FRENCH);
+
+            assertThat(page.droits().get(0).libelle())
+                    .startsWith("Droit d'accès à vos données : l'export téléchargé depuis votre compte")
+                    .doesNotContain("présent fichier");
+            assertThat(page.droits().get(4).libelle())
+                    .contains("archive ZIP", "(JSON)", "photos prises par le garage pendant les interventions")
+                    .doesNotContain("ce fichier est structuré");
+        }
+    }
+
     @Nested
     @DisplayName("Exclusions")
     class NotesExclusion {

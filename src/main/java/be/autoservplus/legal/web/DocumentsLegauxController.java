@@ -129,7 +129,7 @@ public class DocumentsLegauxController {
     public String politiqueDeConfidentialite(Model modele) {
         modele.addAttribute("garage", garageDansLaLangueDeLaPage());
         modele.addAttribute("registre",
-                traitements.informationsTraitement(LocaleContextHolder.getLocale()));
+                traitements.informationsPubliees(LocaleContextHolder.getLocale()));
         modele.addAttribute("hebergeur", hebergeur);
         return "legal/confidentialite";
     }

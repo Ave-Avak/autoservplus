@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Catalogue du rappel légal joint à l'export (article 15, paragraphe 1) et des
@@ -73,6 +74,13 @@ public class CatalogueTraitements {
             "acces", "rectification", "effacement", "limitation",
             "portabilite", "opposition", "retrait", "reclamation");
 
+    /**
+     * Droits dont la ligne de l'export parle du fichier que la personne tient en main
+     * (« le présent fichier en est l'exercice »). La politique publique les dit autrement,
+     * sous {@code legal.confidentialite.droit.*} : elle parle de l'export à télécharger.
+     */
+    private static final Set<String> DROITS_DITS_AUTREMENT_SUR_LA_PAGE = Set.of("acces", "portabilite");
+
     private final MessageSource messages;
     private final HebergeurPlateforme hebergeur;
 
@@ -81,8 +89,21 @@ public class CatalogueTraitements {
         this.hebergeur = hebergeur;
     }
 
-    /** Rappel légal complet, résolu dans la langue demandée. */
+    /** Rappel légal complet, résolu dans la langue demandée, tel qu'il est joint à l'export. */
     public InformationsTraitement informationsTraitement(Locale langue) {
+        return informations(langue, false);
+    }
+
+    /**
+     * Le même rappel pour la politique de confidentialité publique. Tout est commun à
+     * l'export, sauf les lignes de l'accès et de la portabilité, écrites pour un lecteur
+     * qui n'a pas encore téléchargé ses données.
+     */
+    public InformationsTraitement informationsPubliees(Locale langue) {
+        return informations(langue, true);
+    }
+
+    private InformationsTraitement informations(Locale langue, boolean pourLaPage) {
         return new InformationsTraitement(
                 msg("rgpd.export.responsable", langue),
                 FINALITES.stream()
@@ -104,7 +125,9 @@ public class CatalogueTraitements {
                         .toList(),
                 DROITS.stream()
                         .map(code -> new InformationsTraitement.Droit(
-                                msg("rgpd.export.droit." + code, langue),
+                                msg(pourLaPage && DROITS_DITS_AUTREMENT_SUR_LA_PAGE.contains(code)
+                                        ? "legal.confidentialite.droit." + code
+                                        : "rgpd.export.droit." + code, langue),
                                 msg("rgpd.export.droit." + code + ".article", langue)))
                         .toList(),
                 msg("rgpd.export.exercice", langue),

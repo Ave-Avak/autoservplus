@@ -141,6 +141,23 @@ class DocumentsLegauxIT extends SocleIntegration {
         }
 
         /**
+         * Les lignes de l'accès et de la portabilité de l'export parlent du fichier que la
+         * personne tient en main. La page les dit pour un lecteur qui ne l'a pas encore
+         * téléchargé, et ne nomme qu'une fois la rubrique où exercer ses droits.
+         */
+        @Test
+        @DisplayName("la politique parle de l'export à télécharger, pas du fichier déjà reçu")
+        void droitsDitsPourLaPage() throws Exception {
+            mvc.perform(get("/confidentialite").with(anonymous()).header("Accept-Language", "fr"))
+                    .andExpect(content().string(Matchers.containsString("archive ZIP")))
+                    .andExpect(content().string(Matchers.containsString(
+                            "Le téléchargement de vos données et la suppression de votre compte demandent")))
+                    .andExpect(content().string(Matchers.not(Matchers.containsString("présent fichier"))))
+                    .andExpect(content().string(Matchers.not(
+                            Matchers.containsString("ce fichier est structuré"))));
+        }
+
+        /**
          * Le délai affiche est celui que la regle applique réellement. Un texte qui
          * annoncerait quatorze jours quand le code en refuse au bout de sept serait
          * une information trompeuse au sens du droit de la consommation. Depuis
