@@ -55,9 +55,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * API publique de bout en bout (BL-8), sur un PostgreSQL réel.
  *
  * <p>Tout est joué <b>en anonyme</b> : c'est le seul mode d'accès de cette API, et un
- * test authentifie ne prouverait pas qu'elle est ouverte. Le test verifie aussi ce
+ * test authentifié ne prouverait pas qu'elle est ouverte. Le test vérifie aussi ce
  * qu'elle ne doit <b>pas</b> exposer (donnée de gestion, verbe d'écriture) car c'est
- * la que se situe le risque d'une surface publique.</p>
+ * là que se situe le risque d'une surface publique.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -469,7 +469,7 @@ class ApiPubliqueIT extends SocleIntegration {
                     .andExpect(jsonPath("$.paths./api/v1/prestations").exists())
                     .andExpect(jsonPath("$.paths./api/v1/garages").exists())
                     // Le webhook de paiement n'est pas une API publique : le publier
-                    // reviendrait a en signaler l'existence.
+                    // reviendrait à en signaler l'existence.
                     .andExpect(jsonPath("$.paths./webhooks/paiement").doesNotExist());
         }
 
@@ -490,7 +490,7 @@ class ApiPubliqueIT extends SocleIntegration {
             //                                        -> route non permise, anonyme  -> 401
             // Sans ce test, un retour au joker republierait toute route future sans
             // que rien ne le signale. Le refus était une redirection vers la connexion
-            // tant que /api passait par la chaine du site : la chaine sans état de
+            // tant que /api passait par la chaîne du site : la chaîne sans état de
             // l'API répond 401, un logiciel n'ayant rien à faire d'une page de connexion.
             mvc.perform(get("/api/v1/pieces"))
                     .andExpect(status().isUnauthorized());
