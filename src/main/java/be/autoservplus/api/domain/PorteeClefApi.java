@@ -1,7 +1,7 @@
 package be.autoservplus.api.domain;
 
 /**
- * Ce qu'une clé d'API autorise sur le catalogue, choisi à la création (Q-S-8). Deux portées
+ * Ce qu'une clé d'API autorise sur le catalogue, choisi à la création. Deux portées
  * et non une : une clé sans suppression qui tente un DELETE reçoit un 403, refus démontrable.
  */
 public enum PorteeClefApi {

@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Chaîne sans état de {@code /api/**} contre le contexte complet (D1, Q-S-8).
+ * Chaîne sans état de {@code /api/**} contre le contexte complet.
  *
  * <p>Aucune requête de cette classe ne passe par {@code user()} ni {@code @WithMockUser} :
  * ces aides posent l'identité à côté de la chaîne, et prouveraient donc autre chose que ce

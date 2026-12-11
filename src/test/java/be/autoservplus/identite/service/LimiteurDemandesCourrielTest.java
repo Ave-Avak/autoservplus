@@ -113,7 +113,7 @@ class LimiteurDemandesCourrielTest {
     }
 
     @Test
-    @DisplayName("l'avis au titulaire ne consomme que le budget de l'adresse (AUD-69)")
+    @DisplayName("l'avis au titulaire ne consomme que le budget de l'adresse")
     void avisSansBudgetIp() {
         for (int i = 0; i < 5; i++) {
             assertThat(limiteur.autoriserAdresse("alex@exemple.be")).isTrue();
@@ -125,7 +125,7 @@ class LimiteurDemandesCourrielTest {
     }
 
     @Test
-    @DisplayName("carte des IP pleine : les IP inconnues partagent un seau au plafond d'une IP (AUD-70)")
+    @DisplayName("carte des IP pleine : les IP inconnues partagent un seau au plafond d'une IP")
     void carteDesIpPleine() {
         LimiteurDemandesCourriel petit = new LimiteurDemandesCourriel(horloge, 5, 3, 15, 2);
         assertThat(petit.autoriserParIp("203.0.113.1")).isTrue();

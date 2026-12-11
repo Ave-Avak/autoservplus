@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Clé d'API qui ouvre l'écriture du catalogue (D1, Q-S-8).
+ * Clé d'API qui ouvre l'écriture du catalogue.
  *
  * <p>La clé en clair n'est montrée qu'une fois, à la création. La ligne n'en garde que
  * l'empreinte SHA-256 et le préfixe affichable. SHA-256 et non BCrypt comme les mots de

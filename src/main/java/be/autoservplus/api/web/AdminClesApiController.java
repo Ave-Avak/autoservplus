@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Clés d'API sous /admin/cles-api (D1, Q-S-8), réservé à ADMINISTRATEUR par le matcher
+ * Clés d'API sous /admin/cles-api, réservé à ADMINISTRATEUR par le matcher
  * {@code /admin/**}.
  *
  * <p>La clé créée est rendue dans la réponse même du POST, sans redirection. Un attribut

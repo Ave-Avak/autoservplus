@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Écran des clés d'API (D1, Q-S-8) contre le contexte complet : la clé n'est montrée
+ * Écran des clés d'API contre le contexte complet : la clé n'est montrée
  * qu'une fois et ne passe jamais par la session, un second envoi du formulaire est refusé,
  * la base n'en garde que l'empreinte, la révocation est définitive, le journal d'audit
  * garde qui a créé et révoqué, et l'écran reste fermé à un membre.

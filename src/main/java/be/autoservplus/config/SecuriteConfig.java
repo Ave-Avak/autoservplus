@@ -186,7 +186,7 @@ public class SecuriteConfig {
     }
 
     /**
-     * Chaîne de {@code /api/**}, sans état, authentifiée par clé (D1, Q-S-8).
+     * Chaîne de {@code /api/**}, sans état, authentifiée par clé.
      *
      * <p><b>Séparée de la chaîne du site, et prioritaire.</b> Un logiciel qui appelle l'API
      * n'a ni navigateur, ni session, ni formulaire. Lui appliquer la chaîne du site

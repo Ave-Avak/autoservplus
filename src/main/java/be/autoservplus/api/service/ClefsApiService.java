@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Clés d'API du back-office (D1, Q-S-8) : création, liste, révocation.
+ * Clés d'API du back-office : création, liste, révocation.
  *
  * <p>Une clé est faite du préfixe de format {@code asp_} et de 32 octets tirés par
  * {@link SecureRandom}, en Base64 sans remplissage. Le préfixe de format la rend
