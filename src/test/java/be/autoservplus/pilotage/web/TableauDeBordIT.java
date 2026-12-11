@@ -30,8 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>L'essentiel de ce qui peut casser ici est <b>dans les requêtes</b> : expressions
  * de construction JPQL, {@code EXTRACT(EPOCH ...)} pour convertir un intervalle en
- * minutes, agregats sur des tables vides. Aucune ne se verifie a la compilation, et un
- * mock de repository les rendrait invisibles : d'où un test qui les execute vraiment,
+ * minutes, agrégats sur des tables vides. Aucune ne se vérifie à la compilation, et un
+ * mock de repository les rendrait invisibles : d'où un test qui les exécute vraiment,
  * y compris sur une base sans donnée.</p>
  */
 @SpringBootTest
