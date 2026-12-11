@@ -106,6 +106,20 @@ class DocumentsLegauxIT extends SocleIntegration {
         }
 
         /**
+         * L'identité des pages légales écrit l'adresse comme la page de contact, une virgule
+         * avant le pays. Elle écrivait « 1000 Bruxelles Belgique ».
+         */
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"/cgv", "/mentions-legales", "/confidentialite", "/contact",
+                "/documents/cgv/CGV-2026-05"})
+        @DisplayName("l'adresse du garage porte une virgule avant le pays, sur chaque page qui l'écrit")
+        void adresseAvecLePays(String adresse) throws Exception {
+            mvc.perform(get(adresse).with(anonymous()).header("Accept-Language", "fr"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(Matchers.containsString("1000 Bruxelles, Belgique")));
+        }
+
+        /**
          * Une page néerlandaise porte l'identité écrite en néerlandais, comme les documents
          * ({@code autoservplus.garage.nl.*}). Le texte archivé suit la langue du texte servi,
          * ici le néerlandais puisque CGV-2026-05 existe dans cette langue.
@@ -119,7 +133,7 @@ class DocumentsLegauxIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(Matchers.containsString("Rechtspersonenregister")))
                     .andExpect(content().string(Matchers.containsString("RPR Brussel")))
-                    .andExpect(content().string(Matchers.containsString("Werkplaatsstraat 12")))
+                    .andExpect(content().string(Matchers.containsString("Werkplaatsstraat 12, 1000 Brussel, België")))
                     .andExpect(content().string(Matchers.not(Matchers.containsString("RPM Bruxelles"))))
                     .andExpect(content().string(Matchers.not(Matchers.containsString("Bruxelles, Belgique"))));
         }

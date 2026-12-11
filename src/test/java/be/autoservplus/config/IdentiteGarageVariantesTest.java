@@ -32,7 +32,15 @@ class IdentiteGarageVariantesTest {
         assertThat(enNeerlandais.denomination()).isEqualTo("Garage de démonstration BV");
         assertThat(enNeerlandais.adresseLisible()).isEqualTo("Werkplaatsstraat 12, 1000 Brussel");
         assertThat(enNeerlandais.pays()).isEqualTo("België");
+        assertThat(enNeerlandais.adresseComplete()).isEqualTo("Werkplaatsstraat 12, 1000 Brussel, België");
         assertThat(enNeerlandais.rpm()).isEqualTo("RPR Brussel");
+    }
+
+    @Test
+    @DisplayName("l'adresse complète sépare le pays de la localité par une virgule, comme la page de contact")
+    void adresseCompleteAvecLePays() {
+        assertThat(garage(List.of(Langue.fr), COMPLETES).adresseComplete())
+                .isEqualTo("Rue de l'Atelier 12, 1000 Bruxelles, Belgique");
     }
 
     @Test

@@ -11,7 +11,7 @@
 <th:block th:replace="~{fragments/site :: entete}"></th:block>
 
 <main id="contenu" class="container contact" tabindex="-1"
-      th:with="adresseComplete=${garage.adresseLisible() + ', ' + garage.pays()}">
+      th:with="adresseComplete=${garage.adresseComplete()}">
     <h1 class="contact__titre" th:text="#{vitrine.contact.titre}">Contact</h1>
     <p class="contact__intro" th:text="#{vitrine.contact.intro}">Une question sur un devis, une pièce ou un rendez-vous ?</p>
 

@@ -50,10 +50,7 @@
         </th:block>
 
         <dt th:text="#{legal.garage.adresse}">Adresse</dt>
-        <dd>
-            <span th:text="${garage.adresseLisible()}">Rue de l'Atelier 12, 1000 Bruxelles</span>
-            <span th:text="${garage.pays()}">Belgique</span>
-        </dd>
+        <dd th:text="${garage.adresseComplete()}">Rue de l'Atelier 12, 1000 Bruxelles, Belgique</dd>
 
         <dt th:text="#{legal.garage.bce}">Numéro d'entreprise (BCE)</dt>
         <dd th:text="${garage.numeroBce()}">0123.456.789</dd>

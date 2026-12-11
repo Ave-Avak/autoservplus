@@ -189,6 +189,15 @@ public record IdentiteGarage(
         return "%s %s, %s %s".formatted(rue, numeroRue, codePostal, localite);
     }
 
+    /**
+     * Adresse et pays sur une ligne, telle que les pages du site l'écrivent : le bloc
+     * d'identité des pages légales, le contact et les mentions légales la lisent ici pour
+     * l'écrire de la même façon. Le pays fait partie des valeurs exigées au démarrage.
+     */
+    public String adresseComplete() {
+        return adresseLisible() + ", " + pays;
+    }
+
     /** Nom sous lequel le garage se présente : son enseigne, à défaut sa raison sociale. */
     public String enseigne() {
         return estRenseigne(nomCommercial) ? nomCommercial : raisonSociale;
