@@ -21,7 +21,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 /**
- * Notification de suppression de compte (F23) : elle part a l'adresse <b>capturée</b>,
+ * Notification de suppression de compte (F23) : elle part à l'adresse <b>capturée</b>,
  * et son échec ne remonte pas.
  */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})

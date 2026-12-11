@@ -78,20 +78,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Ce que les tests unitaires ne peuvent pas prouver, et qui se joue ici :
  * <ul>
- *   <li>l <b>etancheite</b> reelle, cote SQL. Deux membres ont chacun un véhicule,
+ *   <li>l'<b>étanchéité</b> réelle, côté SQL. Deux membres ont chacun un véhicule,
  *       une commande, un rendez-vous, une intervention et un consentement. Le
  *       document produit pour l'un ne doit porter aucune trace de l'autre. Les
  *       bouchons d'un test unitaire rendent ce qu'on leur dicte. Seule une vraie
  *       requête valide les clauses {@code WHERE};</li>
  *   <li>les {@code JOIN FETCH} du module : {@code open-in-view} est désactivé et
  *       les entités sont converties en objets de transfert, un chargement paresseux
- *       oublie se verrait ici.</li>
+ *       oublié se verrait ici.</li>
  *   <li>le rendu réel du template et la résolution des clés i18n.</li>
  * </ul>
  *
  * <p>Chaque test emploie une <b>adresse distincte</b> : la limite de 24 heures vit
  * dans un composant singleton, que le rollback transactionnel de la base ne remet
- * pas a zéro entre deux méthodes.
+ * pas à zéro entre deux méthodes.
  *
  * <p>Les requêtes fixent la locale française, MockMvc étant anglophone par défaut.
  */
@@ -126,7 +126,7 @@ class ExportDonneesIT extends SocleIntegration {
 
     private final ObjectMapper lecteur = new ObjectMapper();
 
-    /** Numéro légal attribue a la facture de chaque membre, releve a la création. */
+    /** Numéro légal attribué à la facture de chaque membre, relevé à la création. */
     private final Map<String, String> numerosFactures = new HashMap<>();
 
     private Piece plaquettes;
@@ -156,10 +156,10 @@ class ExportDonneesIT extends SocleIntegration {
     }
 
     /**
-     * Cree un membre complet : véhicule, consentement horodate avec adresse IP,
+     * Crée un membre complet : véhicule, consentement horodaté avec adresse IP,
      * commande convertie d'un panier, rendez-vous et intervention. Chaque section
-     * de l'export a ainsi de quoi se remplir, et de quoi fuir, si l'etancheite
-     * était defaillante.
+     * de l'export a ainsi de quoi se remplir, et de quoi fuir, si l'étanchéité
+     * était défaillante.
      */
     private Utilisateur membreComplet(String email, String motDePasse, String plaque,
                                       String marque, String numeroDossier, String ip,
@@ -182,19 +182,19 @@ class ExportDonneesIT extends SocleIntegration {
                 Instant.parse("2026-03-01T08:00:00Z")));
         commande.reprendreLignes(panier.getLignes());
         // Les lignes changent de rattachement (panier_id -> commande_id) : le flush
-        // pousse ce changement de clé etrangere avant que l'export ne relise.
+        // pousse ce changement de clé étrangère avant que l'export ne relise.
         paniers.flush();
 
         // Commande payée puis facturée par le vrai service : la facture porte un
-        // numéro légal attribue par le compteur, que le test ne fabrique pas.
+        // numéro légal attribué par le compteur, que le test ne fabrique pas.
         commande.confirmerPaiement(Instant.parse("2026-03-01T08:05:00Z"));
         commandes.saveAndFlush(commande);
         numerosFactures.put(email,
                 facturation.emettrePourCommande(commande.getReference()).getNumero());
 
-        // Article laisse au panier après la commande : une pièce DIFFERENTE, sinon
+        // Article laissé au panier après la commande : une pièce DIFFÉRENTE, sinon
         // l'ajout retrouverait la ligne déjà rattachée à la commande (la collection
-        // du panier n'est pas purgée) et se heurterait a son immuabilité comptable.
+        // du panier n'est pas purgée) et se heurterait à son immuabilité comptable.
         panier.ajouterPiece(ampoule, 3);
         paniers.flush();
 
@@ -213,7 +213,7 @@ class ExportDonneesIT extends SocleIntegration {
                 Instant.parse("2026-03-02T09:00:00Z"), LocalDate.of(2026, 3, 2), Langue.fr));
 
         // Le contexte de persistance est vide avant l'export : en production celui-ci
-        // s'execute dans sa propre transaction et relit tout depuis la base. Sans ce
+        // s'exécute dans sa propre transaction et relit tout depuis la base. Sans ce
         // clear, les collections déjà chargées ici (les lignes déplacées du panier
         // vers la commande, notamment) masqueraient ce que les requêtes rendent
         // vraiment.
@@ -321,7 +321,7 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(donnees.path("interventions").get(0).path("lignes").size()).isEqualTo(1);
 
         // Facture : la vraie, celle du module facturation, avec le numéro légal
-        // attribue par le compteur, et non un decalque de la commande payée.
+        // attribué par le compteur, et non un décalque de la commande payée.
         JsonNode facture = donnees.path("factures").get(0);
         assertThat(facture.path("numero").asText())
                 .isEqualTo(numerosFactures.get("paul@exemple.be"))
@@ -421,7 +421,7 @@ class ExportDonneesIT extends SocleIntegration {
         JsonNode donnees = lecteur.readTree(exporter(MDP_MARIE)).path("donnees_personnelles");
 
         // Le véhicule sort malgré le @SQLRestriction de l'entité : la ligne est
-        // toujours en base, donc la donnée est toujours detenue.
+        // toujours en base, donc la donnée est toujours détenue.
         JsonNode vehicule = donnees.path("vehicules").get(0);
         assertThat(donnees.path("vehicules").size()).isEqualTo(1);
         assertThat(vehicule.path("plaque").asText()).isEqualTo("8-CHL-001");
@@ -451,7 +451,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .andExpect(redirectedUrl("http://localhost/mes-donnees?erreur=motdepasse"))
                 .andExpect(content().string(""));
 
-        // Le quota n'a pas été consommé : le bon mot de passe aboutit dans la foulee.
+        // Le quota n'a pas été consommé : le bon mot de passe aboutit dans la foulée.
         assertThat(exporter(MDP_MARIE)).contains("5-HUG-001");
     }
 

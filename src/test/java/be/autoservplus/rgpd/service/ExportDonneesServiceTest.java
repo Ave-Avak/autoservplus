@@ -83,9 +83,9 @@ import static org.mockito.Mockito.when;
 /**
  * Agrégation de l'export du droit d'accès (F22).
  *
- * <p>Le {@link CatalogueTraitements} n'est pas bouchonne : le rappel légal fait
+ * <p>Le {@link CatalogueTraitements} n'est pas bouchonné : le rappel légal fait
  * partie de ce que l'export doit contenir, un bouchon rendrait la vérification
- * vide de sens. Le serialiseur non plus : les assertions d'exclusion (mot de passe,
+ * vide de sens. Le sérialiseur non plus : les assertions d'exclusion (mot de passe,
  * carte bancaire) portent sur le document réellement produit, seul endroit où une
  * fuite serait visible.
  */
@@ -174,7 +174,7 @@ class ExportDonneesServiceTest {
     /**
      * Facture émise pour la commande, telle que le module facturation la produit.
      * Les montants ne sont pas re-saisis : ils sont recopiés de la commande par la
-     * fabrique de l'entité, exactement comme a l'émission reelle.
+     * fabrique de l'entité, exactement comme à l'émission réelle.
      */
     private Facture factureDe(Commande commande) {
         commande.confirmerPaiement(EMISSION_FACTURE.minusSeconds(60));
@@ -183,10 +183,10 @@ class ExportDonneesServiceTest {
     }
 
     /**
-     * Compte trouve, toutes les sections vides : le socle de la plupart des cas.
+     * Compte trouvé, toutes les sections vides : le socle de la plupart des cas.
      *
-     * <p>Bouchons {@code lenient} a dessein : chaque test remplace la ou les
-     * sections qui l'interessent, et un bouchon « vide » ainsi eclipse ferait
+     * <p>Bouchons {@code lenient} à dessein : chaque test remplace la ou les
+     * sections qui l'intéressent, et un bouchon « vide » ainsi éclipsé ferait
      * échouer le mode strict pour une raison sans rapport avec ce qui est testé.
      */
     private void compteSansDonnees() {
@@ -217,7 +217,7 @@ class ExportDonneesServiceTest {
 
     /**
      * Commande de deux plaquettes, née de la conversion d'un panier comme en
-     * production (la conversion <b>deplace</b> la ligne, elle ne la recopie pas).
+     * production (la conversion <b>déplace</b> la ligne, elle ne la recopie pas).
      * L'identifiant est posé à la main : le regroupement des lignes par commande
      * s'appuie dessus, et JPA ne l'attribue pas hors persistance.
      */
@@ -232,7 +232,7 @@ class ExportDonneesServiceTest {
         return commande;
     }
 
-    /** Lignes désormais rattachées a la commande, telles que le repository les rendrait. */
+    /** Lignes désormais rattachées à la commande, telles que le repository les rendrait. */
     private List<LignePanier> lignesDe(Commande commande) {
         Panier panier = new Panier(marie);
         panier.ajouterPiece(plaquettes, 2);
@@ -421,9 +421,9 @@ class ExportDonneesServiceTest {
                 assertThat(facture.montantHtva()).isEqualByComparingTo("39.98");
                 assertThat(facture.montantTva()).isEqualByComparingTo("8.40");
                 assertThat(facture.montantTvac()).isEqualByComparingTo("48.38");
-                // Rattachement a la section commandes du même fichier.
+                // Rattachement à la section commandes du même fichier.
                 assertThat(facture.numeroCommande()).isEqualTo("CMD-2026-0001");
-                // Aucun PDF encore fabrique : il l'est a la première demande.
+                // Aucun PDF encore fabriqué : il l'est à la première demande.
                 assertThat(facture.pdfArchive()).isFalse();
             });
         }
@@ -532,7 +532,7 @@ class ExportDonneesServiceTest {
                     service.assembler(EMAIL).donneesPersonnelles().vehicules();
 
             // La ligne reste en base : l'effacer effacerait l'historique d'atelier,
-            // donc la donnée est detenue et l'article 15 impose de la restituer.
+            // donc la donnée est détenue et l'article 15 impose de la restituer.
             assertThat(exportes).singleElement().satisfies(vehicule -> {
                 assertThat(vehicule.plaque()).isEqualTo("1-ABC-123");
                 assertThat(vehicule.supprime()).isTrue();
@@ -596,7 +596,7 @@ class ExportDonneesServiceTest {
             assertThat(exporte.lignes()).singleElement().satisfies(l -> {
                 assertThat(l.libelle()).isEqualTo("Plaquettes avant");
                 assertThat(l.quantite()).isEqualTo((short) 2);
-                // Prix et taux figes a l'ajout (RM-30), pas ceux du catalogue courant.
+                // Prix et taux figés à l'ajout (RM-30), pas ceux du catalogue courant.
                 assertThat(l.prixUnitaireHtva()).isEqualByComparingTo("19.99");
                 assertThat(l.tauxTva()).isEqualByComparingTo("21.00");
                 assertThat(l.totalTvac()).isEqualByComparingTo("48.38");
@@ -743,7 +743,7 @@ class ExportDonneesServiceTest {
             ExportDonnees export = service.assembler(EMAIL);
 
             assertThat(export.donneesPersonnelles().profil().consentementMarketing()).isFalse();
-            // L'historique complet reste restitue : le retrait ne fait pas
+            // L'historique complet reste restitué : le retrait ne fait pas
             // disparaître la preuve de l'acceptation initiale.
             assertThat(export.donneesPersonnelles().consentements()).hasSize(2);
         }
@@ -837,8 +837,8 @@ class ExportDonneesServiceTest {
             service.assembler(EMAIL);
 
             // Aucune section ne peut ramener la donnée d'un tiers : l'adresse du
-            // membre connecte est la condition de chaque chargement, pas un filtre
-            // applique après coup. L'etancheite reelle, cote SQL, est prouvée par
+            // membre connecté est la condition de chaque chargement, pas un filtre
+            // appliqué après coup. L'étanchéité réelle, côté SQL, est prouvée par
             // ExportDonneesIT sur deux membres en base.
             verify(utilisateurs).findByEmail(EMAIL);
             verify(vehicules).pourMembre(ID_MARIE);
@@ -847,7 +847,7 @@ class ExportDonneesServiceTest {
             verify(consentements).pourMembre(EMAIL);
             verify(paniers).findByMembreEmail(EMAIL);
             // Les interventions sont cherchées par les véhicules du membre, seule
-            // liste qui inclue ceux qu'il a retirés de son parc.
+            // liste qui inclut ceux qu'il a retirés de son parc.
             verify(interventions).pourVehicules(Set.of(ID_GOLF));
         }
 
@@ -903,7 +903,7 @@ class ExportDonneesServiceTest {
 
             assertThatThrownBy(() -> service.exporter(EMAIL, "mauvais"))
                     .isInstanceOf(ReauthentificationEchoueeException.class);
-            // Aucune source n'est même interrogee : la garde precede l'agrégation.
+            // Aucune source n'est même interrogée : la garde précède l'agrégation.
             verify(vehicules, never()).pourMembre(any());
         }
 
@@ -916,7 +916,7 @@ class ExportDonneesServiceTest {
                     .isInstanceOf(ReauthentificationEchoueeException.class);
             assertThatThrownBy(() -> service.exporter(EMAIL, ""))
                     .isInstanceOf(ReauthentificationEchoueeException.class);
-            // BCrypt leve sur un mot de passe nul : la garde le traite comme un
+            // BCrypt lève sur un mot de passe nul : la garde le traite comme un
             // échec métier, pas comme une panne technique.
             verify(encodeur, never()).matches(any(), any());
         }

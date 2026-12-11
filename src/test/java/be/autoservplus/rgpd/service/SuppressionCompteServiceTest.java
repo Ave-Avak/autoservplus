@@ -60,7 +60,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Suppression de compte (F23) : les deux gardes, la capture de l'adresse avant
- * écrasement, et le traitement du parc. La chaine reelle contre une vraie base est
+ * écrasement, et le traitement du parc. La chaîne réelle contre une vraie base est
  * couverte par {@code SuppressionCompteIT}.
  */
 @ExtendWith(MockitoExtension.class)
@@ -188,7 +188,7 @@ class SuppressionCompteServiceTest {
         void motDePasseAbsent() {
             compteExiste();
 
-            // BCrypt n'accepte pas le null : il est écarté avant l'appel a l'encodeur.
+            // BCrypt n'accepte pas le null : il est écarté avant l'appel à l'encodeur.
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", null, "SUPPRIMER"))
                     .isInstanceOf(ReauthentificationEchoueeException.class);
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", "", "SUPPRIMER"))
@@ -283,9 +283,9 @@ class SuppressionCompteServiceTest {
 
             service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER");
 
-            // TLD reserve par la RFC 2606 : aucun envoi accidentel ne partira.
+            // TLD réservé par la RFC 2606 : aucun envoi accidentel ne partira.
             assertThat(marie.getEmail()).endsWith("@supprime.invalid");
-            // Format BCrypt conserve : l'ancien mot de passe ne connecte plus, et la
+            // Format BCrypt conservé : l'ancien mot de passe ne connecte plus, et la
             // vérification refuse proprement au lieu de lever sur un format invalide.
             assertThat(marie.getMotDePasseHache()).hasSize(60).startsWith("$2");
             assertThat(encodeur.matches(MOT_DE_PASSE, marie.getMotDePasseHache())).isFalse();

@@ -59,7 +59,7 @@ class SuppressionCompteTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("irréversible")))
                 // Le mot à recopier vient du service, pas d'une copie du gabarit.
                 .andExpect(content().string(containsString("SUPPRIMER")))
-                // Rappel de portabilite : exporter avant d'effacer.
+                // Rappel de portabilité : exporter avant d'effacer.
                 .andExpect(content().string(containsString("/mes-donnees")))
                 .andExpect(content().string(not(containsString("??suppression"))));
     }
@@ -86,7 +86,7 @@ class SuppressionCompteTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("un code d'erreur inconnu n'affiche rien plutot qu'une page en erreur")
     void codeErreurInconnu() throws Exception {
-        // L'URL est modifiable à la main : un code invente ne doit pas casser l'écran.
+        // L'URL est modifiable à la main : un code inventé ne doit pas casser l'écran.
         mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
                         .param("erreur", "inconnu"))
                 .andExpect(status().isOk())

@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Limite d'un export par 24 heures et par membre (F22).
  *
- * <p>La regle est temporelle : elle se teste en deplacant l'horloge, jamais en
- * attendant. L'horloge reglable ci-dessous est la contrepartie de l'injection de
+ * <p>La règle est temporelle : elle se teste en déplaçant l'horloge, jamais en
+ * attendant. L'horloge réglable ci-dessous est la contrepartie de l'injection de
  * {@link Clock} dans le composant.
  */
 @DisplayName("RegistreExportsRecents")
@@ -79,7 +79,7 @@ class RegistreExportsRecentsTest {
         horloge.avancerDe(RegistreExportsRecents.DELAI_ENTRE_EXPORTS);
 
         // Borne inclusive : la fenêtre est « moins de 24 heures », pas
-        // « 24 heures ou moins » : a l'échéance exacte, le droit se rouvre.
+        // « 24 heures ou moins » : à l'échéance exacte, le droit se rouvre.
         assertThat(registre.attenteRestante(MARIE)).isEmpty();
         assertThat(registre.dernierExport(MARIE)).isEmpty();
     }
@@ -132,7 +132,7 @@ class RegistreExportsRecentsTest {
                 .getField(registre, "derniersExports")).size();
     }
 
-    /** Horloge deplacable à la main : la fenêtre de 24 h se teste en secondes. */
+    /** Horloge déplaçable à la main : la fenêtre de 24 h se teste en secondes. */
     private static final class HorlogeReglable extends Clock {
 
         private Instant instant;

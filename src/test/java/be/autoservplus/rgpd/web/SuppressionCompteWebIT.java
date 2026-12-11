@@ -32,10 +32,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Suppression de compte par le chemin HTTP (F23) : ce que seule la couche web peut
- * prouver, l'impossibilite de viser le compte d'autrui, le refus sans confirmation,
+ * prouver, l'impossibilité de viser le compte d'autrui, le refus sans confirmation,
  * et la révocation effective de la session.
  *
- * <p>Separe de {@code SuppressionCompteIT}, qui exerce le service : celui-ci doit
+ * <p>Séparé de {@code SuppressionCompteIT}, qui exerce le service : celui-ci doit
  * pouvoir compiler et passer sans contrôleur ni configuration de sécurité, pour que
  * le commit qui livre l'anonymisation porte lui-même sa preuve.</p>
  *
@@ -80,7 +80,7 @@ class SuppressionCompteWebIT extends SocleIntegration {
         Utilisateur marie = membre();
         Utilisateur jean = membre();
 
-        // Il n'existe aucun parametre d'URL désignant un titulaire : le POST ne
+        // Il n'existe aucun paramètre d'URL désignant un titulaire : le POST ne
         // porte que le mot de passe et la confirmation, l'identité vient du
         // contexte. Jean ne peut donc supprimer que son propre compte, et son mot
         // de passe ne deverrouille pas celui de Marie.
@@ -132,7 +132,7 @@ class SuppressionCompteWebIT extends SocleIntegration {
                 .andReturn().getRequest().getSession(false);
 
         // SecurityContextLogoutHandler invalide la session côté serveur. Sans cela,
-        // l'onglet reste ouvert sur un compte suppose efface : un accès vivant sur
+        // l'onglet reste ouvert sur un compte supposé effacé : un accès vivant sur
         // une identité qui n'existe plus.
         assertThat(session == null || !estValide(session))
                 .as("La session doit etre morte apres la suppression")

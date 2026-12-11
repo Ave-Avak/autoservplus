@@ -22,13 +22,13 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Rappel légal de l'article 15 : structure, completude et disponibilité dans les
+ * Rappel légal de l'article 15 : structure, complétude et disponibilité dans les
  * trois langues.
  *
  * <p>Le test monte un vrai {@code MessageSource} sur les fichiers du projet plutôt
  * qu'un bouchon : ce qui doit être vérifié ici n'est pas que le composant sait
- * concatener des clés, c'est qu <b>aucune mention obligatoire ne manque</b> dans le
- * fichier livre. Un bouchon rendrait le test vert avec des fichiers vides.
+ * concaténer des clés, c'est qu'<b>aucune mention obligatoire ne manque</b> dans le
+ * fichier livré. Un bouchon rendrait le test vert avec des fichiers vides.
  */
 @DisplayName("CatalogueTraitements")
 class CatalogueTraitementsTest {
@@ -42,7 +42,7 @@ class CatalogueTraitementsTest {
         ResourceBundleMessageSource source = new ResourceBundleMessageSource();
         source.setBasename("i18n/messages");
         source.setDefaultEncoding("UTF-8");
-        // Même reglage que application.yml : la langue du système de build ne doit
+        // Même réglage que application.yml : la langue du système de build ne doit
         // pas décider du contenu d'un document juridique.
         source.setFallbackToSystemLocale(false);
         return source;

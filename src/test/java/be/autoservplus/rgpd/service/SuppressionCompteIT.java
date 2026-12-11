@@ -87,9 +87,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * du conteneur, d'où les adresses uniques par test.</p>
  *
  * <p>Ce fichier n'exerce que le <b>service</b> : ce qui passe par le contrôleur (le
- * refus sans confirmation, l'impossibilite de viser le compte d'autrui, la révocation
+ * refus sans confirmation, l'impossibilité de viser le compte d'autrui, la révocation
  * de session) vit dans {@code SuppressionCompteWebIT}. La séparation n'est pas
- * cosmetique : elle laisse ce fichier compiler et passer sans la couche web, donc
+ * cosmétique : elle laisse ce fichier compiler et passer sans la couche web, donc
  * prouver l'anonymisation dans le commit qui la livre.</p>
  */
 @SpringBootTest
@@ -157,7 +157,7 @@ class SuppressionCompteIT extends SocleIntegration {
         });
     }
 
-    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturée. */
+    /** Panier, commande, paiement confirmé : la commande ressort PAYEE et facturée. */
     private UUID commandePayee(Utilisateur acheteur) throws Exception {
         Piece piece = piece();
         executerEn(acheteur.getEmail(), () -> {
@@ -325,7 +325,7 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // Le piege du @SQLRestriction : renseigner deleted_at masquerait la ligne de
+        // Le piège du @SQLRestriction : renseigner deleted_at masquerait la ligne de
         // toutes les requêtes, et une facture conservée ne pourrait plus résoudre son
         // titulaire. findById passe par la restriction : s'il rend la ligne, elle
         // n'est pas masquée.
@@ -376,7 +376,7 @@ class SuppressionCompteIT extends SocleIntegration {
         supprimer(marie);
 
         // La relation ne casse pas et n'affiche pas un vide : c'est tout l'intérêt
-        // d'avoir laisse la ligne vivante.
+        // d'avoir laissé la ligne vivante.
         String titulaire = transactions.execute(s -> factures.pourMembre(
                 facture.getReference(),
                 "anonyme-" + marie.getId() + "@supprime.invalid").getMembre().nomComplet());
@@ -472,7 +472,7 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // Le point delicat : l'audit JPA pose updated_by au flush. Si le balayage
+        // Le point délicat : l'audit JPA pose updated_by au flush. Si le balayage
         // passait AVANT ce flush, ou si un re-tampon survenait au commit, l'adresse
         // réapparaîtrait sur la ligne même qu'on vient de vider. L'assertion porte
         // donc sur l'état en base APRES commit, lu en SQL brut : la lire par
@@ -495,9 +495,9 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // Les colonnes d'audit sont nullables : NULL passerait. Le jeton est prefere
-        // parce qu'il reste resoluble : savoir QUE la ligne a été créée par le compte
-        // 42, désormais anonymise, est encore de la traçabilité. Un NULL la perdrait.
+        // Les colonnes d'audit sont nullables : NULL passerait. Le jeton est préféré
+        // parce qu'il reste résoluble : savoir QUE la ligne a été créée par le compte
+        // 42, désormais anonymisé, est encore de la traçabilité. Un NULL la perdrait.
         assertThat(jdbc.queryForList(
                 "SELECT created_by FROM vehicule WHERE membre_id = ?", String.class, marie.getId()))
                 .allSatisfy(valeur -> assertThat(valeur).isEqualTo(jeton));
@@ -659,7 +659,7 @@ class SuppressionCompteIT extends SocleIntegration {
         })).isInstanceOf(RessourceIntrouvableException.class);
 
         // Et par le jeton anonyme, le hachage inerte refuse la re-authentification :
-        // personne ne connaît le secret aleatoire qui l'a produit.
+        // personne ne connaît le secret aléatoire qui l'a produit.
         String jeton = "anonyme-" + marie.getId() + "@supprime.invalid";
         assertThatThrownBy(() -> executerEn(jeton, () -> {
             suppression.supprimer(jeton, MOT_DE_PASSE, "SUPPRIMER");
@@ -670,8 +670,8 @@ class SuppressionCompteIT extends SocleIntegration {
     // --- helper d'identité ---------------------------------------------------------------
 
     /**
-     * Execute sous une identité donnée, dans sa transaction. Le contexte est posé
-     * explicitement : la chaine de filtres vide le {@code SecurityContextHolder} a la
+     * Exécute sous une identité donnée, dans sa transaction. Le contexte est posé
+     * explicitement : la chaîne de filtres vide le {@code SecurityContextHolder} à la
      * fin de chaque requête MockMvc, et les services portent {@code @PreAuthorize}.
      * C'est aussi ce qui fait écrire les colonnes d'audit avec la bonne adresse.
      */

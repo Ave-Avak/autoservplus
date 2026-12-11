@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Écran « Mes données personnelles » : delegation au service, en-tetes de
+ * Écran « Mes données personnelles » : délégation au service, en-têtes de
  * téléchargement, traduction des refus, CSRF et protection d'accès. Le rendu réel
  * du template est couvert par {@code ExportDonneesIT}.
  */
@@ -131,7 +131,7 @@ class DonneesPersonnellesControllerTest {
                         Matchers.containsString("mes-donnees-2026-08-22.zip")))
                 .andExpect(content().bytes(contenu));
 
-        // L'identité vient du contexte de sécurité, jamais d'un parametre.
+        // L'identité vient du contexte de sécurité, jamais d'un paramètre.
         verify(service).exporter(EMAIL, "MotDePasseDeMarie!");
     }
 
@@ -160,7 +160,7 @@ class DonneesPersonnellesControllerTest {
                 .andExpect(status().isSeeOther())
                 .andExpect(redirectedUrl("http://localhost/mes-donnees?erreur=limite"));
 
-        // Le délai n'est pas transporte dans l'URL : il est recalculé a l'affichage.
+        // Le délai n'est pas transporté dans l'URL : il est recalculé à l'affichage.
         doReturn(Optional.of(Duration.ofHours(23).plusMinutes(5)))
                 .when(service).attenteRestante(EMAIL);
         mvc.perform(get("/mes-donnees").locale(Locale.FRANCE).param("erreur", "limite"))
