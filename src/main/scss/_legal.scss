@@ -25,9 +25,12 @@
   }
 }
 
+// À 320 px, le plus long mot d'un titre légal (« verkoopvoorwaarden ») doit tenir sur la
+// ligne : à 28 px, il était coupé avant son « n ». Un mot ne se coupe pas dans un titre, la
+// coupure de secours de la feuille de base ne sert plus qu'à éviter le débordement.
 .page-legal__titre {
   margin-bottom: 1rem;
-  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+  font-size: clamp(1.5rem, 1.1rem + 2vw, 2.25rem);
   font-weight: 700;
 }
 
@@ -106,11 +109,18 @@
 // Texte archivé d'une version de document (F24). Il est stocké en texte brut : ses sauts
 // de ligne portent la structure, d'où pre-wrap, et non pre, qui ferait défiler la page
 // horizontalement sur un téléphone.
+// Libellé au-dessus de sa valeur au téléphone, comme l'identité du garage : en deux
+// colonnes, « Taal van de weergegeven tekst » sur une ligne poussait la date hors de
+// l'écran à 320 px.
 .meta-archive {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: 1fr;
   gap: .25rem 1rem;
   margin: 1rem 0 1.5rem;
+
+  @include media-breakpoint-up(sm) {
+    grid-template-columns: max-content 1fr;
+  }
 
   dt {
     color: $gray-700;

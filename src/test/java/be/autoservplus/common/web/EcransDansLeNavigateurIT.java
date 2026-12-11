@@ -777,6 +777,68 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /** Pages légales, texte archivé de la version en vigueur et contact. */
+    private static final List<String> PAGES_LEGALES = List.of("/cgv", "/documents/cgv/CGV-2026-05",
+            "/confidentialite", "/mentions-legales", "/garantie-legale", "/contact");
+
+    static Stream<Arguments> languesEtLargeurs() {
+        return Stream.of("fr", "nl", "en").flatMap(langue ->
+                Stream.of(ETROIT, LARGE).map(largeur -> Arguments.of(langue, largeur)));
+    }
+
+    /**
+     * Les pages légales et le contact, dans les trois langues, au téléphone et sur un écran
+     * de bureau : aucune ne déborde, et aucun mot d'un titre ne se coupe, identifiant
+     * compris. Le texte archivé néerlandais et anglais débordait à 320 px, et son titre
+     * coupait « CGV-2026-05 » à son tiret à 1280 px et « verkoopvoorwaarden » avant son
+     * « n » à 320 px.
+     */
+    @ParameterizedTest(name = "{0} à {1} px")
+    @MethodSource("languesEtLargeurs")
+    @DisplayName("pages légales et contact : ni débordement, ni mot coupé dans un titre")
+    void pagesLegalesSansMotCoupe(String langue, int largeur) {
+        navigateur.parcourir("pages-legales-" + langue + "-" + largeur, largeur, null, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/?lang=" + langue);
+            List<String> defauts = new ArrayList<>();
+            for (String ecran : PAGES_LEGALES) {
+                page.navigate(ecran);
+                Navigateur.garder(page, "legal-" + langue + ecran);
+                String deborde = debordement(page);
+                if (deborde != null) {
+                    defauts.add(ecran + " : " + deborde);
+                }
+                Object motCoupe = page.evaluate(MOT_COUPE_DANS_UN_TITRE);
+                if (motCoupe != null) {
+                    defauts.add(ecran + " : mot coupé dans un titre : « " + motCoupe + " »");
+                }
+            }
+            assertThat(defauts).isEmpty();
+        });
+    }
+
+    /**
+     * Un mot d'un titre dont le texte occupe plus d'une ligne. Un mot est une suite sans
+     * espace : un identifiant coupé à son tiret y compte comme un mot coupé.
+     */
+    private static final String MOT_COUPE_DANS_UN_TITRE = """
+            () => {
+                for (const titre of document.querySelectorAll('main h1, main h2, main h3')) {
+                    const parcours = document.createTreeWalker(titre, NodeFilter.SHOW_TEXT);
+                    for (let noeud = parcours.nextNode(); noeud; noeud = parcours.nextNode()) {
+                        for (const mot of noeud.textContent.matchAll(/\\S+/g)) {
+                            const plage = document.createRange();
+                            plage.setStart(noeud, mot.index);
+                            plage.setEnd(noeud, mot.index + mot[0].length);
+                            if (plage.getClientRects().length > 1) {
+                                return mot[0];
+                            }
+                        }
+                    }
+                }
+                return null;
+            }""";
+
     /**
      * Bandeau des cookies sur un petit téléphone (320 x 720) : au plus un tiers de l'écran,
      * et les trois choix de même taille, refuser aussi simple qu'accepter (APD, check-list
