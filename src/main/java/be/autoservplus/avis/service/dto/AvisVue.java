@@ -6,14 +6,14 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Un avis tel qu il s affiche (BL-4).
+ * Un avis tel qu'il s'affiche (BL-4).
  *
- * <p><b>Seul le prenom de l auteur est expose</b>, jamais son nom ni son adresse : un
- * avis public ne doit pas permettre d identifier le client du garage. Quand le compte
- * a ete anonymise (F23), le prenom devenu jeton est remplace par un libelle neutre
- * cote gabarit.</p>
+ * <p><b>Seul le prénom de l'auteur est exposé</b>, jamais son nom ni son adresse : un
+ * avis public ne doit pas permettre d'identifier le client du garage. Quand le compte
+ * a été anonymisé (F23), le prénom devenu jeton est remplacé par un libellé neutre
+ * côté gabarit.</p>
  *
- * <p>La date est preformatee, comme {@code CommandeHistoriqueVue} : le gabarit
+ * <p>La date est préformatée, comme {@code CommandeHistoriqueVue} : le gabarit
  * affiche, il ne calcule pas.</p>
  */
 public record AvisVue(

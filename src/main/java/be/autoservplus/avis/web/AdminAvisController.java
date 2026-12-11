@@ -21,15 +21,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Ecran de moderation des avis sous {@code /admin/avis} (BL-4).
+ * Écran de modération des avis sous {@code /admin/avis} (BL-4).
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
- * {@link AdminAvisService} redouble par {@code @PreAuthorize} en defense en
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
+ * {@link AdminAvisService} redouble par {@code @PreAuthorize} en défense en
  * profondeur.</p>
  *
  * <p>Aucun {@code try/catch} : {@code RessourceIntrouvableException} porte
- * {@code @ResponseStatus(NOT_FOUND)}, une reference inconnue produit donc un 404 sans
- * code supplementaire.</p>
+ * {@code @ResponseStatus(NOT_FOUND)}, une référence inconnue produit donc un 404 sans
+ * code supplémentaire.</p>
  */
 @Controller
 @RequestMapping("/admin/avis")

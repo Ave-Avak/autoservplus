@@ -21,32 +21,32 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Avis depose par un membre sur une intervention terminee (BL-4). Table {@code avis}
- * du socle V7, restee vide jusqu ici.
+ * Avis depose par un membre sur une intervention terminée (BL-4). Table {@code avis}
+ * du socle V7, restée vide jusqu'ici.
  *
- * <p><b>L avis porte sur une intervention, pas sur une prestation.</b> C est le
- * schema du socle qui l impose ({@code intervention_id NOT NULL}, unique par
- * {@code uq_avis_intervention}) et c est le bon niveau : le membre juge un travail
- * reellement effectue sur son vehicule, a une date donnee, pas une ligne de
- * catalogue. La note moyenne d une prestation se deduit ensuite par jointure sur les
- * lignes d intervention. Un avis nourrit donc autant de moyennes qu il y avait de
+ * <p><b>L'avis porte sur une intervention, pas sur une prestation.</b> C'est le
+ * schéma du socle qui l'impose ({@code intervention_id NOT NULL}, unique par
+ * {@code uq_avis_intervention}) et c'est le bon niveau : le membre juge un travail
+ * réellement effectué sur son véhicule, à une date donnée, pas une ligne de
+ * catalogue. La note moyenne d'une prestation se déduit ensuite par jointure sur les
+ * lignes d'intervention. Un avis nourrit donc autant de moyennes qu'il y avait de
  * prestations dans le travail.</p>
  *
  * <p><b>Un seul avis par intervention</b>, garanti en base et non seulement dans le
- * service : sans l unicite, un rechargement de formulaire ou deux onglets ouverts
- * suffiraient a peser deux fois sur la moyenne.</p>
+ * service : sans l'unicité, un rechargement de formulaire ou deux onglets ouverts
+ * suffiraient à peser deux fois sur la moyenne.</p>
  *
- * <p><b>Note immuable, commentaire effacable.</b> La note ne bouge plus une fois
- * deposee : elle entre dans une moyenne publique, et la reecrire changerait
- * retroactivement une statistique deja affichee. Le commentaire, lui, est du texte
- * libre pouvant contenir des donnees personnelles. Il doit pouvoir etre neutralise
+ * <p><b>Note immuable, commentaire effaçable.</b> La note ne bouge plus une fois
+ * déposée : elle entre dans une moyenne publique, et la réécrire changerait
+ * rétroactivement une statistique déjà affichée. Le commentaire, lui, est du texte
+ * libre pouvant contenir des données personnelles. Il doit pouvoir être neutralisé
  * sans que la note disparaisse (voir {@link #anonymiserCommentaire}, F23).</p>
  *
- * <p><b>Publication a priori, moderation a posteriori.</b> {@code publie} vaut
- * {@code true} par defaut en base : un avis est visible des son depot. Le garage n a
- * pas a valider ce qui le concerne avant publication : un avis retenu jusqu a
- * approbation ne serait plus un avis mais une recommandation. La moderation existe
- * pour retirer ce qui est illicite ou hors sujet, pas pour filtrer ce qui deplait.</p>
+ * <p><b>Publication à priori, modération à posteriori.</b> {@code publie} vaut
+ * {@code true} par défaut en base : un avis est visible dès son dépôt. Le garage n'a
+ * pas à valider ce qui le concerne avant publication : un avis retenu jusqu'à
+ * approbation ne serait plus un avis mais une recommandation. La modération existe
+ * pour retirer ce qui est illicite ou hors sujet, pas pour filtrer ce qui déplaît.</p>
  */
 @Entity
 @Table(name = "avis")
@@ -92,13 +92,13 @@ public class Avis extends BaseEntity {
     }
 
     /**
-     * Depose un avis sur une intervention terminee.
+     * Depose un avis sur une intervention terminée.
      *
      * <p>Les deux gardes vivent ici et non dans le service, comme partout dans le
      * projet : un second appelant (reprise, import, test) ne peut pas les contourner
      * en oubliant de les recopier.</p>
      *
-     * @throws IllegalArgumentException note hors bornes, ou intervention non terminee
+     * @throws IllegalArgumentException note hors bornes, ou intervention non terminée
      */
     public Avis(Utilisateur membre, Intervention intervention, short note,
                 String commentaire, Instant maintenant) {
@@ -108,8 +108,8 @@ public class Avis extends BaseEntity {
             throw new IllegalArgumentException(
                     "La note doit etre comprise entre %d et %d.".formatted(NOTE_MINIMALE, NOTE_MAXIMALE));
         }
-        // On ne juge pas un travail qui n est pas fini : une intervention en cours peut
-        // encore changer de tournure, et une intervention annulee n a rien produit.
+        // On ne juge pas un travail qui n'est pas fini : une intervention en cours peut
+        // encore changer de tournure, et une intervention annulée n'a rien produit.
         if (intervention.getStatut() != StatutIntervention.TERMINEE) {
             throw new IllegalArgumentException(
                     "Un avis ne peut etre depose que sur une intervention terminee.");
@@ -122,41 +122,41 @@ public class Avis extends BaseEntity {
         this.dateDepot = Objects.requireNonNull(maintenant, "maintenant");
     }
 
-    /** Retire l avis de l affichage public sans le supprimer : la trace reste. */
+    /** Retire l'avis de l'affichage public sans le supprimer : la trace reste. */
     public void masquer() {
         this.publie = false;
     }
 
-    /** Remet un avis masque en ligne. */
+    /** Remet un avis masqué en ligne. */
     public void publier() {
         this.publie = true;
     }
 
-    /** Marque l avis comme problematique, pour suivi par le garage. */
+    /** Marque l'avis comme problématique, pour suivi par le garage. */
     public void signaler() {
         this.signale = true;
     }
 
-    /** Leve le signalement, l avis ayant ete examine. */
+    /** Lève le signalement, l'avis ayant été examiné. */
     public void leverLeSignalement() {
         this.signale = false;
     }
 
     /**
-     * Efface le commentaire lors de l anonymisation du compte de son auteur (F23,
+     * Efface le commentaire lors de l'anonymisation du compte de son auteur (F23,
      * art. 17 RGPD).
      *
-     * <p><b>La note numerique est conservee, le texte disparait.</b> Le commentaire est
-     * du texte libre : le membre a pu y ecrire son nom, sa plaque, celui de son
-     * garagiste. La note, elle, ne designe personne : c est un chiffre entre 1 et 5,
-     * qui n est pas plus identifiant apres l anonymisation qu avant, et qui reste
-     * rattache a une ligne dont l auteur porte desormais le jeton anonyme. L effacer
-     * fausserait retroactivement les moyennes publiques d une prestation, sans rien
-     * apporter au droit a l effacement.</p>
+     * <p><b>La note numérique est conservée, le texte disparaît.</b> Le commentaire est
+     * du texte libre : le membre a pu y écrire son nom, sa plaque, celui de son
+     * garagiste. La note, elle, ne désigne personne : c'est un chiffre entre 1 et 5,
+     * qui n'est pas plus identifiant après l'anonymisation qu'avant, et qui reste
+     * rattache à une ligne dont l'auteur porte désormais le jeton anonyme. L'effacer
+     * fausserait rétroactivement les moyennes publiques d'une prestation, sans rien
+     * apporter au droit à l'effacement.</p>
      *
-     * <p>L avis reste par ailleurs <b>publie</b> : le retirer serait une decision
-     * commerciale (faire disparaitre une mauvaise note en supprimant un compte), pas
-     * une mesure de protection des donnees.</p>
+     * <p>L'avis reste par ailleurs <b>publie</b> : le retirer serait une décision
+     * commerciale (faire disparaître une mauvaise note en supprimant un compte), pas
+     * une mesure de protection des données.</p>
      */
     public void anonymiserCommentaire() {
         this.commentaire = null;

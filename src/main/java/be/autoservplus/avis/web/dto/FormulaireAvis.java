@@ -7,15 +7,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Saisie d un avis par le membre (BL-4).
+ * Saisie d'un avis par le membre (BL-4).
  *
  * <p>Les bornes de la note reprennent celles du CHECK {@code ck_avis_note} : la
- * validation serveur, l entite et la base disent la meme chose, et la constante est
- * partagee plutot que recopiee. Un elargissement futur du CHECK ne laisserait pas
+ * validation serveur, l'entité et la base disent la même chose, et la constante est
+ * partagée plutôt que recopiée. Un élargissement futur du CHECK ne laisserait pas
  * trois bornes divergentes.</p>
  *
  * <p>Le commentaire est facultatif : noter sans commenter est un avis valable, et
- * l imposer pousserait au remplissage de complaisance.</p>
+ * l'imposer pousserait au remplissage de complaisance.</p>
  */
 public class FormulaireAvis {
 

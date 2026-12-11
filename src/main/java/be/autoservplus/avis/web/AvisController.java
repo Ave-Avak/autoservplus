@@ -22,16 +22,16 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Depot d un avis par le membre sur son intervention terminee (BL-4).
+ * Dépôt d'un avis par le membre sur son intervention terminée (BL-4).
  *
- * <p>La protection d URL de {@code SecuriteConfig} exige l authentification.
- * {@link AvisService} redouble par {@code @PreAuthorize} et porte le controle de
- * propriete. L identite vient du contexte de securite, jamais de l URL. La reference
- * d intervention ne designe pas un titulaire, elle est verifiee contre lui.</p>
+ * <p>La protection d'URL de {@code SecuriteConfig} exige l'authentification.
+ * {@link AvisService} redouble par {@code @PreAuthorize} et porte le contrôle de
+ * propriété. L'identité vient du contexte de sécurité, jamais de l'URL. La référence
+ * d'intervention ne designe pas un titulaire, elle est vérifiée contre lui.</p>
  *
- * <p>POST-redirect-flash : un rafraichissement apres depot ne doit pas rejouer la
- * requete, l unicite en base le refuserait de toute facon mais avec une erreur
- * technique au lieu d un message.</p>
+ * <p>POST-redirect-flash : un rafraîchissement après dépôt ne doit pas rejouer la
+ * requête, l'unicité en base le refuserait de toute façon mais avec une erreur
+ * technique au lieu d'un message.</p>
  */
 @Controller
 @RequestMapping("/mes-avis")
@@ -69,7 +69,7 @@ public class AvisController {
             avis.deposer(membre.getUsername(), reference,
                     formulaire.getNote(), formulaire.getCommentaire());
         } catch (RegleMetierException e) {
-            // Deja note, ou travaux non termines : cas metier legitime, pas une panne.
+            // Déjà note, ou travaux non termines : cas métier legitime, pas une panne.
             redirection.addFlashAttribute("erreur", e.getMessage());
             return "redirect:/mes-interventions/" + reference;
         }
