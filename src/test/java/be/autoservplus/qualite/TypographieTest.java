@@ -20,22 +20,22 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Regle de rédaction du projet, vérifiée sur les fichiers du dépôt.
+ * Règle de rédaction du projet, vérifiée sur les fichiers du dépôt.
  *
- * <p>Deux controles. Les caractères proscrits (tiret long ou moyen, points de suspension
- * en un seul caractère, fleches et symboles, emojis, apostrophes courbes) ne figurent
+ * <p>Deux contrôles. Les caractères proscrits (tiret long ou moyen, points de suspension
+ * en un seul caractère, flèches et symboles, emojis, apostrophes courbes) ne figurent
  * nulle part, code et données compris. Le point-virgule ne figure pas dans la prose :
  * libellés i18n, texte des gabarits, Markdown, et commentaires des sources et des
- * fichiers de configuration. Dans un commentaire, seul le point-virgule precede d'une
+ * fichiers de configuration. Dans un commentaire, seul le point-virgule précédé d'une
  * espace est visé, la forme de la prose française, pour ne pas confondre un extrait de
  * code avec une phrase.</p>
  *
  * <p>Les caractères sont désignés par leur point de code : ce fichier passe lui-même le
- * controle. Une donnée de test qui exige l'un d'eux l'écrit en séquence d'échappement.</p>
+ * contrôle. Une donnée de test qui exige l'un d'eux l'écrit en séquence d'échappement.</p>
  *
- * <p>Les migrations déjà committées restent hors controle : modifier une migration,
- * même dans un commentaire, change son empreinte et Flyway refuse alors toute base ou
- * elle est appliquée. Chaque exclusion porte son motif, et une exclusion qui ne designe
+ * <p>Les migrations déjà committées restent hors contrôle : modifier une migration,
+ * même dans un commentaire, change son empreinte et Flyway refuse alors toute base où
+ * elle est appliquée. Chaque exclusion porte son motif, et une exclusion qui ne désigne
  * plus aucun fichier fait échouer le test.</p>
  */
 @DisplayName("Typographie du depot")
@@ -50,7 +50,7 @@ class TypographieTest {
             "java", "js", "css", "html", "properties", "yml", "yaml", "xml", "md", "sql", "sh",
             "txt", "json", "factories", "py");
 
-    /** Fichiers ecartes pour de bon, avec leur motif. */
+    /** Fichiers écartés pour de bon, avec leur motif. */
     private static final Map<String, String> EXCLUS = Map.of(
             "docs/dump_autoservplus.sql", "dump produit par pg_dump, regenere au gel du code",
             "src/main/resources/static/js/htmx.min.js", "bibliotheque tierce, servie telle quelle",
@@ -68,8 +68,8 @@ class TypographieTest {
      * Libellés i18n qui citent un texte officiel mot pour mot, avec son point-virgule :
      * le paragraphe des effets de la rétractation, repris de l'annexe 1 du livre VI CDE
      * (FR, NL) et de l'annexe I, A, de la directive 2011/83/UE (EN). Le réécrire pour la
-     * regle de rédaction ferait de l'information standardisee un texte qui ne l'est plus.
-     * Seul le point-virgule est admis, les caractères proscrits restent controles.
+     * règle de rédaction ferait de l'information standardisée un texte qui ne l'est plus.
+     * Seul le point-virgule est admis, les caractères proscrits restent contrôlés.
      */
     private static final Map<String, String> CITATIONS_OFFICIELLES = Map.of(
             "legal.cgv.art7.effets", "annexe 1 du livre VI CDE, annexe I, A, de la directive 2011/83/UE",
@@ -77,7 +77,7 @@ class TypographieTest {
             "garantie-legale.notice.remede.1", NOTICE_GARANTIE,
             "garantie-legale.notice.etape.1", NOTICE_GARANTIE);
 
-    /** Dernière migration de schéma committée avant la regle, et graines de démonstration. */
+    /** Dernière migration de schéma committée avant la règle, et graines de démonstration. */
     private static final int DERNIERE_MIGRATION_FIGEE = 42;
     private static final Set<String> GRAINES_FIGEES = Set.of("V900", "V901");
 
@@ -231,7 +231,7 @@ class TypographieTest {
     private record Morceau(int debut, String texte) {
     }
 
-    /** Commentaires d'un source Java ou JavaScript : chaines, blocs de texte et caractères sautes. */
+    /** Commentaires d'un source Java ou JavaScript : chaînes, blocs de texte et caractères sautés. */
     private static List<Morceau> commentairesC(String t) {
         List<Morceau> morceaux = new ArrayList<>();
         int i = 0;
