@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Fondation upload : la surface la plus exposée du lot.
  *
- * <p>Ce test verifie surtout ce que le stockage doit <b>refuser</b>. Un dépôt accepte
+ * <p>Ce test vérifie surtout ce que le stockage doit <b>refuser</b>. Un dépôt accepté
  * à tort met un fichier arbitraire sur le disque du serveur, et le nom que le client
  * propose ne doit jamais l'atteindre.</p>
  */
