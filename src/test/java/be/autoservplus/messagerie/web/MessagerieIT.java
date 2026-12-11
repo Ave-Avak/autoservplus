@@ -61,12 +61,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Messagerie de bout en bout (BL-5), sur un PostgreSQL réel.
  *
- * <p>Verifie le cloisonnement entre membres (404 et non 403), la double garde de
+ * <p>Vérifie le cloisonnement entre membres (404 et non 403), la double garde de
  * l'écran garage (URL puis méthode), le refus d'écrire dans un fil clos, et la
- * notification croisée de BL-6 qui prévient le camp oppose.</p>
+ * notification croisée de BL-6 qui prévient le camp opposé.</p>
  *
  * <p>Sans {@code @Transactional} de classe : la lecture d'un fil marque des messages
- * lus, effet qu'une transaction de test rollbackee masquerait.</p>
+ * lus, effet qu'une transaction de test rollbackée masquerait.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
