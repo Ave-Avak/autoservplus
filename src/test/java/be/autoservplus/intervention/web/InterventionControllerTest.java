@@ -45,9 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du contrôleur membre. Verifie ownership (404 si non-propriétaire,
+ * WebMvcTest du contrôleur membre. Vérifie ownership (404 si non-propriétaire,
  * via {@code @ResponseStatus(NOT_FOUND)} sur RessourceIntrouvableException),
- * rendu du fragment blocStatut isole, et redirection depuis-rdv.
+ * rendu du fragment blocStatut isolé, et redirection depuis-rdv.
  */
 @WebMvcTest(controllers = InterventionController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
@@ -59,7 +59,7 @@ class InterventionControllerTest {
 
     @Autowired private MockMvc mvc;
     @MockitoBean private InterventionService service;
-    // BL-4 : le contrôleur demande a AvisService si le lien de dépôt doit apparaître.
+    // BL-4 : le contrôleur demande à AvisService si le lien de dépôt doit apparaître.
     @MockitoBean private AvisService avis;
 
     @TestConfiguration

@@ -59,8 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * WebMvcTest du contrôleur admin des interventions. Même structure que
  * {@code AdminRdvControllerTest} : sécurité d'URL test-only sans
- * {@code @EnableMethodSecurity} (l'AOP interfere avec @MockitoBean), stub
- * ViewResolver pour ne pas dépendre des templates a ce niveau, doReturn/doThrow
+ * {@code @EnableMethodSecurity} (l'AOP interfère avec @MockitoBean), stub
+ * ViewResolver pour ne pas dépendre des templates à ce niveau, doReturn/doThrow
  * pour éviter les invocations phantom.
  */
 @WebMvcTest(controllers = AdminInterventionController.class,

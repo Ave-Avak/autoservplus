@@ -44,15 +44,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * Contrat transactionnel de la notification de cloture (F17) contre un vrai
- * PostgreSQL : le courriel part APRES le commit de {@code terminer}, jamais dans
+ * Contrat transactionnel de la notification de clôture (F17) contre un vrai
+ * PostgreSQL : le courriel part APRÈS le commit de {@code terminer}, jamais dans
  * une transaction rollbackee.
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, contrairement aux
  * autres IT : envelopper les tests dans une transaction rollbackee empêcherait tout
  * commit, et le listener {@code AFTER_COMMIT} ne se déclencherait jamais. Le contrat
- * teste est précisément le commit. Conséquence : les données insérées restent en base
- * du conteneur (jetable, un par classe), d'où les fixtures a suffixe unique.</p>
+ * testé est précisément le commit. Conséquence : les données insérées restent en base
+ * du conteneur (jetable, un par classe), d'où les fixtures à suffixe unique.</p>
  */
 @SpringBootTest
 @WithMockUser(username = "admin@garage.be", roles = "ADMINISTRATEUR")
@@ -96,7 +96,7 @@ class NotificationInterventionIT extends SocleIntegration {
     /**
      * Un RDV sur un créneau unique (contrainte d'exclusion) et son intervention
      * EN_COURS. La fixture est construite DANS une transaction : le constructeur de
-     * {@code Rdv} verifie RM-06 via {@code vehicule.appartientA(membre)}, et le membre
+     * {@code Rdv} vérifie RM-06 via {@code vehicule.appartientA(membre)}, et le membre
      * d'un véhicule recharge est un proxy lazy, hors session, il ne s'initialise pas.
      * La transaction est committée avant le test : c'est le commit de {@code terminer},
      * pas celui-ci, que le test observe.
@@ -108,7 +108,7 @@ class NotificationInterventionIT extends SocleIntegration {
             Vehicule golf = vehicules.findAll().stream()
                     .filter(v -> "1-ABC-123".equals(v.getPlaque()))
                     .findFirst().orElseThrow();
-            // Catalogue et postes seedes par V16/V17 : on reutilise plutôt que dupliquer.
+            // Catalogue et postes seedés par V16/V17 : on réutilise plutôt que dupliquer.
             Prestation prestation = prestations.findByActifTrueOrderByLibelleAsc().get(0);
             PosteAtelier poste = postes.findAll().get(0);
             Rdv rdv = rdvs.saveAndFlush(new Rdv("RDV-IT-NOTIF-%04d".formatted(n), marie, golf, poste,
@@ -127,7 +127,7 @@ class NotificationInterventionIT extends SocleIntegration {
 
         service.terminer(ref, RelevesDeTest.complet());
 
-        // Le listener AFTER_COMMIT s'execute de manière synchrone au commit : la
+        // Le listener AFTER_COMMIT s'exécute de manière synchrone au commit : la
         // vérification peut suivre immédiatement l'appel.
         ArgumentCaptor<DetailsInterventionTerminee> captor =
                 ArgumentCaptor.forClass(DetailsInterventionTerminee.class);

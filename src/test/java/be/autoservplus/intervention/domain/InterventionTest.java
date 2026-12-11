@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests de l'entité Intervention : construction depuis un RDV (pre-remplissage
+ * Tests de l'entité Intervention : construction depuis un RDV (pré-remplissage
  * des lignes de main d'œuvre), machine à états alignée sur le CdC
  * (table 3.8 du dictionnaire), gestion des lignes, totaux.
  */
@@ -490,7 +490,7 @@ class InterventionTest {
         void ajouterLigneUniquementEnCours() {
             // Montants volontairement faibles : ce test porte sur l'autorisation par
             // statut, pas sur le seuil RM-15 (couvert par DepassementDevis). Un montant
-            // eleve basculerait en ATTENTE_VALIDATION_MEMBRE et masquerait l'intention.
+            // élevé basculerait en ATTENTE_VALIDATION_MEMBRE et masquerait l'intention.
             BigDecimal petitPrix = new BigDecimal("1.00");
             Intervention it = interventionDepuis(vidange);
 
@@ -500,7 +500,7 @@ class InterventionTest {
             it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1), petitPrix, new BigDecimal("21.00"));
             assertThat(it.getLignes()).hasSize(3);
 
-            // Le travail s'arrete : l'ajout s'arrete avec lui. Le garage reprend d'abord.
+            // Le travail s'arrête : l'ajout s'arrête avec lui. Le garage reprend d'abord.
             it.suspendre();
             assertThatThrownBy(() -> it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     petitPrix, new BigDecimal("21.00")))
@@ -517,10 +517,10 @@ class InterventionTest {
         }
 
         /**
-         * Le trou de RM-15, verrouille a l'envers : tant que l'ajout était ouvert en
+         * Le trou de RM-15, verrouillé à l'envers : tant que l'ajout était ouvert en
          * PLANIFIEE, il échappait au contrôle de seuil ({@code appliquerSeuilDepassement}
          * exemptait ce statut) et le devis pouvait grossir sans accord du membre. Le
-         * refus a la source rend l'exemption sans objet.
+         * refus à la source rend l'exemption sans objet.
          */
         @Test
         @DisplayName("ajouterLigne refuse en PLANIFIEE : rien n'a commence (RM-14)")
@@ -587,8 +587,8 @@ class InterventionTest {
 
     /**
      * RM-15 : « un dépassement de PLUS DE dix pour cent du devis exige un accord
-     * expres du client avant poursuite ». Le devis de référence est la vidange seule
-     * (49,00 € HTVA), le seuil vaut donc 53,90 € : la borne exacte est testee dans les
+     * exprès du client avant poursuite ». Le devis de référence est la vidange seule
+     * (49,00 € HTVA), le seuil vaut donc 53,90 € : la borne exacte est testée dans les
      * deux sens, c'est elle qui distingue une lecture stricte d'une lecture large.
      */
     @Nested
@@ -804,7 +804,7 @@ class InterventionTest {
                     .hasMessageContaining("RM-14");
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.SUSPENDUE);
 
-            // Le dépassement se chiffre après reprise, et declenche alors normalement.
+            // Le dépassement se chiffre après reprise, et déclenche alors normalement.
             it.reprendre();
             ajouter(it, "89.00");
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.ATTENTE_VALIDATION_MEMBRE);
@@ -823,7 +823,7 @@ class InterventionTest {
 
             ajouter(it, "89.00");
             it.validerDepassement();
-            // deuxième envoi (retour arriere du navigateur) : la demande est tranchée.
+            // deuxième envoi (retour arrière du navigateur) : la demande est tranchée.
             assertThatThrownBy(it::validerDepassement)
                     .isInstanceOf(IllegalStateException.class);
         }
@@ -845,7 +845,7 @@ class InterventionTest {
         /**
          * Les quatre états de l'encodage {@code (ajoutee_en_cours, accord_membre)}
          * reunis sur une même intervention, pour prouver en un seul point ce que
-         * {@code totalFacturableHtva} retient et ce qu'il ecarte.
+         * {@code totalFacturableHtva} retient et ce qu'il écarte.
          */
         @Test
         @DisplayName("totalFacturable = devis initial + ajouts acceptes, hors en-attente et hors refuses")
@@ -854,7 +854,7 @@ class InterventionTest {
             Intervention it = interventionDepuis(vidange);   // (false, null) : 49,00
             it.demarrer(DEBUT);
 
-            // (true, true) : sous le seuil, accepte d'office. 49 + 2 = 51,00 <= 53,90.
+            // (true, true) : sous le seuil, accepté d'office. 49 + 2 = 51,00 <= 53,90.
             LigneIntervention acceptee = it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     new BigDecimal("2.00"), tva);
 
@@ -948,7 +948,7 @@ class InterventionTest {
             assertThat(it.totalFacturableHtva()).isEqualByComparingTo("51.00");
         }
 
-        // L'exclusion d'une ligne refusee du total est désormais vérifiée de bout en
+        // L'exclusion d'une ligne refusée du total est désormais vérifiée de bout en
         // bout par DepassementDevis.membreRefuse, qui passe par le chemin réel
         // (ajout > seuil, puis refus du membre) plutôt que par un marquage direct.
 

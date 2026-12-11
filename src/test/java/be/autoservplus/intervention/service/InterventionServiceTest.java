@@ -264,7 +264,7 @@ class InterventionServiceTest {
 
         private static final ZoneId ZONE = ZoneId.of("Europe/Brussels");
 
-        /** Devis initial : la vidange seule, 49,00 € HTVA. Seuil a 53,90 €. */
+        /** Devis initial : la vidange seule, 49,00 € HTVA. Seuil à 53,90 €. */
         private Intervention interventionEnCours() {
             Intervention it = new Intervention("INT-2026-0001", rdv);
             it.demarrer(MAINTENANT);
@@ -505,10 +505,10 @@ class InterventionServiceTest {
         }
 
         /**
-         * RM-14 vu du service : le trou de RM-15 se refermait a la source. Un ajout en
-         * PLANIFIEE ne passait par aucun controle de seuil. Il est désormais refuse,
-         * donc toute ligne parvenue au dossier a franchi le controle. Rien n'est
-         * persiste, et aucun courriel de dépassement ne part.
+         * RM-14 vu du service : le trou de RM-15 se refermait à la source. Un ajout en
+         * PLANIFIEE ne passait par aucun contrôle de seuil. Il est désormais refusé,
+         * donc toute ligne parvenue au dossier a franchi le contrôle. Rien n'est
+         * persisté, et aucun courriel de dépassement ne part.
          */
         @Test
         @DisplayName("ajout en PLANIFIEE : refuse, rien n'est ecrit, aucun courriel (RM-14)")
@@ -702,7 +702,7 @@ class InterventionServiceTest {
             Utilisateur admin = new Utilisateur("admin@garage.be", "$2a$12$h", "Garage", "Paul",
                     TypeUtilisateur.ADMINISTRATEUR);
             // La résolution elle-même (contexte de sécurité, anonyme, compte absent)
-            // est prouvée par AuteurCourantTest : ici on verifie le raccordement.
+            // est prouvée par AuteurCourantTest : ici on vérifie le raccordement.
             when(auteurCourant.resoudre()).thenReturn(admin);
             Intervention it = interventionChargee();
 
@@ -723,7 +723,7 @@ class InterventionServiceTest {
                             StatutIntervention.PLANIFIEE, MAINTENANT, null, null),
                     new HistoriqueStatutIntervention(it, StatutIntervention.PLANIFIEE,
                             StatutIntervention.EN_COURS, MAINTENANT.plusSeconds(600), null, null),
-                    // Suspension et reprise : percues « En cours » toutes les deux,
+                    // Suspension et reprise : perçues « En cours » toutes les deux,
                     // elles ne doivent produire aucune entrée supplémentaire.
                     new HistoriqueStatutIntervention(it, StatutIntervention.EN_COURS,
                             StatutIntervention.SUSPENDUE, MAINTENANT.plusSeconds(1200), null, null),

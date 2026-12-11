@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Rendu Thymeleaf des templates admin/interventions.html et
  * admin/intervention-detail.html contre le contexte Spring complet.
- * Une erreur de parsing ou un accesseur manquant echoue au build plutôt qu'au
+ * Une erreur de parsing ou un accesseur manquant échoue au build plutôt qu'au
  * premier clic en prod. Même approche que {@code AdminRdvTemplatesIT}.
  */
 @SpringBootTest
@@ -131,9 +131,9 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     }
 
     /**
-     * RM-14, defense en profondeur : le domaine refuse l'ajout hors EN_COURS, l'écran
-     * ne doit pas y inviter. On verifie sur le rendu réel, pas sur le flag du DTO :
-     * c'est le template qui decide ce que le garage voit.
+     * RM-14, défense en profondeur : le domaine refuse l'ajout hors EN_COURS, l'écran
+     * ne doit pas y inviter. On vérifie sur le rendu réel, pas sur le flag du DTO :
+     * c'est le template qui décide ce que le garage voit.
      */
     @Test
     @DisplayName("PLANIFIEE : pas de formulaire d'ajout de ligne, mais l'explication (RM-14)")
@@ -143,7 +143,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(not(containsString("Ajouter une prestation"))))
                 .andExpect(content().string(containsString(
                         "Démarrez l&#39;intervention pour pouvoir y ajouter des prestations")))
-                // Le commentaire client reste editable : il ne peut pas gonfler le devis.
+                // Le commentaire client reste éditable : il ne peut pas gonfler le devis.
                 .andExpect(content().string(containsString("Commentaire pour le client")));
     }
 

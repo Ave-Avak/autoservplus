@@ -48,8 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Rendu du template membre intervention/suivi.html et de son fragment blocStatut
- * contre le contexte Spring complet. Detecte un accesseur manque, un typo dans
- * une expression ou une référence de fragment cassee au build, pas au premier
+ * contre le contexte Spring complet. Détecte un accesseur manquant, un typo dans
+ * une expression ou une référence de fragment cassée au build, pas au premier
  * clic membre.
  */
 @SpringBootTest
@@ -111,7 +111,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("badge")))
-                // Le fragment n'est pas une page complete : pas de <html> ni de <header>.
+                // Le fragment n'est pas une page complète : pas de <html> ni de <header>.
                 .andExpect(content().string(not(containsString("<html"))))
                 .andExpect(content().string(not(containsString("<header"))));
     }
@@ -120,7 +120,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @DisplayName("intervention terminee : le fragment n'inclut plus hx-trigger (polling arrete)")
     void pollingArreteEnTerminee() throws Exception {
         // Amener l'intervention en TERMINEE via l'API domaine (l'orphaned Rdv est
-        // conserve, le seul champ qui change est le statut).
+        // conservé, le seul champ qui change est le statut).
         Intervention it = interventions.findByReference(reference).orElseThrow();
         it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         it.terminer(Instant.parse("2026-12-01T10:00:00Z"), 120_000);
@@ -128,8 +128,8 @@ class InterventionTemplatesIT extends SocleIntegration {
 
         mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Statut affiche mais pas de trigger de polling : Thymeleaf omet
-                // les attributs a valeur null.
+                // Statut affiché mais pas de trigger de polling : Thymeleaf omet
+                // les attributs à valeur null.
                 .andExpect(content().string(containsString("badge")))
                 .andExpect(content().string(not(containsString("hx-trigger"))))
                 .andExpect(content().string(not(containsString("hx-get"))));
@@ -211,7 +211,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     // --- RM-15 : encart de validation et écran de décision ---------------------------
 
     /**
-     * Amene l'intervention au-delà du seuil : devis initial 49,00 € HTVA, seuil a
+     * Amène l'intervention au-delà du seuil : devis initial 49,00 € HTVA, seuil à
      * 53,90 €, on ajoute 89,00 €. L'entité bascule d'elle-même.
      */
     private void provoquerDepassement() {
@@ -248,7 +248,7 @@ class InterventionTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux supplémentaires à valider")))
                 .andExpect(content().string(containsString("Plaquettes avant")))
-                // C'est la seule vue membre qui expose un prix a la ligne : sans lui,
+                // C'est la seule vue membre qui expose un prix à la ligne : sans lui,
                 // l'accord ne serait pas eclaire.
                 .andExpect(content().string(containsString("89,00")))
                 // Prix annoncés TVA comprise, hors TVA en regard : ligne 107,69, devis initial
@@ -294,7 +294,7 @@ class InterventionTemplatesIT extends SocleIntegration {
                 StatutIntervention.PLANIFIEE, t0, null, null));
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.PLANIFIEE,
                 StatutIntervention.EN_COURS, t0.plusSeconds(3600), null, null));
-        // Suspension : percue « En cours » comme l'entrée précédente, elle ne doit
+        // Suspension : perçue « En cours » comme l'entrée précédente, elle ne doit
         // produire aucune étape supplémentaire dans la chronologie du membre.
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.EN_COURS,
                 StatutIntervention.SUSPENDUE, t0.plusSeconds(7200), null, null));
@@ -303,7 +303,7 @@ class InterventionTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 // Titre et libellés résolus par le MessageSource (clés i18n, locale fr).
                 .andExpect(content().string(containsString("Chronologie")))
-                // 08:00Z le 1er décembre = 09:00 a Bruxelles. Date pre-formatée cote DTO.
+                // 08:00Z le 1er décembre = 09:00 à Bruxelles. Date pré-formatée côté DTO.
                 .andExpect(content().string(containsString("Mardi 1 décembre 2026 09:00")))
                 .andExpect(content().string(containsString("En attente")))
                 .andExpect(content().string(containsString("En cours")))
@@ -322,10 +322,10 @@ class InterventionTemplatesIT extends SocleIntegration {
 
         mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Le texte affiche est le perçu, pas le libellé technique.
+                // Le texte affiché est le perçu, pas le libellé technique.
                 .andExpect(content().string(containsString(">En cours<")))
                 // Le libellé technique « Suspendue » (majuscule initiale, tel
-                // qu'affiche cote admin) ne doit pas apparaître dans le rendu
+                // qu'affiche côté admin) ne doit pas apparaître dans le rendu
                 // membre. La classe CSS badge-suspendue reste présente en
                 // minuscule (invisible, utile au styling) : c'est acceptable.
                 .andExpect(content().string(not(containsString("Suspendue"))));
