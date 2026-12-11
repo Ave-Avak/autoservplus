@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 /**
  * Regroupement des plages d'ouverture pour la vitrine.
  *
- * <p>Le service ne calcule rien de complexe. Ce qui merite d'être verrouillé, c'est
+ * <p>Le service ne calcule rien de complexe. Ce qui mérite d'être verrouillé, c'est
  * ce qu'il fait des cas <b>absents</b> (un jour sans plage, une plage désactivée)
  * parce que ce sont eux qui produisent une page fausse plutôt qu'une page vide.</p>
  */
@@ -55,9 +55,9 @@ class HorairesOuvertureServiceTest {
     }
 
     /**
-     * Le cas du garage réel : matin et après-midi separes par la pause de midi. Les
+     * Le cas du garage réel : matin et après-midi séparés par la pause de midi. Les
      * deux plages doivent rester distinctes. Les fusionner en « 08:00 - 18:00 »
-     * annoncerait une ouverture a l'heure du diner.
+     * annoncerait une ouverture à l'heure du dîner.
      */
     @Test
     @DisplayName("garde distinctes les deux plages d une meme journee, dans l ordre")

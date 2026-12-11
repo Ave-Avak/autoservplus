@@ -24,11 +24,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>Tests d <b>intégration</b> et non {@code @WebMvcTest}, pour la même raison que
  * les documents légaux : ce qui doit être prouvé n'est pas qu'une route est
  * déclarée, mais qu'elle rend un document contenant réellement les coordonnées du
- * garage et ses horaires. Un test a doublures resterait vert si la page se
+ * garage et ses horaires. Un test à doublures resterait vert si la page se
  * construisait à vide.</p>
  *
  * <p>Les horaires attendus sont ceux du seed V10 : ouverture du lundi au vendredi
- * plus le samedi matin, dimanche ferme. Le test lit donc la même source que
+ * plus le samedi matin, dimanche fermé. Le test lit donc la même source que
  * l'agenda de réservation, ce qui est précisément le point défendu : deux sources
  * finiraient par diverger.</p>
  */
@@ -44,9 +44,9 @@ class VitrineIT extends SocleIntegration {
     class Contact {
 
         /**
-         * Anonyme, et pas seulement « non authentifie » : l'article VI.45 CDE veut
+         * Anonyme, et pas seulement « non authentifié » : l'article VI.45 CDE veut
          * que ces informations soient accessibles avant que le consommateur ne soit
-         * lie, donc avant toute création de compte.
+         * lié, donc avant toute création de compte.
          */
         @Test
         @DisplayName("est servie au visiteur sans compte")
@@ -78,7 +78,7 @@ class VitrineIT extends SocleIntegration {
             mvc.perform(get("/contact").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(containsString("Lundi")))
                     // Matin et après-midi restent distincts : le seed pose deux plages
-                    // le lundi, les fusionner annoncerait une ouverture a midi.
+                    // le lundi, les fusionner annoncerait une ouverture à midi.
                     .andExpect(content().string(containsString("08:00 - 12:00")))
                     .andExpect(content().string(containsString("13:00 - 18:00")));
         }
@@ -161,7 +161,7 @@ class VitrineIT extends SocleIntegration {
 
         /**
          * L'accueil ne portait aucun lien public : ni catalogue, ni contact. La
-         * moitie « vitrine » du site n'était atteignable qu'en connaissant les
+         * moitié « vitrine » du site n'était atteignable qu'en connaissant les
          * adresses.
          */
         @Test
