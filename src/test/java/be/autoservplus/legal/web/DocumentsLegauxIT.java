@@ -22,12 +22,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Documents légaux publics servis et rendus réellement.
  *
- * <p>Le défaut corrige était exactement celui-la : les trois adresses étaient
+ * <p>Le défaut corrigé était exactement celui-là : les trois adresses étaient
  * ouvertes dans la configuration de sécurité et citées par treize liens de
  * gabarits, sans contrôleur derrière. Un test qui se contenterait de vérifier la
- * configuration serait donc <b>reste vert</b> tout le temps ou les pages
- * repondaient 404. C'est le rendu complet qui fait foi ici, et c'est pourquoi ces
- * cas sont des tests d'intégration et non des {@code @WebMvcTest} a doublures : ils
+ * configuration serait donc <b>resté vert</b> tout le temps où les pages
+ * répondaient 404. C'est le rendu complet qui fait foi ici, et c'est pourquoi ces
+ * cas sont des tests d'intégration et non des {@code @WebMvcTest} à doublures : ils
  * traversent Thymeleaf, la résolution des messages et la liaison de la
  * configuration.</p>
  */
@@ -43,7 +43,7 @@ class DocumentsLegauxIT extends SocleIntegration {
     class Ouvertes {
 
         /**
-         * Anonyme et non simplement « non authentifie » : ces pages doivent être
+         * Anonyme et non simplement « non authentifié » : ces pages doivent être
          * lisibles AVANT la création du compte, puisque l'inscription et la commande
          * demandent d'en accepter le contenu.
          */
@@ -80,7 +80,7 @@ class DocumentsLegauxIT extends SocleIntegration {
     class SourcesReelles {
 
         /**
-         * L'identité affichee vient de {@code autoservplus.garage.*} : la même
+         * L'identité affichée vient de {@code autoservplus.garage.*} : la même
          * configuration qui imprime l'en-tête des factures. Le test s'appuie sur les
          * valeurs de démonstration livrées : si quelqu'un recopiait une identité en
          * dur dans le gabarit, la surcharge par variable d'environnement cesserait
@@ -141,7 +141,7 @@ class DocumentsLegauxIT extends SocleIntegration {
         /**
          * La politique publiée et le registre joint à l'export de l'article 15 sont
          * résolus par le même composant. Vérifier ici une base légale du registre,
-         * c'est vérifier que la page n'a pas sa propre rédaction parallele : laquelle
+         * c'est vérifier que la page n'a pas sa propre rédaction parallèle : laquelle
          * finirait tôt ou tard par contredire l'export.
          */
         @Test
@@ -172,11 +172,11 @@ class DocumentsLegauxIT extends SocleIntegration {
         }
 
         /**
-         * Le délai affiche est celui que la regle applique réellement. Un texte qui
+         * Le délai affiché est celui que la règle applique réellement. Un texte qui
          * annoncerait quatorze jours quand le code en refuse au bout de sept serait
          * une information trompeuse au sens du droit de la consommation. Depuis
          * CGV-2026-04, le nombre est celui de l'annexe 1 du livre VI, écrit dans le texte
-         * officiel : ce test le confronte a la constante qui refuse une demande hors délai.
+         * officiel : ce test le confronte à la constante qui refuse une demande hors délai.
          */
         @Test
         @DisplayName("le delai de retractation affiche est celui de la regle")
@@ -191,13 +191,13 @@ class DocumentsLegauxIT extends SocleIntegration {
          * {@code [A COMPLETER}, parce qu'un blanc devait rester VISIBLE tant qu'il
          * n'était pas comble. Les onze clauses étant désormais rédigées, il aurait
          * fallu le supprimer, ce qui aurait laissé le défaut symetrique sans garde :
-         * plus rien n'aurait empeche une clause de revenir a l'état de marqueur, ni
+         * plus rien n'aurait empêché une clause de revenir à l'état de marqueur, ni
          * une section de se vider en silence.
          *
-         * <p>Il verifie donc maintenant ce qui doit être vrai : <b>aucun marqueur
-         * residuel</b> sur aucune des trois pages. Le controle porte sur les trois et
+         * <p>Il vérifie donc maintenant ce qui doit être vrai : <b>aucun marqueur
+         * résiduel</b> sur aucune des trois pages. Le contrôle porte sur les trois et
          * non sur les seules mentions légales, parce que les blancs y étaient repartis :
-         * cinq aux conditions générales, quatre aux mentions, deux a la politique de
+         * cinq aux conditions générales, quatre aux mentions, deux à la politique de
          * confidentialité.</p>
          */
         @ParameterizedTest(name = "{0} ne porte plus aucun marqueur")
@@ -214,8 +214,8 @@ class DocumentsLegauxIT extends SocleIntegration {
         /**
          * La bannière de brouillon <b>reste</b>, et c'est le point à défendre : elle
          * n'annonce pas qu'il manque du texte, mais qu'aucun juriste n'a relu celui-ci.
-         * Compléter les clauses ne valide rien. Un texte complet mais non valide est
-         * plus dangereux qu'un texte visiblement inacheve, parce qu'il se lit comme
+         * Compléter les clauses ne valide rien. Un texte complet mais non validé est
+         * plus dangereux qu'un texte visiblement inachevé, parce qu'il se lit comme
          * définitif : c'est donc précisément au moment où les blancs disparaissent
          * que cette bannière devient utile, et qu'il faut empêcher qu'on la retire
          * en croyant le travail fini.
@@ -254,7 +254,7 @@ class DocumentsLegauxIT extends SocleIntegration {
     /**
      * Versionnage des documents (F24). Ces cas sont des tests d'intégration pour la même
      * raison que les précédents : ce qui doit être prouvé, ce n'est pas qu'une route
-     * existe, c'est qu'un texte gele est réellement rendu au bout.
+     * existe, c'est qu'un texte gelé est réellement rendu au bout.
      */
     @Nested
     @DisplayName("Texte archive d une version (F24)")
@@ -281,7 +281,7 @@ class DocumentsLegauxIT extends SocleIntegration {
         void versionRemplaceeToujoursServie() throws Exception {
             // Publier une nouvelle version ne doit pas rendre 404 l'adresse citée par les
             // preuves antérieures : c'est la seule façon, pour un membre, de montrer ce
-            // qu'il a réellement accepte.
+            // qu'il a réellement accepté.
             mvc.perform(get("/documents/cgv/CGV-2026-01").with(anonymous())
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
@@ -290,7 +290,7 @@ class DocumentsLegauxIT extends SocleIntegration {
         }
 
         /**
-         * Publique et non réservée au titulaire : a la différence d'une facture, un
+         * Publique et non réservée au titulaire : à la différence d'une facture, un
          * document contractuel général n'est le secret de personne, et exiger une
          * connexion pour relire les conditions qu'on a acceptées serait une entrave
          * sans motif.
@@ -302,10 +302,10 @@ class DocumentsLegauxIT extends SocleIntegration {
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            // Texte archive de CGV-2026-01, publie avant la regle typographique.
+                            // Texte archivé de CGV-2026-01, publié avant la règle typographique.
                             Matchers.containsString("Article 9 \u2014 Facture")))
-                    // Le délai substitue prouve que le gel est passé par MessageFormat et
-                    // non par une recopie du fichier brut, ou il resterait « {0} ».
+                    // Le délai substitué prouve que le gel est passé par MessageFormat et
+                    // non par une recopie du fichier brut, où il resterait « {0} ».
                     .andExpect(content().string(
                             Matchers.containsString("délai de 14 jours")));
         }
@@ -322,8 +322,8 @@ class DocumentsLegauxIT extends SocleIntegration {
         @Test
         @DisplayName("l archive des CGV porte l identite du garage sous l article 1, pas celle des cookies")
         void identiteSousLArticle1() throws Exception {
-            // L'article 1 renvoie au garage « identifie ci-dessous » : sans l'identité, le
-            // texte archive désignerait un vendeur que la page ne nomme pas.
+            // L'article 1 renvoie au garage « identifié ci-dessous » : sans l'identité, le
+            // texte archivé désignerait un vendeur que la page ne nomme pas.
             String page = mvc.perform(get("/documents/cgv/CGV-2026-04").with(anonymous())
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())

@@ -37,11 +37,11 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("gele les trois documents consentis dans les trois langues, versions remplacees comprises")
         void troisLanguesParVersion() {
-            // Une version = un jeu de trois textes publies ensemble. Le compte total croit
+            // Une version = un jeu de trois textes publiés ensemble. Le compte total croît
             // donc de trois à chaque publication, et non de un : V33 amorce trois documents,
             // V35 publie une seconde version des CGV, V43 une nouvelle version des trois,
-            // V53 une quatrieme version des CGV, V84_1 une troisième version des cookies,
-            // V1004 une cinquieme version des CGV.
+            // V53 une quatrième version des CGV, V84_1 une troisième version des cookies,
+            // V1004 une cinquième version des CGV.
             assertThat(versions.count())
                     .isEqualTo((2L * TypeDocumentVersionne.values().length + 4)
                             * Langue.values().length);
@@ -89,7 +89,7 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("resout la version en vigueur, y compris apres une publication")
         void continuite() {
-            // CGV a changé de version avec V35 (article 9, conservation portée a dix ans),
+            // CGV a changé de version avec V35 (article 9, conservation portée à dix ans),
             // puis les trois documents avec V43 (typographie), puis CGV avec V53 (annexe 1
             // du livre VI, confirmation du contrat), puis les cookies avec V84_1 (introduction
             // du bandeau raccourcie), puis CGV avec V1004 (paiement, créneau retenu, annulation
@@ -105,7 +105,7 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("une version retiree du jeu resolvable n est plus servie comme courante")
         void versionRetireeNonResolue() {
-            // actif = false ne supprime pas : la ligne reste consultable a l'archive. Ce qui
+            // actif = false ne supprime pas : la ligne reste consultable à l'archive. Ce qui
             // doit cesser, c'est qu'elle soit proposée comme le texte du jour.
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                     .isNotEqualTo("CGV-2026-01");
@@ -116,10 +116,10 @@ class VersionnageDocumentsIT extends SocleIntegration {
         }
 
         /**
-         * Le point que F24 devait rendre vrai : une preuve de consentement ne designe plus
+         * Le point que F24 devait rendre vrai : une preuve de consentement ne désigne plus
          * un numéro en l'air. On confronte ici l'ENSEMBLE des valeurs distinctes
-         * réellement presentes en base (celles du seed comme celles écrites par les
-         * parcours) a la table des versions.
+         * réellement présentes en base (celles du seed comme celles écrites par les
+         * parcours) à la table des versions.
          */
         @Test
         @Transactional
@@ -153,7 +153,7 @@ class VersionnageDocumentsIT extends SocleIntegration {
             // Publier à l'avance est la pratique attendue quand un changement de conditions
             // doit être annoncé avant de s'appliquer. Sans le filtre sur date_effet, la
             // nouvelle version prendrait effet à l'instant de son insertion, et des
-            // membres accepteraient un texte annonce comme pas encore applicable.
+            // membres accepteraient un texte annoncé comme pas encore applicable.
             for (Langue langue : Langue.values()) {
                 jdbc.update("""
                         INSERT INTO version_document
@@ -200,9 +200,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("sert encore le texte d origine d une version remplacee")
         void versionRemplacee() {
-            // Le point que V35 met a l'epreuve : après publication de CGV-2026-02, la preuve
+            // Le point que V35 met à l'épreuve : après publication de CGV-2026-02, la preuve
             // d'un membre qui a accepté 2026-01 doit toujours pouvoir montrer CE qu'il a
-            // accepte, donc l'ancienne rédaction, celle qui annonçait sept ans.
+            // accepté, donc l'ancienne rédaction, celle qui annonçait sept ans.
             TexteArchiveVue vue = versionsDocuments
                     .archive(TypeDocumentVersionne.CGV, "CGV-2026-01", Locale.FRENCH)
                     .orElseThrow();

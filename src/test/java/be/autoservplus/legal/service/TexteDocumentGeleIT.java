@@ -27,24 +27,24 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Garde de non-derive du texte gele (F24).
+ * Garde de non-dérive du texte gelé (F24).
  *
  * <p><b>C'est ce test qui fait le travail de conformité</b>, pas la table. Archiver un
- * texte ne sert a rien si le texte affiche peut s'en écarter en silence : les preuves
+ * texte ne sert à rien si le texte affiché peut s'en écarter en silence : les preuves
  * d'acceptation continueraient de porter un numéro de version qui ne correspondrait
- * plus a ce que les membres ont sous les yeux, c'est-à-dire le défaut d'avant F24,
- * deplace d'un cran. Ici, modifier une clause sans publier de nouvelle version
- * <b>casse la build</b>, au moment où l'on peut encore choisir et non le jour ou
+ * plus à ce que les membres ont sous les yeux, c'est-à-dire le défaut d'avant F24,
+ * déplacé d'un cran. Ici, modifier une clause sans publier de nouvelle version
+ * <b>casse la build</b>, au moment où l'on peut encore choisir et non le jour où
  * quelqu'un demande à voir le texte qu'il a accepté.</p>
  *
  * <p>Même raisonnement que {@code fn_tables_traces_audit()} (V28) et
- * {@code SchemaIT.listeDesTracesExhaustive} : ce qui protege n'est pas la déclaration,
- * c'est le test qui echoue quand elle cesse d'être vraie.</p>
+ * {@code SchemaIT.listeDesTracesExhaustive} : ce qui protège n'est pas la déclaration,
+ * c'est le test qui échoue quand elle cesse d'être vraie.</p>
  *
  * <p>Test d'intégration et non unitaire : il confronte deux artefacts qui n'existent
  * qu'ensemble, les messages réellement résolus par l'application, et les lignes
  * réellement insérées par la migration. Une doublure de l'un ou de l'autre ne
- * comparerait que le test a lui-même.</p>
+ * comparerait que le test à lui-même.</p>
  */
 @SpringBootTest
 @DisplayName("Texte gele des documents versionnes (F24)")
@@ -53,10 +53,10 @@ class TexteDocumentGeleIT extends SocleIntegration {
     /**
      * Clés de la famille {@code cookies.} qui ne font PAS partie du texte engageant.
      *
-     * <p>Ce sont des commandes et des libellés de navigation. Les geler obligerait a
+     * <p>Ce sont des commandes et des libellés de navigation. Les geler obligerait à
      * publier une nouvelle version, donc à redemander son consentement à chaque membre, et cela
      * parce qu'on aurait renommé un bouton. Une redemande sans cause est du bruit, et
-     * le bruit finit par être clique sans être lu : le consentement y perdrait
+     * le bruit finit par être cliqué sans être lu : le consentement y perdrait
      * précisément ce que la manoeuvre pretendait protéger.</p>
      */
     private static final Set<String> CLES_HORS_TEXTE = Set.of(
@@ -136,7 +136,7 @@ class TexteDocumentGeleIT extends SocleIntegration {
     @DisplayName("les versions en vigueur sont celles publiees par V43, V84_1 et V1004")
     void versionsEnVigueur() {
         // Valeurs recopiées en dur volontairement : c'est un engagement de compatibilité,
-        // pas une donnée de configuration. V43 publie les trois documents corriges pour la
+        // pas une donnée de configuration. V43 publie les trois documents corrigés pour la
         // typographie, V84_1 les cookies avec l'introduction du bandeau raccourcie, V1004 les CGV
         // du paiement, du créneau retenu et de l'annulation par le garage.
         assertThat(versionEnVigueur(TypeDocumentVersionne.CGV)).isEqualTo("CGV-2026-05");
@@ -147,7 +147,7 @@ class TexteDocumentGeleIT extends SocleIntegration {
 
     /**
      * Empreintes publiées par V33, V35, V43 et V53 pour chaque version retirée, recopiées en dur. Une
-     * preuve d'acceptation designe l'une de ces versions : son texte doit se relire a
+     * preuve d'acceptation désigne l'une de ces versions : son texte doit se relire à
      * l'octet près, quelle que soit la publication qui l'a remplacée.
      */
     private static final Map<String, Map<Langue, String>> VERSIONS_RETIREES = Map.of(
@@ -192,9 +192,9 @@ class TexteDocumentGeleIT extends SocleIntegration {
     @Test
     @DisplayName("chaque version remplacee reste archivee, inactive, avec son texte d origine a l octet pres")
     void versionsRemplaceesIntactes() {
-        // Sans cette garantie, F24 rendrait orphelines les preuves antérieures a une
-        // publication : elles designeraient une version absente ou réécrite. Publier retire
-        // du jeu resolvable, cela n'efface rien.
+        // Sans cette garantie, F24 rendrait orphelines les preuves antérieures à une
+        // publication : elles désigneraient une version absente ou réécrite. Publier retire
+        // du jeu résolvable, cela n'efface rien.
         VERSIONS_RETIREES.forEach((version, empreintes) -> {
             List<VersionDocument> lignes = versions.findByTypeDocumentAndVersionOrderByLangue(
                     TYPE_DES_VERSIONS_RETIREES.get(version), version);
@@ -212,8 +212,8 @@ class TexteDocumentGeleIT extends SocleIntegration {
             });
         });
 
-        // Le texte accepte avant V35 annonçait sept ans. Ce controle porte sur le texte
-        // archive de CGV-2026-01, pas sur la regle de conservation en vigueur.
+        // Le texte accepté avant V35 annonçait sept ans. Ce contrôle porte sur le texte
+        // archivé de CGV-2026-01, pas sur la règle de conservation en vigueur.
         assertThat(versions.findByTypeDocumentAndVersionOrderByLangue(TypeDocumentVersionne.CGV, "CGV-2026-01"))
                 .filteredOn(ligne -> ligne.getLangue() == Langue.fr)
                 .singleElement()
@@ -222,9 +222,9 @@ class TexteDocumentGeleIT extends SocleIntegration {
 
     /**
      * Assemble le texte tel que l'application le sert : les mêmes clés, dans le même
-     * ordre, resolues par le MEME {@code MessageSource} que les gabarits. Passer par le
+     * ordre, résolues par le MÊME {@code MessageSource} que les gabarits. Passer par le
      * MessageSource plutôt que par le fichier brut n'est pas un détail : sans lui les
-     * apostrophes doublées des messages a arguments ne seraient pas reduites, et le test
+     * apostrophes doublées des messages à arguments ne seraient pas réduites, et le test
      * comparerait un texte que personne ne voit jamais.
      */
     private String texteReellementPresente(TypeDocumentVersionne type, Langue langue) {
@@ -236,12 +236,12 @@ class TexteDocumentGeleIT extends SocleIntegration {
     }
 
     /**
-     * Version <b>en vigueur</b>, resolue par le service que l'application emploie
+     * Version <b>en vigueur</b>, résolue par le service que l'application emploie
      * elle-même, et non « la seule version amorcée ».
      *
-     * <p>La distinction est devenue reelle avec CGV-2026-02 (V35) : le type CGV porte
-     * désormais deux versions, dont une retirée du jeu resolvable. Confronter le texte
-     * affiche a une version choisie arbitrairement parmi les lignes de la table ferait
+     * <p>La distinction est devenue réelle avec CGV-2026-02 (V35) : le type CGV porte
+     * désormais deux versions, dont une retirée du jeu résolvable. Confronter le texte
+     * affiché à une version choisie arbitrairement parmi les lignes de la table ferait
      * échouer ce test au premier changement de rédaction, c'est-à-dire précisément
      * quand F24 fonctionne. Ce qui doit être vrai n'a jamais été « il n'existe qu'une
      * version » mais « le texte servi est celui de la version en vigueur ».</p>

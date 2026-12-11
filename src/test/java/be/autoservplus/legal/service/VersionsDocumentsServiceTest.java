@@ -56,7 +56,7 @@ class VersionsDocumentsServiceTest {
         // Une preuve sans version enregistrerait que le membre a accepté « quelque chose ».
         // Mieux vaut refuser la commande que produire une preuve qui ne prouve rien :
         // l'absence ne peut venir que d'une base incompletement migrée, jamais d'une
-        // saisie utilisateur, donc aucun parcours legitime ne bute ici.
+        // saisie utilisateur, donc aucun parcours légitime ne bute ici.
         assertThatThrownBy(() -> service.versionCourante(TypeDocumentVersionne.CGV))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("version_document");
