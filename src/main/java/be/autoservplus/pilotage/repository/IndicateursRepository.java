@@ -18,17 +18,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Agregations du tableau de bord (BL-1).
+ * Agrégations du tableau de bord (BL-1).
  *
- * <p><b>Un composant a {@link EntityManager} plutot qu une interface Spring Data</b> :
- * ces requetes traversent plusieurs agregats (factures, rendez-vous, lignes de panier)
- * et n appartiennent a aucune entite racine. Les accrocher a un
- * {@code JpaRepository<Facture, Long>} laisserait croire qu elles font partie du
+ * <p><b>Un composant a {@link EntityManager} plutôt qu'une interface Spring Data</b> :
+ * ces requêtes traversent plusieurs agregats (factures, rendez-vous, lignes de panier)
+ * et n'appartiennent à aucune entité racine. Les accrocher à un
+ * {@code JpaRepository<Facture, Long>} laisserait croire qu'elles font partie du
  * cycle de vie de la facture.</p>
  *
- * <p>Tout est calcule <b>en base</b>, jamais en memoire : le tableau de bord doit
- * rester constant en cout quand le volume grandit, et charger toutes les factures
- * d un exercice pour en faire la somme cote Java ne tiendrait pas.</p>
+ * <p>Tout est calculé <b>en base</b>, jamais en mémoire : le tableau de bord doit
+ * rester constant en coût quand le volume grandit, et charger toutes les factures
+ * d'un exercice pour en faire la somme côté Java ne tiendrait pas.</p>
  */
 @Repository
 public class IndicateursRepository {
@@ -37,12 +37,12 @@ public class IndicateursRepository {
     private EntityManager em;
 
     /**
-     * Chiffre d affaires facture sur une periode, HTVA et TVAC.
+     * Chiffre d'affaires facture sur une période, HTVA et TVAC.
      *
-     * <p>Assis sur les <b>factures</b> et non sur les commandes payees : la facture
-     * porte le montant legal, fige a l emission, et c est elle qui fait foi devant
-     * l administration. Une commande remboursee garde son montant. C est l avoir qui
-     * la contre-passe, et il est compte a part.</p>
+     * <p>Assis sur les <b>factures</b> et non sur les commandes payées : la facture
+     * porte le montant légal, figé à l'émission, et c'est elle qui fait foi devant
+     * l'administration. Une commande remboursée garde son montant. C'est l'avoir qui
+     * la contre-passe, et il est compté à part.</p>
      */
     public MontantPeriode chiffreAffaireFacture(Instant debut, Instant fin) {
         Object[] ligne = (Object[]) em.createQuery("""
@@ -56,7 +56,7 @@ public class IndicateursRepository {
         return new MontantPeriode((BigDecimal) ligne[0], (BigDecimal) ligne[1], (Long) ligne[2]);
     }
 
-    /** Montant des avoirs emis sur la periode, qui vient en deduction du CA. */
+    /** Montant des avoirs émis sur la période, qui vient en déduction du CA. */
     public MontantPeriode avoirsEmis(Instant debut, Instant fin) {
         Object[] ligne = (Object[]) em.createQuery("""
                         SELECT COALESCE(SUM(a.montantHtva), 0), COALESCE(SUM(a.montantTvac), 0), COUNT(a)
@@ -86,18 +86,18 @@ public class IndicateursRepository {
     }
 
     /**
-     * Minutes de rendez-vous non annules sur la periode, tous postes confondus.
+     * Minutes de rendez-vous non annulés sur la période, tous postes confondus.
      *
      * <p>Les statuts REFUSE, ANNULE et EXPIRE sont exclus : un créneau libéré n'a occupé
-     * personne. ABSENT est <b>conserve</b> : le poste est bien reste bloque, le client
-     * ne s est simplement pas presente, et masquer ce temps ferait croire a une
-     * capacite disponible qui ne l etait pas.</p>
+     * personne. ABSENT est <b>conservé</b> : le poste est bien resté bloqué, le client
+     * ne s'est simplement pas présenté, et masquer ce temps ferait croire à une
+     * capacité disponible qui ne l'était pas.</p>
      */
     public long minutesReservees(Instant debut, Instant fin) {
-        // Requete native : HQL ne sait pas convertir un intervalle en minutes.
-        // FUNCTION('EXTRACT', EPOCH FROM ...) n est pas du HQL valide : l analyseur
-        // s arrete sur le FROM interne. Le projet est PostgreSQL seul (contrainte
-        // d exclusion btree_gist, index partiels), descendre en SQL ici ne ferme
+        // Requête native : HQL ne sait pas convertir un intervalle en minutes.
+        // FUNCTION('EXTRACT', EPOCH FROM ...) n'est pas du HQL valide : l'analyseur
+        // s'arrête sur le FROM interne. Le projet est PostgreSQL seul (contrainte
+        // d'exclusion btree_gist, index partiels), descendre en SQL ici ne ferme
         // aucune porte. Le filtre deleted_at reproduit le @SQLRestriction de Rdv,
         // que le natif court-circuite.
         Number minutes = (Number) em.createNativeQuery("""
@@ -202,13 +202,13 @@ public class IndicateursRepository {
     }
 
     /**
-     * Commandes conclues mais non encore encaissees, avec le montant en jeu.
+     * Commandes conclues mais non encore encaissées, avec le montant en jeu.
      *
-     * <p><b>Et non « factures impayees ».</b> En V1 une facture n est emise que sur
-     * {@code CommandePayeeEvent} et {@code date_echeance} est laissee nulle : toute
-     * facture existante est donc payee par construction, un compteur de factures
-     * impayees vaudrait toujours zero. Ce qui reste reellement a encaisser, ce sont
-     * les commandes en attente de paiement : c est cela qui est affiche.</p>
+     * <p><b>Et non « factures impayées ».</b> En V1 une facture n'est émise que sur
+     * {@code CommandePayeeEvent} et {@code date_echeance} est laissée nulle : toute
+     * facture existante est donc payée par construction, un compteur de factures
+     * impayées vaudrait toujours zéro. Ce qui reste réellement à encaisser, ce sont
+     * les commandes en attente de paiement : c'est cela qui est affiché.</p>
      */
     public MontantPeriode commandesAEncaisser() {
         Object[] ligne = (Object[]) em.createQuery("""
