@@ -18,20 +18,20 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Garde-fou sur les attributs d'accessibilite portes par le CORPS des gabarits.
+ * Garde-fou sur les attributs d'accessibilité portés par le CORPS des gabarits.
  *
  * <p>Poser ces attributs une fois ne suffit pas : le vrai risque est qu'un écran
- * ajoute plus tard reintroduise le défaut sans que rien ne le signale. Ces cas
- * balaient donc l'ensemble des gabarits plutôt que ceux corriges aujourd'hui, et
+ * ajouté plus tard réintroduise le défaut sans que rien ne le signale. Ces cas
+ * balaient donc l'ensemble des gabarits plutôt que ceux corrigés aujourd'hui, et
  * échouent en NOMMANT le fichier et la balise fautive, même parti que
  * {@code SchemaIT.listeDesTracesExhaustive}, qui casse la build lorsqu'une table
- * echappe au balayage RGPD.</p>
+ * échappe au balayage RGPD.</p>
  *
  * <p>Test <b>unitaire</b> et non d'intégration : il lit des fichiers, sans Spring ni
  * base. C'est aussi ce qui le rend assez rapide pour tourner à chaque {@code test}.</p>
  *
  * <p><b>Hors périmètre, délibérément</b> : le lien d'évitement et les attributs de
- * l'en-tête, recopies dans une soixantaine de gabarits. Les verrouiller ici
+ * l'en-tête, recopiés dans une soixantaine de gabarits. Les verrouiller ici
  * figerait une duplication que la passe « fragment de layout commun » doit
  * supprimer.</p>
  */
@@ -85,9 +85,9 @@ class GabaritsAccessiblesTest {
     class Tableaux {
 
         /**
-         * Sans {@code scope}, un lecteur d'écran ne rattache aucune cellule a sa
-         * colonne : le tableau est lu comme une suite de valeurs sans etiquette, ce qui
-         * le rend inexploitable dès qu'il depasse deux colonnes.
+         * Sans {@code scope}, un lecteur d'écran ne rattache aucune cellule à sa
+         * colonne : le tableau est lu comme une suite de valeurs sans étiquette, ce qui
+         * le rend inexploitable dès qu'il dépasse deux colonnes.
          */
         @Test
         @DisplayName("toute cellule d en-tete declare sa portee")
@@ -139,7 +139,7 @@ class GabaritsAccessiblesTest {
 
         /**
          * Un message flash apparaît après une soumission. Sans {@code role}, il est
-         * rendu a l'écran mais jamais annonce : l'utilisateur de lecteur d'écran voit
+         * rendu à l'écran mais jamais annoncé : l'utilisateur de lecteur d'écran voit
          * son action aboutir ou échouer sans qu'aucune information ne lui parvienne.
          *
          * <p>{@code alert} pour l'erreur (assertif, interrompt), {@code status} pour le
@@ -192,9 +192,9 @@ class GabaritsAccessiblesTest {
     class Langue {
 
         /**
-         * Non-régression de F6. Un {@code lang} fige annoncerait du français sur une
-         * page neerlandaise, que le lecteur d'écran prononcerait alors avec la
-         * phonetique française. Le doublon {@code lang="fr"} est conservé a dessein :
+         * Non-régression de F6. Un {@code lang} figé annoncerait du français sur une
+         * page néerlandaise, que le lecteur d'écran prononcerait alors avec la
+         * phonétique française. Le doublon {@code lang="fr"} est conservé à dessein :
          * il sert de repli au gabarit ouvert hors serveur.
          */
         @Test
@@ -216,8 +216,8 @@ class GabaritsAccessiblesTest {
     class Titres {
 
         /**
-         * Le titre est la première chose qu'annonce un lecteur d'écran a l'ouverture,
-         * et le seul reperage disponible quand plusieurs onglets sont ouverts. Fige en
+         * Le titre est la première chose qu'annonce un lecteur d'écran à l'ouverture,
+         * et le seul repérage disponible quand plusieurs onglets sont ouverts. Figé en
          * français, il reste français sur une page servie en néerlandais : le défaut
          * même que F6 corrige dans le corps, revenu par l'en-tête du document.
          *
@@ -316,7 +316,7 @@ class GabaritsAccessiblesTest {
     }
 
     /**
-     * Gabarits réellement servis comme page. Un gabarit range sous un dossier
+     * Gabarits réellement servis comme page. Un gabarit rangé sous un dossier
      * {@code fragments} est inséré dans une autre page et n'a donc ni titre ni
      * en-tête propres.
      */
