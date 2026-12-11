@@ -5,34 +5,34 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Documents dont le texte engageant est versionne et archive (F24).
+ * Documents dont le texte engageant est versionné et archivé (F24).
  *
- * <p>L enumeration ne reprend pas {@code TypeDocumentConsentement} : celui-ci liste
- * les <i>objets consentis</i>, celle-ci les <i>documents</i> dont on gele le texte.
- * Les deux ne coincident pas : {@code COOKIES_ANALYTIQUE} et {@code COOKIES_MARKETING}
- * sont deux consentements distincts recueillis sur un seul et meme document, et
+ * <p>L'énumération ne reprend pas {@code TypeDocumentConsentement} : celui-ci liste
+ * les <i>objets consentis</i>, celle-ci les <i>documents</i> dont on gèle le texte.
+ * Les deux ne coïncident pas : {@code COOKIES_ANALYTIQUE} et {@code COOKIES_MARKETING}
+ * sont deux consentements distincts recueillis sur un seul et même document, et
  * {@code POLITIQUE_CONFIDENTIALITE} comme {@code NEWSLETTER} figurent au CHECK de
- * {@code consentement} sans qu aucune ligne ne soit jamais ecrite pour eux. Versionner
- * un document qu on ne fait accepter par personne creerait une version qu aucune preuve
- * ne resout, et laisserait croire l inverse.</p>
+ * {@code consentement} sans qu'aucune ligne ne soit jamais écrite pour eux. Versionner
+ * un document qu'on ne fait accepter par personne créerait une version qu'aucune preuve
+ * ne résout, et laisserait croire l'inverse.</p>
  *
- * <h2>Pourquoi les cles sont enumerees et non derivees d un prefixe</h2>
+ * <h2>Pourquoi les clés sont énumérées et non dérivées d'un préfixe</h2>
  *
- * <p>Ce qui engage le client, ce sont les clauses : pas le libelle d un bouton ni un
- * {@code aria-label}. Deriver le texte de la famille entiere {@code cookies.*} ferait
- * qu un simple changement de « Tout accepter » en « Accepter tout » publierait une
- * nouvelle version et redemanderait leur consentement a tous les membres : une redemande
- * sans cause, c est-a-dire du bruit qui finit par etre clique sans etre lu.</p>
+ * <p>Ce qui engage le client, ce sont les clauses : pas le libellé d'un bouton ni un
+ * {@code aria-label}. Dériver le texte de la famille entière {@code cookies.*} ferait
+ * qu'un simple changement de « Tout accepter » en « Accepter tout » publierait une
+ * nouvelle version et redemanderait leur consentement à tous les membres : une redemande
+ * sans cause, c'est-à-dire du bruit qui finit par être clique sans être lu.</p>
  *
- * <p>Le risque inverse (une clause ajoutee au gabarit sans etre inscrite ici, donc
- * jamais gelee) est repris par un test qui confronte cette liste a la famille de cles
- * complete et <b>casse la build</b> sur toute cle non classee. Meme raisonnement que
- * {@code fn_tables_traces_audit()} en V28 : la liste est explicite parce qu elle doit
- * s enoncer, et un test la garde de la peremption.</p>
+ * <p>Le risque inverse (une clause ajoutee au gabarit sans être inscrite ici, donc
+ * jamais gelée) est repris par un test qui confronte cette liste à la famille de clés
+ * complete et <b>casse la build</b> sur toute clé non classee. Même raisonnement que
+ * {@code fn_tables_traces_audit()} en V28 : la liste est explicite parce qu'elle doit
+ * s'enoncer, et un test la garde de la péremption.</p>
  */
 public enum TypeDocumentVersionne {
 
-    /** Conditions generales de vente, acceptees a la conversion du panier (F14). */
+    /** Conditions générales de vente, acceptées à la conversion du panier (F14). */
     CGV("cgv", "legal.cgv.", List.of(
             "legal.cgv.titre",
             "legal.cgv.intro",
@@ -61,8 +61,8 @@ public enum TypeDocumentVersionne {
             "legal.cgv.art13.titre", "legal.cgv.art13.completer")),
 
     /**
-     * Politique cookies presentee au bandeau et a l ecran de gestion (F25). Un seul
-     * document, deux finalites consenties separement : les preuves
+     * Politique cookies présentée au bandeau et à l'écran de gestion (F25). Un seul
+     * document, deux finalités consenties séparément : les preuves
      * {@code COOKIES_ANALYTIQUE} et {@code COOKIES_MARKETING} portent toutes deux sa
      * version.
      */
@@ -78,9 +78,9 @@ public enum TypeDocumentVersionne {
             "cookies.page.introduction")),
 
     /**
-     * Renonciation au droit de retractation pour un service pleinement executé
-     * (F12, art. VI.53 CDE). Le texte engage a lui seul la perte d un droit : c est
-     * celui des trois pour lequel l ecart entre « accepte » et « a lu quoi » coute le
+     * Renonciation au droit de rétractation pour un service pleinement executé
+     * (F12, art. VI.53 CDE). Le texte engage à lui seul la perte d'un droit : c'est
+     * celui des trois pour lequel l'écart entre « accepte » et « a lu quoi » coute le
      * plus cher.
      */
     RENONCIATION_RETRACTATION("renonciation", "commande.vi53.", List.of(
@@ -106,15 +106,15 @@ public enum TypeDocumentVersionne {
     }
 
     /**
-     * Segment d URL du document a la consultation d archive. Distinct du nom de
-     * l enumeration : une adresse publique et durable (elle figurera dans des preuves
-     * citees pendant des annees) ne doit pas suivre les renommages du code.
+     * Segment d'URL du document à la consultation d'archive. Distinct du nom de
+     * l'énumération : une adresse publique et durable (elle figurera dans des preuves
+     * citées pendant des années) ne doit pas suivre les renommages du code.
      */
     public String slug() {
         return slug;
     }
 
-    /** Cle du libelle traduit du document. */
+    /** Clé du libellé traduit du document. */
     public String cleLibelle() {
         return "legal.document." + slug;
     }
@@ -132,15 +132,15 @@ public enum TypeDocumentVersionne {
         return Optional.empty();
     }
 
-    /** Prefixe des cles de messages surveillees par la garde d exhaustivite. */
+    /** Préfixe des clés de messages surveillées par la garde d'exhaustivité. */
     public String famille() {
         return famille;
     }
 
     /**
-     * Cles de messages composant le texte engageant, <b>dans l ordre de lecture</b>.
-     * L ordre fait partie du gele : deux textes aux memes clauses presentees dans un
-     * ordre different ne sont pas le meme document.
+     * Clés de messages composant le texte engageant, <b>dans l'ordre de lecture</b>.
+     * L'ordre fait partie du gele : deux textes aux mêmes clauses presentées dans un
+     * ordre différent ne sont pas le même document.
      */
     public List<String> cles() {
         return cles;
