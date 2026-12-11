@@ -7,23 +7,23 @@ import org.springframework.web.servlet.i18n.SessionLocaleResolver;
 import java.util.Locale;
 
 /**
- * Resolveur de langue adosse a la <b>session</b>, et non a un cookie (F6).
+ * Résolveur de langue adossé à la <b>session</b>, et non à un cookie (F6).
  *
- * <p>Le choix du support n est pas technique. Un cookie de langue serait un cookie
- * de plus, et il faudrait alors trancher s il est « strictement necessaire » au
- * sens de l exemption de l article 129 de la loi du 13 juin 2005 : ce qui rouvrirait
- * la question reglee par F25, pour un confort. La session existe deja, elle est
- * couverte par les cookies strictement necessaires deja declares au bandeau, et
- * elle suffit : la preference d un membre connecte est <b>persistee en base</b>
- * dans {@code utilisateur.langue} et rappliquee a chaque nouvelle session par
+ * <p>Le choix du support n'est pas technique. Un cookie de langue serait un cookie
+ * de plus, et il faudrait alors trancher s'il est « strictement nécessaire » au
+ * sens de l'exemption de l'article 129 de la loi du 13 juin 2005 : ce qui rouvrirait
+ * la question réglée par F25, pour un confort. La session existe déjà, elle est
+ * couverte par les cookies strictement nécessaires déjà déclarés au bandeau, et
+ * elle suffit : la préférence d'un membre connecte est <b>persistée en base</b>
+ * dans {@code utilisateur.langue} et rappliquee à chaque nouvelle session par
  * {@link PreferenceLangueInterceptor}. Seul un visiteur anonyme perd son choix en
- * fermant son navigateur, ce qui est le comportement attendu de quelqu un qui n a
+ * fermant son navigateur, ce qui est le comportement attendu de quelqu'un qui n'a
  * pas de compte.</p>
  *
- * <p>Cette classe est le <b>point de passage unique</b> ou l ensemble ferme des
- * langues est impose, dans les deux sens : ce que le visiteur demande
- * ({@link #setLocale}) comme ce dont il herite faute de choix (la fonction posée par
- * le constructeur). Filtrer dans l intercepteur de changement aurait laisse passer
+ * <p>Cette classe est le <b>point de passage unique</b> où l'ensemble fermé des
+ * langues est imposé, dans les deux sens : ce que le visiteur demande
+ * ({@link #setLocale}) comme ce dont il hérite faute de choix (la fonction posée par
+ * le constructeur). Filtrer dans l'intercepteur de changement aurait laissé passer
  * tout autre appelant.</p>
  */
 public class ResolveurLangueSession extends SessionLocaleResolver {
@@ -47,11 +47,11 @@ public class ResolveurLangueSession extends SessionLocaleResolver {
     }
 
     /**
-     * Enregistre le choix apres l avoir ramene a l ensemble admis.
+     * Enregistre le choix après l'avoir ramené à l'ensemble admis.
      *
-     * <p>{@code LocaleChangeInterceptor} accepte tout etiquetage de langue
-     * syntaxiquement valide : {@code ?lang=de} n est pas invalide, il est
-     * simplement hors perimetre. Sans ce filtre, il s installerait dans la session
+     * <p>{@code LocaleChangeInterceptor} accepte tout étiquetage de langue
+     * syntaxiquement valide : {@code ?lang=de} n'est pas invalide, il est
+     * simplement hors périmètre. Sans ce filtre, il s'installerait dans la session
      * et y resterait.</p>
      */
     @Override

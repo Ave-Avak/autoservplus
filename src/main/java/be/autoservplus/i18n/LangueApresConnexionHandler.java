@@ -82,7 +82,7 @@ public class LangueApresConnexionHandler extends SimpleUrlAuthenticationSuccessH
     /**
      * L'échec est avale après journalisation : la connexion vient de reussir, et
      * échouer ici renverrait l'utilisateur à l'écran de connexion pour une question
-     * de langue. Même arbitrage que le courriel informationnel d {@code AdminRdvService} :
+     * de langue. Même arbitrage que le courriel informationnel d'{@code AdminRdvService} :
      * l'accessoire ne fait pas tomber le principal.
      *
      * <p>Publique pour la connexion en plusieurs étapes : la langue s'applique quand la
