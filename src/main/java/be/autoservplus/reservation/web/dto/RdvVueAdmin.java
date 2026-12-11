@@ -16,11 +16,11 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Vue d un rendez-vous destinee au tableau de bord et aux ecrans admin du garage.
+ * Vue d'un rendez-vous destinée au tableau de bord et aux écrans admin du garage.
  *
- * <p>Contient les memes champs de presentation que {@link RdvVue}, plus le nom et
- * l email du membre (l admin voit qui a reserve) et cinq flags de transitions
- * possibles depuis l etat courant. Chaque flag reprend la garde de l'entité qui
+ * <p>Contient les mêmes champs de présentation que {@link RdvVue}, plus le nom et
+ * l'email du membre (l'admin voit qui a réservé) et cinq flags de transitions
+ * possibles depuis l'état courant. Chaque flag reprend la garde de l'entité qui
  * porte la transition, machine à états et conditions de temps comprises : un bouton
  * affiché est un POST accepté.</p>
  *

@@ -44,9 +44,9 @@ import java.util.UUID;
 /**
  * Prise et suivi des rendez-vous par le membre (F16, F17).
  *
- * <p>Le formulaire est une page unique : vehicule, prestations, date, puis les heures
- * disponibles sont rechargees par HTMX a chaque changement de date ou de prestation.
- * L identite du membre vient du contexte de securite.</p>
+ * <p>Le formulaire est une page unique : véhicule, prestations, date, puis les heures
+ * disponibles sont rechargees par HTMX à chaque changement de date ou de prestation.
+ * L'identité du membre vient du contexte de sécurité.</p>
  */
 @Controller
 @RequestMapping("/mes-rendez-vous")
@@ -117,7 +117,7 @@ public class RdvController {
                 LocaleContextHolder.getLocale());
         modele.addAttribute("aucunePrestation", aucune);
         modele.addAttribute("jours", jours);
-        // Les heures du jour coché partent avec la liste, posées hors bande dans #creneaux.
+        // Les heures du jour coché partent avec la liste, posées hors bande dans #créneaux.
         modele.addAttribute("creneaux", aucune || jours.jourChoisi() == null ? List.of()
                 : rdvs.creneauxPour(jours.jourChoisi(), prestations));
         return "reservation/fragments/jours-et-heures :: reservation";
@@ -178,11 +178,11 @@ public class RdvController {
             modele.addAttribute("adresseRefusee", true);
             return retourFormulaire(membre, formulaire, modele);
         } catch (LimiteDemandesEnAttenteException e) {
-            // Erreur GLOBALE, et non sous « prestations » ou elle etait ancree par
-            // heritage du refactor reservation. Le plafond porte sur le COMPTE : le
+            // Erreur GLOBALE, et non sous « prestations » ou elle était ancree par
+            // heritage du refactor réservation. Le plafond porte sur le COMPTE : le
             // membre a trop de demandes en attente, quelles que soient les
-            // prestations choisies. L ancrer sous un champ lui disait de corriger un
-            // choix qui n est pas en cause, et changer ce choix n aurait rien change.
+            // prestations choisies. L'ancrer sous un champ lui disait de corriger un
+            // choix qui n'est pas en cause, et changer ce choix n'aurait rien changé.
             erreurs.reject(e.getCleMessage(), e.getArguments(), e.getMessage());
             return retourFormulaire(membre, formulaire, modele);
         } catch (ChoixPiecesRefuseException e) {
@@ -190,8 +190,8 @@ public class RdvController {
             erreurs.rejectValue(champChoix(e.getPrestation()), e.getCleMessage(), e.getArguments(), e.getMessage());
             return retourFormulaire(membre, formulaire, modele);
         } catch (PrestationIndisponibleException | AucunePrestationChoisieException e) {
-            // Ces deux-la visent bien le choix de prestations : l erreur s ancre sous
-            // ce champ, ou le membre peut agir.
+            // Ces deux-là visent bien le choix de prestations : l'erreur s'ancre sous
+            // ce champ, où le membre peut agir.
             erreurs.rejectValue("prestations", e.getCleMessage(), e.getArguments(), e.getMessage());
             return retourFormulaire(membre, formulaire, modele);
         } catch (RefusTraduit e) {
@@ -230,13 +230,13 @@ public class RdvController {
     }
 
     /**
-     * Fichier iCalendar du rendez-vous, pour l agenda personnel du membre (F38).
+     * Fichier iCalendar du rendez-vous, pour l'agenda personnel du membre (F38).
      *
      * <p>{@code Content-Disposition: attachment} et non {@code inline} : le fichier
-     * n a aucun sens affiche dans un navigateur, il doit etre remis a l application
-     * de calendrier du systeme. L appartenance et l etat CONFIRME sont verifies par
-     * le service, qui repond {@code 404} dans les deux cas : jamais {@code 403},
-     * conformement au patron des autres telechargements du projet.</p>
+     * n'a aucun sens affiché dans un navigateur, il doit être remis à l'application
+     * de calendrier du système. L'appartenance et l'état CONFIRME sont vérifiés par
+     * le service, qui répond {@code 404} dans les deux cas : jamais {@code 403},
+     * conformément au patron des autres téléchargements du projet.</p>
      */
     @GetMapping(value = "/{reference}/agenda.ics", produces = "text/calendar;charset=UTF-8")
     public ResponseEntity<byte[]> agenda(@AuthenticationPrincipal UserDetails membre,

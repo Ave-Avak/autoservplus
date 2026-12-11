@@ -11,12 +11,12 @@ import java.time.ZoneId;
 import java.util.Set;
 
 /**
- * Regles de reservation propres au garage.
+ * Règles de réservation propres au garage.
  *
- * <p>Ligne unique en V1 mono-tenant, identifiant fixe a 1. Chaque valeur est bornee
- * par une contrainte CHECK en base : une saisie aberrante est refusee par le moteur,
- * pas seulement par le formulaire. L enumeration des bornes est repetee ici pour que
- * la validation cote serveur produise un message lisible avant d atteindre la base.</p>
+ * <p>Ligne unique en V1 mono-tenant, identifiant fixe a 1. Chaque valeur est bornée
+ * par une contrainte CHECK en base : une saisie aberrante est refusée par le moteur,
+ * pas seulement par le formulaire. L'énumération des bornes est répétée ici pour que
+ * la validation côté serveur produise un message lisible avant d'atteindre la base.</p>
  */
 @Entity
 @Table(name = "parametre_atelier")
@@ -76,13 +76,13 @@ public class ParametreAtelier {
     private String updatedBy;
 
     public ParametreAtelier() {
-        // requis par JPA. La ligne est creee par la migration V13
+        // requis par JPA. La ligne est créée par la migration V13
     }
 
     public void modifier(String fuseauHoraire, int pasMinutes, int tamponMinutes,
                          int delaiMinimalHeures, int horizonJours, int delaiAnnulationHeures,
                          boolean confirmationAutomatique, int maxRdvEnAttenteParMembre) {
-        ZoneId.of(fuseauHoraire); // leve une exception si le fuseau est inconnu
+        ZoneId.of(fuseauHoraire); // lève une exception si le fuseau est inconnu
         exiger(PAS_ADMIS.contains(pasMinutes), "Le pas doit valoir 15, 30, 45 ou 60 minutes.");
         exiger(tamponMinutes >= 0 && tamponMinutes <= 120, "Le tampon doit etre compris entre 0 et 120 minutes.");
         exiger(delaiMinimalHeures >= 0 && delaiMinimalHeures <= 168, "Le delai minimal doit etre compris entre 0 et 168 heures.");
@@ -166,7 +166,7 @@ public class ParametreAtelier {
         if (!condition) throw new IllegalArgumentException(message);
     }
 
-    // --- vues typees, pour que les services ne manipulent pas des entiers nus ------
+    // --- vues typées, pour que les services ne manipulent pas des entiers nus ------
 
     public ZoneId zone() { return ZoneId.of(fuseauHoraire); }
     public Duration pas() { return Duration.ofMinutes(pasMinutes); }

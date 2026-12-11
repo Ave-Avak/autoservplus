@@ -4,9 +4,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Motif saisi par l administrateur pour un refus ou une annulation de rendez-vous.
- * Le domaine exige un motif non blank. On le rejette cote formulaire pour un message
- * lisible avant meme d atteindre l entite.
+ * Motif saisi par l'administrateur pour un refus ou une annulation de rendez-vous.
+ * Le domaine exige un motif non blank. On le rejette côté formulaire pour un message
+ * lisible avant même d'atteindre l'entité.
  */
 public class MotifForm {
 

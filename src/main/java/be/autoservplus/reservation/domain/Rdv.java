@@ -24,13 +24,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Rendez-vous d un membre : un vehicule, un poste, un intervalle, des prestations.
+ * Rendez-vous d'un membre : un véhicule, un poste, un intervalle, des prestations.
  *
- * <p>La fin est deduite de la somme des durees des prestations, arrondie au pas de
- * l atelier. La machine a etats est portee par l entite. Le non-chevauchement de deux
- * rendez-vous actifs sur un meme poste est garanti par une contrainte d exclusion
- * PostgreSQL. {@code @Version} protege quant a lui les transitions d etat
- * concurrentes (l admin confirme pendant que le membre annule).</p>
+ * <p>La fin est deduite de la somme des durées des prestations, arrondie au pas de
+ * l'atelier. La machine a états est portée par l'entité. Le non-chevauchement de deux
+ * rendez-vous actifs sur un même poste est garanti par une contrainte d'exclusion
+ * PostgreSQL. {@code @Version} protege quant à lui les transitions d'état
+ * concurrentes (l'admin confirme pendant que le membre annule).</p>
  */
 @Entity
 @Table(name = "rdv")
@@ -228,7 +228,7 @@ public class Rdv extends BaseEntity {
         return lignes.stream().anyMatch(LigneRdv::estPayeeEnLigne);
     }
 
-    /** Arrondit une duree au multiple superieur du pas : 50 min sur un pas de 30 donne 60. */
+    /** Arrondit une durée au multiple supérieur du pas : 50 min sur un pas de 30 donne 60. */
     public static Duration dureeArrondie(int minutes, Duration pas) {
         long pasMinutes = pas.toMinutes();
         long blocs = Math.max(1, (minutes + pasMinutes - 1) / pasMinutes);
@@ -377,20 +377,20 @@ public class Rdv extends BaseEntity {
     }
 
     /**
-     * Annulation a l initiative du garage, motif obligatoire.
+     * Annulation à l'initiative du garage, motif obligatoire.
      *
-     * <p><b>Depuis EN_ATTENTE comme depuis CONFIRME</b>, la machine a etats autorisant
-     * les deux (RM-10). Ce Javadoc disait « apres confirmation » : il decrivait une
-     * restriction que le code n a jamais eue, et
+     * <p><b>Depuis EN_ATTENTE comme depuis CONFIRME</b>, la machine a états autorisant
+     * les deux (RM-10). Ce Javadoc disait « après confirmation » : il decrivait une
+     * restriction que le code n'a jamais eue, et
      * {@code RdvTest$AnnulationGarage.depuisEnAttente} prouve le contraire depuis le
-     * debut. Le cas est reel : le garage peut fermer un jour donne et annuler des
-     * demandes qu il n avait pas encore tranchees. Une fois le début passé,
+     * debut. Le cas est réel : le garage peut fermer un jour donne et annuler des
+     * demandes qu'il n'avait pas encore tranchées. Une fois le début passé,
      * l'annulation est refusée.</p>
      *
-     * <p>A ne pas confondre avec {@link #refuser} : refuser, c est decliner une demande
-     * que l on n accepte pas. Annuler, c est revenir sur un creneau que l on ne peut
-     * plus tenir. Les deux liberent le creneau, mais ne disent pas la meme chose au
-     * membre et n aboutissent pas au meme statut.</p>
+     * <p>À ne pas confondre avec {@link #refuser} : refuser, c'est décliner une demande
+     * que l'on n'accepte pas. Annuler, c'est revenir sur un créneau que l'on ne peut
+     * plus tenir. Les deux liberent le créneau, mais ne disent pas la même chose au
+     * membre et n'aboutissent pas au même statut.</p>
      */
     public void annulerParLeGarage(String motif, Instant maintenant) {
         if (motif == null || motif.isBlank()) {
@@ -413,8 +413,8 @@ public class Rdv extends BaseEntity {
     }
 
     /**
-     * Annulation par le membre, au plus tard {@code delaiAnnulation} avant le debut (RM-11).
-     * Le delai est un parametre de l atelier, d ou son passage en argument.
+     * Annulation par le membre, au plus tard {@code delaiAnnulation} avant le début (RM-11).
+     * Le délai est un paramètre de l'atelier, d'où son passage en argument.
      */
     public void annulerParLeMembre(Instant maintenant, Duration delaiAnnulation) {
         if (!statut.estEnCours()) {
@@ -580,7 +580,7 @@ public class Rdv extends BaseEntity {
 
     // --- calculs -------------------------------------------------------------------
 
-    /** Somme des durees des lignes, avant arrondi (RM-09). */
+    /** Somme des durées des lignes, avant arrondi (RM-09). */
     public int dureeEstimeeMinutes() {
         return lignes.stream().mapToInt(LigneRdv::dureeMinutes).sum();
     }

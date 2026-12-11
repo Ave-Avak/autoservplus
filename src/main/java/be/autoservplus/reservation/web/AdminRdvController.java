@@ -42,12 +42,12 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Actions administratives sur les rendez-vous depuis l espace garage.
+ * Actions administratives sur les rendez-vous depuis l'espace garage.
  *
- * <p>La protection d URL {@code /admin/**} de {@code SecuriteConfig} filtre le role
+ * <p>La protection d'URL {@code /admin/**} de {@code SecuriteConfig} filtre le rôle
  * ADMINISTRATEUR. {@code AdminRdvService} redouble par {@code @PreAuthorize} en
- * defense en profondeur. Le controleur ne duplique pas l annotation : le pattern
- * projet n en met pas sur les controleurs (verifie sur RdvController, VehiculeController).</p>
+ * defense en profondeur. Le contrôleur ne duplique pas l'annotation : le pattern
+ * projet n'en met pas sur les contrôleurs (vérifié sur RdvController, VehiculeController).</p>
  *
  * <p>Les cinq transitions suivent le patron PRG : POST, message flash, puis
  * redirection. Confirmer, honorer et marquer absent reviennent à l'écran d'où part le
@@ -86,7 +86,7 @@ public class AdminRdvController {
         return "admin/rendez-vous";
     }
 
-    // --- agenda et detail -------------------------------------------------------------
+    // --- agenda et détail -------------------------------------------------------------
 
     /** Dates au format ISO, celui que rend et relit un champ {@code type="date"}. */
     @GetMapping("/agenda")
@@ -286,9 +286,9 @@ public class AdminRdvController {
         return "admin/rendez-vous-deplacer";
     }
 
-    // --- helpers privees --------------------------------------------------------------
+    // --- helpers privées --------------------------------------------------------------
 
-    /** Reference inconnue : 404 par GestionnaireErreursGlobal, comme partout. */
+    /** Référence inconnue : 404 par GestionnaireErreursGlobal, comme partout. */
     private String preparerFormulaireMotif(UUID reference, MotifForm formulaire, Model modele, String vue) {
         modele.addAttribute("rdv", adminRdvs.vue(reference));
         modele.addAttribute("formulaire", formulaire);

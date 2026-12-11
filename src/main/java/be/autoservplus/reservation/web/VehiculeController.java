@@ -28,11 +28,11 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Gestion du parc de vehicules par le membre.
+ * Gestion du parc de véhicules par le membre.
  *
- * <p>Toutes les routes sont derriere authentification. L identite du membre provient du
- * contexte de securite, jamais d un parametre de requete : sans cela, il suffirait de
- * modifier un champ cache pour agir au nom d autrui.</p>
+ * <p>Toutes les routes sont derrière authentification. L'identité du membre provient du
+ * contexte de sécurité, jamais d'un paramètre de requête : sans cela, il suffirait de
+ * modifier un champ caché pour agir au nom d'autrui.</p>
  */
 @Controller
 @RequestMapping("/mes-vehicules")

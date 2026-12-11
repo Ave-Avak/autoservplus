@@ -13,20 +13,20 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Calcule les heures de depart reservables pour une duree donnee.
+ * Calcule les heures de départ reservables pour une durée donnée.
  *
- * <p>La disponibilite n est pas stockee : elle se deduit des plages d ouverture, des
+ * <p>La disponibilité n'est pas stockée : elle se déduit des plages d'ouverture, des
  * jours fériés légaux, des
- * indisponibilites, des rendez-vous actifs et des parametres de l atelier. Un
- * candidat est retenu si l atelier est ouvert sur tout l intervalle, si le depart
- * respecte le delai minimal et l horizon, et si au moins un poste actif n a ni
- * indisponibilite ni rendez-vous sur l intervalle elargi du tampon. En mode de
+ * indisponibilités, des rendez-vous actifs et des paramètres de l'atelier. Un
+ * candidat est retenu si l'atelier est ouvert sur tout l'intervalle, si le départ
+ * respecte le délai minimal et l'horizon, et si au moins un poste actif n'a ni
+ * indisponibilité ni rendez-vous sur l'intervalle élargi du tampon. En mode de
  * confirmation manuelle, un jour n'est proposé que si l'échéance de réponse d'une
  * demande faite maintenant laisse au garage le temps de répondre ({@link EcheanceReponse}).</p>
  *
- * <p>Les plages sont exprimees en heure locale du garage. Tout le reste est en
- * instants UTC. La projection passe par le fuseau parametre, ce qui rend les
- * changements d heure corrects sans traitement particulier.</p>
+ * <p>Les plages sont exprimées en heure locale du garage. Tout le reste est en
+ * instants UTC. La projection passe par le fuseau paramétré, ce qui rend les
+ * changements d'heure corrects sans traitement particulier.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -62,7 +62,7 @@ public class DisponibiliteService {
         this.horloge = horloge;
     }
 
-    /** Heures de depart reservables un jour donne, pour une prestation de la duree indiquee. */
+    /** Heures de départ reservables un jour donne, pour une prestation de la durée indiquée. */
     public List<CreneauDisponible> creneauxDuJour(LocalDate jour, int dureeMinutes) {
         return creneauxDuJour(jour, dureeMinutes, null);
     }
@@ -114,8 +114,8 @@ public class DisponibiliteService {
             return List.of();
         }
 
-        // Une requete par source pour toute la journee. Le filtrage par candidat se
-        // fait en memoire, sur quelques dizaines de lignes au plus.
+        // Une requête par source pour toute la journée. Le filtrage par candidat se
+        // fait en mémoire, sur quelques dizaines de lignes au plus.
         List<Indisponibilite> fermetures = indisponibilites.chevauchant(debutJour, finJour);
         List<Rdv> occupes = sauf(deplace, rdvs.actifsChevauchant(
                 debutJour.minus(p.tampon()), finJour.plus(p.tampon()), STATUTS_OCCUPANTS));
@@ -148,9 +148,9 @@ public class DisponibiliteService {
     }
 
     /**
-     * Premier poste libre sur [debut, fin), ou vide. Utilise par la reservation pour
-     * attribuer le poste. La contrainte d exclusion en base reste le juge final si deux
-     * demandes concurrentes passent ce filtre en meme temps.
+     * Premier poste libre sur [debut, fin), ou vide. Utilise par la réservation pour
+     * attribuer le poste. La contrainte d'exclusion en base reste le juge final si deux
+     * demandes concurrentes passent ce filtre en même temps.
      *
      * <p>Le verrou de l'agenda est pris avant de lire les occupants, et tenu jusqu'à la fin
      * de la transaction de l'appelant : un rendez-vous et une retenue demandés au même
@@ -210,7 +210,7 @@ public class DisponibiliteService {
                 debut, fin, Duration.ZERO).stream().findFirst();
     }
 
-    /** Vrai si l intervalle tombe dans les plages d ouverture et respecte delai et horizon. */
+    /** Vrai si l'intervalle tombe dans les plages d'ouverture et respecte délai et horizon. */
     public boolean estReservable(Instant debut, Instant fin) {
         return estReservable(debut, fin, ReglesDeCreneau.MEMBRE);
     }
@@ -248,7 +248,7 @@ public class DisponibiliteService {
                         && surLaGrille(pl.getHeureDebut(), heureDebut, p.pas()));
     }
 
-    // --- regles pures, sans acces aux donnees ---------------------------------------
+    // --- règles pures, sans accès aux données ---------------------------------------
 
     /**
      * Le départ est-il l'ouverture de la plage plus un multiple du pas ? Le calcul se fait

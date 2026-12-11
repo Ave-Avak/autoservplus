@@ -13,7 +13,7 @@ public interface PosteAtelierRepository extends JpaRepository<PosteAtelier, Long
 
     Optional<PosteAtelier> findByReference(UUID reference);
 
-    /** Postes planifiables, dans l ordre d affichage choisi par l admin. */
+    /** Postes planifiables, dans l'ordre d'affichage choisi par l'admin. */
     List<PosteAtelier> findByActifTrueOrderByOrdreAscLibelleAsc();
 
     List<PosteAtelier> findAllByOrderByOrdreAscLibelleAsc();

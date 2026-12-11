@@ -55,12 +55,12 @@ import java.util.UUID;
 /**
  * Prise, consultation et annulation des rendez-vous par le membre.
  *
- * <p>La reservation verifie dans l ordre : le proprietaire du vehicule, l activite des
- * prestations, le plafond de demandes en attente, l appartenance de l intervalle aux
- * plages d ouverture, puis l existence d un poste libre. Si deux demandes concurrentes
- * franchissent toutes ces etapes pour le meme intervalle, la contrainte d exclusion
- * PostgreSQL rejette la seconde a l ecriture : elle est traduite en regle metier
- * plutot que remontee comme erreur technique.</p>
+ * <p>La réservation vérifie dans l'ordre : le propriétaire du véhicule, l'activité des
+ * prestations, le plafond de demandes en attente, l'appartenance de l'intervalle aux
+ * plages d'ouverture, puis l'existence d'un poste libre. Si deux demandes concurrentes
+ * franchissent toutes ces étapes pour le même intervalle, la contrainte d'exclusion
+ * PostgreSQL rejette la seconde à l'écriture : elle est traduite en règle métier
+ * plutôt que remontee comme erreur technique.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -104,7 +104,7 @@ public class RdvService {
         return rdvs.findByMembre(email);
     }
 
-    /** Meme exception pour une reference inconnue et pour le rendez-vous d autrui. */
+    /** Même exception pour une référence inconnue et pour le rendez-vous d'autrui. */
     public Rdv rdvDuMembre(UUID reference, String email) {
         Rdv rdv = rdvs.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Rdv", reference));
@@ -114,7 +114,7 @@ public class RdvService {
         return rdv;
     }
 
-    // --- reservation -----------------------------------------------------------------
+    // --- réservation -----------------------------------------------------------------
 
     /** Pièces fournies par le garage pour chaque prestation qui propose le choix. */
     @ReserveAuxTests
@@ -301,8 +301,8 @@ public class RdvService {
      */
     private Rdv inserer(Rdv rdv, PosteAtelier poste, Instant debut) {
         try {
-            // saveAndFlush pour que la contrainte d exclusion soit evaluee ici, dans le
-            // service, et non a la fin de la transaction ou on ne pourrait plus la traduire.
+            // saveAndFlush pour que la contrainte d'exclusion soit évaluée ici, dans le
+            // service, et non à la fin de la transaction où on ne pourrait plus la traduire.
             return rdvs.saveAndFlush(rdv);
         } catch (DataIntegrityViolationException e) {
             // Seule ex_rdv_poste_intervalle dit qu'un autre membre a pris le créneau.
@@ -347,7 +347,7 @@ public class RdvService {
         return resultat;
     }
 
-    // --- vues pour l interface -------------------------------------------------------
+    // --- vues pour l'interface -------------------------------------------------------
 
     /**
      * Prestations, parmi les références données, qui proposent le choix des pièces, avec leur
@@ -435,7 +435,7 @@ public class RdvService {
                 .toList();
     }
 
-    /** Heures de depart un jour donne pour les prestations choisies. */
+    /** Heures de départ un jour donne pour les prestations choisies. */
     public List<CreneauVue> creneauxPour(LocalDate jour, List<UUID> prestationReferences) {
         if (jour == null || prestationReferences == null || prestationReferences.isEmpty()) {
             return List.of();

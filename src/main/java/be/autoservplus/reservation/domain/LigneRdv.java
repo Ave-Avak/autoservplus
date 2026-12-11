@@ -21,16 +21,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Prestation retenue dans un rendez-vous, au prix en vigueur lors de la reservation.
+ * Prestation retenue dans un rendez-vous, au prix en vigueur lors de la réservation.
  *
- * <p>Le prix unitaire et le taux de taxe sont recopies depuis le catalogue au moment de
- * la demande. Une hausse tarifaire ulterieure ne modifie donc pas un rendez-vous deja
- * pris : le client paie le prix qui lui a ete annonce, conformement au Livre VI du Code
- * de droit economique. Sans cette recopie, la facture serait recalculee au tarif du jour
- * de l intervention.</p>
+ * <p>Le prix unitaire et le taux de taxe sont recopiés depuis le catalogue au moment de
+ * la demande. Une hausse tarifaire ultérieure ne modifie donc pas un rendez-vous déjà
+ * pris : le client paie le prix qui lui a été annoncé, conformément au Livre VI du Code
+ * de droit economique. Sans cette recopie, la facture serait recalculée au tarif du jour
+ * de l'intervention.</p>
  *
- * <p>La table ne comporte pas de colonnes de suppression logique : une ligne n existe
- * que par son rendez-vous, dont l annulation est portee par le statut.</p>
+ * <p>La table ne comporte pas de colonnes de suppression logique : une ligne n'existe
+ * que par son rendez-vous, dont l'annulation est portée par le statut.</p>
  */
 @Entity
 @Table(name = "rdv_service")

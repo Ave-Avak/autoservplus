@@ -58,7 +58,7 @@ public class RedactionAgenda {
         this.garage = garage;
         this.messages = messages;
         this.horloge = horloge;
-        // Une adresse de base terminee par « / » produirait « //mes-rendez-vous ».
+        // Une adresse de base terminée par « / » produirait « //mes-rendez-vous ».
         this.urlPublique = urlPublique.endsWith("/")
                 ? urlPublique.substring(0, urlPublique.length() - 1)
                 : urlPublique;
@@ -127,9 +127,9 @@ public class RedactionAgenda {
                 .collect(Collectors.joining("\n"));
 
         return new EvenementIcal(
-                // L UID est la reference du rendez-vous, deja unique et deja stable :
-                // reexporter le meme rendez-vous met a jour l entree existante au lieu
-                // d en creer une seconde.
+                // L UID est la référence du rendez-vous, déjà unique et déjà stable :
+                // reexporter le même rendez-vous met à jour l'entrée existante au lieu
+                // d'en créer une seconde.
                 rdv.getReference() + "@autoservplus",
                 // La version du rendez-vous croît à chaque écriture, déplacement
                 // compris : elle sert de révision sans colonne de plus. Elle croît
@@ -237,13 +237,13 @@ public class RedactionAgenda {
     }
 
     /**
-     * Nom du fichier propose au telechargement.
+     * Nom du fichier propose au téléchargement.
      *
      * <p>Il est <b>assaini</b> et pas seulement traduit : la valeur finit dans un
-     * en-tete {@code Content-Disposition}, ou un retour a la ligne ou un guillemet
-     * permettrait d y injecter une directive. Le numero de rendez-vous est deja sur
-     * un alphabet sur : le filtre protege contre une traduction future maladroite,
-     * pas contre les donnees d aujourd hui.</p>
+     * en-tête {@code Content-Disposition}, ou un retour à la ligne ou un guillemet
+     * permettrait d'y injecter une directive. Le numéro de rendez-vous est déjà sur
+     * un alphabet sûr : le filtre protège contre une traduction future maladroite,
+     * pas contre les données d'aujourd'hui.</p>
      */
     private String nomFichier(Rdv rdv, Locale langue) {
         String propose = message("rdv.agenda.fichier", langue, rdv.getNumero());

@@ -47,21 +47,21 @@ import java.util.function.Consumer;
  * le garage, clôture (honoré, absent), plus les vues de l'écran de traitement, de
  * l'agenda et du détail.
  *
- * <p>Chaque transition delegue au domaine ({@link Rdv} et sa machine a etats) : les
- * gardes RM-10 vivent dans l entite et remontent telles quelles. Le service se
- * contente de charger, appeler la transition, ecrire, et notifier le membre pour
- * les decisions visibles de l exterieur (confirmation, refus, annulation garage).
- * La cloture honore/absent n envoie pas de mail : ce sont des marqueurs internes,
- * pas des decisions dont le membre attend confirmation.</p>
+ * <p>Chaque transition délègue au domaine ({@link Rdv} et sa machine à états) : les
+ * gardes RM-10 vivent dans l'entité et remontent telles quelles. Le service se
+ * contente de charger, appeler la transition, écrire, et notifier le membre pour
+ * les décisions visibles de l'extérieur (confirmation, refus, annulation garage).
+ * La clôture honoré/absent n'envoie pas de mail : ce sont des marqueurs internes,
+ * pas des décisions dont le membre attend confirmation.</p>
  *
- * <p>Concurrence : {@code @Version} sur {@link Rdv} protege les transitions
- * simultanees. Un conflit remonte via {@link OptimisticLockingFailureException}
+ * <p>Concurrence : {@code @Version} sur {@link Rdv} protège les transitions
+ * simultanées. Un conflit remonte via {@link OptimisticLockingFailureException}
  * et est traduit en {@link ConflitConcurrenceException} pour un message
  * utilisateur clair.</p>
  *
  * <p>Notification : {@code notifierSansEchouer} avale les {@link RuntimeException}
- * du fournisseur mail pour que la transition, deja persistee, ne soit pas
- * annulee par un provider indisponible. Pattern divergent d {@code InscriptionService}
+ * du fournisseur mail pour que la transition, déjà persistée, ne soit pas
+ * annulée par un provider indisponible. Pattern divergent d'{@code InscriptionService}
  * (documente).</p>
  */
 @Service
@@ -103,7 +103,7 @@ public class AdminRdvService {
 
     // --- tableau de bord --------------------------------------------------------------
 
-    /** Demandes en attente de decision par le garage, du plus ancien au plus recent. */
+    /** Demandes en attente de décision par le garage, du plus ancien au plus récent. */
     public List<RdvVueAdmin> demandesEnAttente() {
         ZoneId zone = parametres.courants().zone();
         var maintenant = horloge.instant();
@@ -204,8 +204,8 @@ public class AdminRdvService {
     /**
      * Vue détaillée d'un rendez-vous, pour l'écran de détail et le contexte des écrans
      * de refus et d'annulation par le garage. {@link RessourceIntrouvableException} si absent.
-     * On charge le RDV avant de consulter les parametres : sur reference inconnue,
-     * l exception remonte immediatement sans requete inutile en base.
+     * On charge le RDV avant de consulter les paramètres : sur référence inconnue,
+     * l'exception remonte immédiatement sans requête inutile en base.
      */
     /** Dossier d'atelier du rendez-vous, pour le lien de sa page. */
     public Optional<InterventionService.DossierDuRendezVous> dossier(UUID reference) {
@@ -224,10 +224,10 @@ public class AdminRdvService {
         Rdv rdv = charger(reference);
         Instant maintenant = horloge.instant();
         rdv.confirmer(maintenant);
-        // La production du fichier d agenda est DANS le lambda absorbe par
-        // notifierSansEchouer : une exception du redacteur iCalendar ne doit pas plus
-        // annuler la confirmation qu une panne du fournisseur de courriel. Le
-        // rendez-vous est deja confirme en base a ce point.
+        // La production du fichier d'agenda est DANS le lambda absorbé par
+        // notifierSansEchouer : une exception du rédacteur iCalendar ne doit pas plus
+        // annuler la confirmation qu'une panne du fournisseur de courriel. Le
+        // rendez-vous est déjà confirmé en base à ce point.
         return ecrire(rdv, enregistre -> {
             notifierSansEchouer(() -> courriel.envoyerConfirmationRdv(enregistre.getMembre(),
                     detailsPour(enregistre), agendaPour(enregistre)));
@@ -257,10 +257,10 @@ public class AdminRdvService {
     public Rdv marquerHonore(UUID reference) {
         Rdv rdv = charger(reference);
         rdv.marquerHonore(horloge.instant());
-        // Cree l intervention correspondante DANS la meme transaction : le passage
-        // HONORE et l existence de l intervention sont atomiques. La methode
-        // creerDepuisRdv est idempotente : si une intervention existe deja, elle
-        // est reutilisee sans doublon.
+        // Crée l'intervention correspondante DANS la même transaction : le passage
+        // HONORE et l'existence de l'intervention sont atomiques. La méthode
+        // creerDepuisRdv est idempotente : si une intervention existe déjà, elle
+        // est réutilisée sans doublon.
         return ecrire(rdv, enregistre -> interventions.creerDepuisRdv(enregistre));
     }
 
@@ -268,7 +268,7 @@ public class AdminRdvService {
     public Rdv marquerAbsent(UUID reference) {
         Rdv rdv = charger(reference);
         rdv.marquerAbsent(horloge.instant());
-        return ecrire(rdv, ignore -> { /* cloture interne, pas de notification */ });
+        return ecrire(rdv, ignore -> { /* clôture interne, pas de notification */ });
     }
 
     // --- déplacement par le garage -------------------------------------------------
@@ -366,7 +366,7 @@ public class AdminRdvService {
         return LocalDate.ofInstant(horloge.instant(), parametres.courants().zone());
     }
 
-    // --- helpers privees --------------------------------------------------------------
+    // --- helpers privées --------------------------------------------------------------
 
     private static Instant minuit(Instant maintenant, ZoneId zone) {
         return LocalDate.ofInstant(maintenant, zone).atStartOfDay(zone).toInstant();
@@ -378,16 +378,16 @@ public class AdminRdvService {
     }
 
     /**
-     * Flush explicite pour observer l {@link OptimisticLockingFailureException} ici et
-     * la traduire, plutot qu a la fermeture de transaction ou l on ne pourrait plus le
-     * faire. La notification s execute apres ecriture reussie.
+     * Flush explicite pour observer l'{@link OptimisticLockingFailureException} ici et
+     * la traduire, plutôt qu'à la fermeture de transaction où l'on ne pourrait plus le
+     * faire. La notification s'exécute après écriture réussie.
      *
-     * <p>Point d ecriture <b>unique</b> des transitions : c est donc ici, et nulle part
-     * ailleurs, qu est publie {@link RdvStatutModifieEvent} (BL-6). Toute transition
-     * ajoutee plus tard a la machine a etats notifiera le membre sans qu on ait a y
-     * penser : l oubli n est pas possible. L evenement part meme si le courriel a
-     * echoue : les deux canaux sont independants, et {@code notifierSansEchouer} a deja
-     * absorbe l echec avant ce point.</p>
+     * <p>Point d'écriture <b>unique</b> des transitions : c'est donc ici, et nulle part
+     * ailleurs, qu'est publié {@link RdvStatutModifieEvent} (BL-6). Toute transition
+     * ajoutée plus tard à la machine à états notifiera le membre sans qu'on ait à y
+     * penser : l'oubli n'est pas possible. L'événement part même si le courriel a
+     * échoue : les deux canaux sont indépendants, et {@code notifierSansEchouer} a déjà
+     * absorbe l'échec avant ce point.</p>
      *
      * <p>Seul le déplacement publie un autre événement, {@link RdvDeplaceEvent} : il
      * laisse le rendez-vous confirmé, et l'événement de statut annoncerait au membre
@@ -410,16 +410,16 @@ public class AdminRdvService {
     }
 
     /**
-     * Fichier iCalendar joint a la confirmation (F38). Produit ici et non dans le
-     * module {@code communication}, qui ignore tout des rendez-vous : il ne recoit
+     * Fichier iCalendar joint à la confirmation (F38). Produit ici et non dans le
+     * module {@code communication}, qui ignore tout des rendez-vous : il ne reçoit
      * que des octets et un nom de fichier.
      *
-     * <p>Un echec rend {@code null} au lieu de remonter. La hierarchie est explicite :
-     * la confirmation est l information que le membre attend, le fichier d agenda en
-     * est le confort. Laisser l exception remonter la ferait absorber un cran plus
+     * <p>Un échec rend {@code null} au lieu de remonter. La hiérarchie est explicite :
+     * la confirmation est l'information que le membre attend, le fichier d'agenda en
+     * est le confort. Laisser l'exception remonter la ferait absorber un cran plus
      * haut par {@code notifierSansEchouer} : la transition survivrait, mais le
-     * courriel ne partirait pas du tout, c est-a-dire qu on priverait le membre de
-     * l essentiel faute d accessoire.</p>
+     * courriel ne partirait pas du tout, c'est-à-dire qu'on priverait le membre de
+     * l'essentiel faute d'accessoire.</p>
      */
     private PieceJointeCourriel agendaPour(Rdv rdv) {
         try {
@@ -438,10 +438,10 @@ public class AdminRdvService {
     }
 
     /**
-     * Le courriel part apres la validation de la transaction ({@code EnvoiApresCommit}),
-     * et un echec de remise y est journalise sans remonter. Reste ici la redaction, qui
-     * se fait dans la transaction : une erreur a cette etape ne doit pas annuler une
-     * transition deja decidee, le courriel etant informationnel.
+     * Le courriel part après la validation de la transaction ({@code EnvoiApresCommit}),
+     * et un échec de remise y est journalisé sans remonter. Reste ici la rédaction, qui
+     * se fait dans la transaction : une erreur à cette étape ne doit pas annuler une
+     * transition déjà décidée, le courriel étant informationnel.
      */
     private void notifierSansEchouer(Runnable envoi) {
         try {

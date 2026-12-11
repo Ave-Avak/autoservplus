@@ -66,7 +66,7 @@ import java.util.stream.Collectors;
  * <p>Les conflits ne portent que sur des rendez-vous à venir ou en cours : un
  * rendez-vous terminé ne peut plus être déplacé.</p>
  *
- * <p><b>Avertissement avant validation.</b> Chaque geste qui retire du temps de travail a un
+ * <p><b>Avertissement avant validation.</b> Chaque geste qui retire du temps de travail à un
  * aperçu : le geste réel, joué dans une transaction annulée ensuite ({@link #simuler}). Le
  * garage voit avant de valider exactement ce que le geste fera, calculé par le même code, y
  * compris la réaffectation des postes. Il voit aussi les commandes en attente de paiement dont

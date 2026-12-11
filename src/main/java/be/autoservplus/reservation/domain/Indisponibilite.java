@@ -12,9 +12,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Periode pendant laquelle on ne peut pas reserver.
+ * Période pendant laquelle on ne peut pas réserver.
  *
- * <p>Sans poste, l indisponibilite concerne tout l atelier : jour ferie, conges,
+ * <p>Sans poste, l'indisponibilité concerne tout l'atelier : jour férié, congés,
  * formation. Avec un poste, elle ne bloque que celui-ci : pont en panne, rendez-vous
  * fournisseur. Une seule notion couvre les trois cas du cahier des charges (A24).</p>
  */
@@ -54,7 +54,7 @@ public class Indisponibilite extends BaseEntity {
         // requis par JPA
     }
 
-    /** @param poste null pour une fermeture de tout l atelier */
+    /** @param poste null pour une fermeture de tout l'atelier */
     public Indisponibilite(PosteAtelier poste, Instant debut, Instant fin, String motif) {
         this.reference = UUID.randomUUID();
         fixer(poste, debut, fin, motif);
@@ -87,7 +87,7 @@ public class Indisponibilite extends BaseEntity {
         return poste == null;
     }
 
-    /** Vrai si l intervalle [debut, fin) donne chevauche cette indisponibilite. */
+    /** Vrai si l'intervalle [debut, fin) donné chevauche cette indisponibilité. */
     public boolean chevauche(Instant autreDebut, Instant autreFin) {
         return autreDebut.isBefore(fin) && autreFin.isAfter(debut);
     }

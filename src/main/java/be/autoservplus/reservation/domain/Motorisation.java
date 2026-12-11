@@ -1,6 +1,6 @@
 package be.autoservplus.reservation.domain;
 
-/** Type de motorisation d un vehicule. */
+/** Type de motorisation d'un véhicule. */
 public enum Motorisation {
     ESSENCE,
     DIESEL,

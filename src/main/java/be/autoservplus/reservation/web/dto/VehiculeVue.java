@@ -4,7 +4,7 @@ import be.autoservplus.reservation.domain.Vehicule;
 
 import java.util.UUID;
 
-/** Vue d un vehicule destinee a l affichage. */
+/** Vue d'un véhicule destinée à l'affichage. */
 public record VehiculeVue(
         UUID reference,
         String plaque,

@@ -3,22 +3,22 @@ package be.autoservplus.reservation.service;
 import java.util.UUID;
 
 /**
- * Evenement applicatif publie a chaque transition de statut d un rendez-vous decidee
+ * Événement applicatif publie à chaque transition de statut d'un rendez-vous décidée
  * par le garage (F16).
  *
- * <p>Meme modele que {@code CommandePayeeEvent} : la reference seule, jamais l entite.
- * Le listener s execute apres commit, hors de la session Hibernate d origine, et lit
- * alors le statut <b>reellement committe</b> plutot qu une valeur figee au moment de la
+ * <p>Même modèle que {@code CommandePayeeEvent} : la référence seule, jamais l'entité.
+ * Le listener s'exécute après commit, hors de la session Hibernate d'origine, et lit
+ * alors le statut <b>réellement committe</b> plutôt qu'une valeur figée au moment de la
  * publication.</p>
  *
- * <p><b>Un seul evenement pour les cinq transitions</b> (confirme, refuse, annule,
- * honore, absent), et non cinq evenements : elles declenchent toutes le meme geste,
- * prevenir le membre que son dossier a bouge. Le listener lit le statut d arrivee pour
- * choisir le libelle. Scinder l evenement obligerait a le republier a chaque nouvelle
- * transition ajoutee a la machine a etats.</p>
+ * <p><b>Un seul événement pour les cinq transitions</b> (confirme, refuse, annule,
+ * honore, absent), et non cinq événements : elles déclenchent toutes le même geste,
+ * prévenir le membre que son dossier a bougé. Le listener lit le statut d'arrivée pour
+ * choisir le libellé. Scinder l'événement obligerait à le republier à chaque nouvelle
+ * transition ajoutée à la machine à états.</p>
  *
- * <p>Publie depuis le point d ecriture unique {@code AdminRdvService.ecrire} : aucune
- * transition ne peut lui echapper, y compris celles ajoutees plus tard.</p>
+ * <p>Publie depuis le point d'écriture unique {@code AdminRdvService.ecrire} : aucune
+ * transition ne peut lui échapper, y compris celles ajoutées plus tard.</p>
  */
 public record RdvStatutModifieEvent(UUID referenceRdv, Origine origine, UUID referenceCommande) {
 

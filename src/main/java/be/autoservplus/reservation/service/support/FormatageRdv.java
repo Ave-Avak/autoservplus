@@ -12,16 +12,16 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * Formatage d affichage des rendez-vous, partage entre les couches UI et courriel.
+ * Formatage d'affichage des rendez-vous, partagé entre les couches UI et courriel.
  *
- * <p>Centralise les regles de presentation (fuseau applique par l appelant, locale
- * belge pour les montants, francais pour les jours) : ainsi l ecran admin, l ecran
- * membre et le courriel produisent la meme chaine pour la meme donnee, sans risque
+ * <p>Centralise les règles de présentation (fuseau appliqué par l'appelant, locale
+ * belge pour les montants, français pour les jours) : ainsi l'écran admin, l'écran
+ * membre et le courriel produisent la même chaîne pour la même donnée, sans risque
  * de divergence subtile.</p>
  */
 public final class FormatageRdv {
 
-    // DateTimeFormatter est immuable et thread-safe, contrairement a NumberFormat.
+    // DateTimeFormatter est immuable et thread-safe, contrairement à NumberFormat.
     private static final DateTimeFormatter FORMAT_JOUR =
             DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
     private static final DateTimeFormatter FORMAT_HEURE = DateTimeFormatter.ofPattern("HH:mm");

@@ -10,11 +10,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Ressource planifiable de l atelier : pont, baie de diagnostic, poste de montage.
+ * Ressource planifiable de l'atelier : pont, baie de diagnostic, poste de montage.
  *
- * <p>La capacite de l atelier est le nombre de postes actifs. Un rendez-vous occupe un
- * poste sur un intervalle. Le modele accueille sans modification structurelle le
- * rattachement ulterieur d un mecanicien ou de competences.</p>
+ * <p>La capacité de l'atelier est le nombre de postes actifs. Un rendez-vous occupe un
+ * poste sur un intervalle. Le modèle accueille sans modification structurelle le
+ * rattachement ultérieur d'un mecanicien ou de competences.</p>
  */
 @Entity
 @Table(name = "poste_atelier")

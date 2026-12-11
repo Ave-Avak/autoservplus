@@ -15,8 +15,8 @@ public interface IndisponibiliteRepository extends JpaRepository<Indisponibilite
     Optional<Indisponibilite> findByReference(UUID reference);
 
     /**
-     * Indisponibilites chevauchant la fenetre [debut, fin), poste charge par jointure.
-     * Meme semantique que l operateur && de PostgreSQL sur des intervalles semi-ouverts.
+     * Indisponibilités chevauchant la fenêtre [debut, fin), poste chargé par jointure.
+     * Même sémantique que l'operateur && de PostgreSQL sur des intervalles semi-ouverts.
      */
     @Query("""
             SELECT i FROM Indisponibilite i LEFT JOIN FETCH i.poste

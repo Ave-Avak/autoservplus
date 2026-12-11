@@ -20,23 +20,23 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Gestion du parc de vehicules d un membre.
+ * Gestion du parc de véhicules d'un membre.
  *
- * <p>Couvre les fonctionnalites F9 a F11. Toutes les operations portant sur un vehicule
- * existant verifient au prealable que le demandeur en est le proprietaire : sans ce
- * controle, connaitre une reference suffirait a consulter ou modifier le vehicule
- * d autrui.</p>
+ * <p>Couvre les fonctionnalites F9 a F11. Toutes les opérations portant sur un véhicule
+ * existant vérifient au préalable que le demandeur en est le propriétaire : sans ce
+ * contrôle, connaître une référence suffirait à consulter ou modifier le véhicule
+ * d'autrui.</p>
  */
 @Service
 @Transactional(readOnly = true)
 public class VehiculeService {
 
-    /** Limite volontairement large : elle vise l abus, pas l usage normal. */
+    /** Limite volontairement large : elle vise l'abus, pas l'usage normal. */
     private static final int VEHICULES_MAXIMUM = 20;
 
     private final VehiculeRepository vehicules;
     private final UtilisateurRepository membres;
-    /** Horodate la suppression logique : l entite ne lit plus l heure elle-meme. */
+    /** Horodate la suppression logique : l'entité ne lit plus l'heure elle-même. */
     private final Clock horloge;
 
     public VehiculeService(VehiculeRepository vehicules, UtilisateurRepository membres,
@@ -51,23 +51,23 @@ public class VehiculeService {
     }
 
     /**
-     * Retrouve un vehicule apres verification du proprietaire.
+     * Retrouve un véhicule après vérification du propriétaire.
      *
-     * @throws RessourceIntrouvableException si la reference est inconnue ou si le
-     *                                       demandeur n est pas le proprietaire
+     * @throws RessourceIntrouvableException si la référence est inconnue ou si le
+     *                                       demandeur n'est pas le propriétaire
      */
     public Vehicule vehiculeDuMembre(UUID reference, String email) {
         Vehicule vehicule = vehicules.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Vehicule", reference));
 
-        // Meme exception que pour une reference inconnue : repondre « acces refuse »
-        // confirmerait l existence du vehicule et permettrait de sonder les references.
+        // Même exception que pour une référence inconnue : répondre « accès refuse »
+        // confirmerait l'existence du véhicule et permettrait de sonder les références.
         if (!vehicule.getMembre().getEmail().equals(email)) {
             throw new RessourceIntrouvableException("Vehicule", reference);
         }
         return vehicule;
     }
-    /** Vues destinees a l affichage, converties dans la transaction. */
+    /** Vues destinées à l'affichage, converties dans la transaction. */
     public List<VehiculeVue> vuesDuMembre(String email) {
         return vehicules.findByMembre(email).stream().map(VehiculeVue::de).toList();
     }
@@ -99,10 +99,10 @@ public class VehiculeService {
     }
 
     /**
-     * Enregistre un vehicule au nom du membre.
+     * Enregistre un véhicule au nom du membre.
      *
-     * @throws RegleMetierException si la plaque est deja enregistree ou si le membre a
-     *                              atteint le nombre maximal de vehicules
+     * @throws RegleMetierException si la plaque est déjà enregistrée ou si le membre a
+     *                              atteint le nombre maximal de véhicules
      */
     @Transactional
     public Vehicule ajouter(String email, String plaque, String marque, String modele,
@@ -142,11 +142,11 @@ public class VehiculeService {
     }
 
     /**
-     * Modifie les caracteristiques d un vehicule.
+     * Modifie les caractéristiques d'un véhicule.
      *
-     * <p>La plaque n est pas modifiable : elle identifie le vehicule et sert de cle a
-     * son historique d entretien. Un changement de plaque correspond a un autre
-     * vehicule, donc a un nouvel enregistrement.</p>
+     * <p>La plaque n'est pas modifiable : elle identifie le véhicule et sert de clé a
+     * son historique d'entretien. Un changement de plaque correspond à un autre
+     * véhicule, donc à un nouvel enregistrement.</p>
      */
     @Transactional
     public Vehicule modifier(UUID reference, String email, String marque, String modele,
@@ -164,10 +164,10 @@ public class VehiculeService {
     }
 
     /**
-     * Retire un vehicule du parc par suppression logique.
+     * Retire un véhicule du parc par suppression logique.
      *
-     * <p>L historique des interventions le referencant reste intact : effacer le
-     * vehicule reviendrait a effacer des factures deja emises.</p>
+     * <p>L'historique des interventions le référençant reste intact : effacer le
+     * véhicule reviendrait à effacer des factures déjà émises.</p>
      *
      * <p>Refusé tant qu'un rendez-vous à venir ou un dossier ouvert le désigne (AUD-28) : le
      * créneau resterait pris et le client se présenterait pour un véhicule qu'il ne voit plus.</p>

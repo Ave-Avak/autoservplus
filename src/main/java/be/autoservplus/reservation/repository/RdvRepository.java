@@ -51,9 +51,9 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
             """)
     List<Rdv> findByMembre(@Param("email") String email);
     /**
-     * Rendez-vous actifs chevauchant la fenetre [debut, fin), tous postes confondus.
-     * Sert au calcul des disponibilites : une seule requete pour toute la fenetre
-     * affichee, le filtrage par poste se faisant ensuite en memoire.
+     * Rendez-vous actifs chevauchant la fenêtre [debut, fin), tous postes confondus.
+     * Sert au calcul des disponibilités : une seule requête pour toute la fenêtre
+     * affichee, le filtrage par poste se faisant ensuite en mémoire.
      */
     @Query("""
             SELECT r FROM Rdv r JOIN FETCH r.poste

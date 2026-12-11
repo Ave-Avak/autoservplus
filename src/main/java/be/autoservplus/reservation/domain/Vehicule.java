@@ -10,11 +10,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Vehicule appartenant a un membre.
+ * Véhicule appartenant à un membre.
  *
- * <p>La plaque d immatriculation est unique parmi les vehicules non supprimes : une
- * plaque peut etre reattribuee par la DIV apres radiation, donc l unicite ne peut pas
- * porter sur l ensemble de l historique.</p>
+ * <p>La plaque d'immatriculation est unique parmi les véhicules non supprimés : une
+ * plaque peut être reattribuee par la DIV après radiation, donc l'unicité ne peut pas
+ * porter sur l'ensemble de l'historique.</p>
  *
  * <p>Écart assumé à la règle du soft delete filtré par défaut (registre, AUD-28, Q-I4-1 a) :
  * pas de {@code @SQLRestriction} ici. Un véhicule retiré reste désigné par ses rendez-vous, ses
@@ -115,11 +115,11 @@ public class Vehicule extends BaseEntity {
     }
 
     /**
-     * Verifie que le membre indique est bien le proprietaire.
+     * Vérifie que le membre indiqué est bien le propriétaire.
      *
-     * <p>La comparaison porte sur l adresse et non sur l identifiant technique : deux
-     * entites non encore persistees ont un identifiant nul et ne seraient jamais
-     * reconnues comme egales, ce qui rendrait la regle intestable.</p>
+     * <p>La comparaison porte sur l'adresse et non sur l'identifiant technique : deux
+     * entités non encore persistées ont un identifiant nul et ne seraient jamais
+     * reconnues comme égales, ce qui rendrait la règle intestable.</p>
      */
     public boolean appartientA(Utilisateur candidat) {
         return membre != null && candidat != null
@@ -131,10 +131,10 @@ public class Vehicule extends BaseEntity {
     }
 
     /**
-     * Met a jour le kilometrage.
+     * Met à jour le kilometrage.
      *
-     * <p>Un compteur ne recule pas : une valeur inferieure a la precedente signale une
-     * erreur de saisie ou une manipulation, et doit etre refusee.</p>
+     * <p>Un compteur ne recule pas : une valeur inférieure à la précédente signale une
+     * erreur de saisie ou une manipulation, et doit être refusée.</p>
      */
     public void mettreAJourKilometrage(int nouveauKilometrage) {
         if (nouveauKilometrage < 0) {
@@ -170,36 +170,36 @@ public class Vehicule extends BaseEntity {
     }
 
     /**
-     * Vide le vehicule de ses donnees identifiantes et le retire du parc (F23).
+     * Vide le véhicule de ses données identifiantes et le retire du parc (F23).
      *
-     * <p>Applique aux vehicules qu un historique conserve empeche de supprimer
-     * physiquement (rendez-vous, intervention, reservation de parking, toutes en
-     * {@code ON DELETE RESTRICT}). La plaque est une donnee a caractere personnel :
-     * elle identifie indirectement une personne aupres de la DIV. Le numero de
-     * chassis en est une autre, et le kilometrage renseigne sur les habitudes de
-     * deplacement. Les trois partent.</p>
+     * <p>Appliqué aux véhicules qu'un historique conservé empêche de supprimer
+     * physiquement (rendez-vous, intervention, réservation de parking, toutes en
+     * {@code ON DELETE RESTRICT}). La plaque est une donnée a caractère personnel :
+     * elle identifie indirectement une personne auprès de la DIV. Le numéro de
+     * châssis en est une autre, et le kilometrage renseigne sur les habitudes de
+     * déplacement. Les trois partent.</p>
      *
-     * <p><b>Marque, modele, motorisation et annee restent</b> : ils decrivent un
-     * objet technique, ne designent personne, et sont ce qui rend l historique encore
+     * <p><b>Marque, modèle, motorisation et année restent</b> : ils décrivent un
+     * objet technique, ne désignent personne, et sont ce qui rend l'historique encore
      * lisible pour le garage.</p>
      *
-     * <p><b>L annee a longtemps ete effacee ici, par exces de prudence.</b> C etait une
-     * incoherence : elle releve de la meme categorie que la marque et le modele, une
-     * caracteristique du vehicule, pas de son proprietaire. « Golf diesel de 2015 » ne
-     * designe pas davantage quelqu un que « Golf diesel ». Le critere retenu est net :
-     * part ce qui identifie une personne (plaque, chassis) ou renseigne sur son
-     * comportement (kilometrage). Reste ce qui decrit l objet.</p>
+     * <p><b>L'année a longtemps été effacée ici, par exces de prudence.</b> C'était une
+     * incohérence : elle relève de la même catégorie que la marque et le modèle, une
+     * caracteristique du véhicule, pas de son propriétaire. « Golf diesel de 2015 » ne
+     * designe pas davantage quelqu'un que « Golf diesel ». Le critère retenu est net :
+     * part ce qui identifie une personne (plaque, châssis) ou renseigne sur son
+     * comportement (kilometrage). Reste ce qui décrit l'objet.</p>
      *
      * <p>La plaque de substitution doit rester unique : {@code uq_vehicule_plaque_active}
-     * s applique a tout vehicule non supprime logiquement, y compris anonymise.
-     * L appelant la derive de l identifiant technique.</p>
+     * s'applique à tout véhicule non supprimé logiquement, y compris anonymisé.
+     * L'appelant la dérive de l'identifiant technique.</p>
      */
     public void anonymiser(String plaqueMarqueur) {
         this.plaque = Objects.requireNonNull(plaqueMarqueur, "plaqueMarqueur");
         this.numeroChassis = null;
-        // Le kilometrage part : il renseigne sur les habitudes de deplacement, donc
-        // sur la personne. L annee reste : elle decrit l objet, comme marque et
-        // modele. Voir le Javadoc pour le critere complet.
+        // Le kilometrage part : il renseigne sur les habitudes de déplacement, donc
+        // sur la personne. L'année reste : elle décrit l'objet, comme marque et
+        // modèle. Voir le Javadoc pour le critère complet.
         this.kilometrage = null;
         this.actif = false;
     }

@@ -3,11 +3,11 @@ package be.autoservplus.reservation.service;
 import be.autoservplus.common.exception.RefusTraduit;
 
 /**
- * <b>RM-08</b> : le creneau vise n est pas (ou plus) reservable, hors plage
- * d ouverture, deja occupe, ou perdu dans une course avec un autre membre (la
+ * <b>RM-08</b> : le créneau vise n'est pas (ou plus) reservable, hors plage
+ * d'ouverture, déjà occupe, ou perdu dans une course avec un autre membre (la
  * contrainte d'exclusion tranche en dernier ressort, par une violation ou par un
  * interblocage). Le code RM vit ici, en
- * Javadoc : le membre recoit le message nu, sans prefixe technique.
+ * Javadoc : le membre reçoit le message nu, sans préfixe technique.
  */
 public class CreneauIndisponibleException extends RefusTraduit {
 

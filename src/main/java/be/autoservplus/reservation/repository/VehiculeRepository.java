@@ -11,11 +11,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Acces au parc de vehicules des membres.
+ * Accès au parc de véhicules des membres.
  *
- * <p>Le membre est charge par JOIN FETCH dans les requetes de consultation : la
+ * <p>Le membre est chargé par JOIN FETCH dans les requêtes de consultation : la
  * conversion en objet de transfert a lieu hors de la session Hibernate, open-in-view
- * etant desactive.</p>
+ * étant désactivé.</p>
  */
 public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
 
@@ -34,7 +34,7 @@ public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
             """)
     List<Vehicule> findByMembre(@Param("email") String email);
 
-    /** Vrai si la plaque est deja enregistree parmi les vehicules non supprimes. */
+    /** Vrai si la plaque est déjà enregistrée parmi les véhicules non supprimés. */
     boolean existsByPlaqueAndDeletedAtIsNull(String plaque);
 
     long countByMembreEmailAndActifTrueAndDeletedAtIsNull(String email);
