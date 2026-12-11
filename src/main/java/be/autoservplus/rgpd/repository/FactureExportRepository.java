@@ -9,25 +9,25 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 /**
- * Lecture des factures d un membre pour l export (F22).
+ * Lecture des factures d'un membre pour l'export (F22).
  *
  * <p>{@code LEFT JOIN FETCH} sur la commande, pour deux raisons distinctes. Le
- * {@code FETCH} d abord : {@code open-in-view} est desactive et l objet de
- * transfert lit le numero de la commande liee, sans lui, une initialisation
- * paresseuse par facture, donc un N+1 sur un membre fidele. Le {@code LEFT}
- * ensuite : la source d une facture est une commande <b>ou</b> une intervention
+ * {@code FETCH} d'abord : {@code open-in-view} est désactivé et l'objet de
+ * transfert lit le numéro de la commande liée, sans lui, une initialisation
+ * paresseuse par facture, donc un N+1 sur un membre fidèle. Le {@code LEFT}
+ * ensuite : la source d'une facture est une commande <b>ou</b> une intervention
  * (CHECK {@code ck_facture_origine_unique}), et une jointure interne ferait
- * disparaitre en silence les futures factures d intervention (RM-17) de l export
- * d une personne qui les detient pourtant. Meme piege que celui deja consigne
+ * disparaître en silence les futures factures d'intervention (RM-17) de l'export
+ * d'une personne qui les détient pourtant. Même piège que celui déjà consigné
  * dans {@code CommandeExportRepository}.
  *
  * <p>{@code FactureRepository.facturesDuMembre} du module facturation ne convient
- * pas ici : sa jointure sur la commande est <b>interne</b> (elle sert un ecran
- * qui n affiche que des factures de commande) et son ordre est decroissant, pour
- * un historique. L export, lui, restitue chronologiquement, comme toutes ses
+ * pas ici : sa jointure sur la commande est <b>interne</b> (elle sert un écran
+ * qui n'affiche que des factures de commande) et son ordre est décroissant, pour
+ * un historique. L'export, lui, restitue chronologiquement, comme toutes ses
  * autres sections.
  *
- * <p>Aucune suppression logique a contourner : {@code facture} ne porte pas de
+ * <p>Aucune suppression logique à contourner : {@code facture} ne porte pas de
  * {@code deleted_at}, un document comptable ne se supprime pas.
  */
 public interface FactureExportRepository extends Repository<Facture, Long> {

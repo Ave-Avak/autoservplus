@@ -288,7 +288,7 @@ public class ExportDonneesService {
 
         // Parc complet du membre, suppressions logiques comprises : c'est la seule
         // liste qui dise ce qui est réellement détenu, et elle sert de référence
-        // aux sections atelier, dont les jointures vers Vehicule auraient filtré
+        // aux sections atelier, dont les jointures vers Véhicule auraient filtré
         // les dossiers d'un véhicule retiré du parc.
         List<Vehicule> parc = vehicules.pourMembre(membre.getId());
         Map<Long, String> plaques = parc.stream()

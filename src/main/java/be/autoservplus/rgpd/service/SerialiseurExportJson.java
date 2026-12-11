@@ -12,24 +12,24 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Serialisation du fichier d export en JSON (F22).
+ * Sérialisation du fichier d'export en JSON (F22).
  *
- * <p>Le {@link ObjectMapper} est <b>dedie</b>, construit ici, et non celui que
- * Spring Boot auto-configure : le format d un document remis a une personne au
- * titre de l article 15 ne doit pas dependre d un reglage global qu une autre
- * fonctionnalite pourrait modifier un jour. Quatre choix, tous voulus :
+ * <p>Le {@link ObjectMapper} est <b>dédié</b>, construit ici, et non celui que
+ * Spring Boot auto-configure : le format d'un document remis à une personne au
+ * titre de l'article 15 ne doit pas dépendre d'un reglage global qu'une autre
+ * fonctionnalité pourrait modifier un jour. Quatre choix, tous voulus :
  * <ul>
  *   <li><b>snake_case</b> : le fichier se lit hors de Java, ses noms de champs
  *       suivent la convention JSON et non celle du code.</li>
- *   <li><b>dates ISO 8601</b> plutot qu horodatages numeriques : un
+ *   <li><b>dates ISO 8601</b> plutôt qu'horodatages numeriques : un
  *       {@code 2026-08-22T09:15:00Z} se lit sans outil, un epoch non.</li>
- *   <li><b>indentation</b> : l article 12 exige une forme intelligible, car le
+ *   <li><b>indentation</b> : l'article 12 exige une forme intelligible, car le
  *       destinataire est une personne, pas un programme.</li>
- *   <li><b>UTF-8 explicite</b> : les libelles portent des accents, et la
+ *   <li><b>UTF-8 explicite</b> : les libellés portent des accents, et la
  *       plateforme est trilingue.</li>
  * </ul>
  *
- * <p>Seuls des {@code record} d export lui sont soumis : aucune entite JPA ne
+ * <p>Seuls des {@code record} d'export lui sont soumis : aucune entité JPA ne
  * traverse ce composant.
  */
 @Component
@@ -43,9 +43,9 @@ public class SerialiseurExportJson {
             .build();
 
     /**
-     * @return le document JSON encode en UTF-8, pret a etre servi en telechargement
-     * @throws IllegalStateException si la serialisation echoue : un export
-     *         partiellement ecrit ne doit jamais atteindre le membre
+     * @return le document JSON encode en UTF-8, prêt à être servi en téléchargement
+     * @throws IllegalStateException si la sérialisation échoue : un export
+     *         partiellement écrit ne doit jamais atteindre le membre
      */
     public byte[] enJson(ExportDonnees export) {
         try {

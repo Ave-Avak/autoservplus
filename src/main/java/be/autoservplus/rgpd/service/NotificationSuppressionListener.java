@@ -13,15 +13,15 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Confirme au membre la suppression de son compte (F23).
  *
  * <p>{@code AFTER_COMMIT}, comme les autres notifications du projet : un courriel
- * n annonce jamais un effacement qu un rollback pourrait encore annuler. La
+ * n'annonce jamais un effacement qu'un rollback pourrait encore annuler. La
  * suppression touche ici plusieurs tables et un balayage natif, si quoi que ce soit
- * echoue, l evenement meurt avec la transaction et personne n est prevenu a tort.</p>
+ * échoue, l'événement meurt avec la transaction et personne n'est prévenu à tort.</p>
  *
  * <p><b>Pas de {@code @Transactional}</b>, contrairement aux autres listeners du
- * projet : ceux-la rechargent une entite par sa reference et ont besoin d une
- * session. Celui-ci n a rien a lire : l evenement porte deja l adresse et le prenom,
- * captures avant l ecrasement. Ouvrir une transaction pour ne rien interroger serait
- * du bruit, et un rechargement ne rendrait de toute facon que le jeton anonyme.</p>
+ * projet : ceux-la rechargent une entité par sa référence et ont besoin d'une
+ * session. Celui-ci n'a rien à lire : l'événement porte déjà l'adresse et le prénom,
+ * captures avant l'écrasement. Ouvrir une transaction pour ne rien interroger serait
+ * du bruit, et un rechargement ne rendrait de toute façon que le jeton anonyme.</p>
  *
  * <p>Exceptions attrapées et journalisées : le compte est supprimé, l'accès révoqué, et
  * la personne le constate à l'écran. Un courriel manquant ne doit pas laisser croire que

@@ -10,53 +10,53 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Catalogue du rappel legal joint a l export (article 15, paragraphe 1) et des
- * notes d exclusion.
+ * Catalogue du rappel légal joint à l'export (article 15, paragraphe 1) et des
+ * notes d'exclusion.
  *
- * <p>Le contenu est <b>structurel dans le code, textuel dans l i18n</b> : les
- * listes ci-dessous fixent quels traitements, destinataires, durees et droits sont
- * declares (c est une decision de conformite, elle doit se relire d un coup d oeil
- * et se defendre a l oral) tandis que chaque libelle vit dans
- * {@code i18n/messages*.properties} sous le prefixe {@code rgpd.export.*}. Aucune
- * chaine destinee a la personne n est ecrite en dur ici.
+ * <p>Le contenu est <b>structurel dans le code, textuel dans l'i18n</b> : les
+ * listes ci-dessous fixent quels traitements, destinataires, durées et droits sont
+ * déclarés (c'est une décision de conformité, elle doit se relire d'un coup d'œil
+ * et se défendre à l'oral) tandis que chaque libellé vit dans
+ * {@code i18n/messages*.properties} sous le préfixe {@code rgpd.export.*}. Aucune
+ * chaîne destinée à la personne n'est écrite en dur ici.
  *
- * <p>La resolution se fait dans la <b>langue du membre</b> et non dans celle de la
- * requete : l article 12 exige une information intelligible pour la personne
- * concernee, et un fichier telecharge se relit longtemps apres la session qui l a
+ * <p>La résolution se fait dans la <b>langue du membre</b> et non dans celle de la
+ * requête : l'article 12 exige une information intelligible pour la personne
+ * concernée, et un fichier téléchargé se relit longtemps après la session qui l'a
  * produit.
  *
- * <p>Les cles sont resolues sans message par defaut : une cle absente leve
- * {@link org.springframework.context.NoSuchMessageException} plutot que de laisser
- * partir un export ampute d une mention obligatoire.
+ * <p>Les clés sont résolues sans message par défaut : une clé absente lève
+ * {@link org.springframework.context.NoSuchMessageException} plutôt que de laisser
+ * partir un export amputé d'une mention obligatoire.
  */
 @Component
 public class CatalogueTraitements {
 
     /**
-     * Finalites declarees. Chaque code porte deux cles : le libelle et la base
-     * legale de l article 6 qui l autorise.
+     * Finalités declarées. Chaque code porte deux clés : le libellé et la base
+     * légale de l'article 6 qui l'autorise.
      */
     private static final List<String> FINALITES = List.of(
             "compte", "reservation", "agenda", "intervention", "vente", "devis", "messagerie",
             "comptabilite", "communication", "marketing", "securite");
 
-    /** Categories de donnees traitees, alignees sur les sections de l export. */
+    /** Catégories de données traitées, alignées sur les sections de l'export. */
     private static final List<String> CATEGORIES = List.of(
             "identification", "coordonnees", "vehicule", "atelier",
             "commande", "connexion", "consentement");
 
     /**
-     * Sous-traitants et destinataires effectivement mobilises : Mollie pour le
-     * paiement, Brevo pour le courriel, l hebergeur pour l application et la base,
+     * Sous-traitants et destinataires effectivement mobilisés : Mollie pour le
+     * paiement, Brevo pour le courriel, l'hébergeur pour l'application et la base,
      * Cloudflare pour la protection des formulaires publics, Have I Been Pwned pour
-     * le controle des mots de passe compromis. Aucun autre n est declare : la liste
-     * doit rester le miroir de la realite technique, pas une liste de precaution.
+     * le contrôle des mots de passe compromis. Aucun autre n'est déclaré : la liste
+     * doit rester le miroir de la réalité technique, pas une liste de précaution.
      *
-     * <p><b>Have I Been Pwned n est pas un sous-traitant</b> au sens de l article 28 :
-     * il ne traite aucune donnee pour notre compte. Ce qui lui parvient est un
-     * <b>prefixe de cinq caracteres d empreinte</b>, sans adresse ni identifiant, et
-     * il ne peut pas savoir quel mot de passe a ete verifie. Il figure ici parce qu un
-     * flux sortant se declare, meme minime.</p>
+     * <p><b>Have I Been Pwned n'est pas un sous-traitant</b> au sens de l'article 28 :
+     * il ne traite aucune donnée pour notre compte. Ce qui lui parvient est un
+     * <b>préfixe de cinq caractères d'empreinte</b>, sans adresse ni identifiant, et
+     * il ne peut pas savoir quel mot de passe a été vérifié. Il figure ici parce qu'un
+     * flux sortant se déclare, même minime.</p>
      */
     private static final List<String> DESTINATAIRES =
             List.of("mollie", "brevo", "hebergeur", "cloudflare", "hibp");
@@ -65,9 +65,9 @@ public class CatalogueTraitements {
             "compte", "comptable", "atelier", "devis", "messagerie", "agenda", "consentement", "connexion");
 
     /**
-     * Droits rappeles. Au-dela des cinq droits materiels, le retrait du
-     * consentement (article 7.3) et la reclamation aupres de l autorite de controle
-     * (article 77) sont exiges par l article 15.1.e-f.
+     * Droits rappeles. Au-delà des cinq droits materiels, le retrait du
+     * consentement (article 7.3) et la réclamation auprès de l'autorité de contrôle
+     * (article 77) sont exigés par l'article 15.1.e-f.
      */
     private static final List<String> DROITS = List.of(
             "acces", "rectification", "effacement", "limitation",
@@ -81,7 +81,7 @@ public class CatalogueTraitements {
         this.hebergeur = hebergeur;
     }
 
-    /** Rappel legal complet, resolu dans la langue demandee. */
+    /** Rappel légal complet, résolu dans la langue demandée. */
     public InformationsTraitement informationsTraitement(Locale langue) {
         return new InformationsTraitement(
                 msg("rgpd.export.responsable", langue),
@@ -129,9 +129,9 @@ public class CatalogueTraitements {
     }
 
     /**
-     * Notes d exclusion. Elles sont affirmatives, pas defensives : la note sur la
-     * carte bancaire enonce une <b>absence de collecte</b> que le membre ne peut
-     * pas deduire d une section vide.
+     * Notes d'exclusion. Elles sont affirmatives, pas défensives : la note sur la
+     * carte bancaire énonce une <b>absence de collecte</b> que le membre ne peut
+     * pas déduire d'une section vide.
      */
     public ExportDonnees.Exclusions exclusions(Locale langue) {
         return new ExportDonnees.Exclusions(
