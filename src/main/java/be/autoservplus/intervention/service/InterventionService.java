@@ -28,6 +28,7 @@ import be.autoservplus.intervention.domain.HistoriqueStatutIntervention;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.domain.LigneIntervention;
 import be.autoservplus.intervention.domain.PieceIncluse;
+import be.autoservplus.intervention.domain.PieceIncluseRefuseeException;
 import be.autoservplus.intervention.domain.MoyenDeReponse;
 import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.repository.HistoriqueStatutInterventionRepository;

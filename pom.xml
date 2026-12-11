@@ -233,6 +233,17 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- Javadoc générée à la demande (mvnw javadoc:javadoc), hors du build et de la CI.
+                 doclint contrôle tout sauf les absences : la règle du projet écarte la Javadoc
+                 squelette, et une documentation absente n'est pas une documentation fausse. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>3.11.3</version>
+                <configuration>
+                    <doclint>all,-missing</doclint>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

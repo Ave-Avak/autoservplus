@@ -23,7 +23,7 @@ import be.autoservplus.identite.domain.TypeUtilisateur;
  * <p>Un type par événement, qui nomme son auteur : un même type ne sert jamais à deux
  * événements, sans quoi le membre lit le texte de l'autre (« le garage a annulé » pour sa
  * propre rétractation).</p>
- * {@link #MESSAGE_RECU} a un second corps pour l'administrateur, voir
+ * <p>{@link #MESSAGE_RECU} a un second corps pour l'administrateur, voir
  * {@link #cleCorps(TypeUtilisateur)}.</p>
  */
 public enum TypeNotification {

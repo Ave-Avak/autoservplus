@@ -14,9 +14,9 @@ import java.util.Locale;
  * sens de l'exemption de l'article 129 de la loi du 13 juin 2005 : ce qui rouvrirait
  * la question réglée par F25, pour un confort. La session existe déjà, elle est
  * couverte par les cookies strictement nécessaires déjà déclarés au bandeau, et
- * elle suffit : la préférence d'un membre connecte est <b>persistée en base</b>
- * dans {@code utilisateur.langue} et rappliquee à chaque nouvelle session par
- * {@link PreferenceLangueInterceptor}. Seul un visiteur anonyme perd son choix en
+ * elle suffit : la préférence d'un membre connecté est <b>persistée en base</b>
+ * dans {@code utilisateur.langue} et réappliquée à chaque connexion par
+ * {@link LangueApresConnexionHandler}. Seul un visiteur anonyme perd son choix en
  * fermant son navigateur, ce qui est le comportement attendu de quelqu'un qui n'a
  * pas de compte.</p>
  *
