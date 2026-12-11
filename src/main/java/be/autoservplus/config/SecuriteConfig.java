@@ -145,7 +145,7 @@ public class SecuriteConfig {
      * chaque service ajouté plus tard une occasion de recommencer.</p>
      *
      * <p><b>Deux niveaux seulement, et c'est une décision.</b> {@code ROLE_MEMBRE} n'y
-     * figure pas parce qu'il n'est <b>garde nulle part</b> : aucun
+     * figure pas parce qu'il n'est <b>gardé nulle part</b> : aucun
      * {@code hasRole('MEMBRE')} n'existe dans le projet, et les écrans personnels
      * ({@code /mes-vehicules}, {@code /panier}, {@code /commandes}) sont couverts par
      * {@code anyRequest().authenticated()} seul. Leur cloisonnement vient de
@@ -332,7 +332,7 @@ public class SecuriteConfig {
                                 // Page de contact : l'article VI.45 CDE veut que
                                 // l'identité du professionnel, son adresse, son
                                 // téléphone et son courriel soient accessibles AVANT
-                                // que le consommateur ne soit lie, donc avant toute
+                                // que le consommateur ne soit lié, donc avant toute
                                 // création de compte. Derrière une authentification,
                                 // l'information arriverait après le moment où elle
                                 // doit éclairer la décision.
@@ -353,7 +353,7 @@ public class SecuriteConfig {
                                 // Le lien arrive dans la NOUVELLE boîte, souvent
                                 // ouverte ailleurs que dans la session du membre.
                                 // Exiger une authentification y renverrait vers un
-                                // formulaire de connexion portant l ANCIENNE adresse,
+                                // formulaire de connexion portant l'ANCIENNE adresse,
                                 // et la bascule deviendrait impossible à conclure. Le
                                 // jeton porte l'autorisation, comme pour l'activation
                                 // de compte. Route ÉNUMÉRÉE et non ouverte par joker :
@@ -367,7 +367,7 @@ public class SecuriteConfig {
                                 "/compte/definition")
                         .permitAll()
                         // Étapes d'une connexion commencée : seule surface ouverte à une
-                        // connexion partielle, avec la deconnexion et les ressources
+                        // connexion partielle, avec la déconnexion et les ressources
                         // statiques. authenticated() l'admet, là où AuthentificationAboutie
                         // la refuse partout ailleurs.
                         .requestMatchers(EtapeConnexion.PREFIXE, EtapeConnexion.PREFIXE + "/**")

@@ -7,24 +7,24 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Journalise un avertissement au demarrage lorsque la planification est desactivee.
+ * Journalise un avertissement au démarrage lorsque la planification est désactivée.
  *
- * <p><b>Pourquoi une classe a part.</b> {@link PlanificationConfig} n existe que si la
- * planification est active : quand elle ne l est pas, aucun de ses beans n est cree,
- * donc elle ne peut rien dire. Le silence est precisement le probleme : une
- * planification eteinte par erreur en production ne se verrait qu au moment ou
- * quelqu un s etonnerait qu une commande impayee ne soit jamais annulee, c est-a-dire
- * trop tard. Les deux configurations portent donc la meme propriete avec des valeurs
- * opposees : l une des deux est toujours active.</p>
+ * <p><b>Pourquoi une classe à part.</b> {@link PlanificationConfig} n'existe que si la
+ * planification est active : quand elle ne l'est pas, aucun de ses beans n'est crée,
+ * donc elle ne peut rien dire. Le silence est précisément le problème : une
+ * planification éteinte par erreur en production ne se verrait qu'au moment où
+ * quelqu'un s'etonnerait qu'une commande impayée ne soit jamais annulée, c'est-à-dire
+ * trop tard. Les deux configurations portent donc la même propriété avec des valeurs
+ * opposées : l'une des deux est toujours active.</p>
  *
- * <p>Le message <b>nomme la consequence</b> et pas seulement le reglage. « Planification
- * desactivee » n apprend rien a qui lit un journal sans connaitre le code. Ce qui
- * compte est que le job RM-21 ne tournera pas et qu une commande non payee restera en
- * attente indefiniment.</p>
+ * <p>Le message <b>nomme la conséquence</b> et pas seulement le reglage. « Planification
+ * désactivée » n'apprend rien à qui lit un journal sans connaître le code. Ce qui
+ * compte est que le job RM-21 ne tournera pas et qu'une commande non payée restera en
+ * attente indéfiniment.</p>
  *
- * <p>En test d integration l avertissement apparait une fois par contexte, et c est
- * voulu : le socle d integration eteint la planification deliberement, et le journal
- * doit le refleter plutot que de laisser croire a une build ordinaire.</p>
+ * <p>En test d'intégration l'avertissement apparaît une fois par contexte, et c'est
+ * voulu : le socle d'intégration éteint la planification délibérément, et le journal
+ * doit le refléter plutôt que de laisser croire à une build ordinaire.</p>
  */
 @Configuration
 @ConditionalOnProperty(name = "autoservplus.planification.activee", havingValue = "false")

@@ -40,10 +40,10 @@ import java.util.regex.Pattern;
 @ConfigurationProperties(prefix = "autoservplus.garage")
 public record IdentiteGarage(
         /**
-         * Nom commercial, celui sous lequel le garage se presente au public. Distinct de
-         * la raison sociale : la mention legale du responsable de la publication nomme
-         * l enseigne ET l entite juridique, parce que ce sont deux choses que le lecteur
-         * doit pouvoir rapprocher lui-meme. Facultatif : un garage sans enseigne se
+         * Nom commercial, celui sous lequel le garage se présente au public. Distinct de
+         * la raison sociale : la mention légale du responsable de la publication nomme
+         * l'enseigne ET l'entité juridique, parce que ce sont deux choses que le lecteur
+         * doit pouvoir rapprocher lui-même. Facultatif : un garage sans enseigne se
          * présente sous sa raison sociale, que {@link #enseigne()} reprend alors.
          */
         String nomCommercial,
@@ -58,7 +58,7 @@ public record IdentiteGarage(
         String codePostal,
         String localite,
         String pays,
-        /** Numero d entreprise a la Banque-Carrefour, format 0000.000.000. */
+        /** Numéro d'entreprise à la Banque-Carrefour, format 0000.000.000. */
         String numeroBce,
         /**
          * Mention du registre des personnes morales et de son tribunal, telle qu'elle
@@ -66,7 +66,7 @@ public record IdentiteGarage(
          * personne physique.
          */
         String rpm,
-        /** Numero de TVA intracommunautaire, format BE0000000000. */
+        /** Numéro de TVA intracommunautaire, format BE0000000000. */
         String numeroTva,
         String iban,
         String telephone,
@@ -184,7 +184,7 @@ public record IdentiteGarage(
         return estRenseigne(variante) ? variante : base;
     }
 
-    /** Adresse du siege sur une ligne, pour l en-tete du document. */
+    /** Adresse du siege sur une ligne, pour l'en-tête du document. */
     public String adresseLisible() {
         return "%s %s, %s %s".formatted(rue, numeroRue, codePostal, localite);
     }
@@ -214,7 +214,7 @@ public record IdentiteGarage(
     /**
      * Refuse une identité qui imprimerait des factures fausses ou incomplètes.
      *
-     * <p>Les onze mentions obligatoires doivent être présentes, la mention RPM dès
+     * <p>Les onze mentions obligatoires doivent être présentés, la mention RPM dès
      * qu'une forme juridique est donnée et dans la forme que le Code des sociétés lui
      * donne, et les trois numéros doivent passer leur clé de contrôle. Toutes les fautes sont nommées en une fois, par leur variable : un
      * exploitant qui corrige une variable à la fois redémarrerait autant de fois qu'il y

@@ -17,13 +17,13 @@ import org.springframework.security.web.csrf.CsrfException;
 import java.io.IOException;
 
 /**
- * Un refus d acces pendant une connexion partielle renvoie a l etape en cours.
+ * Un refus d'accès pendant une connexion partielle renvoie à l'étape en cours.
  *
- * <p>Le refus lui-meme est deja acquis : la connexion partielle n a aucune autorite, et
- * {@code AuthentificationAboutie} l ecarte des routes authentifiees. Ce gestionnaire ne
- * decide rien, il oriente : un 403 brut laisserait l utilisateur devant une page
- * d erreur, sans savoir qu il lui reste un code a saisir. Tout autre refus suit le
- * comportement par defaut.</p>
+ * <p>Le refus lui-même est déjà acquis : la connexion partielle n'a aucune autorité, et
+ * {@code AuthentificationAboutie} l'ecarte des routes authentifiées. Ce gestionnaire ne
+ * décide rien, il oriente : un 403 brut laisserait l'utilisateur devant une page
+ * d'erreur, sans savoir qu'il lui reste un code à saisir. Tout autre refus suit le
+ * comportement par défaut.</p>
  */
 public class RefusAccesEnEtapes implements AccessDeniedHandler {
 
