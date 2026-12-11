@@ -25,7 +25,7 @@ class MollieProprietesTest {
             assertThat(avec(null, null).estConfigure()).isFalse();
             assertThat(avec("", null).estConfigure()).isFalse();
             // Une variable d'environnement vide se traduit souvent par des espaces :
-            // les traiter comme une clé activerait la passerelle reelle sans clé.
+            // les traiter comme une clé activerait la passerelle réelle sans clé.
             assertThat(avec("   ", null).estConfigure()).isFalse();
         }
 
@@ -57,11 +57,11 @@ class MollieProprietesTest {
         @DisplayName("un jeton d acces avance l exige aussi, quel que soit son prefixe")
         void jetonAvance() {
             // Mollie a unifié ses pages de jetons et propose des « jetons d'accès
-            // avances » dont la documentation publique ne donne aucun prefixe. Une
-            // liste de prefixes acceptes aurait pris ceux-la pour des clés API et
-            // omis profileId et testmode, c'est-à-dire encaisse dans le mauvais mode
+            // avancés » dont la documentation publique ne donne aucun préfixe. Une
+            // liste de préfixes acceptés aurait pris ceux-là pour des clés API et
+            // omis profileId et testmode, c'est-à-dire encaissé dans le mauvais mode
             // sans que rien ne le signale. La reconnaissance se fait donc par
-            // exclusion de la seule forme dont le prefixe EST documente.
+            // exclusion de la seule forme dont le préfixe EST documenté.
             assertThat(avec("adv_inconnu", "pfl_1").exigeContexteOrganisation()).isTrue();
             assertThat(avec("mollie_at_inconnu", "pfl_1").exigeContexteOrganisation()).isTrue();
             assertThat(avec("sans_prefixe_du_tout", "pfl_1").exigeContexteOrganisation())
@@ -72,7 +72,7 @@ class MollieProprietesTest {
         @DisplayName("aucun identifiant : rien a exiger, c est le cas du repli")
         void aucunIdentifiant() {
             // Sans cette garde, le repli sur la passerelle bouchonnée refuserait de
-            // démarrer faute de profil, une chaine vide n'étant pas un prefixe de
+            // démarrer faute de profil, une chaîne vide n'étant pas un préfixe de
             // clé API.
             assertThat(avec(null, null).exigeContexteOrganisation()).isFalse();
             assertThat(avec("  ", null).exigeContexteOrganisation()).isFalse();
@@ -81,10 +81,10 @@ class MollieProprietesTest {
         @Test
         @DisplayName("les espaces autour de l identifiant sont retires")
         void jetonNettoye() {
-            // Une variable d'environnement copiée-collee traine volontiers un espace
-            // ou un retour a la ligne. L'en-tête Authorization ne le pardonnerait pas.
+            // Une variable d'environnement copiée-collée traîne volontiers un espace
+            // ou un retour à la ligne. L'en-tête Authorization ne le pardonnerait pas.
             assertThat(avec("  test_abc123\n", null).jeton()).isEqualTo("test_abc123");
-            // Et sans le strip, « test_... » precede d'un espace cesserait d'être
+            // Et sans le strip, « test_... » précédé d'un espace cesserait d'être
             // reconnu comme une clé API : profileId partirait à tort.
             assertThat(avec("  test_abc123\n", null).exigeContexteOrganisation()).isFalse();
             assertThat(avec(" access_abc ", "pfl_1").exigeContexteOrganisation()).isTrue();
@@ -98,7 +98,7 @@ class MollieProprietesTest {
         @Test
         @DisplayName("jeton d acces sans profil : refus, avec la marche a suivre")
         void jetonSansProfil() {
-            // Mollie exige profileId a la création d'un paiement quand l'identifiant
+            // Mollie exige profileId à la création d'un paiement quand l'identifiant
             // authentifie une organisation. Sans lui, l'échec surviendrait au premier
             // achat d'un client plutôt qu'au démarrage.
             assertThatThrownBy(() -> avec("access_abc123", null).verifierCoherence())

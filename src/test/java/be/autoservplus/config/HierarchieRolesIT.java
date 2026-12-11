@@ -24,12 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * La hiérarchie {@code SUPER_ADMINISTRATEUR > ADMINISTRATEUR} couvre-t-elle les
- * trois surfaces d'autorisation du projet : la chaine de filtres, la sécurité de
+ * trois surfaces d'autorisation du projet : la chaîne de filtres, la sécurité de
  * méthode et le dialecte {@code sec:} des gabarits ?
  *
  * <p>Depuis Spring Security 6.3, un bean {@code RoleHierarchy} unique est repris par
- * l'autorisation web et par la sécurité de méthode. Le projet ne s'en remet pas a
- * cette lecture : un comportement de framework suppose lui a déjà coute trois
+ * l'autorisation web et par la sécurité de méthode. Le projet ne s'en remet pas à
+ * cette lecture : un comportement de framework supposé lui a déjà coûté trois
  * formulaires publics : {@code @ConditionalOnProperty} jugeait présente une propriété
  * déclarée vide. Les surfaces sont donc vérifiées séparément, et une
  * régression sur l'une seule ferait échouer un cas précis plutôt que de passer
@@ -106,9 +106,9 @@ class HierarchieRolesIT extends SocleIntegration {
     }
 
     /**
-     * Le dialecte {@code sec:} evalue ses expressions avec le gestionnaire web de
+     * Le dialecte {@code sec:} évalue ses expressions avec le gestionnaire web de
      * Spring Security, auquel {@code WebSecurity} transmet le bean {@code RoleHierarchy}.
-     * Rien d'autre ne le verifiait : un lien conditionne a {@code ADMINISTRATEUR}
+     * Rien d'autre ne le vérifiait : un lien conditionné à {@code ADMINISTRATEUR}
      * pouvait disparaître pour le super-administrateur sans qu'aucun test ne casse.
      */
     @Nested
@@ -125,7 +125,7 @@ class HierarchieRolesIT extends SocleIntegration {
                     .andExpect(content().string(containsString(LIEN_COMPTES_PRIVILEGIES)));
         }
 
-        /** Le lien affiché menait l'administrateur a un 403 : l'écran lui est refusé au service. */
+        /** Le lien affiché menait l'administrateur à un 403 : l'écran lui est refusé au service. */
         @Test
         @DisplayName("l'administrateur ne le voit pas")
         void administrateurNeLeVoitPas() throws Exception {

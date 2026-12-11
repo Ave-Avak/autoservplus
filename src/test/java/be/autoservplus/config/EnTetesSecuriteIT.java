@@ -16,17 +16,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * En-tetes de sécurité réellement émis sur une réponse servie.
+ * En-têtes de sécurité réellement émis sur une réponse servie.
  *
  * <p>Test d <b>intégration</b> et non {@code @WebMvcTest} : ce qui doit être prouvé
- * n'est pas que {@code SecuriteConfig} declare une politique, mais qu'un navigateur
- * la reçoit. Un test a doublures instancie sa propre chaine de filtres (celle des
+ * n'est pas que {@code SecuriteConfig} déclare une politique, mais qu'un navigateur
+ * la reçoit. Un test à doublures instancie sa propre chaîne de filtres (celle des
  * {@code SecuriteTest} qui parsement les {@code @WebMvcTest} du projet) et resterait
- * vert quelle que soit la politique reelle.</p>
+ * vert quelle que soit la politique réelle.</p>
  *
- * <p><b>Pourquoi {@code form-action} merite un test a lui seul.</b> Le départ vers le
+ * <p><b>Pourquoi {@code form-action} mérite un test à lui seul.</b> Le départ vers le
  * paiement est un POST dont la réponse redirige vers Mollie. Chrome et Edge
- * appliquent {@code form-action} a la cible de cette redirection, Firefox non. Le
+ * appliquent {@code form-action} à la cible de cette redirection, Firefox non. Le
  * défaut ne se manifeste donc ni dans {@code verify}, ni sur la passerelle
  * bouchonnée (qui redirige vers une page interne, couverte par {@code 'self'}) ni
  * même sur un navigateur. Il a fallu une répétition de déploiement avec le vrai
@@ -65,8 +65,8 @@ class EnTetesSecuriteIT extends SocleIntegration {
                         containsString("default-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy",
                         // HTMX est servi en local : aucun CDN n'a jamais été autorisé.
-                        // Le seul hôte ajoute depuis est celui de Turnstile, verifie
-                        // par le test dedie ci-dessous.
+                        // Le seul hôte ajouté depuis est celui de Turnstile, vérifié
+                        // par le test dédié ci-dessous.
                         containsString("script-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("frame-ancestors 'none'")))
@@ -85,7 +85,7 @@ class EnTetesSecuriteIT extends SocleIntegration {
      * peut révéler qu'il manque une directive. C'est exactement ce qui s'est produit
      * avec {@code form-action} : la passerelle bouchonnée redirigeait vers une page
      * interne, le défaut n'existait que sur le chemin du vrai prestataire, et aucune
-     * build ne l'a vu. La completude de cette politique ne se verifie qu'avec une
+     * build ne l'a vu. La complétude de cette politique ne se vérifie qu'avec une
      * vraie clé de site, sur l'hôte localhost, en observant le widget réel.</p>
      */
     @Test
@@ -100,7 +100,7 @@ class EnTetesSecuriteIT extends SocleIntegration {
                 // default-src, et la politique ne disait pas ce qu'elle autorisait.
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("connect-src 'self'")))
-                // Charger la trame d'un tiers chez nous n'autorise pas un tiers a
+                // Charger la trame d'un tiers chez nous n'autorise pas un tiers à
                 // charger nos pages chez lui.
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("frame-ancestors 'none'")));

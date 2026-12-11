@@ -12,13 +12,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Garde-fous du drapeau de planification.
  *
- * <p>Le drapeau existe pour les tests d'intégration, ou l'ordonnanceur ne rend aucun
+ * <p>Le drapeau existe pour les tests d'intégration, où l'ordonnanceur ne rend aucun
  * service. Le risque n'est donc pas qu'il soit mal écrit, c'est qu'il <b>fuite en
- * production</b>, ou que son extinction y passe inapercue. Ces trois cas verrouillent
- * les deux moities : la valeur par défaut, et le bruit qu'une extinction doit faire.</p>
+ * production</b>, ou que son extinction y passe inaperçue. Ces trois cas verrouillent
+ * les deux moitiés : la valeur par défaut, et le bruit qu'une extinction doit faire.</p>
  *
  * <p>{@link ApplicationContextRunner} plutôt qu'un {@code @SpringBootTest} : c'est le
- * cablage conditionnel qui est en cause, pas l'application. Un contexte complet
+ * câblage conditionnel qui est en cause, pas l'application. Un contexte complet
  * coûterait une base de données pour vérifier la présence d'un bean.</p>
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -30,9 +30,9 @@ class PlanificationConfigTest {
                     PlanificationDesactiveeAvertissement.class);
 
     /**
-     * Le cas qui compte le plus. Une planification qui exigerait un reglage explicite
-     * pour tourner serait eteinte partout ou personne n'y a pense, à commencer par le
-     * déploiement, qui ne connaît pas ce drapeau et n'a pas a le connaître.
+     * Le cas qui compte le plus. Une planification qui exigerait un réglage explicite
+     * pour tourner serait éteinte partout où personne n'y a pensé, à commencer par le
+     * déploiement, qui ne connaît pas ce drapeau et n'a pas à le connaître.
      */
     @Test
     @DisplayName("propriete absente : la planification est ACTIVE")
@@ -59,7 +59,7 @@ class PlanificationConfigTest {
                     assertThat(monte).hasSingleBean(PlanificationDesactiveeAvertissement.class);
                 });
 
-        // Le message doit nommer la CONSEQUENCE, pas seulement le reglage : un journal
+        // Le message doit nommer la CONSEQUENCE, pas seulement le réglage : un journal
         // se lit sans le code sous les yeux.
         assertThat(journal).contains("Planification DESACTIVEE");
         assertThat(journal).contains("RM-21");
