@@ -12,11 +12,11 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 
 /**
- * Socle commun a toutes les entites metier.
+ * Socle commun à toutes les entités métier.
  *
- * <p>Porte les quatre colonnes d audit et les deux colonnes de suppression logique.
- * Aucune entite metier n est supprimee physiquement : les entites concernees filtrent
- * par defaut sur {@code deleted_at IS NULL}.</p>
+ * <p>Porte les quatre colonnes d'audit et les deux colonnes de suppression logique.
+ * Aucune entité métier n'est supprimée physiquement : les entités concernées filtrent
+ * par défaut sur {@code deleted_at IS NULL}.</p>
  */
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
@@ -45,19 +45,19 @@ public abstract class BaseEntity {
     private String deletedBy;
 
     /**
-     * Marque l entite comme supprimee sans la retirer de la base.
+     * Marque l'entité comme supprimée sans la retirer de la base.
      *
-     * <p>L instant vient de l <b>appelant</b>, jamais de {@code Instant.now()} : le
-     * projet injecte une {@link java.time.Clock} partout ou le temps intervient, pour
-     * qu un test puisse se placer a la date de son choix. Cette methode faisait
-     * exception, et elle etait la seule du domaine, {@code Rdv.annulerParLeGarage},
+     * <p>L'instant vient de l <b>appelant</b>, jamais de {@code Instant.now()} : le
+     * projet injecte une {@link java.time.Clock} partout où le temps intervient, pour
+     * qu'un test puisse se placer à la date de son choix. Cette méthode faisait
+     * exception, et elle était la seule du domaine, {@code Rdv.annulerParLeGarage},
      * {@code Commande.annuler}, {@code Paiement.expirer} et {@code Consentement}
-     * recoivent tous leur instant.</p>
+     * reçoivent tous leur instant.</p>
      *
-     * <p><b>Parametre obligatoire et non surcharge de confort</b> : une variante sans
-     * instant serait celle qu on ecrirait par reflexe, et elle ramenerait le defaut
-     * qu elle remplace. Ici le compilateur refuse de l oublier, ce qui vaut mieux
-     * qu un test de garde a entretenir.</p>
+     * <p><b>Paramètre obligatoire et non surcharge de confort</b> : une variante sans
+     * instant serait celle qu'on écrirait par reflexe, et elle ramènerait le défaut
+     * qu'elle remplace. Ici le compilateur refuse de l'oublier, ce qui vaut mieux
+     * qu'un test de garde à entretenir.</p>
      */
     public void marquerSupprime(String auteur, Instant maintenant) {
         this.deletedAt = maintenant;
