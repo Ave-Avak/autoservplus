@@ -29,6 +29,7 @@ import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.AuteurCourant;
 import be.autoservplus.stockage.service.StockageMedia;
+import be.autoservplus.support.FuseauxDeTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -46,6 +47,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
@@ -95,7 +97,8 @@ class AdminCatalogueServiceTest {
         // Horloge figée : l'horodatage du journal des modifications (A2, A5) est une
         // valeur attendue du test, pas un instant subi.
         service = new AdminCatalogueService(categories, prestations, pieces, historiques,
-                auteurCourant, stockage, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
+                auteurCourant, stockage, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
+                FuseauxDeTest.bruxelles());
     }
 
     /** Comme la base : l'entité enregistrée reçoit son identifiant, que la ligne d'historique exige. */
@@ -654,7 +657,8 @@ class AdminCatalogueServiceTest {
                 assertThat(vue.champ()).isEqualTo("prixHtva");
                 assertThat(vue.valeurAvant()).isEqualTo("75.00");
                 assertThat(vue.valeurApres()).isEqualTo("89.00");
-                assertThat(vue.horodatage()).isEqualTo(MAINTENANT);
+                // 10 h 15 UTC, lu à l'heure du garage : 12 h 15 à Bruxelles en été.
+                assertThat(vue.horodatage()).isEqualTo(LocalDateTime.of(2026, 8, 22, 12, 15));
                 assertThat(vue.auteur()).isEqualTo("Paul Garage");
             });
         }

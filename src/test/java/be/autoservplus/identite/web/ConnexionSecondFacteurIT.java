@@ -155,8 +155,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     @DisplayName("la date d'activation suit la locale du rendu, en NL comme en EN")
     void dateDActivationLocalisee() throws Exception {
         Utilisateur membre = creer(TypeUtilisateur.MEMBRE, true, false);
-        // Même fuseau que #temporals, qui formate un Instant dans le fuseau du système.
-        var activeLe = relire(membre).getMfaActiveLe().atZone(ZoneId.systemDefault());
+        // Jour au garage, et non dans le fuseau du serveur.
+        var activeLe = relire(membre).getMfaActiveLe().atZone(ZoneId.of("Europe/Brussels"));
 
         for (Locale langue : List.of(Locale.of("nl"), Locale.ENGLISH)) {
             String attendu = DateTimeFormatter.ofPattern("d MMMM yyyy", langue).format(activeLe);

@@ -26,6 +26,7 @@ import be.autoservplus.catalogue.service.dto.PropositionSuppression;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.AuteurCourant;
 import be.autoservplus.stockage.service.StockageMedia;
@@ -97,6 +98,7 @@ public class AdminCatalogueService {
     private final AuteurCourant auteurCourant;
     private final StockageMedia stockage;
     private final Clock horloge;
+    private final FuseauGarage fuseau;
 
     public AdminCatalogueService(CategorieRepository categories,
                                  PrestationRepository prestations,
@@ -104,7 +106,8 @@ public class AdminCatalogueService {
                                  HistoriqueModificationCatalogueRepository historiques,
                                  AuteurCourant auteurCourant,
                                  StockageMedia stockage,
-                                 Clock horloge) {
+                                 Clock horloge,
+                                 FuseauGarage fuseau) {
         this.categories = categories;
         this.prestations = prestations;
         this.pieces = pieces;
@@ -112,6 +115,7 @@ public class AdminCatalogueService {
         this.auteurCourant = auteurCourant;
         this.stockage = stockage;
         this.horloge = horloge;
+        this.fuseau = fuseau;
     }
 
     // --- vues back-office --------------------------------------------------------------
@@ -339,7 +343,7 @@ public class AdminCatalogueService {
 
     private List<ModificationCatalogueVue> historique(TypeEntiteCatalogue type, Long entiteId) {
         return historiques.historiqueDe(type, entiteId).stream()
-                .map(ModificationCatalogueVue::de)
+                .map(ligne -> ModificationCatalogueVue.de(ligne, fuseau.zone()))
                 .toList();
     }
 

@@ -11,6 +11,7 @@ import be.autoservplus.identite.mfa.ChiffrementSecretMfa;
 import be.autoservplus.identite.mfa.Totp;
 import be.autoservplus.identite.repository.CodeSecoursRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.support.FuseauxDeTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,7 +68,7 @@ class SecondFacteurServiceTest {
 
     private SecondFacteurService service(ChiffrementSecretMfa chiffrement) {
         return new SecondFacteurService(utilisateurs, codes, chiffrement, encodeur, journal,
-                revocation, courriel, Clock.fixed(MAINTENANT, ZoneOffset.UTC));
+                revocation, courriel, Clock.fixed(MAINTENANT, ZoneOffset.UTC), FuseauxDeTest.bruxelles());
     }
 
     private SecondFacteurService service;
@@ -286,5 +288,14 @@ class SecondFacteurServiceTest {
         assertThat(titulaire.secondFacteurActif()).isFalse();
         verify(codes).invaliderUtilisables(eq(42L), any());
         verify(journal, never()).consigner(eq(titulaire), eq(TypeEvenementSecurite.MFA_REINITIALISE), isNull());
+    }
+
+    @Test
+    @DisplayName("la date d'activation est le jour au garage : 23 h 30 UTC le 10 décembre est le 11 à Bruxelles")
+    void dateDActivationAuGarage() {
+        ReflectionTestUtils.setField(titulaire, "mfaSecretChiffre", new byte[]{1});
+        ReflectionTestUtils.setField(titulaire, "mfaActiveLe", Instant.parse("2026-12-10T23:30:00Z"));
+
+        assertThat(service.etat(EMAIL).activeLe()).isEqualTo(LocalDate.of(2026, 12, 11));
     }
 }

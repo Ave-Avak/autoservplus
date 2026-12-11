@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -111,18 +112,20 @@ public class AdminComptesController {
     public String detail(@PathVariable UUID reference, Model modele) {
         Utilisateur compte = service.parReference(reference);
         modele.addAttribute("compte", CompteVue.de(compte));
-        // À l'heure de l'atelier, et non du serveur : un conteneur tourne souvent en UTC.
+        // À l'heure de l'atelier, et non du serveur : un conteneur tourne souvent en UTC. Vaut
+        // pour la dernière connexion comme pour les trois journaux de la fiche.
+        ZoneId zone = parametres.courants().zone();
         modele.addAttribute("derniereConnexion", compte.getDerniereConnexion() == null ? null
-                : LocalDateTime.ofInstant(compte.getDerniereConnexion(), parametres.courants().zone()));
+                : LocalDateTime.ofInstant(compte.getDerniereConnexion(), zone));
         List<EvenementStatutVue> journal = service.historiqueDe(compte).stream()
-                .map(EvenementStatutVue::de)
+                .map(ligne -> EvenementStatutVue.de(ligne, zone))
                 .toList();
         modele.addAttribute("journal", journal);
         modele.addAttribute("journalSecurite", journalSecurite.evenementsDe(compte).stream()
-                .map(EvenementSecuriteVue::de)
+                .map(evenement -> EvenementSecuriteVue.de(evenement, zone))
                 .toList());
         modele.addAttribute("modifications", service.modificationsDe(compte).stream()
-                .map(ModificationCompteVue::de)
+                .map(modification -> ModificationCompteVue.de(modification, zone))
                 .toList());
         modele.addAttribute("commandes", compte.getTypeUtilisateur() == TypeUtilisateur.MEMBRE
                 ? commandes.commandesDuMembre(compte.getReference())

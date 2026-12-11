@@ -148,7 +148,7 @@
             </thead>
             <tbody>
             <tr th:each="e : ${journal}">
-                <td th:text="${e.horodatage()}">2026-09-22</td>
+                <td th:text="${#temporals.format(e.horodatage(), 'dd/MM/yyyy HH:mm')}">22/09/2026 10:12</td>
                 <td th:text="${#messages.msg('admin.compte.journal.passage',
                                              #messages.msg('admin.comptes.statut.' + e.statutAvant()),
                                              #messages.msg('admin.comptes.statut.' + e.statutApres()))}">Actif, puis Suspendu</td>

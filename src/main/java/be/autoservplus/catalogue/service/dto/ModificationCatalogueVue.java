@@ -4,7 +4,8 @@ import be.autoservplus.common.audit.AuteurLogiciel;
 import be.autoservplus.catalogue.domain.HistoriqueModificationCatalogue;
 import be.autoservplus.identite.domain.Utilisateur;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * Une ligne de l'historique des modifications d'un élément du catalogue (A2, A5) :
@@ -23,17 +24,18 @@ public record ModificationCatalogueVue(
         String champ,
         String valeurAvant,
         String valeurApres,
-        Instant horodatage,
+        LocalDateTime horodatage,
         String auteur,
         String clef) {
 
-    public static ModificationCatalogueVue de(HistoriqueModificationCatalogue historique) {
+    /** {@code zone} : fuseau du garage, celui où l'heure de la modification se lit. */
+    public static ModificationCatalogueVue de(HistoriqueModificationCatalogue historique, ZoneId zone) {
         Utilisateur auteur = historique.getAuteur();
         return new ModificationCatalogueVue(
                 historique.getChampModifie(),
                 historique.getValeurAvant(),
                 historique.getValeurApres(),
-                historique.getHorodatage(),
+                LocalDateTime.ofInstant(historique.getHorodatage(), zone),
                 auteur == null ? null : "%s %s".formatted(auteur.getPrenom(), auteur.getNom()),
                 AuteurLogiciel.clef(historique.getCreatedBy()).orElse(null));
     }
