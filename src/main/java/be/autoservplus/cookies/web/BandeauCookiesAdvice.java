@@ -18,19 +18,19 @@ import org.springframework.web.util.WebUtils;
 import java.util.Optional;
 
 /**
- * Expose a toutes les vues l etat du choix cookies (F25).
+ * Expose à toutes les vues l'état du choix cookies (F25).
  *
- * <p><b>La decision d afficher le bandeau se prend au rendu, cote serveur.</b> Un
- * masquage effectue apres coup en JavaScript ferait apparaitre le bandeau une
- * fraction de seconde a chaque page, y compris pour un visiteur ayant deja
- * repondu. L afficher au serveur ou pas du tout supprime ce clignotement au lieu
- * de le corriger. C est aussi ce qui permet a l ensemble de fonctionner sans une
+ * <p><b>La décision d'afficher le bandeau se prend au rendu, côté serveur.</b> Un
+ * masquage effectue après coup en JavaScript ferait apparaître le bandeau une
+ * fraction de seconde à chaque page, y compris pour un visiteur ayant déjà
+ * répondu. L'afficher au serveur ou pas du tout supprime ce clignotement au lieu
+ * de le corriger. C'est aussi ce qui permet à l'ensemble de fonctionner sans une
  * ligne de JavaScript.</p>
  *
- * <p>Passer par un {@code @ControllerAdvice} evite d ajouter l attribut dans chacun
- * des controleurs : le bandeau doit apparaitre sur toutes les pages, publiques
- * comme authentifiees, et un controleur oublie serait une page sans bandeau,
- * defaut invisible en developpement et fautif en production.</p>
+ * <p>Passer par un {@code @ControllerAdvice} évite d'ajouter l'attribut dans chacun
+ * des contrôleurs : le bandeau doit apparaître sur toutes les pages, publiques
+ * comme authentifiées, et un contrôleur oublie serait une page sans bandeau,
+ * défaut invisible en développement et fautif en production.</p>
  */
 @ControllerAdvice
 public class BandeauCookiesAdvice {
@@ -46,9 +46,9 @@ public class BandeauCookiesAdvice {
         }
         Optional<PreferencesCookies> choix = choixExprime(requete);
         modele.addAttribute(ATTRIBUT_CHOIX_EXPRIME, choix.isPresent());
-        // Aucun choix connu : les finalites optionnelles sont presentees refusees.
-        // Une case pre-cochee vaudrait consentement implicite, ce que l Autorite de
-        // Protection des Donnees refuse expressement.
+        // Aucun choix connu : les finalités optionnelles sont presentées refusées.
+        // Une case pre-cochée vaudrait consentement implicite, ce que l'Autorité de
+        // Protection des Données refuse expressément.
         modele.addAttribute(ATTRIBUT_PREFERENCES, choix.orElseGet(PreferencesCookies::refusTotal));
         modele.addAttribute(ATTRIBUT_RETOUR, uriCourante(requete));
         if (choix.isEmpty() || porteUnFormulairePublic(requete)) {
@@ -98,10 +98,10 @@ public class BandeauCookiesAdvice {
     }
 
     /**
-     * Adresse a laquelle ramener le visiteur apres son choix, pour qu il reprenne sa
-     * lecture ou il l avait laissee : le bandeau ne doit rien interrompre. La chaine
-     * de requete est conservee : sans elle, un choix exprime depuis une page de
-     * resultats filtres renverrait sur la liste non filtree.
+     * Adresse à laquelle ramener le visiteur après son choix, pour qu'il reprenne sa
+     * lecture où il l'avait laissée : le bandeau ne doit rien interrompre. La chaîne
+     * de requête est conservée : sans elle, un choix exprime depuis une page de
+     * résultats filtres renverrait sur la liste non filtrée.
      */
     private String uriCourante(HttpServletRequest requete) {
         String chemin = PageCourante.chemin(requete);

@@ -3,32 +3,32 @@ package be.autoservplus.cookies.domain;
 import java.util.Optional;
 
 /**
- * Etat courant du choix d un visiteur sur les finalites optionnelles de cookies
- * (F25), et format sous lequel ce choix voyage dans le cookie de preference.
+ * État courant du choix d'un visiteur sur les finalités optionnelles de cookies
+ * (F25), et format sous lequel ce choix voyage dans le cookie de préférence.
  *
- * <p>Les cookies strictement necessaires n apparaissent pas ici : ils ne se
- * refusent pas, donc il n y a rien a memoriser a leur sujet. Ce type ne porte que
- * ce sur quoi l utilisateur a reellement la main.</p>
+ * <p>Les cookies strictement nécessaires n'apparaissent pas ici : ils ne se
+ * refusent pas, donc il n'y a rien à mémoriser à leur sujet. Ce type ne porte que
+ * ce sur quoi l'utilisateur a réellement la main.</p>
  *
- * <p><b>Aucune donnee personnelle</b> n y figure : deux booleens, rien qui designe
- * une personne. C est ce qui permet au cookie qui la transporte d etre lui-meme
- * qualifie de strictement necessaire : il n existe que pour ne pas redemander a
- * chaque page un choix deja exprime, ce qui est le service demande par
- * l utilisateur lui-meme.</p>
+ * <p><b>Aucune donnée personnelle</b> n'y figure : deux booléens, rien qui designe
+ * une personne. C'est ce qui permet au cookie qui la transporte d'être lui-même
+ * qualifie de strictement nécessaire : il n'existe que pour ne pas redemander a
+ * chaque page un choix déjà exprime, ce qui est le service demande par
+ * l'utilisateur lui-même.</p>
  */
 public record PreferencesCookies(boolean analytique, boolean marketing) {
 
     /**
-     * Nom du cookie de preference. Sans prefixe {@code __Host-} : celui-ci imposerait
-     * {@code Secure}, que le poste de developpement en HTTP simple ne fournit pas.
+     * Nom du cookie de préférence. Sans préfixe {@code __Host-} : celui-ci imposerait
+     * {@code Secure}, que le poste de développement en HTTP simple ne fournit pas.
      */
     public static final String NOM_COOKIE = "preferences_cookies";
 
     /**
      * Version du <i>format</i> de la valeur, distincte de la version de la politique
-     * cookies figee sur la preuve. Une valeur ecrite dans un format inconnu est
-     * traitee comme une absence de choix : le bandeau reapparait et la question est
-     * reposee, plutot que d interpreter au jugé une valeur qu on ne sait pas lire.
+     * cookies figée sur la preuve. Une valeur écrite dans un format inconnu est
+     * traitée comme une absence de choix : le bandeau reapparait et la question est
+     * reposée, plutôt que d'interpréter au jugé une valeur qu'on ne sait pas lire.
      */
     private static final String PREFIXE_FORMAT = "v1-";
 
@@ -36,31 +36,31 @@ public record PreferencesCookies(boolean analytique, boolean marketing) {
     private static final char OUI = '1';
     private static final char NON = '0';
 
-    /** Refus de toutes les finalites optionnelles : l etat par defaut, avant tout choix. */
+    /** Refus de toutes les finalités optionnelles : l'état par défaut, avant tout choix. */
     public static PreferencesCookies refusTotal() {
         return new PreferencesCookies(false, false);
     }
 
-    /** Acceptation de toutes les finalites optionnelles. */
+    /** Acceptation de toutes les finalités optionnelles. */
     public static PreferencesCookies acceptationTotale() {
         return new PreferencesCookies(true, true);
     }
 
     /**
-     * Valeur a deposer dans le cookie, par exemple {@code v1-10} pour « mesure
-     * d audience acceptee, marketing refuse ».
+     * Valeur à déposer dans le cookie, par exemple {@code v1-10} pour « mesure
+     * d'audience acceptée, marketing refuse ».
      */
     public String versValeurCookie() {
         return PREFIXE_FORMAT + drapeau(analytique) + drapeau(marketing);
     }
 
     /**
-     * Relit la valeur d un cookie de preference.
+     * Relit la valeur d'un cookie de préférence.
      *
-     * <p>Renvoie un resultat vide des que la valeur ne correspond pas exactement au
-     * format attendu : absente, tronquee, ecrite dans un format anterieur ou
-     * bricolee a la main. Le vide signifie « choix inconnu », ce que l appelant
-     * traduit par l affichage du bandeau : en cas de doute on redemande, on ne
+     * <p>Renvoie un résultat vide dès que la valeur ne correspond pas exactement au
+     * format attendu : absente, tronquée, écrite dans un format antérieur ou
+     * bricolée à la main. Le vide signifie « choix inconnu », ce que l'appelant
+     * traduit par l'affichage du bandeau : en cas de doute on redemande, on ne
      * suppose jamais un consentement.</p>
      */
     public static Optional<PreferencesCookies> depuisValeurCookie(String valeur) {

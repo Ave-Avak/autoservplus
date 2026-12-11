@@ -20,20 +20,20 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.regex.Pattern;
 
 /**
- * Bandeau de consentement aux cookies et gestion permanente des preferences (F25).
+ * Bandeau de consentement aux cookies et gestion permanente des préférences (F25).
  *
- * <p><b>Aucun JavaScript.</b> Le bandeau est un formulaire, l ecran « Personnaliser »
- * un element {@code <details>} natif. Ce choix repond a trois contraintes a la fois :
- * la politique de securite du contenu n autorise que {@code 'self'} pour les scripts
- * et interdit tout script en ligne. Un bandeau pilote par JavaScript disparait pour
- * qui le desactive, alors que le consentement doit pouvoir etre exprime par tous. Et
- * {@code <details>}/{@code <summary>} est nativement navigable au clavier, la ou une
- * boite de dialogue maison demanderait de reimplementer la gestion du focus. La
- * politique de securite n a donc pas eu a etre assouplie.</p>
+ * <p><b>Aucun JavaScript.</b> Le bandeau est un formulaire, l'écran « Personnaliser »
+ * un élément {@code <details>} natif. Ce choix répond à trois contraintes à la fois :
+ * la politique de sécurité du contenu n'autorise que {@code 'self'} pour les scripts
+ * et interdit tout script en ligne. Un bandeau pilote par JavaScript disparaît pour
+ * qui le desactive, alors que le consentement doit pouvoir être exprime par tous. Et
+ * {@code <details>}/{@code <summary>} est nativement navigable au clavier, là où une
+ * boîte de dialogue maison demanderait de réimplémenter la gestion du focus. La
+ * politique de sécurité n'a donc pas eu à être assouplie.</p>
  *
- * <p><b>Le cookie est pose par le serveur</b>, jamais par le navigateur : c est ce qui
- * garantit que ses attributs (duree, portee, {@code SameSite}) sont ceux decrits
- * ici et pas ceux d un script qu on aurait oublie de mettre a jour.</p>
+ * <p><b>Le cookie est posé par le serveur</b>, jamais par le navigateur : c'est ce qui
+ * garantit que ses attributs (durée, portée, {@code SameSite}) sont ceux decrits
+ * ici et pas ceux d'un script qu'on aurait oublié de mettre à jour.</p>
  */
 @Controller
 public class PreferencesCookiesController {
@@ -42,10 +42,10 @@ public class PreferencesCookiesController {
     private static final String ACTION_REFUSER = "refuser";
 
     /**
-     * Adresses de retour acceptees : un chemin local, rien d autre. Sans ce filtre,
-     * le champ cache {@code retour} offrirait une redirection ouverte : un lien
-     * fabrique renverrait le visiteur vers un site tiers depuis une adresse
-     * AutoServ+, ce qui est le point de depart classique d un hameconnage.
+     * Adresses de retour acceptées : un chemin local, rien d'autre. Sans ce filtre,
+     * le champ caché {@code retour} offrirait une redirection ouverte : un lien
+     * fabriqué renverrait le visiteur vers un site tiers depuis une adresse
+     * AutoServ+, ce qui est le point de départ classique d'un hameconnage.
      */
     private static final Pattern RETOUR_LOCAL = Pattern.compile("/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*");
 
@@ -60,9 +60,9 @@ public class PreferencesCookiesController {
     }
 
     /**
-     * Ecran « Gerer mes cookies », atteignable en permanence depuis le pied de page.
-     * Une page plutot qu une boite reouverte par script : elle reste accessible sans
-     * JavaScript, se met en favori et se cite dans la politique de confidentialite.
+     * Écran « Gérer mes cookies », atteignable en permanence depuis le pied de page.
+     * Une page plutôt qu'une boîte reouverte par script : elle reste accessible sans
+     * JavaScript, se met en favori et se cite dans la politique de confidentialité.
      */
     @FormulairePublic
     @GetMapping("/cookies")
@@ -74,12 +74,12 @@ public class PreferencesCookiesController {
     }
 
     /**
-     * Enregistre le choix : cookie de preference dans tous les cas, preuve en base
-     * si le visiteur est connecte.
+     * Enregistre le choix : cookie de préférence dans tous les cas, preuve en base
+     * si le visiteur est connecté.
      *
      * <p>Les trois actions du bandeau arrivent ici. « Tout accepter » et « Tout
-     * refuser » sont symetriques (meme chemin, meme cout, une seule pression)
-     * parce que refuser doit etre aussi simple qu accepter.</p>
+     * refuser » sont symetriques (même chemin, même coût, une seule pression)
+     * parce que refuser doit être aussi simple qu'accepter.</p>
      */
     @PostMapping("/cookies/preferences")
     public String enregistrer(@RequestParam(name = "action", required = false) String action,
@@ -100,37 +100,37 @@ public class PreferencesCookiesController {
         return switch (action == null ? "" : action) {
             case ACTION_ACCEPTER -> PreferencesCookies.acceptationTotale();
             case ACTION_REFUSER -> PreferencesCookies.refusTotal();
-            // « Personnaliser », et tout envoi dont l action est absente ou inconnue :
-            // seules les cases effectivement cochees sont retenues. Une action que le
-            // serveur ne reconnait pas ne doit jamais accorder plus que ce qui a ete
+            // « Personnaliser », et tout envoi dont l'action est absente ou inconnue :
+            // seules les cases effectivement cochées sont retenues. Une action que le
+            // serveur ne reconnaît pas ne doit jamais accorder plus que ce qui a été
             // demande explicitement.
             default -> new PreferencesCookies(analytique, marketing);
         };
     }
 
     /**
-     * Depose le cookie de preference.
+     * Dépose le cookie de préférence.
      *
-     * <p>{@code HttpOnly} est actif : aucun script n a besoin de lire ce cookie,
-     * puisque c est le serveur qui decide du rendu du bandeau, et, le jour ou des
+     * <p>{@code HttpOnly} est actif : aucun script n'a besoin de lire ce cookie,
+     * puisque c'est le serveur qui décide du rendu du bandeau, et, le jour où des
      * traceurs existeront, qui decidera aussi de les servir ou non. Un cookie
-     * inaccessible au JavaScript est hors de portee d une injection de script.</p>
+     * inaccessible au JavaScript est hors de portée d'une injection de script.</p>
      *
-     * <p>{@code Secure} suit le protocole reel de la requete au lieu d etre force :
-     * un cookie {@code Secure} emis en HTTP simple est ignore par le navigateur, le
-     * choix ne serait jamais memorise et le bandeau reviendrait a chaque page sur le
-     * poste de developpement. En production, derriere HTTPS, l attribut est pose.</p>
+     * <p>{@code Secure} suit le protocole réel de la requête au lieu d'être forcé :
+     * un cookie {@code Secure} émis en HTTP simple est ignoré par le navigateur, le
+     * choix ne serait jamais memorise et le bandeau reviendrait à chaque page sur le
+     * poste de développement. En production, derrière HTTPS, l'attribut est posé.</p>
      *
-     * <p><b>{@code SameSite=Lax} et non {@code Strict}.</b> {@code Strict} n envoie
-     * pas le cookie lors d une navigation entrante depuis un autre site : un resultat
+     * <p><b>{@code SameSite=Lax} et non {@code Strict}.</b> {@code Strict} n'envoie
+     * pas le cookie lors d'une navigation entrante depuis un autre site : un résultat
      * de moteur de recherche, un lien dans un courriel. Le serveur ne verrait alors
-     * aucune preference et reafficherait le bandeau a quelqu un qui a deja repondu, y
-     * compris a quelqu un qui a <b>refuse</b> : redemander sans fin a qui a dit non
-     * est precisement le procede que l Autorite de Protection des Donnees qualifie de
+     * aucune préférence et réafficherait le bandeau à quelqu'un qui a déjà répondu, y
+     * compris à quelqu'un qui a <b>refusé</b> : redemander sans fin à qui a dit non
+     * est précisément le procede que l'Autorité de Protection des Données qualifie de
      * pratique manipulatrice. {@code Lax} accompagne la navigation de premier niveau
-     * et reste bloque en contexte tiers, ce qui est le reglage attendu d un cookie de
-     * preference : {@code Strict} releve du cookie de session, dont l enjeu est
-     * l usurpation, pas la memoire d un choix.</p>
+     * et reste bloqué en contexte tiers, ce qui est le réglage attendu d'un cookie de
+     * préférence : {@code Strict} relève du cookie de session, dont l'enjeu est
+     * l'usurpation, pas la mémoire d'un choix.</p>
      */
     private void deposerCookie(PreferencesCookies choix, HttpServletRequest requete,
                                HttpServletResponse reponse) {

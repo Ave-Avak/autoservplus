@@ -17,29 +17,29 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Enregistrement du choix de l utilisateur sur les cookies (F25).
+ * Enregistrement du choix de l'utilisateur sur les cookies (F25).
  *
- * <p><b>Deux supports, deux roles.</b> Le cookie de preference porte l <i>etat
- * courant</i> et sert a decider, a chaque page, s il faut reposer la question. La
- * table {@code consentement} porte l <i>historique</i> : une ligne par finalite et
- * par decision, jamais modifiee. Le premier se remplace, la seconde s empile : ce
- * n est pas une redondance, ce sont deux besoins differents. Un cookie efface par
+ * <p><b>Deux supports, deux rôles.</b> Le cookie de préférence porte l <i>état
+ * courant</i> et sert à décider, à chaque page, s'il faut reposer la question. La
+ * table {@code consentement} porte l <i>historique</i> : une ligne par finalité et
+ * par décision, jamais modifiée. Le premier se remplace, la seconde s'empile : ce
+ * n'est pas une redondance, ce sont deux besoins différents. Un cookie efface par
  * le navigateur ne doit pas emporter la preuve avec lui.</p>
  *
- * <p><b>Le visiteur non connecte ne laisse aucune trace en base.</b> La table exige
- * un titulaire ({@code utilisateur_id NOT NULL}), et il n y aurait de toute facon
- * rien a rattacher : creer une ligne pour un anonyme supposerait de l identifier
- * d une maniere ou d une autre, c est-a-dire de collecter une donnee personnelle
- * pour prouver qu il a refuse d etre suivi. Son choix vit dans son navigateur, ce
+ * <p><b>Le visiteur non connecté ne laisse aucune trace en base.</b> La table exige
+ * un titulaire ({@code utilisateur_id NOT NULL}), et il n'y aurait de toute façon
+ * rien à rattacher : créer une ligne pour un anonyme supposerait de l'identifier
+ * d'une manière ou d'une autre, c'est-à-dire de collecter une donnée personnelle
+ * pour prouver qu'il a refusé d'être suivi. Son choix vit dans son navigateur, ce
  * qui est exactement le principe de minimisation (art. 5.1.c RGPD).</p>
  */
 @Service
 public class PreferencesCookiesService {
 
     /**
-     * Duree de memorisation du choix, imposee par le cahier des charges (P412) et
-     * alignee sur la recommandation de l Autorite de Protection des Donnees. Passe
-     * ce delai le bandeau reapparait : un consentement ne vaut pas indefiniment.
+     * Durée de mémorisation du choix, imposée par le cahier des charges (P412) et
+     * alignée sur la recommandation de l'Autorité de Protection des Données. Passe
+     * ce délai le bandeau reapparait : un consentement ne vaut pas indéfiniment.
      */
     private static final int MOIS_DE_MEMORISATION = 6;
 
@@ -59,20 +59,20 @@ public class PreferencesCookiesService {
     }
 
     /**
-     * Consigne la decision d un membre connecte : une ligne par finalite
-     * optionnelle, accordee ou refusee.
+     * Consigne la décision d'un membre connecté : une ligne par finalité
+     * optionnelle, accordée ou refusée.
      *
-     * <p>Les deux lignes portent le <b>meme instant</b>, pris une seule fois : elles
-     * decrivent un geste unique, et deux horodatages voisins mais differents
-     * laisseraient croire a deux decisions successives.</p>
+     * <p>Les deux lignes portent le <b>même instant</b>, pris une seule fois : elles
+     * décrivent un geste unique, et deux horodatages voisins mais différents
+     * laisseraient croire à deux décisions successives.</p>
      *
-     * <p>Aucune ligne n est ecrite pour les cookies strictement necessaires : ils ne
+     * <p>Aucune ligne n'est écrite pour les cookies strictement nécessaires : ils ne
      * se refusent pas, donc ils ne se consentent pas.</p>
      *
      * @param email      titulaire du choix, {@code null} pour un visiteur non
-     *                   connecte, le choix reste alors dans son seul navigateur
-     * @param adresseIp  adresse de la requete, conservee comme element de preuve.
-     *                   Peut etre absente
+     *                   connecté, le choix reste alors dans son seul navigateur
+     * @param adresseIp  adresse de la requête, conservée comme élément de preuve.
+     *                   Peut être absente
      */
     @Transactional
     public void enregistrer(String email, PreferencesCookies preferences, String adresseIp) {
@@ -81,17 +81,17 @@ public class PreferencesCookiesService {
         }
         Optional<Utilisateur> titulaire = utilisateurs.findByEmail(email);
         if (titulaire.isEmpty()) {
-            // Compte disparu entre l affichage de la page et l envoi du formulaire
-            // (suppression de compte, session survivante) : le cookie a deja ete pose
-            // par le controleur, le choix est donc respecte cote navigateur. Rien a
-            // rattacher en base, et surtout pas d erreur a montrer pour un bandeau.
+            // Compte disparu entre l'affichage de la page et l'envoi du formulaire
+            // (suppression de compte, session survivante) : le cookie a déjà été posé
+            // par le contrôleur, le choix est donc respecté côté navigateur. Rien à
+            // rattacher en base, et surtout pas d'erreur à montrer pour un bandeau.
             return;
         }
         Instant maintenant = horloge.instant();
-        // Une seule resolution pour les deux lignes, comme pour l instant : les deux
-        // finalites sont consenties sur UN document unique, et deux lectures pourraient
-        // en theorie encadrer une publication et attribuer au meme geste deux versions
-        // differentes.
+        // Une seule résolution pour les deux lignes, comme pour l'instant : les deux
+        // finalités sont consenties sur UN document unique, et deux lectures pourraient
+        // en theorie encadrer une publication et attribuer au même geste deux versions
+        // différentes.
         String version = versionsDocuments.versionCourante(TypeDocumentVersionne.COOKIES);
         consentements.save(preuve(titulaire.get(), TypeDocumentConsentement.COOKIES_ANALYTIQUE,
                 preferences.analytique(), adresseIp, maintenant, version));
@@ -100,10 +100,10 @@ public class PreferencesCookiesService {
     }
 
     /**
-     * Duree de vie du cookie de preference, calculee sur l horloge injectee plutot
-     * qu approchee par un nombre de jours fixe : six mois calendaires n ont pas tous
-     * la meme longueur, et la duree annoncee a l utilisateur doit etre celle qui
-     * s applique.
+     * Durée de vie du cookie de préférence, calculée sur l'horloge injectée plutôt
+     * qu'approchée par un nombre de jours fixe : six mois calendaires n'ont pas tous
+     * la même longueur, et la durée annoncée à l'utilisateur doit être celle qui
+     * s'applique.
      */
     public Duration dureeDeMemorisation() {
         Instant maintenant = horloge.instant();
