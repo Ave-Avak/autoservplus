@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Machine a états de la demande de rétractation (F30, RM-23) : les gardes vivent
+ * Machine à états de la demande de rétractation (F30, RM-23) : les gardes vivent
  * dans l'entité, pas dans le service. Un second appelant ne peut pas les
  * contourner en oubliant de les recopier.
  */
@@ -65,7 +65,7 @@ class DemandeAnnulationTest {
     void motifMembreFacultatif() {
         // Le droit de rétractation est inconditionnel (CDE art. VI.47) : exiger un
         // motif poserait une condition là où la loi n'en pose aucune. La colonne
-        // reste NULL plutôt que de contenir une chaine vide.
+        // reste NULL plutôt que de contenir une chaîne vide.
         assertThat(new DemandeAnnulation(commande, null, MAINTENANT).getMotifMembre()).isNull();
         assertThat(new DemandeAnnulation(commande, "   ", MAINTENANT).getMotifMembre()).isNull();
         assertThat(new DemandeAnnulation(commande, "  trop cher  ", MAINTENANT).getMotifMembre())

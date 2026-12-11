@@ -72,7 +72,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 /**
- * Rétractation au bout de la chaine reelle (F30, RM-23) : panier, commande,
+ * Rétractation au bout de la chaîne réelle (F30, RM-23) : panier, commande,
  * paiement, facture, demande du membre, décision du garage, puis la note de crédit
  * et le remboursement.
  *
@@ -129,7 +129,7 @@ class RetractationIT extends SocleIntegration {
         });
     }
 
-    // --- montage de la chaine ------------------------------------------------------------
+    // --- montage de la chaîne ------------------------------------------------------------
 
     private Piece piece(String prixHtva, String tauxTva) {
         return transactions.execute(statut -> {
@@ -141,7 +141,7 @@ class RetractationIT extends SocleIntegration {
         });
     }
 
-    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturée. */
+    /** Panier, commande, paiement confirmé : la commande ressort PAYEE et facturée. */
     private UUID commandePayee(Piece piece, int quantite) throws Exception {
         panierService.ajouterPiece("marie@exemple.be", piece.getReference(), quantite);
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
@@ -304,7 +304,7 @@ class RetractationIT extends SocleIntegration {
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
         DemandeAnnulation demande = demanderAnnulation(commande);
 
-        // Defense en profondeur : la protection d'URL /admin/** n'est pas la seule
+        // Défense en profondeur : la protection d'URL /admin/** n'est pas la seule
         // garde, l'appel direct au service est refusé lui aussi.
         assertThatThrownBy(() -> executerEn(MARIE, MEMBRE, () ->
                 adminRetractations.valider(demande.getReference(), "marie@exemple.be")))
@@ -475,7 +475,7 @@ class RetractationIT extends SocleIntegration {
     void commandeDAutrui() throws Exception {
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
 
-        // 404, jamais 403 : un 403 confirmerait a Jean que cette commande existe.
+        // 404, jamais 403 : un 403 confirmerait à Jean que cette commande existe.
         assertThatThrownBy(() -> executerEn(JEAN, MEMBRE, () ->
                 retractations.demander("jean@exemple.be", commande, null)))
                 .isInstanceOf(RessourceIntrouvableException.class);
@@ -494,7 +494,7 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(result -> assertThat(result.getResponse().getContentAsByteArray())
                         .startsWith("%PDF".getBytes()));
 
-        // Le PDF est archivé a la première demande, puis relu tel quel (sept ans).
+        // Le PDF est archivé à la première demande, puis relu tel quel (sept ans).
         assertThat(jdbc.queryForObject(
                 "SELECT chemin_pdf FROM avoir WHERE reference = ?", String.class, referenceAvoir))
                 .matches("\\d{4}/avoirs/AV-\\d{4}-\\d{4}\\.pdf");
@@ -518,7 +518,7 @@ class RetractationIT extends SocleIntegration {
 
     /**
      * L'administrateur de seed (V10) : il existe réellement en base, ce qui compte,
-     * car la demande stocke son decideur en clé etrangere, et un principal purement fictif
+     * car la demande stocke son décideur en clé étrangère, et un principal purement fictif
      * ne suffirait pas.
      */
     private void validerParAdmin(UUID referenceDemande) {
@@ -532,14 +532,14 @@ class RetractationIT extends SocleIntegration {
     }
 
     /**
-     * Execute une action de service sous une identité donnée, dans sa transaction.
+     * Exécute une action de service sous une identité donnée, dans sa transaction.
      *
-     * <p>Le contexte de sécurité est posé <b>explicitement</b> et non herite de
-     * {@code @WithMockUser} : la chaine de filtres vide le {@code SecurityContextHolder}
-     * a la fin de chaque requête MockMvc, si bien qu'un appel de service direct
-     * effectue après un {@code mvc.perform} ne trouverait plus d'authentification et
+     * <p>Le contexte de sécurité est posé <b>explicitement</b> et non hérité de
+     * {@code @WithMockUser} : la chaîne de filtres vide le {@code SecurityContextHolder}
+     * à la fin de chaque requête MockMvc, si bien qu'un appel de service direct
+     * effectué après un {@code mvc.perform} ne trouverait plus d'authentification et
      * échouerait sur le {@code @PreAuthorize} du service. Poser le contexte ici rend
-     * chaque appel indépendant de ce qui le precede, et permet d'exercer les deux
+     * chaque appel indépendant de ce qui le précède, et permet d'exercer les deux
      * rôles dans un même test.</p>
      */
     private <T> T executerEn(String email, String role, Supplier<T> action) {

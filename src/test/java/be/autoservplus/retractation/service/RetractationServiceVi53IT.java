@@ -51,9 +51,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Articulation VI.53 / rétractation (F12-b), sur un PostgreSQL réel.
  *
- * <p>Couvre les <b>quatre</b> branches de la regle, parce que trois d'entre elles
+ * <p>Couvre les <b>quatre</b> branches de la règle, parce que trois d'entre elles
  * aboutissent au même résultat par des chemins différents : seule la combinaison
- * « renonciation ET pleinement execute » retire le droit de rétractation.</p>
+ * « renonciation ET pleinement exécuté » retire le droit de rétractation.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -86,7 +86,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
                 Motorisation.ESSENCE));
     }
 
-    /** Les gestes reserves au garage. Ce n'est pas l'objet du test. */
+    /** Les gestes réservés au garage. Ce n'est pas l'objet du test. */
     private void enAdministrateur(Runnable action) {
         SecurityContext avant = SecurityContextHolder.getContext();
         try {
@@ -110,14 +110,14 @@ class RetractationServiceVi53IT extends SocleIntegration {
     }
 
     /**
-     * Paiement par la VRAIE chaine (départ, statut programme chez le prestataire
-     * bouchonne, webhook) et non un UPDATE direct : c'est le webhook qui fait basculer
-     * la commande a PAYEE, et court-circuiter ce chemin testerait autre chose.
+     * Paiement par la VRAIE chaîne (départ, statut programmé chez le prestataire
+     * bouchonné, webhook) et non un UPDATE direct : c'est le webhook qui fait basculer
+     * la commande à PAYEE, et court-circuiter ce chemin testerait autre chose.
      */
     private void payer(UUID reference) throws Exception {
-        // MockMvc VIDE le SecurityContextHolder a la fin de chaque requête : sans cette
+        // MockMvc VIDE le SecurityContextHolder à la fin de chaque requête : sans cette
         // sauvegarde, les appels de service directs qui suivent perdraient le contexte
-        // pose par @WithMockUser et leveraient AuthenticationCredentialsNotFound.
+        // posé par @WithMockUser et leveraient AuthenticationCredentialsNotFound.
         SecurityContext avant = SecurityContextHolder.getContext();
         try {
             String redirection = mvc.perform(post("/commande/{ref}/payer", reference)

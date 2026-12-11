@@ -186,7 +186,7 @@ class AdminRetractationServiceTest {
                     .isInstanceOf(IllegalStateException.class);
 
             // L'exception remonte : la transaction est annulée, donc l'avoir et son
-            // numéro avec elle. Le paiement, lui, n'a jamais bascule.
+            // numéro avec elle. Le paiement, lui, n'a jamais basculé.
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REUSSI);
             verify(evenements, never()).publishEvent(any(DecisionRetractationEvent.class));
         }
@@ -234,7 +234,7 @@ class AdminRetractationServiceTest {
                     .hasMessageContaining("REFUSEE");
 
             // Rien n'a été lu ni écrit : sans ce fail-fast, un second clic irait
-            // jusqu'au remboursement pour échouer sur « aucun paiement encaisse »,
+            // jusqu'au remboursement pour échouer sur « aucun paiement encaissé »,
             // ce qui est vrai mais trompeur, car le paiement est déjà REMBOURSE.
             verify(commandes, never()).verrouillerParId(any());
             verify(factures, never()).findByCommande(any());

@@ -46,10 +46,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Controle d'éligibilité de la rétractation (F30, RM-23) : ce que le système sait
+ * Contrôle d'éligibilité de la rétractation (F30, RM-23) : ce que le système sait
  * trancher seul.
  *
- * <p>La fenêtre de quatorze jours est exercée a <b>horloge gelée</b> : c'est tout
+ * <p>La fenêtre de quatorze jours est exercée à <b>horloge gelée</b> : c'est tout
  * l'intérêt de l'horloge injectée. Avec {@code Instant.now()}, ces tests seraient
  * soit indeterministes, soit obligés d'attendre deux semaines.</p>
  */
@@ -449,7 +449,7 @@ class RetractationServiceTest {
             Commande commande = commandePayeeIlYA(1);
             commandeExiste(commande);
 
-            // Un 403 confirmerait a un tiers que cette commande existe.
+            // Un 403 confirmerait à un tiers que cette commande existe.
             assertThatThrownBy(() -> service.demander(
                     "jean@exemple.be", commande.getReference(), null))
                     .isInstanceOf(RessourceIntrouvableException.class);
@@ -512,10 +512,10 @@ class RetractationServiceTest {
 
         /**
          * Le détail d'une commande et la liste doivent proposer la rétractation aux
-         * mêmes conditions : un bouton visible d'un cote et absent de l'autre, pour la
-         * même commande, serait incomprehensible pour le membre. Les deux chemins
+         * mêmes conditions : un bouton visible d'un côté et absent de l'autre, pour la
+         * même commande, serait incompréhensible pour le membre. Les deux chemins
          * partagent {@code refusEventuel} et la construction de la vue. Ce test le
-         * verifie sur le résultat plutôt que sur la structure du code, de sorte qu'il
+         * vérifie sur le résultat plutôt que sur la structure du code, de sorte qu'il
          * tombe si quelqu'un réécrit l'un des deux calculs.
          */
         @Test

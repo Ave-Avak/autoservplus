@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Rendu réel des écrans de rétractation (F30) contre le contexte Spring complet.
  *
  * <p>C'est ici qu'une clé i18n manquante se voit : pas dans un {@code @WebMvcTest},
- * qui court-circuite le gabarit. Le projet a déjà perdu un bloc entier de clés a un
+ * qui court-circuite le gabarit. Le projet a déjà perdu un bloc entier de clés à un
  * merge sans que rien ne le signale avant l'exécution : ces trois écrans sont neufs
  * et entièrement traduits, ils doivent être rendus au moins une fois dans chaque
  * langue par la build.</p>
@@ -67,7 +67,7 @@ class RetractationTemplatesIT extends SocleIntegration {
      * Même horloge que les services. Les dates de ces jeux d'essai en derivent au
      * lieu d'être écrites en dur : une commande datée d'un jour fixe finit par sortir
      * de la fenêtre de rétractation de quatorze jours, et ces écrans cessent alors de
-     * se rendre a une date qui n'a rien à voir avec le code qu'ils vérifient.
+     * se rendre à une date qui n'a rien à voir avec le code qu'ils vérifient.
      */
     @Autowired private Clock horloge;
 
@@ -105,9 +105,9 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("CMD-IT-RETT-0001")))
                 .andExpect(content().string(containsString("48,38")))
                 .andExpect(content().string(containsString("rétractation")))
-                // Le membre doit savoir qu'il n'a pas a se justifier.
+                // Le membre doit savoir qu'il n'a pas à se justifier.
                 .andExpect(content().string(containsString("facultatif")))
-                // Aucune clé non resolue ne doit passer.
+                // Aucune clé non résolue ne doit passer.
                 .andExpect(content().string(not(containsString("??retractation"))));
     }
 
