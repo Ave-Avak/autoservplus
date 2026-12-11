@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Pages d'erreur 403, 404 et 500 : traduites, sans détail technique, avec un retour vers
  * la page d'arrivée du rôle, à la place de la page Whitelabel de Spring Boot.
  *
- * <p>Le test demarre un vrai serveur. Une erreur que le contrôleur ne rattrape pas
+ * <p>Le test démarre un vrai serveur. Une erreur que le contrôleur ne rattrape pas
  * repasse par le conteneur ({@code sendError}, puis dispatch {@code ERROR} vers
  * {@code /error}). MockMvc ne fait jamais ce second passage. Seul le cas 500, qu'aucune
  * requête ne sait provoquer proprement, est rendu en appelant {@code /error} avec le
@@ -89,7 +89,7 @@ class PagesErreurIT extends SocleIntegration {
     @Autowired private PrestatairePaiementFictif prestataire;
     @Autowired private TransactionTemplate transactions;
 
-    /** Un navigateur : cookies conserves, redirections non suivies. */
+    /** Un navigateur : cookies conservés, redirections non suivies. */
     private final class Navigateur {
         private final HttpClient client = HttpClient.newBuilder()
                 .cookieHandler(new CookieManager())
@@ -154,7 +154,7 @@ class PagesErreurIT extends SocleIntegration {
     @DisplayName("404")
     class Introuvable {
 
-        /** Avant l'ouverture du dispatch ERROR, ce visiteur était renvoyé a la connexion. */
+        /** Avant l'ouverture du dispatch ERROR, ce visiteur était renvoyé à la connexion. */
         @Test
         @DisplayName("visiteur anonyme, adresse inconnue d'une zone publique : page traduite, retour à l'accueil")
         void anonyme() throws Exception {

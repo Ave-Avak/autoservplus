@@ -10,9 +10,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Séparation du message utilisateur et du code de traçabilité.
  *
- * <p>Le code de regle a longtemps été composé dans le message lui-même et ressortait
- * a l'écran, partout ou un contrôleur remonte {@code getMessage()} en message flash.
- * Ce test verrouille les trois canaux pour que le prefixe ne revienne pas.</p>
+ * <p>Le code de règle a longtemps été composé dans le message lui-même et ressortait
+ * à l'écran, partout où un contrôleur remonte {@code getMessage()} en message flash.
+ * Ce test verrouille les trois canaux pour que le préfixe ne revienne pas.</p>
  */
 @DisplayName("RegleMetierException : message utilisateur et code de tracabilite")
 class RegleMetierExceptionTest {

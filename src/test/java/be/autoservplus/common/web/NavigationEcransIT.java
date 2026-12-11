@@ -46,23 +46,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p>Le tableau de bord du back-office n'avait aucun lien
  * entrant, cinq écrans n'étaient atteints que par leur adresse, un lien menait un
- * administrateur a un 403 et un autre a un 404. Le {@code verify} restait vert, aucun
+ * administrateur à un 403 et un autre à un 404. Le {@code verify} restait vert, aucun
  * test n'ouvrant ce qu'un utilisateur ouvre. Trois volets :</p>
  * <ol>
  *   <li>Balayage : les routes GET sont lues dans le mapping de Spring MVC et
- *       confrontées a la table {@link #ROUTES}. Une route absente de la table, ou une
+ *       confrontées à la table {@link #ROUTES}. Une route absente de la table, ou une
  *       entrée sans route, fait échouer le test : une route neuve doit être classee.
  *       Le statut attendu est vérifié pour chaque rôle : anonyme, membre,
  *       administrateur, super-administrateur. Les variables de chemin reçoivent une
- *       référence aleatoire : le rôle autorise reçoit 404, le rôle refuse 403. Le
- *       refus precede toute recherche, ce que le volet « refus sans oracle » verifie
- *       avec une ressource reelle.</li>
+ *       référence aléatoire : le rôle autorisé reçoit 404, le rôle refusé 403. Le
+ *       refus précède toute recherche, ce que le volet « refus sans oracle » vérifie
+ *       avec une ressource réelle.</li>
  *   <li>Cohérence des menus : la page d'arrivée de chaque rôle est rendue, ses
- *       liens d'en-tête, de menu et de cartes sont ouverts un a un. Aucun ne doit
+ *       liens d'en-tête, de menu et de cartes sont ouverts un à un. Aucun ne doit
  *       répondre 403, 404 ou 500.</li>
- *   <li>Atteignabilite : chaque écran sans variable figure dans un menu d'un rôle
- *       autorise, ou dans {@link #ATTEINTS_DEPUIS}, qui nomme la page qui y mene.
- *       Le test verifie que cette page porte bien le lien. Les écrans qu'aucun clic
+ *   <li>Atteignabilité : chaque écran sans variable figure dans un menu d'un rôle
+ *       autorisé, ou dans {@link #ATTEINTS_DEPUIS}, qui nomme la page qui y mène.
+ *       Le test vérifie que cette page porte bien le lien. Les écrans qu'aucun clic
  *       n'atteint par construction (lien de courriel, étape de connexion) sont dans
  *       {@link #HORS_NAVIGATION}, avec leur motif.</li>
  * </ol>
@@ -81,10 +81,10 @@ class NavigationEcransIT extends SocleIntegration {
     /**
      * Une route GET classee.
      *
-     * @param appel           adresse concrete appelée (variables remplacées, parametres requis)
+     * @param appel           adresse concrète appelée (variables remplacées, paramètres requis)
      * @param ecran           page HTML de navigation. {@code false} pour un fichier, un
      *                        fragment HTMX ou un retour de prestataire
-     * @param statutAutorise  statut attendu pour un rôle autorise
+     * @param statutAutorise  statut attendu pour un rôle autorisé
      */
     record Route(String patron, String appel, Acces acces, boolean ecran, int statutAutorise) {
 
@@ -139,12 +139,12 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/retractation/formulaire/pdf", "/retractation/formulaire/pdf", Acces.PUBLIC, false, 200),
             new Route("/images/galerie/{reference}", "/images/galerie/" + REF, Acces.PUBLIC, false, 404),
             new Route("/images/galerie/{reference}/vignette", "/images/galerie/" + REF + "/vignette", Acces.PUBLIC, false, 404),
-            // --- étapes de connexion : une connexion aboutie est renvoyée a sa page d'arrivée
+            // --- étapes de connexion : une connexion aboutie est renvoyée à sa page d'arrivée
             ecran("/connexion/etape", Acces.ETAPE),
             ecran("/connexion/etape/second-facteur", Acces.ETAPE),
             ecran("/connexion/etape/mot-de-passe", Acces.ETAPE),
             ecran("/connexion/etape/enrolement", Acces.ETAPE),
-            // --- espace connecte
+            // --- espace connecté
             ecran("/mon-compte", Acces.CONNECTE),
             ecran("/mon-profil", Acces.CONNECTE),
             ecran("/mon-profil/adresse", Acces.CONNECTE),
@@ -587,10 +587,10 @@ class NavigationEcransIT extends SocleIntegration {
     }
 
     /**
-     * Le refus precede toute recherche : sans quoi la différence entre 403 (la ressource
-     * existe) et 404 (elle n'existe pas) dirait au rôle refuse quelles références
-     * existent. Verifie avec une ressource reelle, pour chaque écran a variable du
-     * back-office dont la ressource se cree en une ligne.
+     * Le refus précède toute recherche : sans quoi la différence entre 403 (la ressource
+     * existe) et 404 (elle n'existe pas) dirait au rôle refusé quelles références
+     * existent. Vérifié avec une ressource réelle, pour chaque écran à variable du
+     * back-office dont la ressource se crée en une ligne.
      */
     @Nested
     @DisplayName("refus sans oracle")
@@ -607,7 +607,7 @@ class NavigationEcransIT extends SocleIntegration {
             assertThat(ouvrir(inventee, Role.MEMBRE).getStatus()).isEqualTo(403);
         }
 
-        /** Aucun écran a variable n'est gardé au seul service : le refus est toujours celui de l'URL. */
+        /** Aucun écran à variable n'est gardé au seul service : le refus est toujours celui de l'URL. */
         @Test
         @DisplayName("les seuls refus posés au service portent sur des écrans sans variable")
         void gardesDeServiceSansVariable() {
@@ -655,7 +655,7 @@ class NavigationEcransIT extends SocleIntegration {
 
         /**
          * L'administrateur ne commande pas (CdC 8.4) et lit ses messages au back-office.
-         * Il reçoit en revanche des notifications (avis deposes, messages reçus).
+         * Il reçoit en revanche des notifications (avis déposés, messages reçus).
          * Le super-administrateur n'en reçoit aucune, l'exploitant n'étant pas le garage :
          * son en-tête ne porte pas le lien, qui menait à une liste toujours vide.
          */
@@ -676,9 +676,9 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * Motif « Disclosure Navigation » : le bouton naît cache et replie, il designe le
-         * panneau qui porte les liens, et le script qui le revele est externe. Le rendu
-         * replie lui-même releve du navigateur ({@code lot/tests-navigateur}).
+         * Motif « Disclosure Navigation » : le bouton naît caché et replié, il désigne le
+         * panneau qui porte les liens, et le script qui le révèle est externe. Le rendu
+         * replié lui-même relève du navigateur ({@code lot/tests-navigateur}).
          */
         @Test
         @DisplayName("menu repliable : bouton caché sans script, lié au panneau des liens, script externe")

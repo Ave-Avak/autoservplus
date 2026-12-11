@@ -34,14 +34,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Aucune réponse d'erreur ne porte de détail technique ni la page Whitelabel, en HTML
  * comme en JSON, sur un vrai serveur.
  *
- * <p>Le test demarre un vrai serveur. Une exception non rattrapée repasse par le
+ * <p>Le test démarre un vrai serveur. Une exception non rattrapée repasse par le
  * conteneur ({@code sendError}, puis dispatch {@code ERROR} vers {@code /error}).
  * MockMvc ne fait jamais ce second passage, c'est donc la que la trace sortait sans
  * qu'aucun test la voie.</p>
  *
- * <p>Il reprend les valeurs de devtools. Hors devtools, Spring Boot ne revele déjà
- * rien : un test sans elles passerait avec ou sans le reglage d'{@code application.yml}.
- * L'initialiseur les inscrit en dernière position, comme devtools : le test echoue des
+ * <p>Il reprend les valeurs de devtools. Hors devtools, Spring Boot ne révèle déjà
+ * rien : un test sans elles passerait avec ou sans le réglage d'{@code application.yml}.
+ * L'initialiseur les inscrit en dernière position, comme devtools : le test échoue dès
  * que {@code server.error.*} cesse d'être posé explicitement.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
