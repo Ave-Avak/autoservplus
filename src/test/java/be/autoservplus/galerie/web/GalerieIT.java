@@ -37,9 +37,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Galerie de bout en bout (BL-9), sur un PostgreSQL réel.
  *
  * <p>Deux choses ne se vérifient qu'ici : le nouveau CHECK
- * {@code ck_photo_origine_unique} pose par V30, qui doit refuser une photo sans
- * origine comme une photo a deux origines, et le service des images par notre propre
- * contrôleur. C'est lui qui permet a la CSP de rester {@code img-src 'self'}.</p>
+ * {@code ck_photo_origine_unique} posé par V30, qui doit refuser une photo sans
+ * origine comme une photo à deux origines, et le service des images par notre propre
+ * contrôleur. C'est lui qui permet à la CSP de rester {@code img-src 'self'}.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -99,8 +99,8 @@ class GalerieIT extends SocleIntegration {
         @Test
         @DisplayName("la base refuse une photo a deux origines")
         void deuxOrigines() {
-            // Le seed ne cree AUCUNE pièce : sans celle-ci, piece_id vaudrait NULL,
-            // num_nonnulls tomberait a 1 et l'insert passerait, et le test verifierait
+            // Le seed ne crée AUCUNE pièce : sans celle-ci, piece_id vaudrait NULL,
+            // num_nonnulls tomberait à 1 et l'insert passerait, et le test vérifierait
             // alors exactement le contraire de ce qu'il annonce.
             Long piece = creerPieceDeTest();
 
@@ -128,7 +128,7 @@ class GalerieIT extends SocleIntegration {
         @Test
         @DisplayName("la colonne intervention_id ajoutee par V30 est bien une origine admise")
         void interventionAdmise() {
-            // Verifie que le CHECK réécrit accepte réellement la troisième origine :
+            // Vérifie que le CHECK réécrit accepte réellement la troisième origine :
             // c'est tout l'objet de la migration.
             Long compte = transactions.execute(statut -> ((Number) em.createNativeQuery("""
                     SELECT count(*) FROM information_schema.columns
