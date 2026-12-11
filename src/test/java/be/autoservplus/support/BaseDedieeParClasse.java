@@ -19,9 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Donne à chaque classe d'intégration sa propre base de données dans le conteneur
- * partage de {@link SocleIntegration}.
+ * partagé de {@link SocleIntegration}.
  *
- * <p><b>Ce que cette fabrique protege.</b> La clé du cache de contexte de Spring ne
+ * <p><b>Ce que cette fabrique protège.</b> La clé du cache de contexte de Spring ne
  * contient pas la classe de test : deux classes aux mêmes annotations partagent un
  * contexte. En y injectant un {@link ContextCustomizer} dont l'égalité dépend de la
  * classe racine, on force un contexte (donc une base) par classe. Sans cela, les
@@ -34,7 +34,7 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
      * Bases déjà créées dans cette JVM. Créer la base <b>une seule fois par nom</b>,
      * et non à chaque montage de contexte, n'est pas une optimisation : une classe
      * {@code @Nested} peut provoquer un second montage pendant que sa classe hôte
-     * s'execute, et un {@code DROP} a cet instant effacerait sous ses pieds les
+     * s'exécute, et un {@code DROP} à cet instant effacerait sous ses pieds les
      * données qu'elle vient d'écrire, silencieusement.
      */
     private static final Set<String> DEJA_CREEES = ConcurrentHashMap.newKeySet();
@@ -44,8 +44,8 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
             Class<?> classeDeTest, List<ContextConfigurationAttributes> ignore) {
         Class<?> racine = racine(classeDeTest);
         // Le garde porte sur la RACINE, jamais sur la classe reçue : une classe
-        // @Nested n'herite pas du socle, seule son hôte en herite. Teste sur la classe
-        // reçue, ce garde rendait null pour les cas imbriques, qui repartaient alors
+        // @Nested n'hérite pas du socle, seule son hôte en hérite. Testé sur la classe
+        // reçue, ce garde rendait null pour les cas imbriqués, qui repartaient alors
         // sur un localhost:5432 inexistant.
         if (!SocleIntegration.class.isAssignableFrom(racine)) {
             return null;
@@ -55,8 +55,8 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
 
     /**
      * Classe englobante la plus externe. Une classe {@code @Nested} doit tomber sur la
-     * base de son hôte : le conteneur appartenait déjà a la classe englobante, et les
-     * cas imbriques partagent aujourd'hui son état.
+     * base de son hôte : le conteneur appartenait déjà à la classe englobante, et les
+     * cas imbriqués partagent aujourd'hui son état.
      */
     private static Class<?> racine(Class<?> classe) {
         Class<?> courante = classe;
@@ -68,8 +68,8 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
 
     /**
      * Nom lisible et unique. Le nom simple aide à lire un journal. L'empreinte du nom
-     * complet evite la collision entre deux classes homonymes de paquets différents.
-     * PostgreSQL tronque les identifiants a 63 octets, d'où la coupe.
+     * complet évite la collision entre deux classes homonymes de paquets différents.
+     * PostgreSQL tronque les identifiants à 63 octets, d'où la coupe.
      */
     private static String nomDeBase(Class<?> racine) {
         String empreinte = Integer.toHexString(racine.getName().hashCode() & 0x7fffffff);
@@ -81,7 +81,7 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
 
     /**
      * Le customizer proprement dit. Son {@code equals} porte sur le seul nom de base :
-     * c'est lui qui decide du partage de contexte, et donc de l'isolation.
+     * c'est lui qui décide du partage de contexte, et donc de l'isolation.
      */
     private record BaseDediee(String nomBase) implements ContextCustomizer {
 
@@ -102,7 +102,7 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
                             "spring.datasource.hikari.maximum-pool-size=4",
                             // Hikari aligne minimum-idle sur maximum-pool-size par
                             // défaut : chaque contexte en cache retiendrait donc quatre
-                            // connexions oisives jusqu'à la fin de la build. A zéro,
+                            // connexions oisives jusqu'à la fin de la build. À zéro,
                             // elles sont rendues au serveur.
                             "spring.datasource.hikari.minimum-idle=0",
                             // Ordonnanceur éteint : voir PlanificationConfig. Pose ici
@@ -120,9 +120,9 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
 
         /**
          * {@code DROP} puis {@code CREATE}, et une seule fois par nom de base : le
-         * {@code DROP} met la base a neuf pour la classe qui commence, sans jamais
+         * {@code DROP} met la base à neuf pour la classe qui commence, sans jamais
          * repasser derrière elle ensuite. {@code WITH (FORCE)} coupe les sessions
-         * survivantes d'une exécution précédente : sans lui, un pool pas encore ferme
+         * survivantes d'une exécution précédente : sans lui, un pool pas encore fermé
          * ferait échouer le DROP.
          */
         private void creerBaseVierge() {
@@ -143,9 +143,9 @@ public class BaseDedieeParClasse implements ContextCustomizerFactory {
         }
 
         /**
-         * URL reconstruite à partir de l'hôte et du port publie, et non deduite de
+         * URL reconstruite à partir de l'hôte et du port publié, et non déduite de
          * celle du conteneur : cette dernière porte la base par défaut et ses
-         * parametres, qu'il faudrait réécrire a l'aveugle.
+         * paramètres, qu'il faudrait réécrire à l'aveugle.
          */
         private String url() {
             return "jdbc:postgresql://" + SocleIntegration.POSTGRES.getHost()

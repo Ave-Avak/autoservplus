@@ -6,14 +6,14 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * Socle commun aux classes d'intégration : <b>un seul</b> conteneur PostgreSQL pour
  * toute la build, et une <b>base de données dédiée par classe de test</b>.
  *
- * <h2>Le défaut corrige</h2>
+ * <h2>Le défaut corrigé</h2>
  *
- * <p>Chaque classe {@code *IT} declarait son propre {@code @Container} : la build
+ * <p>Chaque classe {@code *IT} déclarait son propre {@code @Container} : la build
  * demarrait <b>49 conteneurs</b> et 49 pools de connexions. Chacun était arrêté dès sa
  * classe terminée, mais le contexte Spring correspondant, lui, restait en cache
  * jusqu'à la fin de la JVM : avec son ordonnanceur vivant, qui interrogeait toutes les
- * minutes une base eteinte. C'est ce qui retardait l'arrêt de la JVM de test, faisait
- * survivre des JVM a un build interrompu, et a fini par produire un
+ * minutes une base éteinte. C'est ce qui retardait l'arrêt de la JVM de test, faisait
+ * survivre des JVM à un build interrompu, et a fini par produire un
  * {@code BUILD SUCCESS} sur une fraction des tests : le 2026-09-20, 406 tests unitaires
  * sur 904, aucun test d'intégration, et JaCoCo sauté.</p>
  *
@@ -28,31 +28,31 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * NumerotationFactureIT} vide {@code compteur_facture}. Une base commune les ferait
  * tomber dès la deuxième classe exécutée.</p>
  *
- * <p><b>Le piege à connaître</b> : la clé du cache de contexte de Spring ne contient
+ * <p><b>Le piège à connaître</b> : la clé du cache de contexte de Spring ne contient
  * PAS la classe de test. Sans précaution, toutes les classes portant les mêmes
  * annotations partageraient un contexte (donc une base) et l'isolation ci-dessus
- * serait perdue en silence. C'est {@link BaseDedieeParClasse} qui l'empeche, en
+ * serait perdue en silence. C'est {@link BaseDedieeParClasse} qui l'empêche, en
  * faisant dépendre la clé de la classe racine. Aujourd'hui le même effet était obtenu
- * par accident, chaque {@code @ServiceConnection} differant d'une classe a l'autre.</p>
+ * par accident, chaque {@code @ServiceConnection} différant d'une classe à l'autre.</p>
  *
  * <h2>Classes {@code @Nested}</h2>
  *
  * <p>Vingt-et-une classes d'intégration en portent. Une classe {@code @Nested}
- * <b>n'herite pas</b> de cette classe (seule son hôte en herite) donc la fabrique
+ * <b>n'hérite pas</b> de cette classe (seule son hôte en hérite) donc la fabrique
  * raisonne sur la classe <b>englobante racine</b>, jamais sur la classe de test
- * reçue. Un garde pose sur la classe reçue laisserait les cas imbriques sans source
+ * reçue. Un garde posé sur la classe reçue laisserait les cas imbriqués sans source
  * de données, et ils echoueraient sur un {@code localhost:5432} de repli.</p>
  *
  * <h2>Arrêt</h2>
  *
  * <p>Aucun {@code stop()} : le conteneur est démarré une fois dans un bloc statique et
- * confie a Ryuk, qui le supprime a la mort de la JVM. L'arrêter explicitement
- * supposerait de savoir quelle classe s'execute en dernier : ce que rien ne garantit.</p>
+ * confié à Ryuk, qui le supprime à la mort de la JVM. L'arrêter explicitement
+ * supposerait de savoir quelle classe s'exécute en dernier : ce que rien ne garantit.</p>
  */
 public abstract class SocleIntegration {
 
     /**
-     * Conteneur unique, demarre au premier chargement de cette classe.
+     * Conteneur unique, démarré au premier chargement de cette classe.
      *
      * <p>{@code max_connections} est relevé à 300. Le défaut de PostgreSQL est 100, et
      * il suffisait tant que chaque contexte avait son serveur. Ils visent désormais le
