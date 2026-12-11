@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Machines a états du paiement et de la commande : les gardes vivent dans les
+ * Machines à états du paiement et de la commande : les gardes vivent dans les
  * entités, en particulier celles qui tranchent la course job d'expiration /
  * webhook tardif, une PAYEE ne redevient pas ANNULEE, une ANNULEE ne devient
  * pas PAYEE, un REUSSI est irréversible.

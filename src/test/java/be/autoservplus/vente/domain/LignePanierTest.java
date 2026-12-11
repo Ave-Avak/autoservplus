@@ -19,10 +19,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Immuabilité d'une ligne rattachée à une commande : pièce comptable, elle ne se
- * modifie plus et ne se supprime plus. La garde vit dans l'ENTITE, pas dans une
+ * modifie plus et ne se supprime plus. La garde vit dans l'ENTITÉ, pas dans une
  * convention d'appel. Le scénario adverse est celui de la transaction de
  * conversion : la collection du panier n'est pas purgée en session, un appelant y
- * tient donc encore la ligne déplacée. Chaque chemin doit se heurter a la garde.
+ * tient donc encore la ligne déplacée. Chaque chemin doit se heurter à la garde.
  */
 @DisplayName("LignePanier : immuabilite apres rattachement a une commande")
 class LignePanierTest {
@@ -80,7 +80,7 @@ class LignePanierTest {
     }
 
     /**
-     * Chemin adverse realiste : dans la transaction de conversion, la collection du
+     * Chemin adverse réaliste : dans la transaction de conversion, la collection du
      * panier contient encore la ligne déplacée. La modifier via l'agrégat doit
      * échouer sur la garde de l'entité, pas reussir en silence.
      */

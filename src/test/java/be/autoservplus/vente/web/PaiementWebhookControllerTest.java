@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Endpoint webhook : accessible sans session ni jeton CSRF (configuration miroir
- * de SecuriteConfig), il delegue au service qui relit le statut auprès du
+ * de SecuriteConfig), il délègue au service qui relit le statut auprès du
  * prestataire. Le corps de la requête n'est jamais cru.
  */
 @WebMvcTest(controllers = PaiementWebhookController.class,
@@ -48,7 +48,7 @@ class PaiementWebhookControllerTest {
     static class SecuriteTest {
         @Bean
         SecurityFilterChain filtresTest(HttpSecurity http) throws Exception {
-            // Miroir de la configuration reelle : /webhooks/** public et hors CSRF.
+            // Miroir de la configuration réelle : /webhooks/** public et hors CSRF.
             return http
                     .authorizeHttpRequests(a -> a
                             .requestMatchers("/webhooks/**").permitAll()
@@ -65,7 +65,7 @@ class PaiementWebhookControllerTest {
         // message lisible. Ici le correspondant est une machine : un 200 signifierait
         // « c'est traité » et le prestataire ne rappellerait jamais, laissant la
         // commande en attente après un encaissement réel. Le traitement étant
-        // idempotent, le rejeu provoque par l'erreur est sans risque.
+        // idempotent, le rejeu provoqué par l'erreur est sans risque.
         doThrow(new PrestataireIndisponibleException("refus detaille du prestataire"))
                 .when(service).traiterNotification("tr_panne");
 
@@ -103,7 +103,7 @@ class PaiementWebhookControllerTest {
     @DisplayName("prestataire injoignable : aucune ligne n annonce un statut non relu")
     void pasDeTraceQuandLeStatutNAPuEtreRelu(CapturedOutput journal) throws Exception {
         // Le 503 provoque un rejeu. Écrire « statut relu = ... » alors que la
-        // relecture a échoué rendrait la trace mensongere au moment exact ou
+        // relecture a échoué rendrait la trace mensongère au moment exact où
         // l'exploitant s'y fie.
         doThrow(new PrestataireIndisponibleException("injoignable"))
                 .when(service).traiterNotification("tr_muet");

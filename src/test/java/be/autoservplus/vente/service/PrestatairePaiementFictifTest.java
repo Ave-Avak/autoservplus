@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Le bouchon est le prestataire des tests : déterministe, programmable, sans
- * réseau. La passerelle Mollie reelle, elle, doit rester une frontiere fermée
+ * réseau. La passerelle Mollie réelle, elle, doit rester une frontière fermée
  * tant qu'elle n'est pas implementee : jamais exercée par les tests.
  */
 @DisplayName("PrestatairePaiement : bouchon et frontiere Mollie")
@@ -96,7 +96,7 @@ class PrestatairePaiementFictifTest {
     @DisplayName("la cle d'idempotence est honoree : deux appels ne remboursent qu'une fois")
     void remboursementIdempotent() {
         // C'est la garantie sur laquelle repose la validation d'une rétractation :
-        // si le commit echoue après un remboursement accepte, rejouer la validation
+        // si le commit échoue après un remboursement accepté, rejouer la validation
         // renvoie la même clé et le prestataire ne rend pas l'argent deux fois.
         PrestatairePaiementFictif fictif = new PrestatairePaiementFictif();
         PaiementCree cree = fictif.creerPaiement(demande);
@@ -113,7 +113,7 @@ class PrestatairePaiementFictifTest {
     @DisplayName("le bouchon refuse de rembourser un paiement jamais encaisse")
     void remboursementSansEncaissement() {
         // Le vrai prestataire refuserait aussi : masquer le cas ferait passer des
-        // tests sur une chaine impossible en production.
+        // tests sur une chaîne impossible en production.
         PrestatairePaiementFictif fictif = new PrestatairePaiementFictif();
         PaiementCree cree = fictif.creerPaiement(demande);
 

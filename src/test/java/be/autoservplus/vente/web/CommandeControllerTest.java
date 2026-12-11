@@ -226,14 +226,14 @@ class CommandeControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
                 .andExpect(flash().attributeExists("erreur"))
-                // Le détail technique ne doit pas atterrir a l'écran.
+                // Le détail technique ne doit pas atterrir à l'écran.
                 .andExpect(flash().attribute("erreur",
                         Matchers.not(
                                 Matchers.containsString("detail technique"))));
 
-        // ... mais il doit atterrir dans le journal. Les deux moities comptent
-        // ensemble : écran muet SANS trace, c'est le défaut constate en répétition,
-        // ou un paiement échouait sans que rien ne dise pourquoi.
+        // ... mais il doit atterrir dans le journal. Les deux moitiés comptent
+        // ensemble : écran muet SANS trace, c'est le défaut constaté en répétition,
+        // où un paiement échouait sans que rien ne dise pourquoi.
         assertThat(journal).contains(
                 "Prestataire de paiement indisponible pour la commande " + REF);
         assertThat(journal).contains("detail technique du prestataire");
@@ -243,7 +243,7 @@ class CommandeControllerTest {
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("prestataire injoignable au retour : ni succes ni echec affirme")
     void retourPrestataireInjoignable(CapturedOutput journal) throws Exception {
-        // On ne sait pas si le paiement a abouti : affirmer un échec pousserait a
+        // On ne sait pas si le paiement a abouti : affirmer un échec pousserait à
         // payer une seconde fois un encaissement peut-être déjà passe.
         doThrow(new PrestataireIndisponibleException("injoignable"))
                 .when(paiements).constaterRetour(REF, "marie@exemple.be");
@@ -368,7 +368,7 @@ class CommandeControllerTest {
                         .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
-                // Le message est résolu, jamais la clé brute a l'écran.
+                // Le message est résolu, jamais la clé brute à l'écran.
                 .andExpect(flash().attribute(attribut, Matchers.allOf(
                         Matchers.notNullValue(),
                         Matchers.not(Matchers.containsString(cle)),

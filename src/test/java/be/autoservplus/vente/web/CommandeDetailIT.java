@@ -45,15 +45,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Détail d'une commande passée de bout en bout (F32), sur un PostgreSQL réel.
  *
- * <p>La commande est fabriquée par la <b>vraie chaine</b> (panier, conversion,
+ * <p>La commande est fabriquée par la <b>vraie chaîne</b> (panier, conversion,
  * paiement, webhook) et non montée à la main : c'est ainsi que les lignes portent
- * de vrais prix figes, que le paiement existe réellement et que la facture est
+ * de vrais prix figés, que le paiement existe réellement et que la facture est
  * émise par son événement. Un montage direct en base testerait le gabarit, pas
  * l'écran.</p>
  *
- * <p>Sans {@code @Transactional} de classe : l'émission de facture pend a un
+ * <p>Sans {@code @Transactional} de classe : l'émission de facture pend à un
  * {@code AFTER_COMMIT}, elle n'arriverait jamais dans une transaction de test
- * rollbackee. D'ou des références uniques par test, les données restant dans le
+ * rollbackée. D'où des références uniques par test, les données restant dans le
  * conteneur.</p>
  */
 @SpringBootTest
@@ -103,7 +103,7 @@ class CommandeDetailIT extends SocleIntegration {
         });
     }
 
-    /** Panier converti en commande, pour le membre indique. Rend sa référence. */
+    /** Panier converti en commande, pour le membre indiqué. Rend sa référence. */
     private UUID commander(String email, Piece piece, int quantite) throws Exception {
         // Une seule commande attend son paiement par client : la précédente du test est soldée.
         CommandesDeTest.solderLesCommandesEnAttente(jdbc, email);
@@ -115,7 +115,7 @@ class CommandeDetailIT extends SocleIntegration {
         return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
-    /** Paie jusqu'au webhook confirme : c'est le commit qui émet la facture. */
+    /** Paie jusqu'au webhook confirmé : c'est le commit qui émet la facture. */
     private void payer(String email, UUID referenceCommande) throws Exception {
         String redirection = mvc.perform(post("/commande/{ref}/payer", referenceCommande)
                         .with(user(email).roles("MEMBRE")).with(csrf()))
@@ -144,7 +144,7 @@ class CommandeDetailIT extends SocleIntegration {
     class Appartenance {
 
         /**
-         * La garde du bloc. Un 403 confirmerait a Jean que cette commande existe.
+         * La garde du bloc. Un 403 confirmerait à Jean que cette commande existe.
          * Seul un 404 ne dit rien : même code qu'une référence inventée.
          */
         @Test
@@ -208,13 +208,13 @@ class CommandeDetailIT extends SocleIntegration {
             assertContient(page, "TVA 21 %");
             assertContient(page, "Total TVAC");
             assertContient(page, euros("20,00"));   // HTVA : 2 x 10,00
-            assertContient(page, euros("4,20"));    // TVA a 21 %
+            assertContient(page, euros("4,20"));    // TVA à 21 %
             assertContient(page, euros("24,20"));   // TVAC
         }
 
         /**
          * RM-30 : le détail doit continuer de concorder avec la facture archivée, qui
-         * est immuable. Un tarif revise après l'achat ne réécrit pas ce qui a été payé.
+         * est immuable. Un tarif révisé après l'achat ne réécrit pas ce qui a été payé.
          */
         @Test
         @DisplayName("les prix restent ceux figes a la commande, meme si le catalogue change")
@@ -260,7 +260,7 @@ class CommandeDetailIT extends SocleIntegration {
 
             assertContient(detail(MARIE, reference), "En attente de paiement");
             // Tant qu'aucun paiement n'a abouti, aucune section paiement : une case
-            // vide donnerait à croire a une information perdue.
+            // vide donnerait à croire à une information perdue.
             assertNeContientPas(detail(MARIE, reference), "Mode de paiement");
 
             payer(MARIE, reference);
@@ -268,7 +268,7 @@ class CommandeDetailIT extends SocleIntegration {
             String apresPaiement = detail(MARIE, reference);
             assertContient(apresPaiement, "Payée");
             assertContient(apresPaiement, "Mode de paiement");
-            // Le bouchon ne renseigne pas le moyen employe : l'écran dit le paiement en
+            // Le bouchon ne renseigne pas le moyen employé : l'écran dit le paiement en
             // ligne sans inventer de moyen.
             assertContient(apresPaiement, "Paiement en ligne");
         }
@@ -304,7 +304,7 @@ class CommandeDetailIT extends SocleIntegration {
             assertNeContientPas(page, "/factures/");
             assertNeContientPas(page, "/annulation");
             assertContient(page, "/commande/" + reference + "/payer");
-            // La ligne d'état vide ne tient plus : une demarche est disponible. La
+            // La ligne d'état vide ne tient plus : une démarche est disponible. La
             // laisser sous un bouton la contredirait mot pour mot.
             assertNeContientPas(page, "Aucun document ni démarche");
         }
@@ -339,7 +339,7 @@ class CommandeDetailIT extends SocleIntegration {
 
         /**
          * Le POST avec jeton, qui part vers la passerelle bouchonnée, est déjà
-         * exerce par {@link CommandeDetailIT#payer} et par
+         * exercé par {@link CommandeDetailIT#payer} et par
          * {@code ParcoursPaiementSimuleIT.urlDePaiement} : inutile de le redire. Le
          * refus sans jeton, lui, n'était vérifié que sur {@code POST /commande} :
          * ce bouton place la reprise sur deux écrans de plus, d'où la garde ici.
@@ -403,8 +403,8 @@ class CommandeDetailIT extends SocleIntegration {
 
     /**
      * Montant tel que le rend {@code FormatageRdv.euros} : le symbole est séparé par
-     * une espace <b>insecable</b>, invisible a la relecture. L'écrire en clair ici
-     * evite un test qui echoue sur un caractère qu'on ne voit pas.
+     * une espace <b>insécable</b>, invisible à la relecture. L'écrire en clair ici
+     * évite un test qui échoue sur un caractère qu'on ne voit pas.
      */
     private static String euros(String montant) {
         return montant + " €";

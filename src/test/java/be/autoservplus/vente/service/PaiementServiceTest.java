@@ -76,8 +76,8 @@ class PaiementServiceTest {
                 TransactionOperations.withoutTransaction(),
                 () -> Optional.of("systeme"),
                 Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
-                // Barre finale volontaire : elle verifie que le service la retire au
-                // lieu de produire une URL a double séparateur.
+                // Barre finale volontaire : elle vérifie que le service la retire au
+                // lieu de produire une URL à double séparateur.
                 "https://garage.example/");
 
         marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
@@ -101,7 +101,7 @@ class PaiementServiceTest {
         commande.reprendreLignes(panier.getLignes());
     }
 
-    /** Paiement initie et connu du repository sous sa référence prestataire. */
+    /** Paiement initié et connu du repository sous sa référence prestataire. */
     private Paiement paiementInitie() {
         Paiement paiement = new Paiement(commande, commande.getMontantTvac(), MAINTENANT);
         paiement.enregistrerReferencePrestataire("tr_fictif_0001");
@@ -122,7 +122,7 @@ class PaiementServiceTest {
     }
 
     /**
-     * Stubs du chemin « confirme » : verrou commande, lignes triées, décompte. La doublure
+     * Stubs du chemin « confirmé » : verrou commande, lignes triées, décompte. La doublure
      * de {@code retirerAuPlus} fait ce que fait la base : plancher à zéro, stock d'avant
      * rendu. Le stock se lit donc sur les pièces de test.
      */
@@ -373,7 +373,7 @@ class PaiementServiceTest {
             Paiement concurrente = new Paiement(commande, commande.getMontantTvac(), MAINTENANT);
             when(commandes.findByReference(commande.getReference())).thenReturn(Optional.of(commande));
             when(commandes.verrouillerParId(10L)).thenReturn(Optional.of(commande));
-            // Aucune tentative a la première lecture, une sous le verrou.
+            // Aucune tentative à la première lecture, une sous le verrou.
             when(paiements.findByCommandeAndStatutIn(eq(commande), any()))
                     .thenReturn(List.of())
                     .thenReturn(List.of(concurrente));
@@ -394,7 +394,7 @@ class PaiementServiceTest {
         void moyenDePaiementEnregistre() {
             // Le CdC P384 demande le mode de paiement au détail d'une commande. Le
             // prestataire ne le connaît qu'une fois le client passe par sa page : il
-            // arrive donc a la relecture, pas a la création.
+            // arrive donc à la relecture, pas à la création.
             Paiement paiement = paiementInitie();
             etatAuthentique(StatutPaiement.REUSSI, "bancontact");
             cheminConfirmation();
@@ -427,7 +427,7 @@ class PaiementServiceTest {
         @Test
         @DisplayName("un prestataire qui ne rapporte aucun moyen laisse le champ vide")
         void aucunMoyenRapporte() {
-            // Le bouchon est dans ce cas : l'écran dit « moyen non communique » plutôt
+            // Le bouchon est dans ce cas : l'écran dit « moyen non communiqué » plutôt
             // que d'inventer un moyen que personne n'a employé.
             Paiement paiement = paiementInitie();
             statutAuthentique(StatutPaiement.REUSSI);
@@ -491,9 +491,9 @@ class PaiementServiceTest {
         }
 
         /**
-         * Regle (a) : la dernière ampoule est partie entre la conversion et le
-         * paiement. La commande passe QUAND MEME PAYEE (on n'annule pas un
-         * encaissement), le stock plancher a 0, le drapeau leve l'alerte.
+         * Règle (a) : la dernière ampoule est partie entre la conversion et le
+         * paiement. La commande passe QUAND MÊME PAYEE (on n'annule pas un
+         * encaissement), le stock plancher à 0, le drapeau lève l'alerte.
          */
         @Test
         @DisplayName("rupture au paiement : PAYEE quand meme, stock plancher a 0, alerte levee")

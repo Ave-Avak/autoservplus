@@ -143,7 +143,7 @@ class PanierServiceLigneTest {
                 try {
                     panier.ajouterService(vidange, 1);
                 } catch (PanierDeNatureMixteException attendu) {
-                    // ignore : c'est l'état du panier qu'on verifie
+                    // ignoré : c'est l'état du panier qu'on vérifie
                 }
             }).doesNotThrowAnyException();
             assertThat(panier.getLignes()).hasSize(1);

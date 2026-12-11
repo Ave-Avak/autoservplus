@@ -50,8 +50,8 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     /**
      * Même horloge que les services. Les dates de ces jeux d'essai en derivent au
      * lieu d'être écrites en dur : une commande datée d'un jour fixe finit par sortir
-     * de la fenêtre de rétractation de quatorze jours, et le test devient rouge a une
-     * date qui n'a rien à voir avec le code qu'il verifie.
+     * de la fenêtre de rétractation de quatorze jours, et le test devient rouge à une
+     * date qui n'a rien à voir avec le code qu'il vérifie.
      */
     @Autowired private Clock horloge;
 
@@ -125,8 +125,8 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @DisplayName("une commande payee et recente propose la demande d'annulation (F30)")
     void proposeLaDemandeDAnnulation() throws Exception {
         // La colonne d'annulation vient du module rétractation, assemblee par le
-        // contrôleur : ce test verifie que la jointure du gabarit fonctionne, et que
-        // le bouton n'apparaît que la ou l'éligibilité est reelle.
+        // contrôleur : ce test vérifie que la jointure du gabarit fonctionne, et que
+        // le bouton n'apparaît que là où l'éligibilité est réelle.
         Commande commande = commandePayee("CMD-IT-HIST-0004");
 
         mvc.perform(get("/commandes").locale(Locale.FRENCH))
@@ -215,7 +215,7 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("une commande payee ne propose plus de la payer")
     void pasDeRepriseUneFoisPayee() throws Exception {
-        // Reproposer le paiement a qui vient de payer invite à payer deux fois.
+        // Reproposer le paiement à qui vient de payer invite à payer deux fois.
         Commande payee = commandePayee("CMD-IT-HIST-0007");
 
         mvc.perform(get("/commandes").locale(Locale.FRENCH))

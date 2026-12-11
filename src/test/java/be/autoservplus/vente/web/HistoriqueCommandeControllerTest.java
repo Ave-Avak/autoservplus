@@ -111,7 +111,7 @@ class HistoriqueCommandeControllerTest {
 
         mvc.perform(get("/commandes")).andExpect(status().isOk());
 
-        // Jamais un identifiant de requête : sans cela, changer un parametre dans
+        // Jamais un identifiant de requête : sans cela, changer un paramètre dans
         // l'URL suffirait à lire l'historique de n'importe qui.
         Mockito.verify(commandes).historiqueDuMembre("marie@exemple.be");
         Mockito.verify(factures).facturesDuMembre("marie@exemple.be");

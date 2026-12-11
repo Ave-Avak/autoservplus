@@ -99,7 +99,7 @@ class CommandeServiceTest {
         ampoule.setQuantiteStock(5);
     }
 
-    /** Panier de marie : 3 ampoules a 6 % et 2 plaquettes a 21 % (cas RM-30 du module). */
+    /** Panier de marie : 3 ampoules à 6 % et 2 plaquettes à 21 % (cas RM-30 du module). */
     private Panier panierRempli() {
         Panier panier = new Panier(marie);
         panier.ajouterPiece(ampoule, 3);
@@ -116,7 +116,7 @@ class CommandeServiceTest {
             ReflectionTestUtils.setField(enregistree, "id", 42L);
             return enregistree;
         });
-        // Depuis F24 la version figée sur la preuve est resolue en base et non lue sur une
+        // Depuis F24 la version figée sur la preuve est résolue en base et non lue sur une
         // constante. lenient : les paniers de pièces ne posent pas la question VI.53, donc
         // la seconde résolution n'est pas toujours atteinte.
         lenient().when(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
@@ -130,7 +130,7 @@ class CommandeServiceTest {
     class ConversionNominale {
 
         /**
-         * Montants verifies à la main (cas a taux mixtes du module vente) :
+         * Montants vérifiés à la main (cas à taux mixtes du module vente) :
          * ampoules 30,03 HTVA / 1,80 TVA / 31,83 TVAC. Plaquettes 39,98 / 8,40 /
          * 48,38. Totaux 70,01 / 10,20 / 80,21. HTVA + TVA = TVAC par construction.
          */

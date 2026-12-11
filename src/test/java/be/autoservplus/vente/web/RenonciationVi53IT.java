@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Renonciation VI.53 (F12-a), sur un PostgreSQL réel.
  *
- * <p>Verifie ce qui ne se voit qu'en base : les <b>deux</b> écritures de V31, l'état
+ * <p>Vérifie ce qui ne se voit qu'en base : les <b>deux</b> écritures de V31, l'état
  * sur {@code commande.renonciation_vi53} et la preuve dans {@code consentement}, et
  * le fait que le refus s'écrit autant que l'accord.</p>
  */
@@ -72,7 +72,7 @@ class RenonciationVi53IT extends SocleIntegration {
     }
 
     /**
-     * Le seed ne cree AUCUNE pièce (V16 ne seede que des prestations). Les cas
+     * Le seed ne crée AUCUNE pièce (V16 ne seede que des prestations). Les cas
      * « panier de pièces » doivent donc fabriquer la leur : un test qui se sauterait
      * faute de donnée ne prouverait rien.
      */
@@ -209,7 +209,7 @@ class RenonciationVi53IT extends SocleIntegration {
 
             mvc.perform(get("/commande").with(user(membre)))
                     .andExpect(status().isOk())
-                    // Assertion PRECISE sur la balise elle-même : une case pre-cochée
+                    // Assertion PRÉCISE sur la balise elle-même : une case pré-cochée
                     // vaudrait consentement implicite, et chercher « checked » n'importe
                     // ou dans la page rendrait le test dépendant du reste du gabarit.
                     .andExpect(content().string(containsString(

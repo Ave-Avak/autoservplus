@@ -29,11 +29,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * Dialogue réel avec l'API Mollie, verifie sans réseau ni clé : le client HTTP est
- * substitue par {@link MockRestServiceServer}, qui controle la requête émise autant
+ * Dialogue réel avec l'API Mollie, vérifié sans réseau ni clé : le client HTTP est
+ * substitué par {@link MockRestServiceServer}, qui contrôle la requête émise autant
  * que la réponse rendue.
  *
- * <p>C'est la moitie que ni le bouchon ni un test d'intégration ne couvrent :
+ * <p>C'est la moitié que ni le bouchon ni un test d'intégration ne couvrent :
  * l'intégration ne peut pas vérifier qu'on envoie {@code profileId}, et le bouchon
  * ne parle pas Mollie.</p>
  */
@@ -85,7 +85,7 @@ class MollieGatewayTest {
             serveur.expect(requestTo(API + "/payments"))
                     .andExpect(method(HttpMethod.POST))
                     // Sans profileId, Mollie refuse : un jeton d'organisation ne
-                    // designe aucun profil de site.
+                    // désigne aucun profil de site.
                     .andExpect(jsonPath("$.profileId").value("pfl_demo"))
                     .andExpect(jsonPath("$.testmode").value(true))
                     .andExpect(jsonPath("$.amount.value").value("80.21"))
@@ -98,7 +98,7 @@ class MollieGatewayTest {
                     .andExpect(jsonPath("$.method[1]").value("creditcard"))
                     .andExpect(jsonPath("$.redirectUrl")
                             .value("https://garage.example/commande/abc/retour"))
-                    // La clé d'idempotence empeche un rejeu de debiter deux fois.
+                    // La clé d'idempotence empêche un rejeu de débiter deux fois.
                     .andExpect(header("Idempotency-Key", "cle-idempotence-1"))
                     .andRespond(withSuccess(paiementJson("open"), MediaType.APPLICATION_JSON));
 
@@ -159,7 +159,7 @@ class MollieGatewayTest {
         @Test
         @DisplayName("un montant a une decimale est envoye avec deux et un point")
         void formatDuMontant() {
-            // Un montant formate a la belge (« 80,2 ») serait rejeté ou mal interprete.
+            // Un montant formaté à la belge (« 80,2 ») serait rejeté ou mal interprété.
             serveur.expect(requestTo(API + "/payments"))
                     .andExpect(jsonPath("$.amount.value").value("80.20"))
                     .andRespond(withSuccess("""
@@ -177,8 +177,8 @@ class MollieGatewayTest {
         @DisplayName("un montant confirme different du montant demande est refuse")
         void montantDivergent() {
             // Poser sur la commande une référence qui encaisserait autre chose que son
-            // du serait pire qu'un échec : le membre paierait un montant qu'il n'a pas
-            // valide.
+            // dû serait pire qu'un échec : le membre paierait un montant qu'il n'a pas
+            // validé.
             serveur.expect(requestTo(API + "/payments"))
                     .andRespond(withSuccess("""
                             {"id":"tr_x","status":"open",
@@ -234,7 +234,7 @@ class MollieGatewayTest {
         @Test
         @DisplayName("authorized n est PAS un encaissement")
         void autorisationNEstPasEncaissement() {
-            // L'autorisation reserve les fonds sans les capturer. La traiter comme un
+            // L'autorisation réserve les fonds sans les capturer. La traiter comme un
             // paiement décrémenterait le stock et émettrait une facture pour un
             // montant qui peut encore ne jamais arriver.
             serveur.expect(requestTo(API + "/payments/tr_reel1?testmode=true"))
@@ -249,7 +249,7 @@ class MollieGatewayTest {
         @DisplayName("le moyen employe est remonte avec le statut, dans la meme reponse")
         void moyenRemonte() {
             // Le CdC P384 demande le mode de paiement au détail d'une commande. Un
-            // accesseur separe imposerait un second appel réseau pour une donnée que
+            // accesseur séparé imposerait un second appel réseau pour une donnée que
             // cette réponse porte déjà.
             serveur.expect(requestTo(API + "/payments/tr_reel1?testmode=true"))
                     .andRespond(withSuccess("""

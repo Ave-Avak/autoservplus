@@ -76,14 +76,14 @@ class PanierServiceTest {
         ampoule.setQuantiteStock(5);
     }
 
-    /** Panier existant de marie, renvoye par le repository. */
+    /** Panier existant de marie, renvoyé par le repository. */
     private Panier panierExistant() {
         Panier panier = new Panier(marie);
         when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
         return panier;
     }
 
-    /** À poser dans les seuls tests ou une écriture aboutit (Mockito strict). */
+    /** À poser dans les seuls tests où une écriture aboutit (Mockito strict). */
     private void avecEcriture() {
         when(paniers.saveAndFlush(any(Panier.class))).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -265,8 +265,8 @@ class PanierServiceTest {
         private Panier panierAvecLigne() {
             Panier panier = panierExistant();
             LignePanier ligne = panier.ajouterPiece(plaquettes, 2);
-            // L'id est posé par la base a la persistence. En test unitaire, on le
-            // fixe par reflexion pour pouvoir adresser la ligne comme le fera le web.
+            // L'id est posé par la base à la persistence. En test unitaire, on le
+            // fixé par réflexion pour pouvoir adresser la ligne comme le fera le web.
             ReflectionTestUtils.setField(ligne, "id", 1L);
             return panier;
         }
@@ -401,7 +401,7 @@ class PanierServiceTest {
     class TotauxRm30 {
 
         /**
-         * Cas a taux mixtes, verifie à la main :
+         * Cas à taux mixtes, vérifié à la main :
          * <pre>
          * Ampoule H7   : 10,01 x 3 = 30,03 HTVA. TVAC = 30,03 x 1,06 = 31,8318 -> 31,83.
          *                TVA = 31,83 - 30,03 = 1,80  (taux 6 %)
@@ -410,7 +410,7 @@ class PanierServiceTest {
          * Totaux       : HTVA 70,01, TVA 10,20, TVAC 80,21
          * </pre>
          * Un calcul « TVA sur le total » serait faux ici : aucun taux unique ne
-         * transforme 70,01 en 80,21 (cela ferait ~14,57 %). La somme ligne a ligne
+         * transforme 70,01 en 80,21 (cela ferait ~14,57 %). La somme ligne à ligne
          * est la seule lecture correcte de RM-30.
          */
         @Test

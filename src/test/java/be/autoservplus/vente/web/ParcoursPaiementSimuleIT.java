@@ -50,21 +50,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Chaine marchande parcourue COMME UN MEMBRE LA PARCOURT : chaque étape suit la
+ * Chaîne marchande parcourue COMME UN MEMBRE LA PARCOURT : chaque étape suit la
  * redirection précédente, du panier jusqu'à la commande payée.
  *
  * <p><b>Ce que ce test verrouille, et pourquoi il a fallu l'écrire.</b>
- * {@code PaiementIT} couvrait déjà la même chaine, mais il sautait une marche :
- * après avoir constate que l'initiation redirige vers {@code /paiement-fictif/*},
+ * {@code PaiementIT} couvrait déjà la même chaîne, mais il sautait une marche :
+ * après avoir constaté que l'initiation redirige vers {@code /paiement-fictif/*},
  * il abandonnait cette URL et appelait {@code POST /webhooks/paiement} en direct.
  * Or aucun contrôleur ne servait cette adresse : le membre qui suivait la
- * redirection recevait un 404, et la chaine marchande était donc verte en
- * intégration et impraticable a l'écran.</p>
+ * redirection recevait un 404, et la chaîne marchande était donc verte en
+ * intégration et impraticable à l'écran.</p>
  *
  * <p>La lecon vaut au-delà du défaut : <b>un test qui construit lui-même l'étape
  * suivante ne prouve pas que l'utilisateur peut l'atteindre</b>. Ici aucune URL
  * n'est fabriquée : toutes sont lues dans la réponse précédente. C'est ce qui rend
- * le 404 impossible a reintroduire en silence.</p>
+ * le 404 impossible à réintroduire en silence.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -142,7 +142,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
                 .andExpect(content().string(containsString("CMD-")));
 
         // Le retour passe par la même porte qu'un prestataire réel : /retour, qui
-        // reconcilie, puis la confirmation.
+        // réconcilie, puis la confirmation.
         mvc.perform(post(urlPaiement).with(csrf()).param("issue", "REUSSITE"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + reference + "/retour"));
@@ -183,7 +183,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
 
         mvc.perform(post(urlPaiement).with(csrf()).param("issue", "REUSSITE"))
                 .andExpect(status().is3xxRedirection());
-        // Le membre rafraîchit, ou revient en arriere : le traitement est idempotent
+        // Le membre rafraîchit, ou revient en arrière : le traitement est idempotent
         // parce qu'il passe par le même chemin que le webhook rejoue.
         mvc.perform(post(urlPaiement).with(csrf()).param("issue", "REUSSITE"))
                 .andExpect(status().is3xxRedirection());
@@ -310,7 +310,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
     void repriseTentativeDejaPayee() throws Exception {
         UUID reference = commander();
         String urlPaiement = urlDePaiement(reference);
-        // Encaisse chez le prestataire, ni notification ni retour du membre.
+        // Encaissé chez le prestataire, ni notification ni retour du membre.
         prestataireFictif.programmerStatut(
                 urlPaiement.substring(urlPaiement.lastIndexOf('/') + 1), StatutPaiement.REUSSI);
 
@@ -357,7 +357,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         UUID reference = commander();
         urlDePaiement(reference);
 
-        // Le membre revient sans avoir paye : le prestataire renvoie aussi après un
+        // Le membre revient sans avoir payé : le prestataire renvoie aussi après un
         // abandon. Visiter l'adresse ne doit rien confirmer.
         mvc.perform(get("/commande/{ref}/retour", reference))
                 .andExpect(status().is3xxRedirection());
@@ -371,7 +371,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
     void retourSansAucunPaiement() throws Exception {
         UUID reference = commander();
 
-        // Aucune tentative n'a été initiee : il n'y a rien à relire chez le
+        // Aucune tentative n'a été initiée : il n'y a rien à relire chez le
         // prestataire, et l'écran doit malgré tout répondre.
         mvc.perform(get("/commande/{ref}/retour", reference))
                 .andExpect(status().is3xxRedirection())
@@ -395,7 +395,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         mvc.perform(post(urlPaiement).with(csrf()).param("issue", "REUSSITE"));
         mvc.perform(get("/commande/{ref}/retour", reference));
 
-        // Reproposer le paiement a qui vient de payer invite à payer deux fois.
+        // Reproposer le paiement à qui vient de payer invite à payer deux fois.
         mvc.perform(get("/commande/{ref}/confirmation", reference))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
@@ -408,7 +408,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         String urlPaiement = urlDePaiement(commander());
 
         // Luc est authentifié, mais la commande est celle de Marie. Un 403
-        // confirmerait que la référence existe. Le projet répond 404 partout ou une
+        // confirmerait que la référence existe. Le projet répond 404 partout où une
         // ressource est nominative.
         mvc.perform(get(urlPaiement).with(user("luc@exemple.be")))
                 .andExpect(status().isNotFound());
@@ -427,9 +427,9 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
     @Test
     @DisplayName("notification puis retour : deux lignes distinctes, une seule transition")
     void lesDeuxDeclencheursSeLisentCoteACote(CapturedOutput journal) throws Exception {
-        // docs/deploiement.md §B.5 promet de « voir les deux arriver tour a tour, sans
+        // docs/deploiement.md §B.5 promet de « voir les deux arriver tour à tour, sans
         // double facture ». Avant ce lot la promesse n'était pas tenable : aucune ligne
-        // de journal ne distinguait le retour du membre de la notification serveur a
+        // de journal ne distinguait le retour du membre de la notification serveur à
         // serveur, et rien ne disait laquelle des deux avait écrit quelque chose.
         UUID reference = commander();
         String urlPaiement = urlDePaiement(reference);
@@ -437,7 +437,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         String numero = commandes.findByReference(reference).orElseThrow().getNumero();
 
         // Le paiement aboutit chez le prestataire sans que rien ne l'ait encore
-        // constate ici : c'est la notification qui arrive la première.
+        // constaté ici : c'est la notification qui arrive la première.
         prestataireFictif.programmerStatut(referencePrestataire, StatutPaiement.REUSSI);
         mvc.perform(post("/webhooks/paiement").param("id", referencePrestataire))
                 .andExpect(status().isOk());
@@ -446,7 +446,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
                 + referencePrestataire + " : statut relu = REUSSI, commande passee PAYEE, "
                 + "facture emise.");
 
-        // Le membre revient ensuite. Même chemin, même relecture, mais plus rien a
+        // Le membre revient ensuite. Même chemin, même relecture, mais plus rien à
         // écrire, et c'est ce que la ligne doit rendre visible.
         mvc.perform(get("/commande/{ref}/retour", reference))
                 .andExpect(status().is3xxRedirection());
@@ -479,7 +479,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection());
 
         // Un silence se confondrait avec une panne de journalisation. L'exploitant doit
-        // pouvoir distinguer « rien à relire » de « rien ne s'est execute ».
+        // pouvoir distinguer « rien à relire » de « rien ne s'est exécuté ».
         assertThat(journal).contains("Retour du membre pour la commande " + numero
                 + " : statut relu chez le prestataire = aucun, aucune tentative n a "
                 + "quitte le site.");

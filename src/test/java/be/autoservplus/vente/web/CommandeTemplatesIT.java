@@ -261,11 +261,11 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .findByUtilisateurEmailAndTypeDocument(
                         "marie@exemple.be", TypeDocumentConsentement.CGV);
         assertThat(preuves).hasSize(1);
-        // Comparée a la version REELLEMENT en vigueur et non a un identifiant écrit ici :
+        // Comparée à la version RÉELLEMENT en vigueur et non à un identifiant écrit ici :
         // ce que ce test doit établir, c'est que la conversion fige la version du jour,
-        // pas laquelle elle est. Le littéral « CGV-2026-01 » qui figurait la a fait
-        // échouer ce test a la publication de CGV-2026-02 (V35), alors que le
-        // comportement verifie n'avait pas bouge : un test couple au calendrier
+        // pas laquelle elle est. Le littéral « CGV-2026-01 » qui figurait là a fait
+        // échouer ce test à la publication de CGV-2026-02 (V35), alors que le
+        // comportement vérifié n'avait pas bougé : un test couplé au calendrier
         // editorial des conditions générales, ce qui n'est pas son sujet.
         assertThat(preuves.get(0).getVersionAcceptee())
                 .isEqualTo(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV));
@@ -273,8 +273,8 @@ class CommandeTemplatesIT extends SocleIntegration {
         assertThat(preuves.get(0).getAdresseIp()).isEqualTo("127.0.0.1");
 
         // Les lignes ont été DEPLACEES : preuve COTE BASE, après vidage de la session
-        // (le clear ci-dessus). Le panier RECHARGE depuis PostgreSQL n'a plus aucune
-        // ligne, ce n'est pas un état d'instance en mémoire. La gestion du piege
+        // (le clear ci-dessus). Le panier RECHARGÉ depuis PostgreSQL n'a plus aucune
+        // ligne, ce n'est pas un état d'instance en mémoire. La gestion du piège
         // orphanRemoval est donc vérifiée là où elle compte : sur les FK.
         Panier recharge = paniers.findByMembreEmail("marie@exemple.be").orElseThrow();
         assertThat(recharge.getLignes())
@@ -290,7 +290,7 @@ class CommandeTemplatesIT extends SocleIntegration {
     @DisplayName("stock devenu insuffisant : refus TOTAL, panier intact, zero commande, zero preuve")
     void stockInsuffisantRefusTotal() throws Exception {
         remplirLePanier();
-        // Un autre membre a rafle le stock entre l'ajout au panier et la conversion.
+        // Un autre membre a raflé le stock entre l'ajout au panier et la conversion.
         plaquettes.setQuantiteStock(1);
         pieces.saveAndFlush(plaquettes);
 

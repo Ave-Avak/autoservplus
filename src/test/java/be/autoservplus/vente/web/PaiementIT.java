@@ -49,8 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Chaine de paiement de bout en bout contre le BOUCHON : conversion, initiation
- * (URL du prestataire), webhook anonyme sans CSRF traite via la relecture du
+ * Chaîne de paiement de bout en bout contre le BOUCHON : conversion, initiation
+ * (URL du prestataire), webhook anonyme sans CSRF traité via la relecture du
  * statut, décrément du stock, idempotence du rejeu. Aucun appel Mollie réel :
  * la passerelle de production n'est active qu'en profil prod.
  */
@@ -171,7 +171,7 @@ class PaiementIT extends SocleIntegration {
         prestataireFictif.programmerStatut(referencePrestataire, StatutPaiement.REUSSI);
 
         // Le prestataire appelle sans session ni jeton : c'est la configuration
-        // reelle de sécurité qui laisse passer, et la RELECTURE du statut qui decide.
+        // réelle de sécurité qui laisse passer, et la RELECTURE du statut qui décide.
         mvc.perform(post("/webhooks/paiement").with(anonymous())
                         .param("id", referencePrestataire))
                 .andExpect(status().isOk());
