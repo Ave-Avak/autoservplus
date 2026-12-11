@@ -19,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Le verrou de la commande relit son état (AUD-23). Une commande déjà chargée dans la
+ * Le verrou de la commande relit son état. Une commande déjà chargée dans la
  * transaction, par le paiement ou l'historique du membre, était rendue telle quelle par la
  * requête verrouillée, avec le statut d'avant le verrou. Le test change le statut dans une
  * autre transaction entre la lecture et le verrou : la commande verrouillée doit le montrer.

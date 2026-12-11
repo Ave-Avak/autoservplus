@@ -438,7 +438,7 @@ public class Rdv extends BaseEntity {
     }
 
     /**
-     * Annulation d'un rendez-vous à venir quand son client supprime son compte (F23, AUD-389) :
+     * Annulation d'un rendez-vous à venir quand son client supprime son compte (F23) :
      * le créneau se libère et le garage n'attend plus personne. Sans le délai d'annulation du
      * membre (RM-11), qui protège le planning d'un désistement tardif : un compte supprimé ne
      * viendra pas, tenir le créneau n'aurait plus de sens. Sans motif écrit : l'origine dit la

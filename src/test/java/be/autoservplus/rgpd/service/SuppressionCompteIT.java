@@ -223,7 +223,7 @@ class SuppressionCompteIT extends SocleIntegration {
         Vehicule retiree = vehicule(marie, "1-RET-" + COMPTEUR.getAndIncrement());
         jdbc.update("UPDATE vehicule SET deleted_at = now(), deleted_by = ? WHERE id = ?", marie.getEmail(), retiree.getId());
         // Un dossier annulé pour historique : le véhicule retiré est anonymisé, et non supprimé
-        // physiquement, et son deleted_by porte encore l'adresse du membre (AUD-46).
+        // physiquement, et son deleted_by porte encore l'adresse du membre.
         jdbc.update("INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva) VALUES (?, ?, 'ANNULEE', 0)",
                 "INT-RET-" + retiree.getId(), retiree.getId());
 

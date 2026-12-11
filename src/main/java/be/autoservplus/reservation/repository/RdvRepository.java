@@ -80,7 +80,7 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
 
     /**
      * Rendez-vous en attente ou confirmés d'un membre dont le début est à venir : ceux que la
-     * suppression de son compte annule (AUD-389).
+     * suppression de son compte annule.
      */
     @Query("""
             SELECT r FROM Rdv r

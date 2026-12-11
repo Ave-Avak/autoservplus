@@ -163,7 +163,7 @@ public class SuppressionCompteService {
 
     /**
      * Tout ce qui suspend la suppression, pour l'écran : prestation payée non exécutée, dossier
-     * d'atelier ouvert, rétractation non traitée (AUD-48, AUD-35). Le formulaire ne s'affiche que
+     * d'atelier ouvert, rétractation non traitée. Le formulaire ne s'affiche que
      * sans blocage (règle 3), le service refuse aussi.
      */
     @Transactional(readOnly = true)
@@ -251,7 +251,7 @@ public class SuppressionCompteService {
         // motif, le marqueur ne la recouvre donc pas.
         int textes = effacerLesTextesLibres(membre);
         int rendezVousAnnules = annulerLesRendezVousAVenir(membre);
-        // Le panier en cours part, les lignes d'une commande restent avec elle (AUD-390).
+        // Le panier en cours part, les lignes d'une commande restent avec elle.
         int lignesDuPanier = donnees.viderLePanier(membre.getId());
         // L'adresse IP des choix sans commande part. Celle de l'acceptation des conditions
         // générales liée à une commande reste, preuve du contrat (RGPD, art. 17.3.e).
@@ -398,7 +398,7 @@ public class SuppressionCompteService {
     }
 
     /**
-     * Textes libres écrits par le membre ou par le garage à son sujet (AUD-45) : vidés quand le
+     * Textes libres écrits par le membre ou par le garage à son sujet : vidés quand le
      * membre les a écrits, remplacés par le marqueur quand le garage les a écrits et que leur
      * présence compte (motif d'annulation lu par le tableau de bord, décision d'une rétractation).
      * Aucun n'est imprimé sur une facture ni sur une note de crédit, qui gardent leurs colonnes.
@@ -417,7 +417,7 @@ public class SuppressionCompteService {
     }
 
     /**
-     * Rendez-vous à venir annulés (AUD-389, décision du 2026-11-26) : le créneau se libère pour les
+     * Rendez-vous à venir annulés (décision du 2026-11-26) : le créneau se libère pour les
      * autres clients et le garage n'attend plus personne. L'avis part au garage seul, après la
      * validation, par l'origine de l'événement.
      *

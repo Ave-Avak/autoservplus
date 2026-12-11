@@ -101,7 +101,7 @@ public interface PaiementRepository extends JpaRepository<Paiement, Long> {
      * Vrai si un remboursement de ce paiement est passé par le prestataire, réussi ou échoué
      * depuis (V1003). Une requête de comptage, et non une lecture du paiement : chargé ici, hors
      * verrou, il resterait l'instance gérée que le verrou rendrait ensuite sans la relire, et
-     * l'écriture qui suit échouerait sur sa version (même piège que AUD-23).
+     * l'écriture qui suit échouerait sur sa version, piège que {@link CommandeVerrou} évite.
      */
     @Query("""
             SELECT COUNT(p) > 0 FROM Paiement p

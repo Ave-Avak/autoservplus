@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Reprise des factures que l'émission au paiement n'a pas produites (F31, AUD-93).
+ * Reprise des factures que l'émission au paiement n'a pas produites (F31).
  *
  * <p>{@link FacturationPaiementListener} émet la facture après la validation du paiement. S'il
  * échoue, l'encaissement reste acquis et la commande payée restait sans facture, sans autre

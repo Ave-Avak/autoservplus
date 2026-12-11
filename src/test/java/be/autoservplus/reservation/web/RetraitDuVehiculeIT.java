@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Retrait d'un véhicule par le membre (AUD-28) : refusé tant qu'un rendez-vous à venir ou un
+ * Retrait d'un véhicule par le membre : refusé tant qu'un rendez-vous à venir ou un
  * dossier ouvert le désigne, la raison remplaçant le bouton. Et un véhicule retiré reste
  * lisible au garage avec ses rendez-vous et ses dossiers, l'entité ne portant plus de
  * restriction de suppression logique.

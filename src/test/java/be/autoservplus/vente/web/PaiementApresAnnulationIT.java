@@ -278,7 +278,7 @@ class PaiementApresAnnulationIT extends SocleIntegration {
         assertThat(rembourse.getReferenceRemboursement()).startsWith("re_fictif_");
         assertThat(prestataire.lireEtat(chezLePrestataire).statut())
                 .as("remboursé chez le prestataire").isEqualTo(StatutPaiement.REMBOURSE);
-        // Le prestataire renotifie le paiement, désormais remboursé (AUD-113) : réponse normale,
+        // Le prestataire renotifie le paiement, désormais remboursé : réponse normale,
         // rien ne change, aucune transition interdite ni erreur 500.
         mvc.perform(post("/webhooks/paiement").with(anonymous()).param("id", chezLePrestataire))
                 .andExpect(status().isOk());

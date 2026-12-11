@@ -7,8 +7,8 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Ce que la suppression du compte efface ou neutralise hors des entités du membre (F23, AUD-45,
- * AUD-46, AUD-390, AUD-391) : son panier, l'adresse IP de ses consentements, les textes libres
+ * Ce que la suppression du compte efface ou neutralise hors des entités du membre (F23) :
+ * son panier, l'adresse IP de ses consentements, les textes libres
  * écrits par lui ou à son sujet, et son adresse sur les véhicules qu'il a retirés.
  *
  * <p>Règle de conservation : rien ici ne touche une facture ni une note de crédit. Elles gardent
@@ -103,7 +103,7 @@ public interface DonneesDuMembreSuppressionRepository extends Repository<Utilisa
     /**
      * Adresse du membre sur les véhicules qu'il a lui-même retirés de son parc
      * ({@code VehiculeService.supprimer} écrit l'auteur du retrait dans {@code deleted_by}). Le
-     * balayage des traces d'audit ne lit que {@code created_by} et {@code updated_by} (AUD-46).
+     * balayage des traces d'audit ne lit que {@code created_by} et {@code updated_by}.
      */
     @Modifying
     @Query(value = """

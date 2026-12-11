@@ -16,7 +16,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Reprise des factures manquantes (AUD-93) : une commande payée depuis plus de cinq minutes et
+ * Reprise des factures manquantes : une commande payée depuis plus de cinq minutes et
  * restée sans facture reçoit la sienne au passage de la tâche. Une commande payée à l'instant est
  * laissée à l'émission ordinaire, et un second passage n'émet rien de plus.
  *

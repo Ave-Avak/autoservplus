@@ -113,7 +113,7 @@ public class VehiculeService {
 
         // Le préfixe ANON- est la plaque de substitution d'un véhicule anonymisé à la suppression
         // d'un compte (ANON- suivi de l'identifiant). Une plaque saisie ainsi pouvait prendre celle
-        // d'un véhicule à anonymiser et faire échouer la suppression de ce compte (AUD-104).
+        // d'un véhicule à anonymiser et faire échouer la suppression de ce compte.
         if (plaqueNormalisee.startsWith("ANON-")) {
             throw new RefusTraduit("vehicule.erreur.plaque-reservee",
                     "La plaque " + plaqueNormalisee + " est réservée par l'application.");
@@ -169,7 +169,7 @@ public class VehiculeService {
      * <p>L'historique des interventions le référençant reste intact : effacer le
      * véhicule reviendrait à effacer des factures déjà émises.</p>
      *
-     * <p>Refusé tant qu'un rendez-vous à venir ou un dossier ouvert le désigne (AUD-28) : le
+     * <p>Refusé tant qu'un rendez-vous à venir ou un dossier ouvert le désigne : le
      * créneau resterait pris et le client se présenterait pour un véhicule qu'il ne voit plus.</p>
      *
      * @throws RefusTraduit rendez-vous à venir ou dossier ouvert sur ce véhicule

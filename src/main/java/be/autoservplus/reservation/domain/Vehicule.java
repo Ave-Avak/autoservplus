@@ -16,7 +16,7 @@ import java.util.UUID;
  * plaque peut être reattribuee par la DIV après radiation, donc l'unicité ne peut pas
  * porter sur l'ensemble de l'historique.</p>
  *
- * <p>Écart assumé à la règle du soft delete filtré par défaut (registre, AUD-28, Q-I4-1 a) :
+ * <p>Écart assumé à la règle du soft delete filtré par défaut :
  * pas de {@code @SQLRestriction} ici. Un véhicule retiré reste désigné par ses rendez-vous, ses
  * dossiers et ses factures pendant sept ans, et la restriction le faisait disparaître de toute
  * jointure : un rendez-vous ou un dossier d'un véhicule retiré quittait l'agenda et les listes du

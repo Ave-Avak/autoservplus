@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Ce qui suspend la suppression du compte d'un membre (F23, AUD-48, AUD-35) : un dossier
+ * Ce qui suspend la suppression du compte d'un membre (F23) : un dossier
  * d'atelier ouvert, une demande de rétractation que le garage n'a pas traitée. Requêtes natives :
  * le compte se lit depuis l'atelier et la rétractation sans charger leurs entités.
  */

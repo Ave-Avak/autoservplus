@@ -309,7 +309,7 @@ public class CommandeController {
             // produit en répétition avec un jeton mal collé, où seul l'écran parlait.
             // Un refus du prestataire (réponse 4xx) ne se règle pas en réessayant : clé ou
             // profil mal réglé, montant refusé. Le client est invité à écrire au garage, et
-            // le journal le dit en erreur, puisque l'exploitant doit agir (AUD-120).
+            // le journal le dit en erreur, puisque l'exploitant doit agir.
             if (e instanceof PrestataireRefusException) {
                 JOURNAL.error("Prestataire de paiement : refus pour la commande {} : {}",
                         reference, e.getMessage(), e);

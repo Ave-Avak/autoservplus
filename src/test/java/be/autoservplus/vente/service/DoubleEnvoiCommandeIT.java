@@ -33,8 +33,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Deux envois simultanés de « Commander » pour le même panier, double clic ou deux onglets
- * (AUD-24). Avant le verrou du panier, les deux lisaient les mêmes lignes et créaient deux
+ * Deux envois simultanés de « Commander » pour le même panier, double clic ou deux onglets.
+ * Avant le verrou du panier, les deux lisaient les mêmes lignes et créaient deux
  * commandes, la première vidée par la seconde. Le second attend désormais le premier, lit un
  * panier vide et est refusé : une seule commande, qui porte toutes les lignes.
  *

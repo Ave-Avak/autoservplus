@@ -46,7 +46,7 @@ public class Commande extends BaseEntity {
 
     /**
      * Verrouillage optimiste (V1001) : deux écritures concurrentes hors du verrou pessimiste
-     * ne se recouvrent plus en silence, la seconde échoue (AUD-23). Le verrou pessimiste de
+     * ne se recouvrent plus en silence, la seconde échoue. Le verrou pessimiste de
      * {@code CommandeVerrou} reste la voie des traitements qui se croisent sur le paiement.
      */
     @Version

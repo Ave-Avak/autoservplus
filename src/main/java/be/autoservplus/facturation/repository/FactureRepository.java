@@ -25,7 +25,7 @@ public interface FactureRepository extends JpaRepository<Facture, Long> {
 
     /**
      * Commandes payées avant {@code avant} et restées sans facture : l'émission qui suit le
-     * paiement a échoué (AUD-93). Lues par la reprise des factures, de la plus ancienne à la
+     * paiement a échoué. Lues par la reprise des factures, de la plus ancienne à la
      * plus récente, pour que la numérotation suive l'ordre des paiements autant que possible.
      */
     @Query(value = """

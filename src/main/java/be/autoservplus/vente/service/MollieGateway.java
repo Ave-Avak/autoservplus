@@ -416,7 +416,7 @@ public class MollieGateway implements PrestatairePaiement {
             return appel.get();
         } catch (HttpClientErrorException refus) {
             // Réponse 4xx : le prestataire a lu la demande et l'a refusée. Réessayer n'y
-            // changerait rien, l'écran ne doit pas le proposer (AUD-120). Le statut seul.
+            // changerait rien, l'écran ne doit pas le proposer. Le statut seul.
             throw new PrestataireRefusException("Refus du prestataire de paiement (" + operation
                     + ", HTTP " + refus.getStatusCode().value() + ").", refus);
         } catch (RestClientException echec) {

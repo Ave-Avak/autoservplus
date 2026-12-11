@@ -32,7 +32,7 @@ public interface PanierRepository extends JpaRepository<Panier, Long> {
     /**
      * Verrou du panier du membre (SELECT FOR UPDATE), pris avant de le lire pour le convertir en
      * commande. Deux envois simultanés de « Commander », double clic ou deux onglets, lisaient
-     * les mêmes lignes et créaient deux commandes, la première vidée par la seconde (AUD-24). Le
+     * les mêmes lignes et créaient deux commandes, la première vidée par la seconde. Le
      * second attend le premier, puis lit un panier vide. Requête native et sans jointure externe :
      * PostgreSQL refuse un verrou sur le côté facultatif d'une jointure externe.
      */
