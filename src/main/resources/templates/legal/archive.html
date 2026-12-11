@@ -31,7 +31,8 @@
         <dd th:text="${#temporals.format(archive.dateEffet(), 'dd/MM/yyyy')}">24/08/2026</dd>
 
         <dt th:text="#{legal.archive.langue}">Langue du texte affiché</dt>
-        <dd th:text="${archive.langue()}">fr</dd>
+        <!--/* Le nom de la langue écrit dans cette langue, comme au sélecteur de l'en-tête. */-->
+        <dd th:lang="${archive.langue()}" th:text="#{'langue.' + ${archive.langue()}}">Français</dd>
     </dl>
 
     <!--/* Une version retirée du jeu résolvable reste consultable : une preuve qui la

@@ -297,6 +297,15 @@ class DocumentsLegauxIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("le texte archivé nomme sa langue, écrite dans cette langue, et non son code")
+        void langueDuTexteArchiveParSonNom() throws Exception {
+            mvc.perform(get("/documents/cgv/CGV-2026-05").with(anonymous()).header("Accept-Language", "nl"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(Matchers.containsString("<dd lang=\"nl\">Nederlands</dd>")))
+                    .andExpect(content().string(Matchers.not(Matchers.containsString("<dd>nl</dd>"))));
+        }
+
+        @Test
         @DisplayName("l archive des CGV porte l identite du garage sous l article 1, pas celle des cookies")
         void identiteSousLArticle1() throws Exception {
             // L'article 1 renvoie au garage « identifie ci-dessous » : sans l'identité, le
