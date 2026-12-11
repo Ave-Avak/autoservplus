@@ -58,6 +58,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import org.springframework.dao.DataAccessException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,6 +92,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
     private static final String MARIE = "marie.planif@exemple.be";
     private static final String JEAN = "jean.planif@exemple.be";
+    private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
 
     @Autowired private MockMvc mvc;
     @Autowired private Clock horloge;
@@ -203,7 +205,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     /** Rendez-vous ordinaire de Marie, sans paiement ni dossier, au premier créneau libre. */
     private UUID rendezVousOrdinaire(String nom) {
         UUID prestation = prestation(nom).getReference();
-        LocalDate jour = LocalDate.now(fuseau.zone()).plusDays(2);
+        LocalDate jour = fuseau.jour(horloge.instant()).plusDays(2);
         for (int i = 0; i < 40; i++, jour = jour.plusDays(1)) {
             var creneaux = rdvService.creneauxPour(jour, List.of(prestation));
             if (!creneaux.isEmpty()) {
@@ -399,8 +401,12 @@ class RendezVousCommandeIT extends SocleIntegration {
 
         String page = mvc.perform(get("/admin/commandes-a-planifier/{ref}", commande).with(admin).locale(Locale.FRENCH))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // Le champ du formulaire sans rendez-vous, rendu sur deux lignes. Celui du formulaire des
+        // créneaux n'existe que si le premier jour de la fenêtre en a : commandée le 10/12/2026,
+        // la commande ouvrait sa fenêtre le 25/12, férié.
         assertThat(page).contains("n&#39;a pas demandé l&#39;exécution pendant le délai de rétractation")
-                .contains("name=\"vehicule\" value=\"" + golf + "\"")
+                .containsPattern("name=\"vehicule\"\\s+value=\"" + golf + "\">\\s*"
+                        + Pattern.quote("<p>Véhicule choisi par le client : Volkswagen Golf"))
                 .contains("Ouvrir le dossier sans rendez-vous");
 
         String redirection = mvc.perform(post("/admin/commandes-a-planifier/{ref}", commande).with(admin).with(csrf())
@@ -486,7 +492,7 @@ class RendezVousCommandeIT extends SocleIntegration {
 
     /** Premier créneau proposé au récapitulatif pour la Golf, avec ou sans la demande VI.53. */
     private String premierCreneauAuRecapitulatif(boolean renonciationVi53) {
-        LocalDate jour = LocalDate.now(fuseau.zone());
+        LocalDate jour = fuseau.jour(horloge.instant());
         for (int i = 0; i < 60; i++, jour = jour.plusDays(1)) {
             var creneaux = commandeService.creneauxAuRecapitulatif(MARIE, golf, jour, renonciationVi53);
             if (!creneaux.isEmpty()) {
@@ -1162,7 +1168,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         String chezLePrestataire = jdbc.queryForObject("""
                 SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
                 """, String.class, commande);
-        LocalDate jour = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+        LocalDate jour = LocalDate.ofInstant(horloge.instant(), BRUXELLES);
         String aujourdhui = jour.toString();
         String hier = jour.minusDays(1).toString();
 
@@ -1364,7 +1370,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     @DisplayName("récapitulatif d'une prestation : à partir du lendemain de la rétractation, au plus tard après le délai d'engagement")
     void recapitulatifADeuxBornes() throws Exception {
         panierService.ajouterService(MARIE, prestation("Freins annoncés").getReference(), 1);
-        LocalDate aujourdhui = fuseau.jour(java.time.Instant.now());
+        LocalDate aujourdhui = fuseau.jour(horloge.instant());
         java.time.format.DateTimeFormatter format =
                 java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
         int engagement = jdbc.queryForObject("SELECT delai_engagement_jours FROM parametre_atelier", Integer.class);
