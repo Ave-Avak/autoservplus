@@ -14,11 +14,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Acces aux pieces detachees du catalogue.
+ * Accès aux pièces détachées du catalogue.
  *
- * <p>Les requetes de consultation chargent la categorie par JOIN FETCH dans la meme
- * requete. Sans cela, l affichage d une liste de n pieces declencherait n requetes
- * supplementaires, une par categorie : c est le probleme dit N+1.</p>
+ * <p>Les requêtes de consultation chargent la catégorie par JOIN FETCH dans la même
+ * requête. Sans cela, l'affichage d'une liste de n pièces déclencherait n requêtes
+ * supplémentaires, une par catégorie : c'est le problème dit N+1.</p>
  */
 public interface PieceRepository extends JpaRepository<Piece, Long> {
 
@@ -88,14 +88,14 @@ public interface PieceRepository extends JpaRepository<Piece, Long> {
                           @Param("motif") String motif, Pageable pagination);
 
     /**
-     * Nombre de lignes d historique referencant la piece (RM-29) : lignes de panier
-     * ou de commande ({@code ligne_panier}) et lignes d intervention. Requete native :
+     * Nombre de lignes d'historique référençant la pièce (RM-29) : lignes de panier
+     * ou de commande ({@code ligne_panier}) et lignes d'intervention. Requête native :
      * elle est le miroir applicatif exact des FK {@code ON DELETE RESTRICT}
      * ({@code fk_ligne_panier_piece}, {@code fk_ligne_interv_piece}) sans imposer au
-     * module catalogue de dependre des entites des modules vente et intervention.
-     * La table {@code photo}, en CASCADE, est une illustration propre a la piece et
-     * ne bloque pas. Toute nouvelle table referencant {@code piece} doit s ajouter
-     * ici : en cas d oubli, le RESTRICT en base refuse quand meme la suppression.
+     * module catalogue de dépendre des entités des modules vente et intervention.
+     * La table {@code photo}, en CASCADE, est une illustration propre à la pièce et
+     * ne bloque pas. Toute nouvelle table référençant {@code piece} doit s'ajouter
+     * ici : en cas d'oubli, le RESTRICT en base refuse quand même la suppression.
      * Une pièce présente dans la composition d'une prestation compte aussi (V76) : la
      * retirer changerait ce que la prestation consomme, elle se désactive. De même une pièce
      * incluse dans une ligne d'intervention, ou citée par leur journal (V77).
@@ -138,7 +138,7 @@ public interface PieceRepository extends JpaRepository<Piece, Long> {
     List<Piece> findByCategorieCodeAndActifTrueOrderByLibelleAsc(
             @Param("codeCategorie") String codeCategorie);
 
-    /** Pieces dont le stock a atteint ou franchi le seuil d alerte. */
+    /** Pièces dont le stock a atteint ou franchi le seuil d'alerte. */
     @Query("""
             SELECT p FROM Piece p JOIN FETCH p.categorie
             WHERE p.actif = true AND p.quantiteStock <= p.seuilAlerte

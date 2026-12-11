@@ -11,11 +11,11 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 /**
- * Formulaire de creation (A4) et de modification (A5) d une piece.
+ * Formulaire de création (A4) et de modification (A5) d'une pièce.
  *
- * <p>Memes principes que {@link PrestationForm} : cles i18n pour les messages,
- * et {@code referenceFabricant} saisissable uniquement a la creation (ancre
- * d unicite, en champ cache a l edition, ignoree par le service).</p>
+ * <p>Mêmes principes que {@link PrestationForm} : clés i18n pour les messages,
+ * et {@code referenceFabricant} saisissable uniquement à la création (ancre
+ * d'unicité, en champ caché à l'édition, ignorée par le service).</p>
  */
 public class PieceForm {
 

@@ -11,11 +11,11 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Vue d un element du catalogue destinee a l affichage.
+ * Vue d'un élément du catalogue destinée à l'affichage.
  *
- * <p>Les entites ne sont jamais transmises aux vues : cela evite d exposer des champs
- * internes et empeche le declenchement de chargements paresseux hors transaction. Le
- * meme objet pourra etre serialise en JSON le jour ou une API sera exposee.</p>
+ * <p>Les entités ne sont jamais transmises aux vues : cela évite d'exposer des champs
+ * internes et empêche le déclenchement de chargements paresseux hors transaction. Le
+ * même objet pourra être sérialisé en JSON le jour ou une API sera exposée.</p>
  *
  * <p>Le libellé, la description et la catégorie sont rendus dans la langue demandée, ou
  * en français quand leur traduction manque. Les trois champs {@code langue...} disent
@@ -143,7 +143,7 @@ public record ArticleVue(
                 piece.getCategorie().getRayon().orElseThrow());
     }
 
-    /** Duree formatee pour l affichage : « 1 h 30 » plutot que « 90 minutes ». */
+    /** Durée formatée pour l'affichage : « 1 h 30 » plutôt que « 90 minutes ». */
     public String dureeLisible() {
         if (dureeMinutes == null) {
             return null;

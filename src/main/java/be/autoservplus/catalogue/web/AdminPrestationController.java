@@ -38,21 +38,21 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Ecrans d administration des prestations (A1, A2, A3) sous
+ * Écrans d'administration des prestations (A1, A2, A3) sous
  * /admin/catalogue/prestations.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
- * {@link AdminCatalogueService} redouble par {@code @PreAuthorize} en defense en
- * profondeur, comme les autres controleurs admin. Pattern PRG + flash. Les
- * messages passent par le {@code MessageSource} (cles {@code admin.catalogue.*}),
- * comme le panier. Les refus d unicite sont raccroches au champ fautif du
- * formulaire plutot que jetes en message global : l administrateur corrige sans
- * chercher. {@link RessourceIntrouvableException} n est pas catchee sur les URL a
- * reference : une reference inconnue remonte en 404.</p>
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
+ * {@link AdminCatalogueService} redoublé par {@code @PreAuthorize} en défense en
+ * profondeur, comme les autres contrôleurs admin. Pattern PRG + flash. Les
+ * messages passent par le {@code MessageSource} (clés {@code admin.catalogue.*}),
+ * comme le panier. Les refus d'unicité sont raccroches au champ fautif du
+ * formulaire plutôt que jetés en message global : l'administrateur corrige sans
+ * chercher. {@link RessourceIntrouvableException} n'est pas catchée sur les URL a
+ * référence : une référence inconnue remonte en 404.</p>
  *
  * <p>Le retrait passe par une page de confirmation qui applique le diagnostic
- * RM-29 : suppression definitive proposee seulement si aucun historique ne
- * reference la prestation, desactivation sinon, jamais les deux.</p>
+ * RM-29 : suppression définitive proposée seulement si aucun historique ne
+ * référence la prestation, désactivation sinon, jamais les deux.</p>
  */
 @Controller
 @RequestMapping("/admin/catalogue/prestations")
@@ -91,7 +91,7 @@ public class AdminPrestationController {
         return "admin/catalogue/prestations";
     }
 
-    // --- creation (A1) ----------------------------------------------------------------
+    // --- création (A1) ----------------------------------------------------------------
 
     @GetMapping("/nouvelle")
     public String afficherCreation(Model modele) {
@@ -118,11 +118,11 @@ public class AdminPrestationController {
         } catch (PrixPoseSeuleRefuseException e) {
             erreurs.rejectValue("prixPoseSeuleHtva", e.getCleMessage());
         } catch (IllegalArgumentException e) {
-            // garde du domaine : taux de TVA hors de la liste belge (POST forge)
+            // garde du domaine : taux de TVA hors de la liste belge (POST forgé)
             erreurs.rejectValue("tauxTva", "admin.catalogue.erreur.taux");
         } catch (RegleMetierException | RessourceIntrouvableException e) {
-            // categorie inconnue ou du mauvais type : n arrive que par POST forge,
-            // le select ne propose que des categories SERVICE actives
+            // catégorie inconnue ou du mauvais type : n'arrive que par POST forgé,
+            // le select ne propose que des catégories SERVICE actives
             erreurs.rejectValue("codeCategorie", "admin.catalogue.erreur.categorie");
         }
         return preparerFormulaire(formulaire, false, null, modele);
@@ -201,7 +201,7 @@ public class AdminPrestationController {
 
     // --- retrait (A3, RM-29) ----------------------------------------------------------
 
-    /** Page de confirmation : le diagnostic RM-29 decide de l action proposee. */
+    /** Page de confirmation : le diagnostic RM-29 décide de l'action proposée. */
     @GetMapping("/{reference}/supprimer")
     public String afficherSuppression(@PathVariable UUID reference, Model modele) {
         modele.addAttribute("titre", msg("admin.catalogue.supprimer.titre"));
@@ -253,9 +253,9 @@ public class AdminPrestationController {
         modele.addAttribute("reference", reference);
         modele.addAttribute("categories", service.categoriesDePrestations());
         modele.addAttribute("tauxAdmis", TauxTvaBelge.TAUX_ADMIS);
-        // BL-7 : historique des modifications de CET article. La methode existait depuis
-        // l historisation A2/A5 (V25) sans aucun appelant de production. C est ici
-        // qu elle sert, au plus pres de ce qu elle decrit.
+        // BL-7 : historique des modifications de CET article. La méthode existait depuis
+        // l'historisation A2/A5 (V25) sans aucun appelant de production. C'est ici
+        // qu'elle sert, au plus près de ce qu'elle décrit.
         if (edition) {
             modele.addAttribute("historique", service.historiquePrestation(reference));
             modele.addAttribute("composition", service.compositionDe(reference));

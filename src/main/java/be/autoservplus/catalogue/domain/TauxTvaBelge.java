@@ -15,7 +15,7 @@ import java.util.List;
  */
 public final class TauxTvaBelge {
 
-    /** Liste exposee aux formulaires d administration pour construire le choix. */
+    /** Liste exposée aux formulaires d'administration pour construire le choix. */
     public static final List<BigDecimal> TAUX_ADMIS = List.of(
             new BigDecimal("6.00"),
             new BigDecimal("12.00"),
@@ -30,7 +30,7 @@ public final class TauxTvaBelge {
     }
 
     /**
-     * @return le taux tel quel s il est admis
+     * @return le taux tel quel s'il est admis
      * @throws IllegalArgumentException pour tout taux hors de la liste belge
      */
     public static BigDecimal verifier(BigDecimal taux) {

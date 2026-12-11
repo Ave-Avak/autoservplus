@@ -6,11 +6,11 @@ import be.autoservplus.catalogue.domain.UnitePrestation;
 import java.math.BigDecimal;
 
 /**
- * Donnees saisies par l administrateur pour creer (A1) ou modifier (A2) une prestation.
+ * Données saisies par l'administrateur pour créer (A1) ou modifier (A2) une prestation.
  *
- * <p>Le meme objet sert aux deux operations : les champs sont identiques, seule
- * l interpretation du {@code code} differe, exige a la creation, ignore a la
- * modification (le code est l identite technique de la prestation, immuable).</p>
+ * <p>Le même objet sert aux deux opérations : les champs sont identiques, seule
+ * l'interprétation du {@code code} diffère, exigé à la création, ignoré à la
+ * modification (le code est l'identité technique de la prestation, immuable).</p>
  *
  * @param traductions libellé et description en néerlandais et en anglais, ou {@code null}
  *                    pour laisser les traductions existantes en l'état

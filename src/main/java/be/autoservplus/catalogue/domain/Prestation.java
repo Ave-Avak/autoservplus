@@ -16,10 +16,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Prestation proposee par le garage : vidange, remplacement de plaquettes, diagnostic.
+ * Prestation proposée par le garage : vidange, remplacement de plaquettes, diagnostic.
  *
- * <p>La classe se nomme Prestation et non Service afin d eviter toute confusion avec
- * l annotation Spring du meme nom. La table sous-jacente reste {@code service}.</p>
+ * <p>La classe se nomme Prestation et non Service afin d'éviter toute confusion avec
+ * l'annotation Spring du même nom. La table sous-jacente reste {@code service}.</p>
  */
 @Entity
 @Table(name = "service")
@@ -143,7 +143,7 @@ public class Prestation extends BaseEntity {
     }
 
     /**
-     * Prix affiche au client, taxe comprise.
+     * Prix affiché au client, taxe comprise.
      *
      * <p>La règle RM-30 impose que les prix présentés au consommateur soient exprimés
      * toutes taxes comprises. C'est le nombre même qui sert au total d'une ligne : le prix
@@ -153,7 +153,7 @@ public class Prestation extends BaseEntity {
         return CalculTva.unitaireTvac(prixHtva, tauxTva);
     }
 
-    /** Montant de la taxe pour une unite. */
+    /** Montant de la taxe pour une unité. */
     public BigDecimal montantTva() {
         return prixTvac().subtract(prixHtva);
     }
@@ -263,9 +263,9 @@ public class Prestation extends BaseEntity {
     }
 
     /**
-     * Deplace la prestation vers une autre categorie.
+     * Déplace la prestation vers une autre catégorie.
      *
-     * @throws IllegalArgumentException si la categorie visee est destinee aux pieces
+     * @throws IllegalArgumentException si la catégorie visée est destinée aux pièces
      */
     public void changerCategorie(Categorie nouvelleCategorie) {
         Objects.requireNonNull(nouvelleCategorie, "categorie");

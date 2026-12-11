@@ -52,27 +52,27 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Administration du catalogue depuis le back-office : creation et modification
- * des prestations (A1, A2) et des pieces (A4, A5), gestion du stock.
+ * Administration du catalogue depuis le back-office : création et modification
+ * des prestations (A1, A2) et des pièces (A4, A5), gestion du stock.
  *
- * <p>Meme decoupage que {@code AdminRdvService} : la protection d URL
- * {@code /admin/**} filtre le role ADMINISTRATEUR, et le service redouble par
- * {@code @PreAuthorize} de classe en defense en profondeur. La consultation
- * publique reste dans {@link CatalogueService}, qui n exige aucun role.</p>
+ * <p>Même decoupage que {@code AdminRdvService} : la protection d'URL
+ * {@code /admin/**} filtre le rôle ADMINISTRATEUR, et le service redouble par
+ * {@code @PreAuthorize} de classe en défense en profondeur. La consultation
+ * publique reste dans {@link CatalogueService}, qui n'exige aucun rôle.</p>
  *
- * <p>Les modifications A2/A5 ne reecrivent jamais un document deja emis : les
- * lignes de panier, de commande, de RDV et d intervention recopient prix, libelle
- * et taux a leur creation (valeurs figees), le catalogue du jour n a pas voix au
- * chapitre sur l historique. Le service s appuie sur cette recopie, il n a donc
- * aucune precaution supplementaire a prendre ici. L invariant est prouve par
+ * <p>Les modifications A2/A5 ne réécrivent jamais un document déjà émis : les
+ * lignes de panier, de commande, de RDV et d'intervention recopient prix, libellé
+ * et taux à leur création (valeurs figées), le catalogue du jour n'a pas voix au
+ * chapitre sur l'historique. Le service s'appuie sur cette recopie, il n'a donc
+ * aucune précaution supplémentaire à prendre ici. L'invariant est prouvé par
  * {@code AdminCatalogueServiceIT}.</p>
  *
- * <p>A2/A5 exigent aussi que les modifications soient <b>historisees (qui, quand,
- * quoi)</b> : chaque champ metier reellement modifie ecrit une ligne de
- * {@code historique_modification_catalogue}, dans la meme transaction que la
+ * <p>A2/A5 exigent aussi que les modifications soient <b>historisées (qui, quand,
+ * quoi)</b> : chaque champ métier réellement modifié écrit une ligne de
+ * {@code historique_modification_catalogue}, dans la même transaction que la
  * modification. La création d'un article et sa bascule actif ou inactif y entrent aussi,
- * que le geste vienne du back-office, de l'import ou de l'API. Ce journal trace l evolution du <b>catalogue</b> et rien d autre :
- * il ne dit rien des documents deja emis, qui par construction n ont pas bouge.</p>
+ * que le geste vienne du back-office, de l'import ou de l'API. Ce journal trace l'évolution du <b>catalogue</b> et rien d'autre :
+ * il ne dit rien des documents déjà émis, qui par construction n'ont pas bouge.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -123,7 +123,7 @@ public class AdminCatalogueService {
                 .map(ArticleVueAdmin::de);
     }
 
-    /** Catalogue complet des pieces, actives et inactives confondues, pour la composition d'un forfait. */
+    /** Catalogue complet des pièces, actives et inactives confondues, pour la composition d'un forfait. */
     public List<ArticleVueAdmin> piecesPourAdmin() {
         return pieces.catalogueComplet().stream().map(ArticleVueAdmin::de).toList();
     }
@@ -158,16 +158,16 @@ public class AdminCatalogueService {
         return categories.findByTypeAndActifTrueOrderByOrdreAsc(TypeCategorie.PIECE);
     }
 
-    // --- creation (A1, A4) -------------------------------------------------------------
+    // --- création (A1, A4) -------------------------------------------------------------
 
     /**
-     * Cree une categorie.
+     * Crée une catégorie.
      *
-     * @throws DoublonCatalogueException si le code est deja utilise
+     * @throws DoublonCatalogueException si le code est déjà utilise
      */
     @Transactional
     public Categorie creerCategorie(String code, String libelle, TypeCategorie type) {
-        // Unicite du code : invariant technique, aucun code RM du CdC ne la couvre.
+        // Unicité du code : invariant technique, aucun code RM du CdC ne la couvre.
         if (categories.existsByCode(code)) {
             throw new DoublonCatalogueException("code", code,
                     "Le code de categorie « %s » est deja utilise.".formatted(code));
@@ -176,21 +176,21 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Cree une prestation rattachee a une categorie de type SERVICE (A1).
+     * Crée une prestation rattachée à une catégorie de type SERVICE (A1).
      *
-     * @throws DoublonCatalogueException si le code ou le nom sont deja utilises
-     * @throws RegleMetierException      si la categorie est du mauvais type
+     * @throws DoublonCatalogueException si le code ou le nom sont déjà utilises
+     * @throws RegleMetierException      si la catégorie est du mauvais type
      */
     @Transactional
     public Prestation creerPrestation(DonneesPrestation donnees) {
-        // Unicite du code : invariant technique, sans code RM.
+        // Unicité du code : invariant technique, sans code RM.
         if (prestations.existsByCode(donnees.code())) {
             throw new DoublonCatalogueException("code", donnees.code(),
                     "Le code de prestation « %s » est deja utilise.".formatted(donnees.code()));
         }
-        // A1 : le nom du service est unique, validation serveur (le schema n impose
-        // l unicite que sur le code : ajouter une contrainte en base demanderait une
-        // migration, hors perimetre de ce lot).
+        // A1 : le nom du service est unique, validation serveur (le schéma n'impose
+        // l'unicité que sur le code : ajouter une contrainte en base demanderait une
+        // migration, hors périmètre de ce lot).
         if (prestations.existsByLibelleIgnoreCase(donnees.libelle())) {
             throw new DoublonCatalogueException("libelle", donnees.libelle(),
                     "Une prestation nommee « %s » existe deja.".formatted(donnees.libelle()));
@@ -216,15 +216,15 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Cree une piece rattachee a une categorie de type PIECE (A4), avec son stock initial.
+     * Crée une pièce rattachée à une catégorie de type PIECE (A4), avec son stock initial.
      *
-     * @throws DoublonCatalogueException si la reference fabricant existe deja
-     * @throws RegleMetierException      si la categorie est du mauvais type
+     * @throws DoublonCatalogueException si la référence fabricant existe déjà
+     * @throws RegleMetierException      si la catégorie est du mauvais type
      */
     @Transactional
     @PreAuthorize(ADMINISTRATEUR_OU_CLEF_D_ECRITURE)
     public Piece creerPiece(DonneesPiece donnees) {
-        // Unicite de la reference fabricant : invariant technique, sans code RM.
+        // Unicité de la référence fabricant : invariant technique, sans code RM.
         if (pieces.existsByReferenceFabricant(donnees.referenceFabricant())) {
             throw new DoublonCatalogueException("referenceFabricant", donnees.referenceFabricant(),
                     "La reference fabricant « %s » est deja enregistree."
@@ -252,26 +252,26 @@ public class AdminCatalogueService {
     // --- modification (A2, A5) ---------------------------------------------------------
 
     /**
-     * Modifie une prestation (A2). Le code, identite technique, est immuable : le
-     * champ {@code code} des donnees est ignore. Les documents deja emis ne sont pas
-     * touches : leurs lignes portent des valeurs figees.
+     * Modifie une prestation (A2). Le code, identité technique, est immuable : le
+     * champ {@code code} des données est ignoré. Les documents déjà émis ne sont pas
+     * touches : leurs lignes portent des valeurs figées.
      *
      * @throws DoublonCatalogueException si le nouveau nom est pris par une autre prestation
-     * @throws RegleMetierException      si la categorie visee est du mauvais type
+     * @throws RegleMetierException      si la catégorie visée est du mauvais type
      */
     @Transactional
     public Prestation modifierPrestation(UUID reference, DonneesPrestation donnees) {
         Prestation prestation = chargerPrestation(reference);
         // Unité fixée à la création (V72) : refusée avant toute autre modification.
         prestation.verifierUnite(donnees.unite());
-        // A1 s applique aussi a la modification : l exclusion de sa propre reference
+        // A1 s'applique aussi à la modification : l'exclusion de sa propre référence
         // permet de re-soumettre le formulaire sans changer le nom.
         if (prestations.existsByLibelleIgnoreCaseAndReferenceNot(donnees.libelle(), reference)) {
             throw new DoublonCatalogueException("libelle", donnees.libelle(),
                     "Une prestation nommee « %s » existe deja.".formatted(donnees.libelle()));
         }
-        // Photo AVANT prise apres les refus : une modification rejetee n a rien change,
-        // elle n a donc rien a historiser.
+        // Photo AVANT prise après les refus : une modification rejetee n'a rien change,
+        // elle n'a donc rien à historiser.
         Map<String, String> avant = etatDe(prestation);
         prestation.changerCategorie(categorieDeType(donnees.codeCategorie(), TypeCategorie.SERVICE));
         prestation.renommer(donnees.libelle());
@@ -295,10 +295,10 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Modifie une piece (A5). La reference fabricant, ancre d unicite, est immuable :
-     * le champ correspondant des donnees est ignore.
+     * Modifie une pièce (A5). La référence fabricant, ancre d'unicité, est immuable :
+     * le champ correspondant des données est ignoré.
      *
-     * @throws RegleMetierException si la categorie visee est du mauvais type
+     * @throws RegleMetierException si la catégorie visée est du mauvais type
      */
     @Transactional
     @PreAuthorize(ADMINISTRATEUR_OU_CLEF_D_ECRITURE)
@@ -327,12 +327,12 @@ public class AdminCatalogueService {
 
     // --- historique des modifications (A2, A5) -----------------------------------------
 
-    /** Historique des modifications d une prestation, du plus recent au plus ancien (A2). */
+    /** Historique des modifications d'une prestation, du plus récent au plus ancien (A2). */
     public List<ModificationCatalogueVue> historiquePrestation(UUID reference) {
         return historique(TypeEntiteCatalogue.PRESTATION, chargerPrestation(reference).getId());
     }
 
-    /** Historique des modifications d une piece, du plus recent au plus ancien (A5). */
+    /** Historique des modifications d'une pièce, du plus récent au plus ancien (A5). */
     public List<ModificationCatalogueVue> historiquePiece(UUID reference) {
         return historique(TypeEntiteCatalogue.PIECE, chargerPiece(reference).getId());
     }
@@ -540,9 +540,9 @@ public class AdminCatalogueService {
         });
     }
 
-    // --- suppression ou desactivation (A3, A6) -----------------------------------------
+    // --- suppression ou désactivation (A3, A6) -----------------------------------------
 
-    /** Diagnostic RM-29 pour l ecran de confirmation : l action adequate est proposee. */
+    /** Diagnostic RM-29 pour l'écran de confirmation : l'action adequate est proposée. */
     public PropositionSuppression propositionSuppressionPrestation(UUID reference) {
         Prestation prestation = chargerPrestation(reference);
         return new PropositionSuppression(prestation.getReference(), prestation.getCode(),
@@ -550,7 +550,7 @@ public class AdminCatalogueService {
                 prestation.isActif());
     }
 
-    /** Diagnostic RM-29 pour l ecran de confirmation : l action adequate est proposee. */
+    /** Diagnostic RM-29 pour l'écran de confirmation : l'action adequate est proposée. */
     public PropositionSuppression propositionSuppressionPiece(UUID reference) {
         Piece piece = chargerPiece(reference);
         return new PropositionSuppression(piece.getReference(), piece.getReferenceFabricant(),
@@ -559,17 +559,17 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Supprime definitivement une prestation (A3), sous la garde <b>RM-29</b> : refuse
-     * des qu un historique (reservation, panier, commande, intervention) la reference.
-     * Seule la desactivation est alors permise.
+     * Supprime définitivement une prestation (A3), sous la garde <b>RM-29</b> : refusé
+     * dès qu'un historique (réservation, panier, commande, intervention) la référence.
+     * Seule la désactivation est alors permise.
      *
-     * <p>Divergence assumee avec le principe « aucune suppression physique » du socle
-     * ({@code BaseEntity}) : pour un element jamais reference, la suppression definitive
-     * du CdC est prise au pied de la lettre. Il n y a aucun historique a proteger, et un
-     * simple soft delete gelerait a jamais son code ou sa reference fabricant, les
-     * contraintes d unicite n etant pas partielles sur {@code deleted_at}.</p>
+     * <p>Divergence assumée avec le principe « aucune suppression physique » du socle
+     * ({@code BaseEntity}) : pour un élément jamais référence, la suppression définitive
+     * du CdC est prise au pied de la lettre. Il n'y a aucun historique à protéger, et un
+     * simple soft delete gelerait a jamais son code ou sa référence fabricant, les
+     * contraintes d'unicité n'étant pas partielles sur {@code deleted_at}.</p>
      *
-     * @throws SuppressionRefuseeException si au moins une reference existe
+     * @throws SuppressionRefuseeException si au moins une référence existe
      */
     @Transactional
     public void supprimerDefinitivementPrestation(UUID reference) {
@@ -585,10 +585,10 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Supprime definitivement une piece (A6), sous la meme garde <b>RM-29</b> que la
+     * Supprime définitivement une pièce (A6), sous la même garde <b>RM-29</b> que la
      * prestation.
      *
-     * @throws SuppressionRefuseeException si au moins une reference existe
+     * @throws SuppressionRefuseeException si au moins une référence existe
      */
     @Transactional
     public void supprimerDefinitivementPiece(UUID reference) {
@@ -604,7 +604,7 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Desactivation RM-28 : disparait du catalogue public, reste lisible des historiques.
+     * Désactivation RM-28 : disparaît du catalogue public, reste lisible des historiques.
      * La bascule s'écrit à l'historique du catalogue comme toute modification : retirer un
      * article de la vente est une décision de gestion, et le journal d'audit doit dire qui
      * l'a prise. Sans effet ni trace si l'article est déjà dans l'état demandé.
@@ -619,7 +619,7 @@ public class AdminCatalogueService {
         basculer(chargerPrestation(reference), true);
     }
 
-    /** Desactivation RM-28, tracée comme celle d'une prestation. */
+    /** Désactivation RM-28, tracée comme celle d'une prestation. */
     @Transactional
     public void desactiverPiece(UUID reference) {
         basculer(chargerPiece(reference), false);
@@ -663,7 +663,7 @@ public class AdminCatalogueService {
 
     // --- stock -------------------------------------------------------------------------
 
-    /** Pieces dont le stock a atteint le seuil d alerte, pour le tableau de bord du gerant. */
+    /** Pièces dont le stock a atteint le seuil d'alerte, pour le tableau de bord du gérant. */
     public List<Piece> piecesEnAlerteDeStock() {
         return pieces.enAlerteDeStock();
     }
@@ -676,20 +676,20 @@ public class AdminCatalogueService {
     // --- helpers -----------------------------------------------------------------------
 
     /**
-     * Ecrit l historique d une modification (A2, A5) : <b>une ligne par champ
-     * reellement modifie</b>, dans la meme transaction que la modification elle-meme.
-     * Un echec ulterieur annule le changement et sa trace ensemble : le journal ne
+     * Écrit l'historique d'une modification (A2, A5) : <b>une ligne par champ
+     * réellement modifié</b>, dans la même transaction que la modification elle-même.
+     * Un échec ultérieur annule le changement et sa trace ensemble : le journal ne
      * peut ni manquer une modification ni en inventer une.
      *
-     * <p>Le diff se fait sur deux photos <b>textuelles</b> de l entite plutot que
-     * champ a champ en Java. Deux consequences voulues : la normalisation (echelle des
-     * montants notamment) a lieu une seule fois, si bien qu un prix re-soumis
-     * « 75.0 » contre « 75.00 » stocke ne produit aucune ligne fantome. Et la valeur
-     * comparee est exactement celle qui sera stockee, sans traduction intermediaire.</p>
+     * <p>Le diff se fait sur deux photos <b>textuelles</b> de l'entité plutôt que
+     * champ a champ en Java. Deux conséquences voulues : la normalisation (échelle des
+     * montants notamment) a lieu une seule fois, si bien qu'un prix re-soumis
+     * « 75.0 » contre « 75.00 » stocké ne produit aucune ligne fantôme. Et la valeur
+     * comparée est exactement celle qui sera stockée, sans traduction intermédiaire.</p>
      *
-     * <p>Une seule lecture de l horloge et une seule resolution de l auteur pour tout
-     * le lot : les lignes d une meme modification partagent leur horodatage, ce qui les
-     * rend reconnaissables comme un seul geste d administration.</p>
+     * <p>Une seule lecture de l'horloge et une seule résolution de l'auteur pour tout
+     * le lot : les lignes d'une même modification partagent leur horodatage, ce qui les
+     * rend reconnaissables comme un seul geste d'administration.</p>
      */
     /**
      * Trace la création d'un article : une ligne, sous le champ {@code creation}, qui porte
@@ -716,14 +716,14 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Photo des champs <b>metier</b> d une prestation, dans l ordre du formulaire.
-     * Les colonnes d audit ({@code created_*}, {@code updated_*}) en sont exclues :
-     * elles decrivent l ecriture, pas la decision de gestion. Les historiser
-     * reviendrait a journaliser le journal. Le code n y figure pas non plus : identite
+     * Photo des champs <b>métier</b> d'une prestation, dans l'ordre du formulaire.
+     * Les colonnes d'audit ({@code created_*}, {@code updated_*}) en sont exclues :
+     * elles décrivent l'écriture, pas la décision de gestion. Les historiser
+     * reviendrait à journaliser le journal. Le code n'y figure pas non plus : identité
      * technique immuable, la modification ne peut pas le changer.
      *
-     * <p>{@code LinkedHashMap} et non {@code Map.of} : l ordre d insertion determine
-     * l ordre des lignes ecrites pour une meme modification, et les valeurs sont
+     * <p>{@code LinkedHashMap} et non {@code Map.of} : l'ordre d'insertion détermine
+     * l'ordre des lignes écrites pour une même modification, et les valeurs sont
      * nullables (une description peut ne pas exister).</p>
      */
     private static Map<String, String> etatDe(Prestation prestation) {
@@ -740,7 +740,7 @@ public class AdminCatalogueService {
         return etat;
     }
 
-    /** Photo des champs metier d une piece. La reference fabricant, immuable, en est exclue. */
+    /** Photo des champs métier d'une pièce. La référence fabricant, immuable, en est exclue. */
     private static Map<String, String> etatDe(Piece piece) {
         Map<String, String> etat = new LinkedHashMap<>();
         etat.put("categorie", piece.getCategorie().getCode());
@@ -769,19 +769,19 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Forme canonique d un montant ou d un taux : deux decimales, comme les colonnes
-     * {@code numeric(_, 2)} du schema. Sans cette normalisation, la comparaison
-     * textuelle prendrait « 21 » et « 21.00 » pour deux valeurs differentes et
-     * inventerait une modification a chaque re-soumission du formulaire.
+     * Forme canonique d'un montant ou d'un taux : deux décimales, comme les colonnes
+     * {@code numeric(_, 2)} du schéma. Sans cette normalisation, la comparaison
+     * textuelle prendrait « 21 » et « 21.00 » pour deux valeurs différentes et
+     * inventerait une modification à chaque re-soumission du formulaire.
      */
     private static String montant(BigDecimal valeur) {
         return valeur == null ? null : valeur.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     /**
-     * Execute le DELETE avec flush immediat : si une reference est apparue entre le
+     * Exécute le DELETE avec flush immédiat : si une référence est apparue entre le
      * comptage et la suppression, la FK {@code ON DELETE RESTRICT} refuse, seconde
-     * ligne de defense de RM-29, la course est traduite en refus metier plutot qu en
+     * ligne de defense de RM-29, la course est traduite en refus métier plutôt qu'en
      * erreur 500 au commit.
      */
     private void supprimerEnBase(String libelle, Runnable suppression) {
@@ -803,10 +803,10 @@ public class AdminCatalogueService {
     }
 
     /**
-     * Charge une categorie et verifie sa coherence de type : une prestation vit dans
-     * une categorie SERVICE, une piece dans une categorie PIECE. L entite redouble
+     * Charge une catégorie et vérifie sa cohérence de type : une prestation vit dans
+     * une catégorie SERVICE, une pièce dans une catégorie PIECE. L'entité redouble
      * cette garde dans {@code changerCategorie} : ici, le refus produit un message
-     * metier uniforme pour la creation comme pour la modification.
+     * métier uniforme pour la création comme pour la modification.
      */
     private Categorie categorieDeType(String code, TypeCategorie typeAttendu) {
         Categorie categorie = categories.findByCode(code)

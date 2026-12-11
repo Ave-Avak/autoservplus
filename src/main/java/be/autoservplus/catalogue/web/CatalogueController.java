@@ -26,11 +26,11 @@ import java.util.UUID;
  * Consultation publique du catalogue.
  *
  * <p>Ces pages sont accessibles sans authentification et constituent le socle du
- * referencement naturel : leur contenu figure dans le HTML servi, sans execution de code
- * cote client.</p>
+ * referencement naturel : leur contenu figure dans le HTML servi, sans exécution de code
+ * côté client.</p>
  *
- * <p>Le controleur ne recoit que des objets de transfert, jamais d entites. La conversion
- * a lieu dans le service, a l interieur de la transaction, ce qui evite toute
+ * <p>Le contrôleur ne reçoit que des objets de transfert, jamais d'entités. La conversion
+ * a lieu dans le service, à l'intérieur de la transaction, ce qui évite toute
  * initialisation paresseuse hors session.</p>
  */
 @Controller
@@ -124,8 +124,8 @@ public class CatalogueController {
         modele.addAttribute("typeArticle", "service");
         modele.addAttribute("donneesStructurees", DonneesStructurees.dePrestation(article,
                 garage.pour(LocaleContextHolder.getLocale())));
-        // BL-4 : la note moyenne et les avis publies font partie de la fiche.
-        // Les pieces n en ont pas : un avis porte sur un travail effectue, pas sur
+        // BL-4 : la note moyenne et les avis publiés font partie de la fiche.
+        // Les pièces n'en ont pas : un avis porte sur un travail effectué, pas sur
         // un article de stock.
         modele.addAttribute("syntheseAvis", avis.synthese(reference));
         modele.addAttribute("avis", avis.publiesPour(reference));
@@ -172,7 +172,7 @@ public class CatalogueController {
         modele.addAttribute("rayon", demande);
         modele.addAttribute("donneesStructurees", DonneesStructurees.dePiece(article, nomDuRayon,
                 garage.pour(LocaleContextHolder.getLocale())));
-        // BL-9 : illustrations de la piece.
+        // BL-9 : illustrations de la pièce.
         modele.addAttribute("photos", galerie.illustrationsDePiece(reference));
         return new ModelAndView("catalogue/detail");
     }

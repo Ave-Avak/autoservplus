@@ -13,28 +13,28 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Modification d un seul champ d un element du catalogue, telle qu elle s est
- * produite (A2, A5 : « les modifications sont historisees, qui, quand, quoi »).
+ * Modification d'un seul champ d'un élément du catalogue, telle qu'elle s'est
+ * produite (A2, A5 : « les modifications sont historisées, qui, quand, quoi »).
  *
- * <p>Le grain est le <b>champ</b>, pas l enregistrement : changer le prix et la duree
- * d une prestation ecrit deux lignes. C est ce qui rend le « quoi » requetable : la
- * question « qui a touche au prix de cette piece ? » se lit sans comparer deux photos
- * completes de l entite. Le corollaire tient aussi : une modification qui ne change
- * aucune valeur n ecrit aucune ligne.</p>
+ * <p>Le grain est le <b>champ</b>, pas l'enregistrement : changer le prix et la durée
+ * d'une prestation écrit deux lignes. C'est ce qui rend le « quoi » requetable : la
+ * question « qui a touché au prix de cette pièce ? » se lit sans comparer deux photos
+ * completes de l'entité. Le corollaire tient aussi : une modification qui ne change
+ * aucune valeur n'écrit aucune ligne.</p>
  *
- * <p>Journal append-only ecrit dans la meme transaction que la modification qu il
- * trace, jamais modifie ensuite, sans suppression logique, meme precedent que
- * {@code HistoriqueStatutIntervention}. Il n herite donc pas de {@code BaseEntity}
- * (qui porte {@code deleted_at}), seulement de ses quatre colonnes d audit.</p>
+ * <p>Journal append-only écrit dans la même transaction que la modification qu'il
+ * trace, jamais modifié ensuite, sans suppression logique, même précédent que
+ * {@code HistoriqueStatutIntervention}. Il n'hérite donc pas de {@code BaseEntity}
+ * (qui porte {@code deleted_at}), seulement de ses quatre colonnes d'audit.</p>
  *
- * <p>La cible est designee par le couple {@code (typeEntite, entiteId)} plutot que par
+ * <p>La cible est désignée par le couple {@code (typeEntite, entiteId)} plutôt que par
  * une association JPA : la colonne est polymorphe, et A3/A6 autorisent la suppression
- * physique d un element jamais reference (RM-29). Une association obligerait a choisir
- * entre bloquer la suppression et effacer la trace de ce qui a ete supprime.</p>
+ * physique d'un élément jamais référence (RM-29). Une association obligerait à choisir
+ * entre bloquer la suppression et effacer la trace de ce qui a été supprimé.</p>
  *
- * <p>{@code auteur} est nullable : la trace survit a la disparition du compte
- * (FK {@code ON DELETE SET NULL}) et un traitement sans utilisateur authentifie doit
- * pouvoir journaliser malgre tout.</p>
+ * <p>{@code auteur} est nullable : la trace survit à la disparition du compte
+ * (FK {@code ON DELETE SET NULL}) et un traitement sans utilisateur authentifié doit
+ * pouvoir journaliser malgré tout.</p>
  */
 @Entity
 @Table(name = "historique_modification_catalogue")

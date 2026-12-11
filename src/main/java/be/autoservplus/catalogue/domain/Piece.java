@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Piece detachee proposee a la vente ou montee lors d une intervention.
+ * Pièce détachée proposée à la vente ou montée lors d'une intervention.
  *
  * <p>Le stock est suivi ici, avec un seuil d'alerte qui déclenche un signalement au
  * gérant. Rien n'est réservé : le stock descend au paiement d'une commande (module vente)
@@ -107,9 +107,9 @@ public class Piece extends BaseEntity {
     }
 
     /**
-     * Retire des unites du stock.
+     * Retire des unités du stock.
      *
-     * @throws IllegalArgumentException si la quantite demandee depasse le stock disponible
+     * @throws IllegalArgumentException si la quantité demandée dépasse le stock disponible
      */
     public void retirerDuStock(int quantite) {
         if (quantite <= 0) {
@@ -141,9 +141,9 @@ public class Piece extends BaseEntity {
     }
 
     /**
-     * Deplace la piece vers une autre categorie.
+     * Déplace la pièce vers une autre catégorie.
      *
-     * @throws IllegalArgumentException si la categorie visee est destinee aux prestations
+     * @throws IllegalArgumentException si la catégorie visée est destinée aux prestations
      */
     public void changerCategorie(Categorie nouvelleCategorie) {
         Objects.requireNonNull(nouvelleCategorie, "categorie");

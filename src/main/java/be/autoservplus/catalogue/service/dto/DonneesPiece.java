@@ -5,12 +5,12 @@ import be.autoservplus.catalogue.domain.Traductions;
 import java.math.BigDecimal;
 
 /**
- * Donnees saisies par l administrateur pour creer (A4) ou modifier (A5) une piece.
+ * Données saisies par l'administrateur pour créer (A4) ou modifier (A5) une pièce.
  *
- * <p>{@code referenceFabricant} n est lue qu a la creation : c est l ancre d unicite
- * de la piece ({@code uq_piece_fabricant}), immuable ensuite comme le code d une
- * prestation. {@code quantiteStock} est le stock initial a la creation. En
- * modification, il corrige l inventaire courant.</p>
+ * <p>{@code referenceFabricant} n'est lue qu'à la création : c'est l'ancre d'unicité
+ * de la pièce ({@code uq_piece_fabricant}), immuable ensuite comme le code d'une
+ * prestation. {@code quantiteStock} est le stock initial à la création. En
+ * modification, il corrige l'inventaire courant.</p>
  *
  * @param traductions libellé et description en néerlandais et en anglais, ou {@code null}
  *                    pour laisser les traductions existantes en l'état

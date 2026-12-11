@@ -31,10 +31,10 @@ import java.util.stream.Stream;
 /**
  * Consultation publique du catalogue.
  *
- * <p>Couvre les fonctionnalites F3, F4 et F5. Seuls les elements actifs sont exposes
- * au visiteur : desactiver une prestation la retire des surfaces publiques sans
- * effacer son historique de vente. Le back-office (A1 a A6) vit dans
- * {@link AdminCatalogueService}, protege par role.</p>
+ * <p>Couvre les fonctionnalités F3, F4 et F5. Seuls les éléments actifs sont exposés
+ * au visiteur : désactiver une prestation la retire des surfaces publiques sans
+ * effacer son historique de vente. Le back-office (A1 à A6) vit dans
+ * {@link AdminCatalogueService}, protege par rôle.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -211,13 +211,13 @@ public class CatalogueService {
         return terme == null || terme.trim().length() < LONGUEUR_MINIMALE_RECHERCHE;
     }
 
-    /** Entite complete, reservee aux operations d administration. */
+    /** Entité complete, réservée aux opérations d'administration. */
     public Prestation prestationParReference(UUID reference) {
         return prestations.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Prestation", reference));
     }
 
-    /** Entite complete, reservee aux operations d administration. */
+    /** Entité complete, réservée aux opérations d'administration. */
     public Piece pieceParReference(UUID reference) {
         return pieces.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Piece", reference));

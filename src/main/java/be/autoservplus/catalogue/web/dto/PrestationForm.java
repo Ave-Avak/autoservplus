@@ -12,13 +12,13 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 /**
- * Formulaire de creation (A1) et de modification (A2) d une prestation.
+ * Formulaire de création (A1) et de modification (A2) d'une prestation.
  *
- * <p>Les messages de contrainte sont des cles i18n resolues par le MessageSource
- * de l application (fichiers {@code i18n/messages*}), pas des chaines en dur. Le
- * champ {@code code} n est saisissable qu a la creation. En edition il voyage en
- * champ cache pour satisfaire la validation, et le service l ignore de toute
- * facon (identite technique immuable).</p>
+ * <p>Les messages de contrainte sont des clés i18n résolues par le MessageSource
+ * de l'application (fichiers {@code i18n/messages*}), pas des chaînes en dur. Le
+ * champ {@code code} n'est saisissable qu'à la création. En édition il voyage en
+ * champ caché pour satisfaire la validation, et le service l'ignore de toute
+ * façon (identité technique immuable).</p>
  */
 public class PrestationForm {
 

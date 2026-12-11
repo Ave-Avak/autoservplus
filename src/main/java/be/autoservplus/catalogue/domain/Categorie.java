@@ -12,10 +12,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Regroupement de prestations ou de pieces detachees dans le catalogue.
+ * Regroupement de prestations ou de pièces détachées dans le catalogue.
  *
- * <p>Correspond a la table {@code categorie}. Les instances supprimees logiquement sont
- * exclues de toutes les requetes par {@link SQLRestriction}.</p>
+ * <p>Correspond à la table {@code categorie}. Les instances supprimées logiquement sont
+ * exclues de toutes les requêtes par {@link SQLRestriction}.</p>
  */
 @Entity
 @Table(name = "categorie")

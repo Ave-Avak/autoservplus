@@ -13,11 +13,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Acces aux prestations du catalogue.
+ * Accès aux prestations du catalogue.
  *
- * <p>Les requetes de consultation chargent la categorie par JOIN FETCH dans la meme
- * requete. Sans cela, la conversion en objet de transfert echouerait hors transaction,
- * open-in-view etant desactive, ou declencherait une requete supplementaire par ligne.</p>
+ * <p>Les requêtes de consultation chargent la catégorie par JOIN FETCH dans la même
+ * requête. Sans cela, la conversion en objet de transfert échouerait hors transaction,
+ * open-in-view étant desactive, ou déclencherait une requête supplémentaire par ligne.</p>
  */
 public interface PrestationRepository extends JpaRepository<Prestation, Long> {
 
@@ -25,10 +25,10 @@ public interface PrestationRepository extends JpaRepository<Prestation, Long> {
 
     boolean existsByCode(String code);
 
-    /** Unicite du nom de service (A1), verifiee sans tenir compte de la casse. */
+    /** Unicité du nom de service (A1), vérifiée sans tenir compte de la casse. */
     boolean existsByLibelleIgnoreCase(String libelle);
 
-    /** Variante pour la modification (A2) : la prestation editee ne se bloque pas elle-meme. */
+    /** Variante pour la modification (A2) : la prestation editee ne se bloque pas elle-même. */
     boolean existsByLibelleIgnoreCaseAndReferenceNot(String libelle, UUID reference);
 
     /**
@@ -57,14 +57,14 @@ public interface PrestationRepository extends JpaRepository<Prestation, Long> {
                                @Param("motif") String motif, Pageable pagination);
 
     /**
-     * Nombre de lignes d historique referencant la prestation (RM-29) : reservations
-     * ({@code rdv_service}), lignes de panier ou de commande et lignes d intervention.
-     * Requete native, miroir applicatif exact des FK {@code ON DELETE RESTRICT}
+     * Nombre de lignes d'historique référençant la prestation (RM-29) : réservations
+     * ({@code rdv_service}), lignes de panier ou de commande et lignes d'intervention.
+     * Requête native, miroir applicatif exact des FK {@code ON DELETE RESTRICT}
      * ({@code fk_rdv_service_svc}, {@code fk_ligne_panier_service},
-     * {@code fk_ligne_interv_service}) sans dependance inverse vers les autres
+     * {@code fk_ligne_interv_service}) sans dépendance inverse vers les autres
      * modules. La table {@code photo}, en CASCADE, ne bloque pas. Toute nouvelle
-     * table referencant {@code service} doit s ajouter ici : en cas d oubli, le
-     * RESTRICT en base refuse quand meme la suppression.
+     * table référençant {@code service} doit s'ajouter ici : en cas d'oubli, le
+     * RESTRICT en base refuse quand même la suppression.
      */
     @Query(value = """
             SELECT (SELECT count(*) FROM rdv_service WHERE service_id = :id)

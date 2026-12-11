@@ -33,12 +33,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Ecrans d administration des pieces (A4, A5, A6) sous /admin/catalogue/pieces.
+ * Écrans d'administration des pièces (A4, A5, A6) sous /admin/catalogue/pieces.
  *
- * <p>Structure symetrique d {@link AdminPrestationController} : memes patterns
- * (PRG + flash i18n, erreurs raccrochees au champ, diagnostic RM-29 sur la page
- * de confirmation de retrait), champs propres aux pieces (marque, stock, seuil
- * d alerte, reference fabricant immuable a la place du code).</p>
+ * <p>Structure symetrique d'{@link AdminPrestationController} : mêmes patterns
+ * (PRG + flash i18n, erreurs raccrochées au champ, diagnostic RM-29 sur la page
+ * de confirmation de retrait), champs propres aux pièces (marque, stock, seuil
+ * d'alerte, référence fabricant immuable à la place du code).</p>
  */
 @Controller
 @RequestMapping("/admin/catalogue/pieces")
@@ -80,7 +80,7 @@ public class AdminPieceController {
         return "admin/catalogue/pieces";
     }
 
-    // --- creation (A4) ----------------------------------------------------------------
+    // --- création (A4) ----------------------------------------------------------------
 
     @GetMapping("/nouvelle")
     public String afficherCreation(Model modele) {
@@ -142,7 +142,7 @@ public class AdminPieceController {
 
     // --- retrait (A6, RM-29) ----------------------------------------------------------
 
-    /** Page de confirmation : le diagnostic RM-29 decide de l action proposee. */
+    /** Page de confirmation : le diagnostic RM-29 décide de l'action proposée. */
     @GetMapping("/{reference}/supprimer")
     public String afficherSuppression(@PathVariable UUID reference, Model modele) {
         modele.addAttribute("titre", msg("admin.catalogue.supprimer.titre"));
@@ -194,7 +194,7 @@ public class AdminPieceController {
         modele.addAttribute("reference", reference);
         modele.addAttribute("categories", service.categoriesDePieces());
         modele.addAttribute("tauxAdmis", TauxTvaBelge.TAUX_ADMIS);
-        // BL-7 : voir AdminPrestationController, meme raison.
+        // BL-7 : voir AdminPrestationController, même raison.
         if (edition) {
             modele.addAttribute("historique", service.historiquePiece(reference));
         }

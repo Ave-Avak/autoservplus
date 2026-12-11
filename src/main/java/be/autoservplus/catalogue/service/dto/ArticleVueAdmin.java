@@ -9,13 +9,13 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Vue back-office d un element du catalogue.
+ * Vue back-office d'un élément du catalogue.
  *
- * <p>Contrairement a {@link ArticleVue}, destinee au visiteur, cette vue expose
- * l etat d administration : le drapeau {@code actif} brut (et non la disponibilite
- * commerciale), le stock et le seuil d alerte, ainsi que tous les champs necessaires
- * au pre-remplissage du formulaire de modification. Les champs sans objet pour un
- * type d article ({@code dureeMinutes} d une piece, {@code quantiteStock} d une
+ * <p>Contrairement a {@link ArticleVue}, destinée au visiteur, cette vue expose
+ * l'état d'administration : le drapeau {@code actif} brut (et non la disponibilité
+ * commerciale), le stock et le seuil d'alerte, ainsi que tous les champs nécessaires
+ * au pré-remplissage du formulaire de modification. Les champs sans objet pour un
+ * type d'article ({@code dureeMinutes} d'une pièce, {@code quantiteStock} d'une
  * prestation) valent {@code null}. {@code unite} vaut {@code FORFAIT} ou {@code HEURE} pour une
  * prestation, {@code null} pour une pièce.</p>
  */
