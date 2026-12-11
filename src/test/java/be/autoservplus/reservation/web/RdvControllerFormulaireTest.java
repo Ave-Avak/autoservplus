@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Rendu du formulaire de prise de rendez-vous.
  *
- * <p>Verifie que les bornes de la fenêtre de réservation sont poussées dans le HTML au
+ * <p>Vérifie que les bornes de la fenêtre de réservation sont poussées dans le HTML au
  * format ISO yyyy-MM-dd. C'est ce format qu'attend l'input HTML5 <code>type="date"</code> :
  * le rendre au format belge dd/MM/yyyy casserait la validation côté navigateur. Les
  * valeurs viennent du service. Le test fige la fenêtre pour vérifier la sortie exacte.</p>
@@ -144,8 +144,8 @@ class RdvControllerFormulaireTest {
 
     // --- routage des refus métier vers les champs du formulaire -----------------------
     //
-    // Le routage se fait par TYPE d'exception, plus par le code de regle : chaque
-    // branche est testee contre le rendu réel du template, prefixe [RM-xx] banni.
+    // Le routage se fait par TYPE d'exception, plus par le code de règle : chaque
+    // branche est testée contre le rendu réel du template, préfixe [RM-xx] banni.
 
     /** Stubs nécessaires au re-rendu du formulaire après un refus (retourFormulaire). */
     private void stubsFormulaire() {

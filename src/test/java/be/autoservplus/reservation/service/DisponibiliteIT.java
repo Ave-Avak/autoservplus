@@ -41,12 +41,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Prouve que la chaine complete de disponibilité fonctionne après application
- * des migrations : plages d'ouverture (V10), postes seedes (V17), catalogue (V16)
- * et parametres atelier (V13) s'enchainent pour proposer des créneaux réels sur
+ * Prouve que la chaîne complète de disponibilité fonctionne après application
+ * des migrations : plages d'ouverture (V10), postes seedés (V17), catalogue (V16)
+ * et paramètres atelier (V13) s'enchaînent pour proposer des créneaux réels sur
  * un jour ouvre.
  *
- * <p>C'est le garde-fou qui aurait detecte l'absence de seed poste : le check
+ * <p>C'est le garde-fou qui aurait détecté l'absence de seed poste : le check
  * de présence dans SchemaIT localise le trou (poste manquant), ce test-ci prouve
  * que la réservation est effectivement possible bout en bout.</p>
  *
@@ -61,9 +61,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DisponibiliteIT extends SocleIntegration {
 
     private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
-    // Vendredi 11 septembre 2026 a 09:00 Bruxelles. Le lundi suivant (14 sept)
+    // Vendredi 11 septembre 2026 à 09:00 Bruxelles. Le lundi suivant (14 sept)
     // est un jour ouvre, +3 j, dans la fenêtre [+24h, +60j] par tous les
-    // parametres par défaut de l'atelier.
+    // paramètres par défaut de l'atelier.
     private static final Instant INSTANT_FIGE =
             LocalDate.of(2026, 9, 11).atTime(9, 0).atZone(BRUXELLES).toInstant();
     private static final LocalDate LUNDI_OUVRE = LocalDate.of(2026, 9, 14);

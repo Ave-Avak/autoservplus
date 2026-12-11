@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Sorties de {@link FormatageRdv}. Les formats sont partagés entre l'UI membre, l'UI
  * admin et le courriel : un changement ici propage partout, donc figer les
- * chaines attendues sert de garde-fou.
+ * chaînes attendues sert de garde-fou.
  */
 @DisplayName("FormatageRdv")
 class FormatageRdvTest {
@@ -48,7 +48,7 @@ class FormatageRdvTest {
         @DisplayName("le fuseau argument change le jour rendu")
         void fuseauInfluenceLeJour() {
             // 2026-09-13 00:30 Bruxelles = 2026-09-12 22:30 UTC : selon le fuseau
-            // choisi, le jour lisible peut basculer d'une date a l'autre.
+            // choisi, le jour lisible peut basculer d'une date à l'autre.
             Instant t = LocalDate.of(2026, 9, 13).atTime(0, 30).atZone(BRUXELLES).toInstant();
             assertThat(FormatageRdv.jourLisible(t, BRUXELLES)).isEqualTo("dimanche 13 septembre 2026");
             assertThat(FormatageRdv.jourLisible(t, ZoneId.of("UTC"))).isEqualTo("samedi 12 septembre 2026");
@@ -59,9 +59,9 @@ class FormatageRdvTest {
     @DisplayName("euros")
     class Euros {
 
-        // NumberFormat belge insere un espace INSECABLE (U+00A0) entre le montant
+        // NumberFormat belge insère un espace INSÉCABLE (U+00A0) entre le montant
         // et le symbole €. On l'écrit explicitement dans l'attendu pour éviter
-        // qu'une lecture visuelle laisse croire a un espace ordinaire.
+        // qu'une lecture visuelle laisse croire à un espace ordinaire.
         private static final char NBSP = '\u00A0';
 
         @Test

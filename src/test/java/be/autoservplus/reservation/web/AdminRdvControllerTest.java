@@ -59,15 +59,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Tests web du contrôleur admin.
  *
- * <p>Une config de sécurité dédiée au test reproduit uniquement la regle d'URL
+ * <p>Une config de sécurité dédiée au test reproduit uniquement la règle d'URL
  * {@code /admin/**} de {@code SecuriteConfig}, SANS {@code @EnableMethodSecurity} :
- * le {@code @PreAuthorize} du service reste en prod (defense en profondeur), mais
- * n'est pas active ici pour éviter que l'AOP wrappe le {@link MockitoBean} et
+ * le {@code @PreAuthorize} du service reste en prod (défense en profondeur), mais
+ * n'est pas activé ici pour éviter que l'AOP wrappe le {@link MockitoBean} et
  * cause des appels vers le vrai code depuis les stubbings.</p>
  *
  * <p>Les templates admin n'existent pas encore (arrivent au commit suivant).
  * {@code ThymeleafAutoConfiguration} est exclu du slice, et un {@link ViewResolver}
- * stub prend sa place : le test verifie le nom de vue et le contenu du modèle,
+ * stub prend sa place : le test vérifie le nom de vue et le contenu du modèle,
  * pas le HTML rendu.</p>
  */
 @WebMvcTest(controllers = AdminRdvController.class,
@@ -99,9 +99,9 @@ class AdminRdvControllerTest {
     static class StubViewResolver {
         @Bean
         ViewResolver stubViewResolver() {
-            // Sans Thymeleaf, ce ViewResolver est le seul de la chaine. Il renvoie
+            // Sans Thymeleaf, ce ViewResolver est le seul de la chaîne. Il renvoie
             // pour tout nom de vue une View no-op : le DispatcherServlet appelle
-            // render() qui n'écrit rien, le test verifie modèle et view name.
+            // render() qui n'écrit rien, le test vérifie modèle et view name.
             return (viewName, locale) -> (model, request, response) -> { /* no-op */ };
         }
     }

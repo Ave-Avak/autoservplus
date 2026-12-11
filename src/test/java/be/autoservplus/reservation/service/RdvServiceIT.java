@@ -38,10 +38,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <p>Le but est de prouver ce que les tests unitaires ne peuvent pas : que la contrainte
  * d'exclusion rejette effectivement deux rendez-vous chevauchants sur un même poste, et
- * que le service traduit ce rejet en regle métier. Chaque test s'execute dans une
- * transaction annulée a la fin, la base revient vierge entre deux méthodes.</p>
+ * que le service traduit ce rejet en règle métier. Chaque test s'exécute dans une
+ * transaction annulée à la fin, la base revient vierge entre deux méthodes.</p>
  *
- * <p>Horloge figée sur un dimanche connu + plage_ouverture vidée en debut de test :
+ * <p>Horloge figée sur un dimanche connu + plage_ouverture vidée en début de test :
  * le seed V10 couvre lun-sam, et depuis la contrainte d'exclusion V14 une plage de
  * test chevauchant le seed serait rejetée. Figer l'instant rend aussi la fenêtre de
  * réservation déterministe, indépendamment du jour d'exécution.</p>
@@ -54,18 +54,18 @@ class RdvServiceIT extends SocleIntegration {
 
     private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
 
-    // Samedi 12 septembre 2026 a 09:00 Bruxelles. Le premier jour reservable devient
-    // donc dimanche 13 septembre a 09:00 (now + 24h de délai minimal). Le RDV de test
-    // vise dimanche 10:00, soit now + 25h : dans la fenêtre, avec une marge honnete.
+    // Samedi 12 septembre 2026 à 09:00 Bruxelles. Le premier jour réservable devient
+    // donc dimanche 13 septembre à 09:00 (now + 24h de délai minimal). Le RDV de test
+    // vise dimanche 10:00, soit now + 25h : dans la fenêtre, avec une marge honnête.
     private static final Instant INSTANT_FIGE =
             LocalDate.of(2026, 9, 12).atTime(9, 0).atZone(BRUXELLES).toInstant();
     private static final LocalDate DIMANCHE_RESERVATION = LocalDate.of(2026, 9, 13);
 
     /**
-     * Ajoute un second bean {@code Clock} marque {@code @Primary} : l'injection par
-     * type dans {@code RdvService} le prefere au bean {@code horloge} de
+     * Ajoute un second bean {@code Clock} marqué {@code @Primary} : l'injection par
+     * type dans {@code RdvService} le préfère au bean {@code horloge} de
      * {@code HorlogeConfig}, sans avoir à activer l'override de définition de bean.
-     * Le nom differe pour éviter le conflit d'enregistrement.
+     * Le nom diffère pour éviter le conflit d'enregistrement.
      */
     @TestConfiguration
     static class HorlogeFixe {
@@ -99,8 +99,8 @@ class RdvServiceIT extends SocleIntegration {
     @BeforeEach
     void setUp() {
         // Vide les seeds V10 (plages) et V17 (postes) dans la transaction du test.
-        // Rollback les restaure pour le test suivant. Nécessaire pour maitriser
-        // l'unique poste de l'atelier : les scenarios « un seul poste pris »
+        // Rollback les restaure pour le test suivant. Nécessaire pour maîtriser
+        // l'unique poste de l'atelier : les scénarios « un seul poste pris »
         // supposent qu'il n'y en a effectivement qu'un.
         plages.deleteAllInBatch();
         postes.deleteAllInBatch();
@@ -134,7 +134,7 @@ class RdvServiceIT extends SocleIntegration {
     void horlogeFigeeEstInjectee() {
         // Garde-fou : si un futur @Qualifier ou une résolution par nom court-circuitait
         // @Primary, ces assertions tomberaient immédiatement au lieu de laisser passer
-        // les autres tests par coincidence de calendrier.
+        // les autres tests par coïncidence de calendrier.
         assertThat(horloge.instant()).isEqualTo(INSTANT_FIGE);
         assertThat(service.premierJourReservable()).isEqualTo(DIMANCHE_RESERVATION);
         assertThat(service.dernierJourReservable()).isEqualTo(LocalDate.of(2026, 11, 11));
@@ -191,7 +191,7 @@ class RdvServiceIT extends SocleIntegration {
     void refuseLeChevauchementPartiel() {
         service.reserver("marie@exemple.be", golf.getReference(), List.of(vidange.getReference()), dimanche10h, null);
 
-        // 11:00 : le précédent finit a 11:00, mais le tampon de 10 min l'interdit encore.
+        // 11:00 : le précédent finit à 11:00, mais le tampon de 10 min l'interdit encore.
         assertThatThrownBy(() -> service.reserver("paul@exemple.be", clio.getReference(),
                 List.of(vidange.getReference()), dimanche10h.plus(Duration.ofHours(1)), null))
                 .isInstanceOf(CreneauIndisponibleException.class);
@@ -269,7 +269,7 @@ class RdvServiceIT extends SocleIntegration {
     @DisplayName("refuse un creneau hors des plages d ouverture")
     void refuseHorsPlage() {
         // 20:00 le dimanche : dans la fenêtre temporelle [+24h, +60j] mais après la
-        // fermeture 18:00. Le rejet est bien du a "hors plage", pas au délai minimal.
+        // fermeture 18:00. Le rejet est bien dû à "hors plage", pas au délai minimal.
         Instant apresFermeture = DIMANCHE_RESERVATION.atTime(20, 0).atZone(BRUXELLES).toInstant();
 
         assertThatThrownBy(() -> service.reserver("marie@exemple.be", golf.getReference(),

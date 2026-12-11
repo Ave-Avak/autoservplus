@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <p>Le critère que ce test verrouille : <b>part ce qui identifie une personne ou
  * renseigne sur son comportement. Reste ce qui décrit l'objet.</b> Sans lui, rien
- * n'empeche de reintroduire l'effacement de l'année, qui contredisait ce principe et
+ * n'empêche de réintroduire l'effacement de l'année, qui contredisait ce principe et
  * qu'il a fallu retirer en consolidation.</p>
  */
 @DisplayName("Vehicule.anonymiser (F23)")

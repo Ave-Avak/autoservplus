@@ -32,7 +32,7 @@ import static org.mockito.Mockito.*;
 /**
  * Tests unitaires de la gestion du parc de véhicules.
  *
- * <p>Une part importante de ces tests porte sur le controle du propriétaire : c'est le
+ * <p>Une part importante de ces tests porte sur le contrôle du propriétaire : c'est le
  * seul rempart contre l'accès au véhicule d'autrui par manipulation de l'URL.</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -44,9 +44,9 @@ class VehiculeServiceTest {
 
     /**
      * Horloge figée, et non {@code systemUTC} : la suppression logique horodate
-     * désormais depuis l'horloge injectée, donc la date écrite est vérifiable a la
+     * désormais depuis l'horloge injectée, donc la date écrite est vérifiable à la
      * valeur près. Avec une horloge système on ne pourrait qu'en constater la
-     * présence, ce qui ne distinguerait pas l'instant injecte d'un
+     * présence, ce qui ne distinguerait pas l'instant injecté d'un
      * {@code Instant.now()} revenu en douce.
      */
     private static final Instant MAINTENANT = Instant.parse("2026-09-20T11:30:00Z");

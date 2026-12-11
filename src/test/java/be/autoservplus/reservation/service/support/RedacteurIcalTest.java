@@ -15,9 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Conformité du fichier iCalendar produit (F38, RFC 5545).
  *
- * <p>Les cas verifies sont ceux qu'un fichier écrit à la main rate en silence :
- * fins de ligne, échappement, pliage sur les octets. Aucun ne se voit a la lecture
- * du fichier : ils se voient a l'import, chez le membre, dans un client de
+ * <p>Les cas vérifiés sont ceux qu'un fichier écrit à la main rate en silence :
+ * fins de ligne, échappement, pliage sur les octets. Aucun ne se voit à la lecture
+ * du fichier : ils se voient à l'import, chez le membre, dans un client de
  * calendrier qu'on n'a pas sous la main.</p>
  */
 @DisplayName("Redacteur iCalendar (RFC 5545)")
@@ -62,7 +62,7 @@ class RedacteurIcalTest {
 
         /**
          * Toutes les lignes se terminent par CRLF (§3.1). Un fichier en LF seul est
-         * tolere par certains clients et rejete par d'autres : le défaut ne se
+         * toléré par certains clients et rejeté par d'autres : le défaut ne se
          * manifeste alors que chez une partie des membres, ce qui est le pire cas
          * possible pour le diagnostiquer.
          */
@@ -115,7 +115,7 @@ class RedacteurIcalTest {
 
         /**
          * Le cas réel : toute adresse belge contient une virgule. Non échappée, elle
-         * scinde la valeur de LOCATION en deux valeurs, et l'adresse affichee dans
+         * scinde la valeur de LOCATION en deux valeurs, et l'adresse affichée dans
          * l'agenda perd tout ce qui suit la première virgule.
          */
         @Test
@@ -141,7 +141,7 @@ class RedacteurIcalTest {
             String ics = RedacteurIcal.calendrier(evenement("r", "l", "ligne 1\nligne 2"));
 
             assertThat(ics).contains("DESCRIPTION:ligne 1\\nligne 2");
-            // Le retour a la ligne d'origine ne doit PAS survivre tel quel : il
+            // Le retour à la ligne d'origine ne doit PAS survivre tel quel : il
             // terminerait la propriété et rendrait la suite illisible.
             assertThat(ics).doesNotContain("DESCRIPTION:ligne 1\r\nligne 2");
         }
@@ -193,9 +193,9 @@ class RedacteurIcalTest {
 
         /**
          * Le point le plus facile à rater : le pliage porte sur les OCTETS UTF-8, et
-         * un caractère accentue en occupe deux. Couper au milieu d'une séquence
-         * produit un fichier que le client rejette. Le controle est indirect mais
-         * concluant : si une coupure tombait mal, la chaine repliée ne redonnerait
+         * un caractère accentué en occupe deux. Couper au milieu d'une séquence
+         * produit un fichier que le client rejette. Le contrôle est indirect mais
+         * concluant : si une coupure tombait mal, la chaîne repliée ne redonnerait
          * pas le texte d'origine.
          */
         @Test

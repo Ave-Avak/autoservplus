@@ -57,7 +57,7 @@ import static org.mockito.Mockito.when;
 /**
  * Tests unitaires d'{@code AdminRdvService}. Aucun Spring : le domaine est utilisé
  * tel quel (Rdv est une entité testable en isolation), seuls le repository, les
- * parametres et le service courriel sont mockes.
+ * paramètres et le service courriel sont mockés.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AdminRdvService")
@@ -100,7 +100,7 @@ class AdminRdvServiceTest {
         vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);
     }
 
-    // Rdv frais construit sur DIMANCHE_10H, positionne dans l'état demande par des
+    // Rdv frais construit sur DIMANCHE_10H, positionné dans l'état demandé par des
     // transitions successives : le domaine reste seule source de vérité pour l'état.
     private Rdv rdvDans(StatutRdv etat) {
         Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont, DIMANCHE_10H,
@@ -116,7 +116,7 @@ class AdminRdvServiceTest {
         return rdv;
     }
 
-    // Stubbing recurrent : parametres courants sont interroges par detailsPour et par
+    // Stubbing récurrent : paramètres courants sont interrogés par detailsPour et par
     // les méthodes de tableau de bord. On retourne les défauts (fuseau Bruxelles).
     private void stubParametresCourants() {
         when(parametres.courants()).thenReturn(new ParametreAtelier());
@@ -126,8 +126,8 @@ class AdminRdvServiceTest {
         when(rdvs.findByReference(rdv.getReference())).thenReturn(Optional.of(rdv));
     }
 
-    // Le fichier iCalendar joint a la confirmation (F38) est produit par un service
-    // dedie, teste ailleurs : ici seul importe qu'il soit demandé et transmis.
+    // Le fichier iCalendar joint à la confirmation (F38) est produit par un service
+    // dédié, testé ailleurs : ici seul importe qu'il soit demandé et transmis.
     private void stubAgenda() {
         when(exportAgenda.pourLeCourriel(any(Rdv.class)))
                 .thenReturn(new FichierAgenda("rendez-vous-RDV-2026-0001.ics", "BEGIN:VCALENDAR"));
@@ -227,7 +227,7 @@ class AdminRdvServiceTest {
 
     /**
      * Le fichier d'agenda est un confort, la confirmation est l'information. Si le
-     * redacteur iCalendar jette, le courriel doit partir <b>quand même</b> (sans
+     * rédacteur iCalendar jette, le courriel doit partir <b>quand même</b> (sans
      * pièce jointe) et la transition rester acquise. Ce test verrouille cet ordre de
      * priorité, qu'une refactorisation plaçant la production du fichier hors du bloc
      * absorbant casserait en silence.
@@ -319,7 +319,7 @@ class AdminRdvServiceTest {
     @DisplayName("marquerHonore")
     class MarquerHonore {
 
-        /** RDV CONFIRME commence il y a 2h : debut atteint, honore autorise. */
+        /** RDV CONFIRME commence il y a 2h : début atteint, honoré autorisé. */
         private Rdv rdvCommenceIlYA(Duration duree) {
             Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont,
                     MAINTENANT.minus(duree), Duration.ofMinutes(30),
@@ -347,7 +347,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("refuse un marquage avant l'heure de debut (garde de l'entité)")
         void refuseAvantLeDebut() {
-            // RDV commençant dans 3h : debut > maintenant, donc refus.
+            // RDV commençant dans 3h : début > maintenant, donc refus.
             Rdv futur = new Rdv("RDV-2026-0002", marie, golf, pont,
                     MAINTENANT.plus(Duration.ofHours(3)), Duration.ofMinutes(30),
                     List.of(vidange), null);
@@ -508,8 +508,8 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("peutMarquerAbsent est faux si le creneau n est pas encore ecoule")
         void absentInterditPendantLeCreneau() {
-            // RDV commence il y a 10 min, fin 20 min DANS LE FUTUR : debut atteint
-            // (peutMarquerHonore=true) mais créneau pas ecoule (peutMarquerAbsent=false).
+            // RDV commence il y a 10 min, fin 20 min DANS LE FUTUR : début atteint
+            // (peutMarquerHonore=true) mais créneau pas écoulé (peutMarquerAbsent=false).
             Rdv enCours = new Rdv("RDV-EN-COURS", marie, golf, pont,
                     MAINTENANT.minus(Duration.ofMinutes(10)), Duration.ofMinutes(30),
                     List.of(vidange), null);

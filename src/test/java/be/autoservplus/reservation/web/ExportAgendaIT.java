@@ -51,8 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Test d'intégration parce que trois choses ne se vérifient qu'ensemble : que la
  * route est ouverte au membre propriétaire, que le service résout bien l'identité du
- * garage depuis la configuration, et que la réponse porte les en-tetes qui font
- * qu'un navigateur remet le fichier a l'application de calendrier plutôt que de
+ * garage depuis la configuration, et que la réponse porte les en-têtes qui font
+ * qu'un navigateur remet le fichier à l'application de calendrier plutôt que de
  * l'afficher.</p>
  */
 @SpringBootTest
@@ -101,11 +101,11 @@ class ExportAgendaIT extends SocleIntegration {
     }
 
     /**
-     * Annule le pliage a 75 octets de la RFC 5545 avant toute recherche de texte.
+     * Annule le pliage à 75 octets de la RFC 5545 avant toute recherche de texte.
      * Sans cela, un test ne prouverait rien de fiable : la valeur cherchée peut se
-     * trouver a cheval sur deux lignes, et l'assertion échouerait sur un fichier
+     * trouver à cheval sur deux lignes, et l'assertion échouerait sur un fichier
      * parfaitement valide, ou pire, passerait par hasard tant que la valeur reste
-     * courte, pour casser le jour ou le nom du garage s'allonge.
+     * courte, pour casser le jour où le nom du garage s'allonge.
      */
     private static String deplier(String ics) {
         return ics.replace("\r\n ", "");
@@ -135,8 +135,8 @@ class ExportAgendaIT extends SocleIntegration {
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith("text/calendar"))
-                    // attachment et non inline : le fichier doit être remis a
-                    // l'application de calendrier, pas affiche dans le navigateur.
+                    // attachment et non inline : le fichier doit être remis à
+                    // l'application de calendrier, pas affiché dans le navigateur.
                     .andExpect(header().string("Content-Disposition",
                             containsString("attachment")))
                     .andExpect(header().string("Content-Disposition",
@@ -156,7 +156,7 @@ class ExportAgendaIT extends SocleIntegration {
                     // Prestation, modèle et enseigne, jamais la plaque.
                     .contains("SUMMARY:Vidange · Golf · Bielle Bleue")
                     // L'adresse vient de autoservplus.garage.*. Ses virgules sont
-                    // echappées, sans quoi LOCATION serait scinde en trois valeurs.
+                    // échappées, sans quoi LOCATION serait scindé en trois valeurs.
                     .contains("LOCATION:Bielle Bleue\\, Rue de l'Atelier 12\\, 1000 Bruxelles\\, Belgique")
                     .contains("DTSTART:20260916T080000Z")
                     .contains("DTEND:20260916T090000Z")
@@ -165,9 +165,9 @@ class ExportAgendaIT extends SocleIntegration {
 
         /**
          * Le lien de retour doit être ABSOLU : le fichier est lu dans l'agenda du
-         * membre, hors du site, ou un chemin relatif ne designe rien. Il vient de
+         * membre, hors du site, où un chemin relatif ne désigne rien. Il vient de
          * {@code autoservplus.url-publique} et non de l'URL de la requête, pour que
-         * le fichier telecharge et celui joint au courriel soient identiques.
+         * le fichier téléchargé et celui joint au courriel soient identiques.
          */
         @Test
         @DisplayName("contient un lien absolu vers la fiche du rendez-vous")
@@ -185,7 +185,7 @@ class ExportAgendaIT extends SocleIntegration {
         /**
          * L UID est la référence du rendez-vous : deux téléchargements successifs
          * décrivent le même événement, que le client de calendrier met à jour au lieu
-         * de dupliquer. Un identifiant tire au hasard remplirait l'agenda de doublons.
+         * de dupliquer. Un identifiant tiré au hasard remplirait l'agenda de doublons.
          */
         @Test
         @DisplayName("emploie un UID stable d un telechargement a l autre")
@@ -227,8 +227,8 @@ class ExportAgendaIT extends SocleIntegration {
 
         /**
          * Pour le courriel, la langue vient du <b>profil</b> du membre et non de la
-         * requête : c'est l'administrateur qui declenche l'envoi, le document part
-         * chez le membre. Même regle que pour les factures PDF.
+         * requête : c'est l'administrateur qui déclenche l'envoi, le document part
+         * chez le membre. Même règle que pour les factures PDF.
          */
         @Test
         @DisplayName("le fichier joint au courriel suit la langue du profil, pas celle de l admin")
@@ -256,7 +256,7 @@ class ExportAgendaIT extends SocleIntegration {
 
         /**
          * Le rendez-vous d'un autre membre répond 404 et non 403 : le patron du
-         * projet ne revele pas l'existence d'une ressource dont on n'est pas
+         * projet ne révèle pas l'existence d'une ressource dont on n'est pas
          * titulaire.
          */
         @Test
