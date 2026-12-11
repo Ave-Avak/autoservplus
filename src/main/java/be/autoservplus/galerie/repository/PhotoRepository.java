@@ -12,7 +12,7 @@ import java.util.UUID;
 
 public interface PhotoRepository extends JpaRepository<Photo, Long> {
 
-    /** Photos d une prestation, dans l ordre voulu par le garage. */
+    /** Photos d'une prestation, dans l'ordre voulu par le garage. */
     @Query("""
             SELECT p FROM Photo p
             WHERE p.prestation.reference = :reference
@@ -89,10 +89,10 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
     Optional<Photo> deLaFiche(@Param("fiche") UUID fiche, @Param("photo") UUID photo);
 
     /**
-     * Rang suivant dans une galerie, pour poser l ordre d une photo qu on ajoute.
+     * Rang suivant dans une galerie, pour poser l'ordre d'une photo qu'on ajoute.
      *
-     * <p>Calcule en base et non en memoire : compter les photos deja chargees donnerait
-     * un rang faux des qu une aurait ete supprimee entre-temps.</p>
+     * <p>Calcule en base et non en mémoire : compter les photos déjà chargées donnerait
+     * un rang faux dès qu'une aurait été supprimée entre-temps.</p>
      *
      * <p>Jointures externes explicites : un chemin {@code p.prestation.reference} écrit
      * dans le WHERE est une jointure interne, et les trois ensemble ne retenaient

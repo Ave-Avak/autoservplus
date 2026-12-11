@@ -25,16 +25,16 @@ import java.util.UUID;
 /**
  * Gestion des galeries par le garage (BL-9), sous {@code /admin/galerie}.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link AdminGalerieService} redouble par {@code @PreAuthorize}. CSRF actif sur les
  * POST, y compris multipart.</p>
  *
- * <p>POST-redirect-flash : un rafraichissement apres depot ne doit pas renvoyer les
+ * <p>POST-redirect-flash : un rafraîchissement après dépôt ne doit pas renvoyer les
  * fichiers une seconde fois.</p>
  *
- * <p>Les deux exceptions de la fondation upload sont catchees et rendues en message :
- * un format refuse ou un fichier trop lourd sont des erreurs d utilisateur, pas des
- * pannes, et une page d erreur technique ferait perdre la saisie.</p>
+ * <p>Les deux exceptions de la fondation upload sont catchées et rendues en message :
+ * un format refusé ou un fichier trop lourd sont des erreurs d'utilisateur, pas des
+ * pannes, et une page d'erreur technique ferait perdre la saisie.</p>
  */
 @Controller
 @RequestMapping("/admin/galerie")

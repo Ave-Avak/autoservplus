@@ -22,23 +22,23 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Une image de la galerie (BL-9). Table {@code photo} du socle V7, elargie par V30.
+ * Une image de la galerie (BL-9). Table {@code photo} du socle V7, élargie par V30.
  *
- * <p><b>Exactement une origine</b> parmi prestation, piece, intervention et catégorie
- * (V79) : invariant porte par le CHECK {@code ck_photo_origine_unique} et redouble ici par
- * des fabriques nommees. Sans lui, une photo sans origine serait orpheline (invisible partout,
- * jamais nettoyee) et une photo a deux origines s afficherait a deux endroits sans
- * qu on sache lequel fait foi.</p>
+ * <p><b>Exactement une origine</b> parmi prestation, pièce, intervention et catégorie
+ * (V79) : invariant porté par le CHECK {@code ck_photo_origine_unique} et redoublé ici par
+ * des fabriques nommées. Sans lui, une photo sans origine serait orpheline (invisible partout,
+ * jamais nettoyée) et une photo a deux origines s'afficherait à deux endroits sans
+ * qu'on sache lequel fait foi.</p>
  *
- * <p><b>Le chemin est relatif</b> a la racine de stockage, comme celui des factures :
+ * <p><b>Le chemin est relatif</b> à la racine de stockage, comme celui des factures :
  * un chemin absolu casserait au premier changement de machine ou de volume. La base ne
- * connait que ce chemin. Le fichier lui-meme vit hors du webroot et n est servi que
- * par un controleur.</p>
+ * connaît que ce chemin. Le fichier lui-même vit hors du webroot et n'est servi que
+ * par un contrôleur.</p>
  *
  * <p><b>Le texte alternatif est obligatoire</b>, colonne {@code NOT NULL} du socle :
- * une image sans alternative textuelle est invisible pour un lecteur d ecran, et
- * WCAG 2.1 AA (critere 1.1.1) l exige. Le rendre facultatif reviendrait a rendre
- * l accessibilite optionnelle.</p>
+ * une image sans alternative textuelle est invisible pour un lecteur d'écran, et
+ * WCAG 2.1 AA (critère 1.1.1) l'exige. Le rendre facultatif reviendrait à rendre
+ * l'accessibilite optionnelle.</p>
  */
 @Entity
 @Table(name = "photo")
@@ -116,7 +116,7 @@ public class Photo extends BaseEntity {
         this.ordre = ordre;
     }
 
-    /** Illustration d une prestation du catalogue. */
+    /** Illustration d'une prestation du catalogue. */
     public static Photo pourPrestation(Prestation prestation, String chemin, String texteAlt,
                                        short ordre) {
         Photo photo = new Photo(chemin, texteAlt, ordre);
@@ -124,14 +124,14 @@ public class Photo extends BaseEntity {
         return photo;
     }
 
-    /** Illustration d une piece du catalogue. */
+    /** Illustration d'une pièce du catalogue. */
     public static Photo pourPiece(Piece piece, String chemin, String texteAlt, short ordre) {
         Photo photo = new Photo(chemin, texteAlt, ordre);
         photo.piece = Objects.requireNonNull(piece, "piece");
         return photo;
     }
 
-    /** Photo avant / apres d une intervention (V30). */
+    /** Photo avant / après d'une intervention (V30). */
     public static Photo pourIntervention(Intervention intervention, String chemin,
                                          String texteAlt, short ordre) {
         Photo photo = new Photo(chemin, texteAlt, ordre);
