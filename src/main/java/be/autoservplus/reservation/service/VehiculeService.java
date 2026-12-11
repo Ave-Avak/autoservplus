@@ -22,7 +22,7 @@ import java.util.UUID;
 /**
  * Gestion du parc de véhicules d'un membre.
  *
- * <p>Couvre les fonctionnalites F9 a F11. Toutes les opérations portant sur un véhicule
+ * <p>Couvre les fonctionnalités F9 a F11. Toutes les opérations portant sur un véhicule
  * existant vérifient au préalable que le demandeur en est le propriétaire : sans ce
  * contrôle, connaître une référence suffirait à consulter ou modifier le véhicule
  * d'autrui.</p>

@@ -29,7 +29,7 @@ public enum StatutRdv {
         return this == REFUSE || this == ANNULE || this == EXPIRE;
     }
 
-    /** Transitions autorisees (RM-10, version implementee a sept états). */
+    /** Transitions autorisées (RM-10, version implementee a sept états). */
     public boolean peutPasserA(StatutRdv cible) {
         return switch (this) {
             case EN_ATTENTE -> cible == CONFIRME || cible == REFUSE || cible == ANNULE || cible == EXPIRE;

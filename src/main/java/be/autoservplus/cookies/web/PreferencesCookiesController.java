@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * un élément {@code <details>} natif. Ce choix répond à trois contraintes à la fois :
  * la politique de sécurité du contenu n'autorise que {@code 'self'} pour les scripts
  * et interdit tout script en ligne. Un bandeau pilote par JavaScript disparaît pour
- * qui le desactive, alors que le consentement doit pouvoir être exprime par tous. Et
+ * qui le desactive, alors que le consentement doit pouvoir être exprimé par tous. Et
  * {@code <details>}/{@code <summary>} est nativement navigable au clavier, là où une
  * boîte de dialogue maison demanderait de réimplémenter la gestion du focus. La
  * politique de sécurité n'a donc pas eu à être assouplie.</p>

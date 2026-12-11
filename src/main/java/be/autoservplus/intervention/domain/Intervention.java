@@ -33,7 +33,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
- * Travail effectue sur un véhicule au garage. Peut naitre d'un rendez-vous
+ * Travail effectue sur un véhicule au garage. Peut naître d'un rendez-vous
  * (constructeur ici) ou d'une entrée directe (constructeur futur, hors V1).
  *
  * <p>La machine à états est portée par l'entité. Les transitions autorisées
@@ -70,7 +70,7 @@ public class Intervention extends BaseEntity {
     @Column(name = "numero", nullable = false, updatable = false, length = 20)
     private String numero;
 
-    // rdv_id est NULLABLE en base : une intervention peut naitre d'une entrée
+    // rdv_id est NULLABLE en base : une intervention peut naître d'une entrée
     // directe au garage. En V1, ce constructeur n'en crée que depuis un RDV.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rdv_id")

@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <p><b>Un seul porteur pour deux appelants.</b> Le validateur du formulaire
  * ({@code @MotDePasseSolide}) et les services qui posent un mot de passe l'appliquent
- * tous deux : le formulaire pour afficher le refus a côté du champ, le service pour
+ * tous deux : le formulaire pour afficher le refus à côté du champ, le service pour
  * qu'aucun chemin (appel direct, futur écran, test) ne pose un mot de passe hors
  * règle. Deux copies avaient divergé : les services gardaient un plancher de douze
  * caractères quand le formulaire en exigeait quinze.</p>

@@ -4,11 +4,11 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Point d entree de la plateforme AutoServ+.
+ * Point d'entrée de la plateforme AutoServ+.
  *
- * <p>L application suit une architecture de monolithe modulaire : chaque package de
- * premier niveau correspond a un domaine metier identifie dans le rapport d analyse
- * UML (livrable 07), et les dependances entre modules passent exclusivement par la
+ * <p>L'application suit une architecture de monolithe modulaire : chaque package de
+ * premier niveau correspond a un domaine métier identifie dans le rapport d'analyse
+ * UML (livrable 07), et les dépendances entre modules passent exclusivement par la
  * couche service.</p>
  */
 @SpringBootApplication

@@ -33,7 +33,7 @@ import java.util.UUID;
  *
  * <p>Calqué sur {@code AdminRdvController} : la protection d'URL {@code /admin/**}
  * de {@code SecuriteConfig} filtre le rôle ADMINISTRATEUR,
- * {@code AdminRetractationService} redoublé par {@code @PreAuthorize} en défense en
+ * {@code AdminRetractationService} redouble par {@code @PreAuthorize} en défense en
  * profondeur, et le contrôleur ne duplique pas l'annotation, patron du projet.</p>
  *
  * <p>Les deux décisions suivent PRG : POST, flash message ou erreur, redirection vers
@@ -41,7 +41,7 @@ import java.util.UUID;
  * un champ inline dans la liste, lisible, et testable indépendamment.</p>
  *
  * <p><b>Validation sans page intermédiaire</b>, contrairement au refus : la
- * validation est le geste attendu, le dossier a déjà été examine, et le bouton porte
+ * validation est le geste attendu, le dossier a déjà été examiné, et le bouton porte
  * son montant. C'est le refus qui demande une justification écrite, pas
  * l'acceptation d'un droit que le consommateur exerce sans avoir à se justifier.</p>
  */

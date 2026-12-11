@@ -42,7 +42,7 @@ import java.util.UUID;
  * /admin/catalogue/prestations.
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
- * {@link AdminCatalogueService} redoublé par {@code @PreAuthorize} en défense en
+ * {@link AdminCatalogueService} redouble par {@code @PreAuthorize} en défense en
  * profondeur, comme les autres contrôleurs admin. Pattern PRG + flash. Les
  * messages passent par le {@code MessageSource} (clés {@code admin.catalogue.*}),
  * comme le panier. Les refus d'unicité sont raccroches au champ fautif du

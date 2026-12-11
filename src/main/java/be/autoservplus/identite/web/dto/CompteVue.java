@@ -17,7 +17,7 @@ import java.util.UUID;
  * de secrets d'authentification, et les y faire transiter suffirait à les exposer au
  * rendu.</p>
  *
- * <p>Du second facteur, l'écran ne reçoit que deux booleens : s'il est actif, et si un
+ * <p>Du second facteur, l'écran ne reçoit que deux booléens : s'il est actif, et si un
  * enrôlement est commencé. Ni secret, ni version de clé, ni dernier pas.</p>
  *
  * <p>Les coordonnées (téléphone, adresse, langue) servent la fiche d'un membre, où

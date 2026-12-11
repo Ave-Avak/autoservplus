@@ -14,7 +14,7 @@ import java.util.UUID;
  *
  * <p>La capacité de l'atelier est le nombre de postes actifs. Un rendez-vous occupe un
  * poste sur un intervalle. Le modèle accueille sans modification structurelle le
- * rattachement ultérieur d'un mecanicien ou de competences.</p>
+ * rattachement ultérieur d'un mécanicien ou de competences.</p>
  */
 @Entity
 @Table(name = "poste_atelier")

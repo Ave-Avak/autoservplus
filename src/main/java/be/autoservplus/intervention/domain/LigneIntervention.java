@@ -33,7 +33,7 @@ import java.util.Optional;
  * un retrait passe par {@code orphanRemoval} de la relation parente.</p>
  *
  * <p><b>Marqueurs RM-15</b> : l'état d'une ligne se lit sur le <b>couple</b>
- * {@code (ajouteeEnCours, accordMembre)}, aligne sur le dictionnaire de données
+ * {@code (ajouteeEnCours, accordMembre)}, aligné sur le dictionnaire de données
  * (Livrable 09) :</p>
  * <table>
  *   <caption>Encodage des quatre états</caption>

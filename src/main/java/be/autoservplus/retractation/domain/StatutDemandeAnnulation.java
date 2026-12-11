@@ -1,7 +1,7 @@
 package be.autoservplus.retractation.domain;
 
 /**
- * Cycle de vie d'une demande de rétractation (F30, RM-23), aligne sur le CHECK
+ * Cycle de vie d'une demande de rétractation (F30, RM-23), aligné sur le CHECK
  * {@code ck_demande_annulation_statut} (V27).
  *
  * <p>Deux transitions, et deux seulement : une demande en attente est validée ou

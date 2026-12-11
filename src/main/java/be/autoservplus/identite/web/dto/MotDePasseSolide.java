@@ -19,7 +19,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
  * liste de refus, service de compromission) vit dans
  * {@link be.autoservplus.identite.service.PolitiqueMotDePasse}, que les services
  * appliquent aussi. Cette annotation ne fait que la brancher sur le formulaire, pour
- * afficher le refus a côté du champ.</p>
+ * afficher le refus à côté du champ.</p>
  */
 @Documented
 @Constraint(validatedBy = ValidateurMotDePasseSolide.class)

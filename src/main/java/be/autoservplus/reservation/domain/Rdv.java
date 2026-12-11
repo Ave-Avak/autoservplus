@@ -27,7 +27,7 @@ import java.util.UUID;
  * Rendez-vous d'un membre : un véhicule, un poste, un intervalle, des prestations.
  *
  * <p>La fin est deduite de la somme des durées des prestations, arrondie au pas de
- * l'atelier. La machine a états est portée par l'entité. Le non-chevauchement de deux
+ * l'atelier. La machine à états est portée par l'entité. Le non-chevauchement de deux
  * rendez-vous actifs sur un même poste est garanti par une contrainte d'exclusion
  * PostgreSQL. {@code @Version} protege quant à lui les transitions d'état
  * concurrentes (l'admin confirme pendant que le membre annule).</p>
@@ -379,7 +379,7 @@ public class Rdv extends BaseEntity {
     /**
      * Annulation à l'initiative du garage, motif obligatoire.
      *
-     * <p><b>Depuis EN_ATTENTE comme depuis CONFIRME</b>, la machine a états autorisant
+     * <p><b>Depuis EN_ATTENTE comme depuis CONFIRME</b>, la machine à états autorisant
      * les deux (RM-10). Ce Javadoc disait « après confirmation » : il decrivait une
      * restriction que le code n'a jamais eue, et
      * {@code RdvTest$AnnulationGarage.depuisEnAttente} prouve le contraire depuis le

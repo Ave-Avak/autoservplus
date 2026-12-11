@@ -45,7 +45,7 @@ import java.util.UUID;
  * Gestion des comptes depuis le back-office (CdC 5.2.3).
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR. Le service
- * redoublé par {@code @PreAuthorize}, et c'est lui qui porte l'exclusivité des
+ * redouble par {@code @PreAuthorize}, et c'est lui qui porte l'exclusivité des
  * pouvoirs sur les comptes privilégiés. Le contrôleur n'arbitre rien : il affiche,
  * transmet, et traduit les refus.</p>
  *

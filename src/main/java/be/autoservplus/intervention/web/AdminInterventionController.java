@@ -47,7 +47,7 @@ import java.util.function.Supplier;
  * Écrans d'administration des interventions sous /admin/interventions.
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
- * {@link InterventionService} redoublé par {@code @PreAuthorize} en défense
+ * {@link InterventionService} redouble par {@code @PreAuthorize} en défense
  * en profondeur. Pattern PRG + flash, catch des exceptions du service, comme
  * {@code AdminRdvController}.</p>
  */

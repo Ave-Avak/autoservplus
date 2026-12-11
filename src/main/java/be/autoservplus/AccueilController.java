@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 import java.util.List;
 
-/** Pages generales : accueil public et espace membre. */
+/** Pages générales : accueil public et espace membre. */
 @Controller
 public class AccueilController {
 

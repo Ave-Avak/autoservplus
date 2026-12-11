@@ -26,7 +26,7 @@ import java.util.Optional;
  * <p>Le prix unitaire et le taux de taxe sont recopiés depuis le catalogue au moment de
  * la demande. Une hausse tarifaire ultérieure ne modifie donc pas un rendez-vous déjà
  * pris : le client paie le prix qui lui a été annoncé, conformément au Livre VI du Code
- * de droit economique. Sans cette recopie, la facture serait recalculée au tarif du jour
+ * de droit économique. Sans cette recopie, la facture serait recalculée au tarif du jour
  * de l'intervention.</p>
  *
  * <p>La table ne comporte pas de colonnes de suppression logique : une ligne n'existe
