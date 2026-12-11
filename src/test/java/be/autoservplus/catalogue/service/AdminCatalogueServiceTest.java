@@ -68,7 +68,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Tests unitaires du back-office catalogue : création (A1, A4) et modification
- * (A2, A5), unicites, cohérence de type des catégories, stock.
+ * (A2, A5), unicités, cohérence de type des catégories, stock.
  *
  * <p>La sécurité {@code @PreAuthorize} n'est pas évaluée ici (pas de contexte
  * Spring) : elle est prouvée en intégration par {@code AdminCatalogueServiceIT},
@@ -276,7 +276,7 @@ class AdminCatalogueServiceTest {
         private Prestation vidangeExistante() {
             Prestation prestation = new Prestation(entretien, "VID", "Vidange",
                     new BigDecimal("75.00"), 60);
-            // Le journal des modifications designe sa cible par son id : une entité
+            // Le journal des modifications désigne sa cible par son id : une entité
             // chargée depuis la base en a toujours un, une entité de test doit se le
             // voir poser.
             ReflectionTestUtils.setField(prestation, "id", 7L);
@@ -305,7 +305,7 @@ class AdminCatalogueServiceTest {
             assertThat(prestation.getTauxTva()).isEqualByComparingTo(new BigDecimal("6.00"));
             assertThat(prestation.getDureeMinutes()).isEqualTo(45);
             assertThat(prestation.isActif()).isFalse();
-            // Le code est l'identité technique de la prestation : il reste inchange.
+            // Le code est l'identité technique de la prestation : il reste inchangé.
             assertThat(prestation.getCode()).isEqualTo("VID");
         }
 
@@ -501,7 +501,7 @@ class AdminCatalogueServiceTest {
             return piece;
         }
 
-        /** Les données de la prestation persistée, avec le seul prix modifie. */
+        /** Les données de la prestation persistée, avec le seul prix modifié. */
         private DonneesPrestation vidangeAvecPrix(String prixHtva) {
             return new DonneesPrestation("ENTRETIEN", "VID", "Vidange", "Huile et filtre",
                     new BigDecimal(prixHtva), new BigDecimal("21.00"), 60, true);
@@ -523,7 +523,7 @@ class AdminCatalogueServiceTest {
                 assertThat(ligne.getValeurApres()).isEqualTo("89.00");
                 // Le « quand » vient de l'horloge injectée, jamais d'un Instant.now().
                 assertThat(ligne.getHorodatage()).isEqualTo(MAINTENANT);
-                // Le « qui » vient du contexte de sécurité, jamais d'un parametre de requête.
+                // Le « qui » vient du contexte de sécurité, jamais d'un paramètre de requête.
                 assertThat(ligne.getAuteur()).isSameAs(paul);
             });
         }
@@ -562,7 +562,7 @@ class AdminCatalogueServiceTest {
         void aucuneLignePourUneEchelleDifferente() {
             Prestation prestation = vidangePersistee();
 
-            // Le formulaire renvoie « 75 » la ou la base stocke « 75.00 » : même montant.
+            // Le formulaire renvoie « 75 » là où la base stocke « 75.00 » : même montant.
             service.modifierPrestation(prestation.getReference(), vidangeAvecPrix("75"));
 
             verifyNoInteractions(historiques);

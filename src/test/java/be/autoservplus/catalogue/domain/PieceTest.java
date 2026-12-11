@@ -98,7 +98,7 @@ class PieceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Taux de TVA");
 
-        // Le dernier taux valide reste en place : le refus n'a rien modifie.
+        // Le dernier taux valide reste en place : le refus n'a rien modifié.
         assertThat(piece.getTauxTva()).isEqualByComparingTo(new BigDecimal("6.00"));
     }
 

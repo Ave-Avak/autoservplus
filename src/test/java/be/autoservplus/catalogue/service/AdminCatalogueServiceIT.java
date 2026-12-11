@@ -57,7 +57,7 @@ import static org.assertj.core.api.Assertions.tuple;
  * bien <b>physique</b> (vérification JDBC, car {@code @SQLRestriction} masquerait un
  * simple soft delete), une modification de prix catalogue ne réécrit ni les lignes
  * figées d'une commande déjà passée (A5) ni celles d'une intervention déjà ouverte
- * (A2), et l'historisation des modifications (A2, A5) est écrite en base, requetable
+ * (A2), et l'historisation des modifications (A2, A5) est écrite en base, requêtable
  * et triee.</p>
  */
 @SpringBootTest
@@ -111,7 +111,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 List.of(vidange), null));
     }
 
-    /** Les données de la vidange du setUp, avec les seules valeurs passées en parametre. */
+    /** Les données de la vidange du setUp, avec les seules valeurs passées en paramètre. */
     private DonneesPrestation vidangeAvec(String libelle, String prixHtva, int dureeMinutes) {
         return new DonneesPrestation("IT-CAT-ENT", "IT-CAT-VID", libelle, null,
                 new BigDecimal(prixHtva), new BigDecimal("21.00"), dureeMinutes, true);
@@ -161,7 +161,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
 
         admin.supprimerDefinitivementPrestation(vidange.getReference());
 
-        // Preuve de suppression PHYSIQUE : le decompte JDBC contourne @SQLRestriction,
+        // Preuve de suppression PHYSIQUE : le décompte JDBC contourne @SQLRestriction,
         // qui masquerait aussi bien un simple soft delete.
         Integer lignesEnBase = jdbc.queryForObject(
                 "SELECT count(*) FROM service WHERE reference = ?", Integer.class,
@@ -209,7 +209,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 new BigDecimal("25.00"), new BigDecimal("21.00"), 8, 2, true));
         pieces.flush();
 
-        // La ligne de commande garde le prix et le libellé figes a l'ajout au panier.
+        // La ligne de commande garde le prix et le libellé figés à l'ajout au panier.
         assertThat(jdbc.queryForObject(
                 "SELECT prix_unitaire_htva FROM ligne_panier WHERE piece_id = ?",
                 BigDecimal.class, plaquettes.getId()))
@@ -233,7 +233,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
         admin.modifierPrestation(vidange.getReference(), vidangeAvec("Vidange complete", "79.00", 45));
         prestations.flush();
 
-        // La ligne d'intervention garde le prix et le libellé figes a l'ouverture du
+        // La ligne d'intervention garde le prix et le libellé figés à l'ouverture du
         // dossier : le catalogue du jour n'a pas voix au chapitre sur un devis émis.
         assertThat(jdbc.queryForObject(
                 "SELECT prix_unitaire_htva FROM ligne_intervention WHERE service_id = ?",
@@ -243,7 +243,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 "SELECT libelle_fige FROM ligne_intervention WHERE service_id = ?",
                 String.class, vidange.getId()))
                 .isEqualTo("Vidange");
-        // Le devis initial, fige a la création de l'intervention, ne bouge pas non plus.
+        // Le devis initial, figé à la création de l'intervention, ne bouge pas non plus.
         assertThat(jdbc.queryForObject(
                 "SELECT montant_devis_htva FROM intervention WHERE rdv_id = ?",
                 BigDecimal.class, rdv.getId()))
@@ -272,7 +272,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                         tuple("prixHtva", "49.00", "59.00"));
 
         // « Qui » : résolu depuis le contexte de sécurité du @WithMockUser de classe,
-        // puis remonte a l'entité pour poser une vraie clé etrangere.
+        // puis remonte à l'entité pour poser une vraie clé étrangère.
         assertThat(historique).extracting(ModificationCatalogueVue::auteur)
                 .containsOnly("Paul Garage");
         assertThat(historique).allSatisfy(vue -> assertThat(vue.horodatage()).isNotNull());
@@ -312,7 +312,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
         Long idSupprime = plaquettes.getId();
 
         // RM-29 : jamais référencée, la pièce part physiquement. L'absence de FK sur
-        // entite_id est ce qui permet a la trace de lui survivre.
+        // entite_id est ce qui permet à la trace de lui survivre.
         admin.supprimerDefinitivementPiece(plaquettes.getReference());
 
         assertThat(jdbc.queryForObject(

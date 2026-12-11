@@ -76,7 +76,7 @@ class PrestationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Taux de TVA");
 
-        // Le taux d'origine (21 %) reste en place : le refus n'a rien modifie.
+        // Le taux d'origine (21 %) reste en place : le refus n'a rien modifié.
         assertThat(prestation.getTauxTva()).isEqualByComparingTo(new BigDecimal("21.00"));
     }
 

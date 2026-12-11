@@ -34,7 +34,7 @@ import static org.mockito.Mockito.*;
 /**
  * Tests unitaires du service de catalogue.
  *
- * <p>Verifie notamment la cohérence entre le type d'une catégorie et la nature de
+ * <p>Vérifie notamment la cohérence entre le type d'une catégorie et la nature de
  * l'élément qu'on y rattache, ainsi que le comportement de la recherche.</p>
  */
 @ExtendWith(MockitoExtension.class)
