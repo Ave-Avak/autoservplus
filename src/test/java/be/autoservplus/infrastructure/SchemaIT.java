@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Rejoue l'ensemble des migrations sur un PostgreSQL neuf et verifie les éléments de
+ * Rejoue l'ensemble des migrations sur un PostgreSQL neuf et vérifie les éléments de
  * schéma que les tests unitaires ne peuvent pas voir.
  *
  * <p>Ce test est le seul à garantir que la base de production pourra être construite
@@ -129,10 +129,10 @@ class SchemaIT extends SocleIntegration {
     @Test
     @DisplayName("le seed insere au moins un poste d atelier actif")
     void leSeedPostesEstApplique() {
-        // V17 insere 3 postes. Sans au moins un poste actif, la capacité de
+        // V17 insère 3 postes. Sans au moins un poste actif, la capacité de
         // l'atelier est nulle et le calcul de disponibilité renvoie 0 créneau
         // partout : la réservation devient impossible sans message d'erreur.
-        // Ce test localise vite le manque quand le check de chaine (DisponibiliteIT)
+        // Ce test localise vite le manque quand le check de chaîne (DisponibiliteIT)
         // tombe rouge.
         Integer nombre = jdbc.queryForObject(
                 "SELECT count(*) FROM poste_atelier WHERE actif = TRUE AND deleted_at IS NULL",
@@ -145,7 +145,7 @@ class SchemaIT extends SocleIntegration {
     @Test
     @DisplayName("le seed catalogue insere au moins une prestation par categorie SERVICE")
     void leSeedCatalogueEstApplique() {
-        // V16 insere le catalogue de demo (9 prestations sur 6 catégories SERVICE).
+        // V16 insère le catalogue de demo (9 prestations sur 6 catégories SERVICE).
         // Sans ce test, la suppression accidentelle de V16 ou une régression de FK
         // resterait invisible jusqu'au premier essai de réservation.
         Integer nombreServices = jdbc.queryForObject(
@@ -225,11 +225,11 @@ class SchemaIT extends SocleIntegration {
     @Test
     @DisplayName("la liste des colonnes balayees couvre TOUT le schema : une table oubliee casse la build")
     void listeDesTracesExhaustive() {
-        // C'est la garde anti-péremption de la liste enumeree. Elle remplace la
+        // C'est la garde anti-péremption de la liste énumérée. Elle remplace la
         // dérivation au runtime : celle-ci couvrait tout automatiquement mais ne
         // s'enoncait pas, alors qu'un effacement légal doit pouvoir dire exactement
-        // ce qu'il ecrase. Ici la liste est écrite noir sur blanc dans V28, et ce
-        // test echoue le jour ou une table arrive sans y être ajoutée : au moment où
+        // ce qu'il écrase. Ici la liste est écrite noir sur blanc dans V28, et ce
+        // test échoue le jour où une table arrive sans y être ajoutée : au moment où
         // l'on peut encore agir, pas au moment de l'effacement.
         List<String> oubliees = jdbc.queryForList("""
                 SELECT c.table_name || '.' || c.column_name
@@ -251,8 +251,8 @@ class SchemaIT extends SocleIntegration {
     @Test
     @DisplayName("la liste ne declare aucune colonne fantome")
     void listeSansColonneFantome() {
-        // L'inverse du test précédent : une entrée qui ne correspond a rien ferait
-        // échouer le balayage a l'exécution, c'est-à-dire pendant une suppression de
+        // L'inverse du test précédent : une entrée qui ne correspond à rien ferait
+        // échouer le balayage à l'exécution, c'est-à-dire pendant une suppression de
         // compte : le pire moment pour découvrir une faute de frappe.
         List<String> fantomes = jdbc.queryForList("""
                 SELECT d.nom_table || '.' || d.nom_colonne
@@ -283,7 +283,7 @@ class SchemaIT extends SocleIntegration {
                 "SELECT count(*) FROM categorie WHERE created_by = 'cible@exemple.be' "
                         + "OR updated_by = 'cible@exemple.be'", Integer.class)).isZero();
         // Le jeton et non NULL : les colonnes sont nullables, mais savoir QUE la ligne
-        // a été créée par un compte désormais anonymise reste de la traçabilité.
+        // a été créée par un compte désormais anonymisé reste de la traçabilité.
         assertThat(jdbc.queryForObject(
                 "SELECT created_by FROM categorie WHERE code = 'IT-ANON'", String.class))
                 .isEqualTo("anonyme-0@supprime.invalid");
@@ -293,9 +293,9 @@ class SchemaIT extends SocleIntegration {
     @Transactional
     @DisplayName("sur une facture, le balayage passe mais le trigger protege toujours le comptable")
     void balayageCompatibleAvecLImmuabilite() {
-        // La réponse a « vous disiez ne jamais toucher une facture » : on ne touche
+        // La réponse à « vous disiez ne jamais toucher une facture » : on ne touche
         // que des metadonnées techniques d'audit. Le contenu comptable, lui, reste
-        // aussi verrouille qu'avant : les deux assertions le prouvent cote à côté.
+        // aussi verrouillé qu'avant : les deux assertions le prouvent côte à côte.
         Long membreId = jdbc.queryForObject(
                 "SELECT id FROM utilisateur WHERE email = 'admin@autoservplus.be'", Long.class);
         Long commandeId = jdbc.queryForObject("""
@@ -323,7 +323,7 @@ class SchemaIT extends SocleIntegration {
         assertThat(jdbc.queryForObject(
                 "SELECT montant_tvac FROM facture WHERE id = ?",
                 BigDecimal.class, factureId)).isEqualByComparingTo("12.10");
-        // Le trigger leve un RAISE EXCEPTION plpgsql (SQLSTATE P0001), que Spring ne
+        // Le trigger lève un RAISE EXCEPTION plpgsql (SQLSTATE P0001), que Spring ne
         // classe pas en violation d'intégrité comme un CHECK : c'est le message qui
         // fait foi, et il vient bien de fn_facture_immuable.
         assertThatThrownBy(() -> jdbc.update(
@@ -368,7 +368,7 @@ class SchemaIT extends SocleIntegration {
                 "SELECT indisunique FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
                         + "WHERE c.relname = 'uq_avoir_facture'", Boolean.class);
         assertThat(unique).isTrue();
-        // L'index simple du socle a bien été remplacé, pas double.
+        // L'index simple du socle a bien été remplacé, pas doublé.
         Integer ancien = jdbc.queryForObject(
                 "SELECT count(*) FROM pg_class WHERE relname = 'ix_avoir_facture'", Integer.class);
         assertThat(ancien).isZero();
@@ -467,10 +467,10 @@ class SchemaIT extends SocleIntegration {
     }
 
     /**
-     * Verifie que la colonne porte bien du HORS TVA. Le montant insere est la somme
+     * Vérifie que la colonne porte bien du HORS TVA. Le montant inséré est la somme
      * {@code prix_unitaire_htva * quantite} des lignes. Le test échouerait si une
      * évolution y rangeait un TVAC, puisque le total TVAC (121 % au taux belge normal)
-     * s'ecarte nécessairement de cette somme.
+     * s'écarte nécessairement de cette somme.
      */
     @Test
     @Transactional
@@ -525,11 +525,11 @@ class SchemaIT extends SocleIntegration {
     }
 
     /**
-     * V22 a remplacé le couple validée/refusee par le seul {@code accord_membre}
-     * nullable du dictionnaire. L'état « acceptée ET refusee » n'a plus besoin d'être
+     * V22 a remplacé le couple validée/refusée par le seul {@code accord_membre}
+     * nullable du dictionnaire. L'état « acceptée ET refusée » n'a plus besoin d'être
      * interdit : il est devenu inexprimable. Ce qui reste à verrouiller est l'autre
      * incohérence, celle que deux booléens ne savaient pas dire : une ligne du devis
-     * initial qui porterait un accord alors qu'on ne lui en a jamais demande.
+     * initial qui porterait un accord alors qu'on ne lui en a jamais demandé.
      */
     @Test
     @Transactional
@@ -546,7 +546,7 @@ class SchemaIT extends SocleIntegration {
         Long serviceId = jdbc.queryForObject("SELECT id FROM service LIMIT 1", Long.class);
 
         // Les quatre combinaisons legitimes de l'encodage passent. Elles s'insèrent
-        // AVANT la violation : une contrainte violee avorte la transaction PostgreSQL,
+        // AVANT la violation : une contrainte violée avorte la transaction PostgreSQL,
         // et tout ordre suivant y serait rejeté en 25P02 sans rien prouver.
         jdbc.update("INSERT INTO ligne_intervention (intervention_id, service_id, libelle_fige, "
                         + "quantite, prix_unitaire_htva, taux_tva, ajoutee_en_cours, accord_membre, unite) "
@@ -568,9 +568,9 @@ class SchemaIT extends SocleIntegration {
                 .hasMessageContaining("ck_ligne_interv_accord");
     }
 
-    // Les trois tests suivants operent sur jour_semaine = 7 (dimanche), jamais peuple
+    // Les trois tests suivants opèrent sur jour_semaine = 7 (dimanche), jamais peuplé
     // par le seed V10. @Transactional garantit que les INSERT sont rollback en fin de
-    // test, ce qui evite d'avoir à nettoyer manuellement et preserve l'isolation.
+    // test, ce qui évite d'avoir à nettoyer manuellement et préserve l'isolation.
 
     @Test
     @Transactional
@@ -602,7 +602,7 @@ class SchemaIT extends SocleIntegration {
     void ignoreSoftDeleteePlageOuverture() {
         jdbc.update("INSERT INTO plage_ouverture (jour_semaine, heure_debut, heure_fin, deleted_at) " +
                 "VALUES (7, '08:00', '12:00', now())");
-        // Une plage active peut occuper l'intervalle libere par la suppression logique.
+        // Une plage active peut occuper l'intervalle libéré par la suppression logique.
         jdbc.update("INSERT INTO plage_ouverture (jour_semaine, heure_debut, heure_fin) VALUES (7, '09:00', '11:00')");
 
         Integer actives = jdbc.queryForObject(

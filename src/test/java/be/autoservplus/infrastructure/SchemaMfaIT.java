@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Contraintes de V41 : la base porte elle-même les invariants du second facteur, comme
- * elle porte ailleurs les enumerations et les exclusivites.
+ * elle porte ailleurs les énumérations et les exclusivités.
  */
 @SpringBootTest
 @DisplayName("Schéma du second facteur (V41)")
