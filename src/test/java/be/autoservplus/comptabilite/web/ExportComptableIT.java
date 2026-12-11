@@ -26,8 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Export comptable de bout en bout (BL-3), sur un PostgreSQL réel.
  *
- * <p>Verifie ce qui ne se voit pas a la compilation : les {@code JOIN FETCH}
- * s'exécutent, la réponse porte bien les en-tetes d'un téléchargement, et les deux
+ * <p>Vérifie ce qui ne se voit pas à la compilation : les {@code JOIN FETCH}
+ * s'exécutent, la réponse porte bien les en-têtes d'un téléchargement, et les deux
  * gardes tiennent, car le fichier contient le nom de tous les clients et le chiffre
  * d'affaires du garage.</p>
  */
@@ -75,7 +75,7 @@ class ExportComptableIT extends SocleIntegration {
         @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
         @DisplayName("la borne haute est inclusive : le dernier jour demande est compris")
         void borneHauteInclusive() {
-            // Même jour en debut et en fin : la période doit couvrir ce jour entier,
+            // Même jour en début et en fin : la période doit couvrir ce jour entier,
             // pas un intervalle vide.
             assertThat(export.commandesEnCsv(DEBUT, DEBUT)).isNotBlank();
         }
