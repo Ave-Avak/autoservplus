@@ -3,20 +3,20 @@ package be.autoservplus.journal.service.dto;
 import java.time.LocalDateTime;
 
 /**
- * Une ligne du journal d audit (BL-7).
+ * Une ligne du journal d'audit (BL-7).
  *
- * <p>Forme commune aux deux sources historisees du projet, les modifications de catalogue
- * (V25) et les transitions d intervention (V23), qui ne partagent aucune colonne au-dela
- * de l horodatage et de l auteur. Les rapprocher dans un DTO unique est ce qui permet
- * un ecran unique, trie chronologiquement.</p>
+ * <p>Forme commune aux deux sources historisées du projet, les modifications de catalogue
+ * (V25) et les transitions d'intervention (V23), qui ne partagent aucune colonne au-delà
+ * de l'horodatage et de l'auteur. Les rapprocher dans un DTO unique est ce qui permet
+ * un écran unique, trie chronologiquement.</p>
  *
- * <p>{@code acteur} est un nom lisible, jamais une entite ni une adresse : le journal
- * dit qui a agi, il n est pas un annuaire. Il vaut {@code null} quand l auteur n est
- * pas identifiable : compte anonymise depuis (F23) ou ecriture systeme.</p>
+ * <p>{@code acteur} est un nom lisible, jamais une entité ni une adresse : le journal
+ * dit qui a agi, il n'est pas un annuaire. Il vaut {@code null} quand l'auteur n'est
+ * pas identifiable : compte anonymise depuis (F23) ou écriture système.</p>
  *
- * @param type   source de la ligne, sert de cle i18n et de valeur de filtre
- * @param cible  objet touche, sous une forme reconnaissable par le garage
- * @param detail ce qui a change, deja compose
+ * @param type   source de la ligne, sert de clé i18n et de valeur de filtre
+ * @param cible  objet touché, sous une forme reconnaissable par le garage
+ * @param detail ce qui a changé, déjà composé
  */
 public record EntreeJournal(
         LocalDateTime date,
@@ -30,7 +30,7 @@ public record EntreeJournal(
     /** Type des modifications de catalogue (table {@code historique_modification_catalogue}). */
     public static final String TYPE_CATALOGUE = "CATALOGUE";
 
-    /** Type des transitions d intervention (table {@code historique_statut_intervention}). */
+    /** Type des transitions d'intervention (table {@code historique_statut_intervention}). */
     public static final String TYPE_INTERVENTION = "INTERVENTION";
 
     /**

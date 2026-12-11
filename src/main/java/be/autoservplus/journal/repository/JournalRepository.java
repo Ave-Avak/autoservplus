@@ -10,17 +10,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lecture du journal d audit (BL-7).
+ * Lecture du journal d'audit (BL-7).
  *
- * <p><b>UNION native plutot que deux requetes fusionnees en memoire.</b> Les deux
- * tables historisees n ont ni les memes colonnes ni la meme entite racine. Les lire
- * separement obligerait a charger l integralite de chacune avant de trier et de
- * tronquer, ce qui rend le cout du filtre proportionnel a tout l historique. En SQL,
- * le tri et la limite s appliquent au resultat fusionne.</p>
+ * <p><b>UNION native plutôt que deux requêtes fusionnées en mémoire.</b> Les deux
+ * tables historisées n'ont ni les mêmes colonnes ni la même entité racine. Les lire
+ * séparément obligerait à charger l'integralite de chacune avant de trier et de
+ * tronquer, ce qui rend le coût du filtre proportionnel à tout l'historique. En SQL,
+ * le tri et la limite s'appliquent au résultat fusionne.</p>
  *
- * <p><b>Aucune ecriture, aucun {@code @Modifying}.</b> Un journal d audit qui pourrait
- * etre modifie depuis l application ne prouverait plus rien : la seule facon d y
- * ajouter une ligne reste la transaction metier qui l a produite.</p>
+ * <p><b>Aucune écriture, aucun {@code @Modifying}.</b> Un journal d'audit qui pourrait
+ * être modifié depuis l'application ne prouverait plus rien : la seule façon d'y
+ * ajouter une ligne reste la transaction métier qui l'a produite.</p>
  */
 @Repository
 public class JournalRepository {
@@ -29,7 +29,7 @@ public class JournalRepository {
     private EntityManager em;
 
     /**
-     * Entrees du journal, de la plus recente a la plus ancienne.
+     * Entrées du journal, de la plus récente à la plus ancienne.
      *
      * <p>La colonne {@code clef} porte le début de la clé d'API qui a écrit, quand l'auteur
      * est un logiciel et non un compte : la clé signe ses écritures dans {@code created_by}
@@ -37,14 +37,14 @@ public class JournalRepository {
      * des écrans), nulle pour un article supprimé du catalogue depuis.</p>
      *
      * <p>Les trois filtres sont facultatifs et se combinent. {@code acteur} est
-     * rapproche du nom et du prenom, jamais de l adresse de courriel : le garage
+     * rapproche du nom et du prénom, jamais de l'adresse de courriel : le garage
      * cherche « Dupont », et exposer un filtre par adresse ferait du journal un moyen
      * de retrouver des courriels.</p>
      *
-     * <p>Les parametres sont <b>castes explicitement</b> : un filtre absent est lie a
-     * {@code NULL}, et PostgreSQL refuse alors d inferer le type
+     * <p>Les paramètres sont <b>castés explicitement</b> : un filtre absent est lié à
+     * {@code NULL}, et PostgreSQL refuse alors d'inférer le type
      * (« could not determine data type of parameter »). Le cast rend le filtre
-     * facultatif sans avoir a construire une variante de requete par combinaison.</p>
+     * facultatif sans avoir à construire une variante de requête par combinaison.</p>
      *
      * @param type   {@code CATALOGUE}, {@code INTERVENTION}, {@code REMBOURSEMENT},
      *               {@code ENCAISSEMENT}, {@code PIECE_INCLUSE}, {@code CLEF_API}, ou
@@ -111,7 +111,7 @@ public class JournalRepository {
             // Le remboursement d'un paiement reçu sur une commande annulée n'a pas de
             // table d'historique : son auteur et sa date sont sur le paiement (V64).
             // Le montant voyage dans « avant », la référence du remboursement chez le
-            // prestataire dans « apres ».
+            // prestataire dans « après ».
             morceaux.add("""
                     SELECT p.rembourse_le AS horodatage,
                            'REMBOURSEMENT' AS type,
@@ -134,7 +134,7 @@ public class JournalRepository {
                            OR u.prenom ILIKE CAST(:motif AS text))
                     """);
             // Remboursement par virement noté par le garage (V1003) : la référence du virement
-            // dans « apres », son jour dans « motif ».
+            // dans « après », son jour dans « motif ».
             morceaux.add("""
                     SELECT p.virement_note_le AS horodatage,
                            'REMBOURSEMENT' AS type,
@@ -181,7 +181,7 @@ public class JournalRepository {
         if (tousTypes || EntreeJournal.TYPE_ENCAISSEMENT.equals(type)) {
             // Un encaissement donne deux entrées : son enregistrement, puis son annulation
             // s'il y en a une. « champ » les distingue, le montant voyage dans « avant », le
-            // moyen dans « apres ».
+            // moyen dans « après ».
             morceaux.add("""
                     SELECT e.created_at AS horodatage,
                            'ENCAISSEMENT' AS type,
@@ -226,7 +226,7 @@ public class JournalRepository {
         }
         if (tousTypes || EntreeJournal.TYPE_PIECE_INCLUSE.equals(type)) {
             // Une pièce incluse a sa propre trace (V77). L'événement voyage dans « champ », les
-            // quantités dans « avant » et « apres », la pièce dans « motif ».
+            // quantités dans « avant » et « après », la pièce dans « motif ».
             morceaux.add("""
                     SELECT h.horodatage AS horodatage,
                            'PIECE_INCLUSE' AS type,

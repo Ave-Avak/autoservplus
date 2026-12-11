@@ -15,15 +15,15 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Journal d audit du garage (BL-7), sous {@code /admin/journal}.
+ * Journal d'audit du garage (BL-7), sous {@code /admin/journal}.
  *
- * <p><b>Un seul verbe, {@code GET}.</b> L ecran est en consultation : il n existe
- * aucun POST, donc aucun chemin par lequel une entree serait creee, modifiee ou
- * effacee depuis l interface.</p>
+ * <p><b>Un seul verbe, {@code GET}.</b> L'écran est en consultation : il n'existe
+ * aucun POST, donc aucun chemin par lequel une entrée serait créée, modifiée ou
+ * effacée depuis l'interface.</p>
  *
- * <p>Les dates sont liees en ISO explicite et non par {@code th:field} : le format
- * belge du champ {@code <input type="date">} casserait la validation navigateur, piege
- * deja documente sur les ecrans de reservation.</p>
+ * <p>Les dates sont liées en ISO explicite et non par {@code th:field} : le format
+ * belge du champ {@code <input type="date">} casserait la validation navigateur, piège
+ * déjà documente sur les écrans de réservation.</p>
  */
 @Controller
 @RequestMapping("/admin/journal")
