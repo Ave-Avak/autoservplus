@@ -13,17 +13,17 @@ import java.time.ZoneId;
 import java.util.UUID;
 
 /**
- * Une demande de retractation telle que l ecran du garage en a besoin (F30).
+ * Une demande de rétractation telle que l'écran du garage en a besoin (F30).
  *
- * <p>Montants et dates pre-formates, convention du module vente. {@code statut}
- * expose brut, le libelle affiche etant une cle i18n construite dans le gabarit.</p>
+ * <p>Montants et dates pré-formatés, convention du module vente. {@code statut}
+ * expose brut, le libellé affiche étant une clé i18n construite dans le gabarit.</p>
  *
- * <p>{@code joursDepuisLaDemande} n est pas decoratif. Le professionnel doit
+ * <p>{@code joursDepuisLaDemande} n'est pas décoratif. Le professionnel doit
  * rembourser dans les quatorze jours de la demande (CDE, art. VI.50) : sans ce
- * compteur sous les yeux, l administrateur n a aucun moyen de voir qu un dossier
- * approche de l echeance, et {@code urgent} le lui signale avant qu il ne soit trop
- * tard. Il est calcule a l affichage plutot que stocke : un delai qui court se
- * recalcule, il ne se persiste pas.</p>
+ * compteur sous les yeux, l'administrateur n'a aucun moyen de voir qu'un dossier
+ * approche de l'échéance, et {@code urgent} le lui signale avant qu'il ne soit trop
+ * tard. Il est calculé à l'affichage plutôt que stocké : un délai qui court se
+ * recalculé, il ne se persiste pas.</p>
  */
 public record DemandeAnnulationVueAdmin(
         UUID reference,
@@ -54,7 +54,7 @@ public record DemandeAnnulationVueAdmin(
         /** La commande porte une pièce : le remboursement peut attendre son retour (CDE, art. VI.50). */
         boolean commandeDePieces) {
 
-    /** Au-dela de ce seuil, le remboursement legal approche : le dossier passe en tete. */
+    /** Au-delà de ce seuil, le remboursement légal approche : le dossier passe en tête. */
     private static final long SEUIL_URGENCE_JOURS = 10;
 
     public static DemandeAnnulationVueAdmin de(DemandeAnnulation demande, ZoneId zone,
@@ -94,7 +94,7 @@ public record DemandeAnnulationVueAdmin(
                 demande.estEnAttente() && commandeDePieces);
     }
 
-    /** Le membre n a pas a se justifier : l absence de motif est le cas normal. */
+    /** Le membre n'a pas à se justifier : l'absence de motif est le cas normal. */
     public boolean aUnMotifMembre() {
         return motifMembre != null && !motifMembre.isBlank();
     }

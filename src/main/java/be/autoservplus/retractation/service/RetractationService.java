@@ -38,15 +38,15 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Cote membre de la retractation (F30, RM-23) : controle d eligibilite et depot de
+ * Côté membre de la rétractation (F30, RM-23) : contrôle d'éligibilité et dépôt de
  * la demande.
  *
- * <p><b>Ce que le systeme peut trancher seul</b> : la commande appartient bien au
- * demandeur, elle a ete payee, le delai legal court encore, aucune demande n est
- * deja pendante. Tout le reste (la piece a-t-elle ete montee, deballee, abimee)
- * suppose un constat physique que seul l atelier peut faire, et part donc a la
+ * <p><b>Ce que le système peut trancher seul</b> : la commande appartient bien au
+ * demandeur, elle a été payée, le délai légal court encore, aucune demande n'est
+ * déjà pendante. Tout le reste (la pièce a-t-elle été montée, déballée, abîmée)
+ * suppose un constat physique que seul l'atelier peut faire, et part donc à la
  * validation administrateur ({@code AdminRetractationService}). Ce partage est la
- * raison d etre du flux en deux temps voulu par le CdC (P372-373).</p>
+ * raison d'être du flux en deux temps voulu par le CdC (P372-373).</p>
  *
  * <p>Point de départ du délai de quatorze jours, selon la nature de la commande
  * (CDE, art. VI.47 §2). Pour une prestation, la conclusion du contrat : le délai se
@@ -116,17 +116,17 @@ public class RetractationService {
     }
 
     /**
-     * Depose une demande de retractation sur une commande du membre connecte.
+     * Depose une demande de rétractation sur une commande du membre connecte.
      *
-     * <p>L identite vient du contexte de securite et la commande est retrouvee par sa
-     * reference publique : une commande qui n est pas celle du demandeur remonte
-     * comme introuvable, donc 404 et jamais 403, meme mecanisme que partout ailleurs,
-     * un 403 confirmerait a un tiers que cette commande existe.</p>
+     * <p>L'identité vient du contexte de sécurité et la commande est retrouvee par sa
+     * référence publique : une commande qui n'est pas celle du demandeur remonte
+     * comme introuvable, donc 404 et jamais 403, même mécanisme que partout ailleurs,
+     * un 403 confirmerait à un tiers que cette commande existe.</p>
      *
-     * @param motifMembre facultatif : le droit de retractation est inconditionnel, le
-     *                    consommateur n a pas a se justifier (CDE, art. VI.47)
-     * @throws RessourceIntrouvableException     reference inconnue, ou commande d autrui
-     * @throws RetractationImpossibleException   le controle automatique refuse
+     * @param motifMembre facultatif : le droit de rétractation est inconditionnel, le
+     *                    consommateur n'a pas à se justifier (CDE, art. VI.47)
+     * @throws RessourceIntrouvableException     référence inconnue, ou commande d'autrui
+     * @throws RetractationImpossibleException   le contrôle automatique refuse
      */
     @Transactional
     public DemandeAnnulation demander(String email, UUID referenceCommande, String motifMembre) {
@@ -157,18 +157,18 @@ public class RetractationService {
     }
 
     /**
-     * Etat de la retractation pour chaque commande du membre, indexe par reference de
-     * commande : de quoi decider, ligne par ligne, s il faut afficher le bouton de
-     * demande, un rappel « demande en cours », ou le lien vers la note de credit.
+     * État de la rétractation pour chaque commande du membre, indexe par référence de
+     * commande : de quoi décider, ligne par ligne, s'il faut afficher le bouton de
+     * demande, un rappel « demande en cours », ou le lien vers la note de crédit.
      *
-     * <p>Une seule requete pour les commandes et une pour les demandes, jamais une
-     * requete par ligne : l historique d un client fidele en compterait des dizaines.</p>
+     * <p>Une seule requête pour les commandes et une pour les demandes, jamais une
+     * requête par ligne : l'historique d'un client fidèle en compterait des dizaines.</p>
      */
     public Map<UUID, RetractationVue> etatsDuMembre(String email) {
         Instant maintenant = horloge.instant();
 
-        // Derniere demande par commande. La requete est triee du plus ancien au plus
-        // recent : ecraser au fil du parcours laisse donc la plus recente en place.
+        // Dernière demande par commande. La requête est triee du plus ancien au plus
+        // récent : ecraser au fil du parcours laisse donc la plus récente en place.
         Map<UUID, DemandeAnnulation> derniere = new HashMap<>();
         for (DemandeAnnulation demande : demandes.demandesDuMembre(email)) {
             derniere.put(demande.getCommande().getReference(), demande);
@@ -183,29 +183,29 @@ public class RetractationService {
     }
 
     /**
-     * Le meme etat, pour une seule commande : ce dont le detail d une commande a
+     * Le même état, pour une seule commande : ce dont le détail d'une commande a
      * besoin (F32).
      *
-     * <p>Passe par {@link #vuePour} comme {@link #etatsDuMembre} : l eligibilite est
-     * calculee par le <b>meme</b> {@link #refusEventuel}, et la vue construite par le
-     * meme code. Recalculer la regle ici la ferait diverger de la liste au premier
-     * amendement : le membre verrait un bouton sur un ecran et pas sur l autre, pour
-     * la meme commande.</p>
+     * <p>Passe par {@link #vuePour} comme {@link #etatsDuMembre} : l'éligibilité est
+     * calculée par le <b>même</b> {@link #refusEventuel}, et la vue construite par le
+     * même code. Recalculer la règle ici la ferait diverger de la liste au premier
+     * amendement : le membre verrait un bouton sur un écran et pas sur l'autre, pour
+     * la même commande.</p>
      *
-     * <p>La commande d autrui remonte en 404 via {@link #commandeDuMembre}, comme
+     * <p>La commande d'autrui remonte en 404 via {@link #commandeDuMembre}, comme
      * partout ailleurs.</p>
      */
     public RetractationVue etatDeLaCommande(String email, UUID referenceCommande) {
         Commande commande = commandeDuMembre(referenceCommande, email);
-        // historiqueDe trie du plus recent au plus ancien : le premier est la derniere
-        // demande, celle que l ecran doit montrer.
+        // historiqueDe trie du plus récent au plus ancien : le premier est la dernière
+        // demande, celle que l'écran doit montrer.
         DemandeAnnulation derniere = demandes.historiqueDe(commande).stream()
                 .findFirst()
                 .orElse(null);
         return vuePour(commande, derniere, horloge.instant());
     }
 
-    /** Construction unique de la vue, partagee par la liste et le detail. */
+    /** Construction unique de la vue, partagée par la liste et le détail. */
     private RetractationVue vuePour(Commande commande, DemandeAnnulation derniereDemande,
                                     Instant maintenant) {
         boolean demandable = refusEventuel(commande, maintenant) == null;
@@ -223,43 +223,43 @@ public class RetractationService {
         return LocalDate.ofInstant(demande.getDecideLe(), parametres.courants().zone());
     }
 
-    /** Historique des demandes d une commande du membre (la plus recente d abord). */
+    /** Historique des demandes d'une commande du membre (la plus récente d'abord). */
     public List<DemandeAnnulation> historique(UUID referenceCommande, String email) {
         return demandes.historiqueDe(commandeDuMembre(referenceCommande, email));
     }
 
     /**
-     * Le motif de refus du controle automatique, ou {@code null} si la commande est
+     * Le motif de refus du contrôle automatique, ou {@code null} si la commande est
      * eligible.
      *
-     * <p>Un {@code null} plutot qu un {@code Optional} : la methode est privee, et le
-     * seul appelant public la traduit immediatement en exception ou en booleen.
-     * L ordre des gardes n est pas neutre : l etat de la commande est verifie avant
-     * le delai, pour qu une commande jamais payee reponde « non payee » et non
-     * « delai expire » deux semaines plus tard.</p>
+     * <p>Un {@code null} plutôt qu'un {@code Optional} : la méthode est privée, et le
+     * seul appelant public la traduit immédiatement en exception ou en booléen.
+     * L'ordre des gardes n'est pas neutre : l'état de la commande est vérifié avant
+     * le délai, pour qu'une commande jamais payée reponde « non payée » et non
+     * « délai expire » deux semaines plus tard.</p>
      */
     /**
-     * Le service a-t-il ete pleinement execute apres que le client y a renonce (F12-b) ?
+     * Le service a-t-il été pleinement exécuté après que le client y a renoncé (F12-b) ?
      *
-     * <p><b>Les deux conditions ensemble, jamais l une seule.</b> L article VI.53, 1° CDE
-     * ne fait perdre le droit de retractation que si le service est <b>pleinement
-     * execute</b> ET que le consommateur avait donne son accord prealable expres. Une
-     * renonciation cochee sur un service pas encore commence ne prive de rien : le
-     * client garde son droit tant que rien n a ete fait pour lui.</p>
+     * <p><b>Les deux conditions ensemble, jamais l'une seule.</b> L'article VI.53, 1° CDE
+     * ne fait perdre le droit de rétractation que si le service est <b>pleinement
+     * exécuté</b> ET que le consommateur avait donné son accord préalable exprès. Une
+     * renonciation cochée sur un service pas encore commence ne prive de rien : le
+     * client garde son droit tant que rien n'a été fait pour lui.</p>
      *
      * <p><b>Critère retenu pour « pleinement exécuté »</b> : le dossier né de la commande
      * est terminé, ou chaque prestation de la commande est exécutée par un dossier terminé,
      * né d'un de ses rendez-vous. Depuis que le rendez-vous fixé ouvre son dossier, une
      * commande de deux véhicules en porte deux : un seul dossier terminé ne suffit pas.</p>
      *
-     * <p><b>Limites du critere</b>, a assumer : il repose sur la declaration du garage,
-     * qui marque lui-meme TERMINEE. Le systeme ne constate pas l execution, il
-     * l enregistre. Et une commande de services SANS dossier ouvert reste retractable,
-     * ce qui est le comportement voulu : rien ne prouve qu on a travaille.</p>
+     * <p><b>Limites du critère</b>, à assumer : il repose sur la déclaration du garage,
+     * qui marque lui-même TERMINEE. Le système ne constate pas l'exécution, il
+     * l'enregistre. Et une commande de services SANS dossier ouvert reste rétractable,
+     * ce qui est le comportement voulu : rien ne prouve qu'on a travaillé.</p>
      *
-     * <p><b>On lit l ETAT, jamais la preuve.</b> {@code commande.renonciation_vi53} est
-     * la donnee de decision. La ligne {@code consentement} est la trace juridique, qui
-     * n a pas a etre interrogee pour trancher.</p>
+     * <p><b>On lit l'ÉTAT, jamais la preuve.</b> {@code commande.renonciation_vi53} est
+     * la donnée de décision. La ligne {@code consentement} est la trace juridique, qui
+     * n'a pas à être interrogee pour trancher.</p>
      */
     private boolean serviceExecuteApresRenonciation(Commande commande) {
         if (!commande.isRenonciationVi53()) {
@@ -315,8 +315,8 @@ public class RetractationService {
         if (demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE)) {
             return MotifRefusRetractation.DEMANDE_DEJA_EN_COURS;
         }
-        // F12-b, en DERNIER : les gardes precedentes sont moins couteuses (aucune
-        // requete pour le statut et le delai) et repondent a la majorite des cas.
+        // F12-b, en DERNIER : les gardes précédentes sont moins couteuses (aucune
+        // requête pour le statut et le délai) et répondent à la majorité des cas.
         if (serviceExecuteApresRenonciation(commande)) {
             return MotifRefusRetractation.SERVICE_EXECUTE_APRES_RENONCIATION;
         }

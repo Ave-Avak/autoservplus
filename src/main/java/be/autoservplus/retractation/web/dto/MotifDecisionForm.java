@@ -4,18 +4,18 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Motif saisi par l administrateur pour refuser une retractation (F30).
+ * Motif saisi par l'administrateur pour refuser une rétractation (F30).
  *
- * <p>Jumeau de {@code MotifForm} du module reservation, mais distinct de lui :
- * celui-la porte des messages francais en dur, alors que tout cet ecran passe par
- * l i18n. Le reutiliser aurait fait apparaitre deux phrases francaises dans un
- * formulaire neerlandais. C est la seule raison de la duplication, et elle
- * disparaitra quand les ecrans plus anciens seront migres.</p>
+ * <p>Jumeau de {@code MotifForm} du module réservation, mais distinct de lui :
+ * celui-la porte des messages français en dur, alors que tout cet écran passe par
+ * l'i18n. Le réutiliser aurait fait apparaître deux phrases francaises dans un
+ * formulaire néerlandais. C'est la seule raison de la duplication, et elle
+ * disparaîtra quand les écrans plus anciens seront migrés.</p>
  *
- * <p>Le motif est <b>obligatoire</b> ici, a l inverse de celui du membre : c est le
+ * <p>Le motif est <b>obligatoire</b> ici, à l'inverse de celui du membre : c'est le
  * professionnel qui doit se justifier quand il oppose une exception au droit de
- * retractation, pas le consommateur quand il l exerce. L entite le refuse aussi,
- * le formulaire ne fait que rendre le message lisible avant d y arriver.</p>
+ * rétractation, pas le consommateur quand il l'exerce. L'entité le refuse aussi,
+ * le formulaire ne fait que rendre le message lisible avant d'y arriver.</p>
  */
 public class MotifDecisionForm {
 

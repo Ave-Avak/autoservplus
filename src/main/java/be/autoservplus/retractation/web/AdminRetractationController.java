@@ -29,21 +29,21 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Traitement des demandes de retractation depuis l espace garage (F30, RM-23).
+ * Traitement des demandes de rétractation depuis l'espace garage (F30, RM-23).
  *
- * <p>Calque sur {@code AdminRdvController} : la protection d URL {@code /admin/**}
- * de {@code SecuriteConfig} filtre le role ADMINISTRATEUR,
- * {@code AdminRetractationService} redouble par {@code @PreAuthorize} en defense en
- * profondeur, et le controleur ne duplique pas l annotation, patron du projet.</p>
+ * <p>Calqué sur {@code AdminRdvController} : la protection d'URL {@code /admin/**}
+ * de {@code SecuriteConfig} filtre le rôle ADMINISTRATEUR,
+ * {@code AdminRetractationService} redoublé par {@code @PreAuthorize} en défense en
+ * profondeur, et le contrôleur ne duplique pas l'annotation, patron du projet.</p>
  *
- * <p>Les deux decisions suivent PRG : POST, flash message ou erreur, redirection vers
- * la file. Le refus exige un motif et passe donc par une page dediee plutot que par
- * un champ inline dans la liste, lisible, et testable independamment.</p>
+ * <p>Les deux décisions suivent PRG : POST, flash message ou erreur, redirection vers
+ * la file. Le refus exige un motif et passe donc par une page dédiée plutôt que par
+ * un champ inline dans la liste, lisible, et testable indépendamment.</p>
  *
- * <p><b>Validation sans page intermediaire</b>, contrairement au refus : la
- * validation est le geste attendu, le dossier a deja ete examine, et le bouton porte
- * son montant. C est le refus qui demande une justification ecrite, pas
- * l acceptation d un droit que le consommateur exerce sans avoir a se justifier.</p>
+ * <p><b>Validation sans page intermédiaire</b>, contrairement au refus : la
+ * validation est le geste attendu, le dossier a déjà été examine, et le bouton porte
+ * son montant. C'est le refus qui demande une justification écrite, pas
+ * l'acceptation d'un droit que le consommateur exerce sans avoir à se justifier.</p>
  */
 @Controller
 @RequestMapping("/admin/retractations")
@@ -89,16 +89,16 @@ public class AdminRetractationController {
             redirection.addFlashAttribute("erreur", msg("admin.retractations.prestataire-refus"));
             return "redirect:/admin/retractations/" + reference + "/virement";
         } catch (PrestataireIndisponibleException e) {
-            // Le remboursement est appele DANS la transaction de validation : un refus
-            // du prestataire annule tout (avoir, numero rendu au compteur, bascule de
-            // la commande. L administrateur doit donc lire que rien n a ete fait et
-            // qu il peut reessayer, pas une page d erreur qui laisserait croire a un
-            // etat indetermine. Le message de l exception n est pas affiche : il peut
-            // porter des details du prestataire.
+            // Le remboursement est appelé DANS la transaction de validation : un refus
+            // du prestataire annule tout (avoir, numéro rendu au compteur, bascule de
+            // la commande. L'administrateur doit donc lire que rien n'a été fait et
+            // qu'il peut réessayer, pas une page d'erreur qui laisserait croire à un
+            // état indetermine. Le message de l'exception n'est pas affiche : il peut
+            // porter des détails du prestataire.
             redirection.addFlashAttribute("erreur",
                     msg("admin.retractations.prestataire-indisponible"));
         } catch (IllegalStateException e) {
-            // Machine a etats du domaine : la demande n est plus en attente.
+            // Machine a états du domaine : la demande n'est plus en attente.
             redirection.addFlashAttribute("erreur", e.getMessage());
         }
         return LISTE;

@@ -3,19 +3,19 @@ package be.autoservplus.retractation.service;
 import java.util.UUID;
 
 /**
- * Evenement applicatif publie quand l administrateur tranche une demande de
- * retractation (F30), qu il l accepte ou qu il la refuse.
+ * Événement applicatif publie quand l'administrateur tranche une demande de
+ * rétractation (F30), qu'il l'accepte ou qu'il la refuse.
  *
- * <p>Meme modele que {@code CommandePayeeEvent} : la reference seule, jamais
- * l entite. Le listener post-commit recharge dans sa propre transaction, et lit
- * alors la decision <b>reellement committee</b> plutot qu un booleen fige au moment
+ * <p>Même modèle que {@code CommandePayeeEvent} : la référence seule, jamais
+ * l'entité. Le listener post-commit recharge dans sa propre transaction, et lit
+ * alors la décision <b>réellement committée</b> plutôt qu'un booléen fige au moment
  * de la publication.</p>
  *
- * <p><b>Un seul evenement pour les deux issues</b>, et non un couple
- * validee/refusee : les deux declenchent le meme geste, informer le membre de la
- * decision prise sur son dossier. Le professionnel doit d ailleurs notifier son
- * refus autant que son accord. Scinder l evenement ferait croire qu un refus se
- * traite en silence, ce qui n est pas le cas.</p>
+ * <p><b>Un seul événement pour les deux issues</b>, et non un couple
+ * validée/refusée : les deux déclenchent le même geste, informer le membre de la
+ * décision prise sur son dossier. Le professionnel doit d'ailleurs notifier son
+ * refus autant que son accord. Scinder l'événement ferait croire qu'un refus se
+ * traité en silence, ce qui n'est pas le cas.</p>
  */
 public record DecisionRetractationEvent(UUID referenceDemande) {
 }

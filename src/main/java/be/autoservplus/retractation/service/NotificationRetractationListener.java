@@ -24,20 +24,20 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.List;
 
 /**
- * Previent le membre de la decision prise sur sa demande de retractation (F30).
+ * Prévient le membre de la décision prise sur sa demande de rétractation (F30).
  *
  * <p>{@code AFTER_COMMIT}, comme {@code NotificationPaiementListener} et
- * {@code FacturationPaiementListener} : un courriel n annonce jamais un remboursement
- * qui pourrait encore etre annule par un rollback. C est d autant plus vrai ici que
+ * {@code FacturationPaiementListener} : un courriel n'annonce jamais un remboursement
+ * qui pourrait encore être annule par un rollback. C'est d'autant plus vrai ici que
  * la validation appelle un prestataire externe, si ce dernier refuse le Refund, la
- * transaction entiere tombe, et l evenement meurt avec elle plutot que d annoncer au
- * membre un argent qu il ne recevra pas.</p>
+ * transaction entière tombe, et l'événement meurt avec elle plutôt que d'annoncer au
+ * membre un argent qu'il ne recevra pas.</p>
  *
- * <p>Ce patron, et non l envoi inline d {@code AdminRdvService} : l administrateur
- * doit voir sa validation reussir meme si le fournisseur de courriel est en panne,
- * et cette transaction-ci ecrit beaucoup (avoir, commande, demande, paiement). Un
- * envoi inline qui echouerait dans la transaction risquerait de l emporter avec lui.
- * La divergence entre les deux patrons est documentee au projet. C est le cas
+ * <p>Ce patron, et non l'envoi inline d'{@code AdminRdvService} : l'administrateur
+ * doit voir sa validation reussir même si le fournisseur de courriel est en panne,
+ * et cette transaction-ci écrit beaucoup (avoir, commande, demande, paiement). Un
+ * envoi inline qui échouerait dans la transaction risquerait de l'emporter avec lui.
+ * La divergence entre les deux patrons est documentée au projet. C'est le cas
  * ecrivant qui justifie AFTER_COMMIT.</p>
  *
  * <p>Exceptions attrapées et journalisées avec leur trace : le remboursement est fait, la

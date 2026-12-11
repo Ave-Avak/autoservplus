@@ -25,36 +25,36 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Demande de retractation d une commande de marchandises (F30, RM-23), tranchee par
- * l administrateur.
+ * Demande de rétractation d'une commande de marchandises (F30, RM-23), tranchée par
+ * l'administrateur.
  *
- * <p><b>Pourquoi deux temps.</b> Le controle automatique sait verifier ce que le
- * systeme connait : la commande appartient bien au demandeur, elle est payee, les
- * quatorze jours legaux courent encore, aucune demande n est deja pendante. Il ne
- * sait rien de l etat physique de la piece : montee sur le vehicule, deballee,
- * abimee. Ce constat appartient a l atelier, et c est lui qui fonde les exceptions
- * legales au droit de retractation. La demande porte donc la part automatisable de
- * la decision et laisse l autre a un humain, qui peut refuser avec motif.</p>
+ * <p><b>Pourquoi deux temps.</b> Le contrôle automatique sait vérifier ce que le
+ * système connaît : la commande appartient bien au demandeur, elle est payée, les
+ * quatorze jours légaux courent encore, aucune demande n'est déjà pendante. Il ne
+ * sait rien de l'état physique de la pièce : montée sur le véhicule, déballée,
+ * abîmée. Ce constat appartient à l'atelier, et c'est lui qui fonde les exceptions
+ * légales au droit de rétractation. La demande porte donc la part automatisable de
+ * la décision et laisse l'autre à un humain, qui peut refuser avec motif.</p>
  *
- * <p><b>Machine a etats dans l entite</b>, comme partout dans le projet : seules
+ * <p><b>Machine a états dans l'entité</b>, comme partout dans le projet : seules
  * {@code EN_ATTENTE -> VALIDEE} et {@code EN_ATTENTE -> REFUSEE} passent, et la garde
- * vit ici plutot que dans le service. Un second appelant (reprise, tache planifiee,
+ * vit ici plutôt que dans le service. Un second appelant (reprise, tache planifiée,
  * test) ne peut pas la contourner en oubliant de la recopier.</p>
  *
- * <p><b>Validation et avoir posés d un seul geste</b> ({@link #valider}) : la base
- * exige par {@code ck_demande_annulation_avoir} qu une demande validee porte son
- * avoir. Transitionner d abord puis rattacher l avoir ensuite produirait, entre les
- * deux ecritures, un etat que le CHECK refuse. L invariant impose donc une seule
+ * <p><b>Validation et avoir posés d'un seul geste</b> ({@link #valider}) : la base
+ * exige par {@code ck_demande_annulation_avoir} qu'une demande validée porte son
+ * avoir. Transitionner d'abord puis rattacher l'avoir ensuite produirait, entre les
+ * deux écritures, un état que le CHECK refuse. L'invariant impose donc une seule
  * mutation, pas deux.</p>
  *
  * <p>{@code @Version} : la validation est une ressource critique concurrente. Un
- * double-clic de l administrateur, ou deux administrateurs sur le meme dossier,
- * rembourseraient deux fois. Le verrou optimiste fait perdre le second, avant meme
- * que l index unique de l avoir n ait a trancher.</p>
+ * double-clic de l'administrateur, ou deux administrateurs sur le même dossier,
+ * rembourseraient deux fois. Le verrou optimiste fait perdre le second, avant même
+ * que l'index unique de l'avoir n'ait à trancher.</p>
  *
- * <p><b>Perimetre V1 : annulation totale.</b> Aucune ligne n est designee. La
- * demande porte sur la commande entiere. L annulation partielle par ligne (V2)
- * ajoutera une table de lignes et devra lever l unicite {@code uq_avoir_facture}.</p>
+ * <p><b>Périmètre V1 : annulation totale.</b> Aucune ligne n'est désignée. La
+ * demande porte sur la commande entière. L'annulation partielle par ligne (V2)
+ * ajoutera une table de lignes et devra lever l'unicité {@code uq_avoir_facture}.</p>
  */
 @Entity
 @Table(name = "demande_annulation")
@@ -83,14 +83,14 @@ public class DemandeAnnulation extends BaseEntity {
     private StatutDemandeAnnulation statut = StatutDemandeAnnulation.EN_ATTENTE;
 
     /**
-     * Facultatif : le droit de retractation est inconditionnel, le consommateur n a
-     * pas a se justifier (CDE, art. VI.47). Exiger un motif reviendrait a poser une
-     * condition la ou la loi n en pose aucune.
+     * Facultatif : le droit de rétractation est inconditionnel, le consommateur n'a
+     * pas a se justifier (CDE, art. VI.47). Exiger un motif reviendrait à poser une
+     * condition là où la loi n'en pose aucune.
      */
     @Column(name = "motif_membre", columnDefinition = "text")
     private String motifMembre;
 
-    /** Renseigne surtout au refus : le membre doit connaitre le constat qu on lui oppose. */
+    /** Renseigne surtout au refus : le membre doit connaître le constat qu'on lui oppose. */
     @Column(name = "motif_decision", columnDefinition = "text")
     private String motifDecision;
 
@@ -117,10 +117,10 @@ public class DemandeAnnulation extends BaseEntity {
     }
 
     /**
-     * Ouvre une demande EN_ATTENTE. Les conditions d eligibilite ne sont PAS
-     * verifiees ici : elles portent sur la commande, l horloge et l historique des
-     * demandes, c est-a-dire sur un contexte que l entite ne voit pas. Le service
-     * les tranche avant d appeler ce constructeur.
+     * Ouvre une demande EN_ATTENTE. Les conditions d'éligibilité ne sont PAS
+     * vérifiées ici : elles portent sur la commande, l'horloge et l'historique des
+     * demandes, c'est-à-dire sur un contexte que l'entité ne voit pas. Le service
+     * les tranche avant d'appeler ce constructeur.
      */
     public DemandeAnnulation(Commande commande, String motifMembre, Instant dateDemande) {
         this.reference = UUID.randomUUID();
@@ -150,10 +150,10 @@ public class DemandeAnnulation extends BaseEntity {
     // --- transitions -----------------------------------------------------------------
 
     /**
-     * L administrateur accepte la retractation : la demande porte desormais l avoir
+     * L'administrateur accepte la rétractation : la demande porte désormais l'avoir
      * qui contre-passe la facture, son auteur et sa date.
      *
-     * @param avoir la note de credit emise dans la meme transaction : obligatoire,
+     * @param avoir la note de crédit émise dans la même transaction : obligatoire,
      *              {@code ck_demande_annulation_avoir} refuse une validation sans elle
      */
     public void valider(Avoir avoir, Utilisateur administrateur, Instant maintenant) {
@@ -164,9 +164,9 @@ public class DemandeAnnulation extends BaseEntity {
     }
 
     /**
-     * L administrateur oppose une exception au droit de retractation (piece montee,
-     * deballee, abimee). Le motif est <b>obligatoire</b>, a l inverse de celui du
-     * membre : c est le garage qui doit se justifier quand il refuse, pas le
+     * L'administrateur oppose une exception au droit de rétractation (pièce montée,
+     * déballée, abîmée). Le motif est <b>obligatoire</b>, à l'inverse de celui du
+     * membre : c'est le garage qui doit se justifier quand il refuse, pas le
      * consommateur quand il demande.
      */
     public void refuser(String motif, Utilisateur administrateur, Instant maintenant) {
@@ -190,7 +190,7 @@ public class DemandeAnnulation extends BaseEntity {
         this.statut = cible;
     }
 
-    /** Une chaine vide ou blanche vaut absence : la colonne reste NULL, pas « ». */
+    /** Une chaîne vide ou blanche vaut absence : la colonne reste NULL, pas « ». */
     private static String normaliser(String valeur) {
         return valeur == null || valeur.isBlank() ? null : valeur.strip();
     }
@@ -200,17 +200,17 @@ public class DemandeAnnulation extends BaseEntity {
     }
 
     /**
-     * Refuse tout de suite une demande deja tranchee, <b>avant</b> le moindre effet de
+     * Refuse tout de suite une demande déjà tranchée, <b>avant</b> le moindre effet de
      * bord.
      *
-     * <p>La garde qui fait autorite reste celle de {@link #valider} et
-     * {@link #refuser} : cette methode ne redit pas la table des transitions, elle
-     * s appuie sur {@link #estEnAttente}. Elle existe parce que la validation
-     * contre-passe une facture et rembourse un paiement avant d en arriver a la
-     * transition : sans fail-fast, un second clic de l administrateur echouerait
-     * bien, mais sur « aucun paiement encaisse » (le paiement etant deja
-     * REMBOURSE) au lieu de dire que la demande est deja traitee. Le resultat
-     * serait le meme, le message serait faux.</p>
+     * <p>La garde qui fait autorité reste celle de {@link #valider} et
+     * {@link #refuser} : cette méthode ne redit pas la table des transitions, elle
+     * s'appuie sur {@link #estEnAttente}. Elle existe parce que la validation
+     * contre-passe une facture et rembourse un paiement avant d'en arriver à la
+     * transition : sans fail-fast, un second clic de l'administrateur échouerait
+     * bien, mais sur « aucun paiement encaisse » (le paiement étant déjà
+     * REMBOURSE) au lieu de dire que la demande est déjà traitée. Le résultat
+     * serait le même, le message serait faux.</p>
      */
     public void exigerEnAttente() {
         if (!estEnAttente()) {

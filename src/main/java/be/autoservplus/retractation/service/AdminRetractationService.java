@@ -48,37 +48,37 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Decision du garage sur une demande de retractation (F30, RM-23) : validation
- * (remboursement, note de credit, changements d etat) ou refus motive.
+ * Décision du garage sur une demande de rétractation (F30, RM-23) : validation
+ * (remboursement, note de crédit, changements d'état) ou refus motive.
  *
  * <p><b>Pourquoi ce service vit dans {@code retractation} et non dans {@code vente}
- * ou {@code facturation}.</b> Valider une retractation touche les deux : il faut
+ * ou {@code facturation}.</b> Valider une rétractation touche les deux : il faut
  * rembourser un paiement (vente) et contre-passer une facture (facturation). Le
- * projet a deja tranche que la vente ignore la facturation : c est la facture qui
- * nait de la commande, jamais l inverse. Loger l orchestration dans l un des deux
- * modules creerait donc la dependance que ce choix evitait. Un module dedie, qui
- * depend des deux sans qu aucun ne depende de lui, laisse la fleche dans le bon
+ * projet a déjà tranche que la vente ignore la facturation : c'est la facture qui
+ * naît de la commande, jamais l'inverse. Loger l'orchestration dans l'un des deux
+ * modules créerait donc la dépendance que ce choix évitait. Un module dédié, qui
+ * dépend des deux sans qu'aucun ne depende de lui, laisse la fleche dans le bon
  * sens.</p>
  *
- * <p><b>Tout dans une transaction, l appel externe en dernier.</b> Avoir emis,
- * commande basculee, demande tranchee, puis seulement l appel au prestataire, puis
- * l ecriture de la reference de remboursement. Si le prestataire refuse, tout est
- * annule : aucun avoir, aucun numero consomme dans la suite legale, aucune commande
- * remboursee sans argent rendu. Reste la fenetre inverse, le prestataire accepte
- * mais le commit echoue : le remboursement a eu lieu, la base n en sait rien. C est
- * la que sert la cle d idempotence <b>derivee du paiement</b> : rejouer la validation
- * envoie la meme cle, le prestataire reconnait le mouvement et ne rend pas l argent
- * deux fois. Une cle tiree au hasard aurait double le remboursement.</p>
+ * <p><b>Tout dans une transaction, l'appel externe en dernier.</b> Avoir émis,
+ * commande basculee, demande tranchée, puis seulement l'appel au prestataire, puis
+ * l'écriture de la référence de remboursement. Si le prestataire refuse, tout est
+ * annule : aucun avoir, aucun numéro consomme dans la suite légale, aucune commande
+ * remboursée sans argent rendu. Reste la fenêtre inverse, le prestataire accepte
+ * mais le commit échoue : le remboursement a eu lieu, la base n'en sait rien. C'est
+ * la que sert la clé d'idempotence <b>dérivée du paiement</b> : rejouer la validation
+ * envoie la même clé, le prestataire reconnaît le mouvement et ne rend pas l'argent
+ * deux fois. Une clé tirée au hasard aurait double le remboursement.</p>
  *
- * <p><b>Idempotence a trois etages</b> contre le double-clic et les deux
- * administrateurs simultanes : {@code @Version} sur la demande fait perdre le
- * second, l index unique {@code uq_avoir_facture} refuse un second avoir si le
- * verrou est passe, et la cle d idempotence protege le prestataire si tout le reste
- * a echoue. Chaque etage rattrape ce que le precedent ne peut pas voir.</p>
+ * <p><b>Idempotence à trois étages</b> contre le double-clic et les deux
+ * administrateurs simultanés : {@code @Version} sur la demande fait perdre le
+ * second, l'index unique {@code uq_avoir_facture} refuse un second avoir si le
+ * verrou est passé, et la clé d'idempotence protège le prestataire si tout le reste
+ * a échoué. Chaque étage rattrape ce que le précédent ne peut pas voir.</p>
  *
- * <p>{@code @PreAuthorize} de classe en defense en profondeur : la protection d URL
- * {@code /admin/**} filtre deja le role, mais elle ne protege que les appels qui
- * passent par une URL. Meme patron que {@code AdminRdvService} et
+ * <p>{@code @PreAuthorize} de classe en défense en profondeur : la protection d'URL
+ * {@code /admin/**} filtre déjà le rôle, mais elle ne protege que les appels qui
+ * passent par une URL. Même patron que {@code AdminRdvService} et
  * {@code AdminCatalogueService}.</p>
  */
 @Service
@@ -129,7 +129,7 @@ public class AdminRetractationService {
 
     // --- file de traitement ------------------------------------------------------------
 
-    /** Demandes en attente de decision, de la plus ancienne a la plus recente. */
+    /** Demandes en attente de décision, de la plus ancienne à la plus récente. */
     public List<DemandeAnnulationVueAdmin> demandesEnAttente() {
         ZoneId zone = fuseau.zone();
         Instant maintenant = horloge.instant();
@@ -153,38 +153,38 @@ public class AdminRetractationService {
                 .toList();
     }
 
-    /** Une demande precise, pour l ecran de refus motive et celui du virement. */
+    /** Une demande precise, pour l'écran de refus motive et celui du virement. */
     public DemandeAnnulationVueAdmin vue(UUID reference) {
         DemandeAnnulation demande = charger(reference);
         return DemandeAnnulationVueAdmin.de(demande, fuseau.zone(), horloge.instant(),
                 virementPossible(demande.getCommande().getReference()));
     }
 
-    // --- decisions ---------------------------------------------------------------------
+    // --- décisions ---------------------------------------------------------------------
 
     /**
-     * Accepte la retractation : la facture est contre-passee par une note de credit,
-     * le paiement est rembourse chez le prestataire, la commande passe REMBOURSEE.
+     * Accepte la rétractation : la facture est contre-passée par une note de crédit,
+     * le paiement est remboursé chez le prestataire, la commande passe REMBOURSEE.
      *
-     * @throws RessourceIntrouvableException reference de demande inconnue
-     * @throws RegleMetierException          la commande n a pas de facture ou pas de
-     *                                       paiement encaisse a rembourser
-     * @throws ConflitConcurrenceException   un autre traitement a tranche cette demande
-     * @throws IllegalStateException         la demande n est plus en attente
+     * @throws RessourceIntrouvableException référence de demande inconnue
+     * @throws RegleMetierException          la commande n'a pas de facture ou pas de
+     *                                       paiement encaisse à rembourser
+     * @throws ConflitConcurrenceException   un autre traitement a tranché cette demande
+     * @throws IllegalStateException         la demande n'est plus en attente
      */
     @Transactional
     public DemandeAnnulation valider(UUID reference, String emailAdministrateur) {
         DemandeAnnulation demande = charger(reference);
         // Fail-fast avant tout effet de bord : sans lui, un second clic irait
-        // jusqu au remboursement pour echouer sur « aucun paiement encaisse ».
+        // jusqu'au remboursement pour échouer sur « aucun paiement encaisse ».
         demande.exigerEnAttente();
         Utilisateur administrateur = administrateur(emailAdministrateur);
         Instant maintenant = horloge.instant();
 
         // Verrou pessimiste sur la commande, relue sous ce verrou (CommandeVerrou) : il
-        // serialise cette validation avec un eventuel webhook ou job d expiration qui
-        // viserait la meme ligne. Le second lecteur voit alors l etat deja change et la
-        // garde de l entite tranche, au lieu d ecraser l autre.
+        // sérialise cette validation avec un éventuel webhook ou job d'expiration qui
+        // viserait la même ligne. Le second lecteur voit alors l'état déjà change et la
+        // garde de l'entité tranche, au lieu d'ecraser l'autre.
         Commande commande = commandes.verrouillerParId(demande.getCommande().getId())
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Commande", demande.getCommande().getReference()));
@@ -405,9 +405,9 @@ public class AdminRetractationService {
             ControleVirement.exigerPasse(virement, LocalDate.ofInstant(horloge.instant(), fuseau.zone()));
         }
 
-        // Avoir d abord : il consomme un numero de la suite legale, et c est
-        // l operation la plus susceptible d echouer sur une garde (idempotence,
-        // coherence des montants). Mieux vaut echouer avant d avoir rendu l argent.
+        // Avoir d'abord : il consomme un numéro de la suite légale, et c'est
+        // l'opération la plus susceptible d'échouer sur une garde (idempotence,
+        // cohérence des montants). Mieux vaut échouer avant d'avoir rendu l'argent.
         Avoir avoir = virement == null
                 ? avoirs.contrePasser(facture, motifAvoir)
                 : avoirs.contrePasserParVirement(facture, motifAvoir, virement.le());
@@ -430,7 +430,7 @@ public class AdminRetractationService {
         }
 
         // Appel externe en DERNIER : un refus du prestataire annule tout ce qui
-        // precede, y compris le numero d avoir, rendu au compteur.
+        // précède, y compris le numéro d'avoir, rendu au compteur.
         RemboursementCree remboursement = prestataire.rembourser(new DemandeRemboursement(
                 paiement.getReferenceMollie(), paiement.getMontant(), paiement.getDevise(),
                 paiement.cleIdempotenceRemboursement()));
@@ -445,11 +445,11 @@ public class AdminRetractationService {
     }
 
     /**
-     * Oppose une exception au droit de retractation (piece montee, deballee, abimee).
+     * Oppose une exception au droit de rétractation (pièce montée, déballée, abîmée).
      *
-     * <p>Rien n est rembourse, aucun avoir n est emis, la facture reste seule au
+     * <p>Rien n'est remboursé, aucun avoir n'est émis, la facture reste seule au
      * dossier : un refus ne produit aucun mouvement comptable. Le motif est
-     * obligatoire, l entite le refuse s il est vide : c est le professionnel qui doit
+     * obligatoire, l'entité le refuse s'il est vide : c'est le professionnel qui doit
      * se justifier quand il refuse, pas le consommateur quand il demande.</p>
      */
     @Transactional
@@ -472,10 +472,10 @@ public class AdminRetractationService {
     // --- helpers ------------------------------------------------------------------------
 
     /**
-     * Le paiement encaisse de la commande. Une commande peut porter plusieurs
-     * paiements (chaque nouvelle tentative en cree un) mais un seul a abouti :
-     * c est celui-la qu on rembourse. Son absence signale une incoherence (commande
-     * PAYEE sans paiement REUSSI) qui doit remonter, pas etre contournee.
+     * Le paiement encaissé de la commande. Une commande peut porter plusieurs
+     * paiements (chaque nouvelle tentative en crée un) mais un seul a abouti :
+     * c'est celui-la qu'on rembourse. Son absence signale une incohérence (commande
+     * PAYEE sans paiement REUSSI) qui doit remonter, pas être contournee.
      */
     private Paiement paiementEncaisse(Commande commande) {
         List<Paiement> encaisses =
