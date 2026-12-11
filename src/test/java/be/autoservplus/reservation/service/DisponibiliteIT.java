@@ -41,19 +41,19 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Prouve que la chaine complete de disponibilite fonctionne apres application
- * des migrations : plages d ouverture (V10), postes seedes (V17), catalogue (V16)
- * et parametres atelier (V13) s enchainent pour proposer des creneaux reels sur
+ * Prouve que la chaine complete de disponibilité fonctionne après application
+ * des migrations : plages d'ouverture (V10), postes seedes (V17), catalogue (V16)
+ * et parametres atelier (V13) s'enchainent pour proposer des créneaux réels sur
  * un jour ouvre.
  *
- * <p>C est le garde-fou qui aurait detecte l absence de seed poste : le check
- * de presence dans SchemaIT localise le trou (poste manquant), ce test-ci prouve
- * que la reservation est effectivement possible bout en bout.</p>
+ * <p>C'est le garde-fou qui aurait detecte l'absence de seed poste : le check
+ * de présence dans SchemaIT localise le trou (poste manquant), ce test-ci prouve
+ * que la réservation est effectivement possible bout en bout.</p>
  *
- * <p>Horloge figee sur un vendredi connu. Le lundi suivant est vise pour la
- * requete (jour ouvre, +3 jours = au-dela du delai minimal de 24 h, largement
- * dans l horizon de 60 j). Le choix est independant du jour d execution du
- * test : cf. le meme pattern que RdvServiceIT.</p>
+ * <p>Horloge figée sur un vendredi connu. Le lundi suivant est visé pour la
+ * requête (jour ouvre, +3 jours = au-delà du délai minimal de 24 h, largement
+ * dans l'horizon de 60 j). Le choix est indépendant du jour d'exécution du
+ * test : cf. le même pattern que RdvServiceIT.</p>
  */
 @SpringBootTest
 @Import(DisponibiliteIT.HorlogeFixe.class)
@@ -62,8 +62,8 @@ class DisponibiliteIT extends SocleIntegration {
 
     private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
     // Vendredi 11 septembre 2026 a 09:00 Bruxelles. Le lundi suivant (14 sept)
-    // est un jour ouvre, +3 j, dans la fenetre [+24h, +60j] par tous les
-    // parametres par defaut de l atelier.
+    // est un jour ouvre, +3 j, dans la fenêtre [+24h, +60j] par tous les
+    // parametres par défaut de l'atelier.
     private static final Instant INSTANT_FIGE =
             LocalDate.of(2026, 9, 11).atTime(9, 0).atZone(BRUXELLES).toInstant();
     private static final LocalDate LUNDI_OUVRE = LocalDate.of(2026, 9, 14);

@@ -41,29 +41,29 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
- * Navigation des ecrans : chaque route GET est classee, chaque menu s ouvre, chaque
- * ecran est atteignable par des clics.
+ * Navigation des écrans : chaque route GET est classee, chaque menu s'ouvre, chaque
+ * écran est atteignable par des clics.
  *
- * <p>Le tableau de bord du back-office n avait aucun lien
- * entrant, cinq ecrans n etaient atteints que par leur adresse, un lien menait un
+ * <p>Le tableau de bord du back-office n'avait aucun lien
+ * entrant, cinq écrans n'étaient atteints que par leur adresse, un lien menait un
  * administrateur a un 403 et un autre a un 404. Le {@code verify} restait vert, aucun
- * test n ouvrant ce qu un utilisateur ouvre. Trois volets :</p>
+ * test n'ouvrant ce qu'un utilisateur ouvre. Trois volets :</p>
  * <ol>
  *   <li>Balayage : les routes GET sont lues dans le mapping de Spring MVC et
- *       confrontees a la table {@link #ROUTES}. Une route absente de la table, ou une
- *       entree sans route, fait echouer le test : une route neuve doit etre classee.
- *       Le statut attendu est verifie pour chaque role : anonyme, membre,
- *       administrateur, super-administrateur. Les variables de chemin recoivent une
- *       reference aleatoire : le role autorise recoit 404, le role refuse 403. Le
+ *       confrontées a la table {@link #ROUTES}. Une route absente de la table, ou une
+ *       entrée sans route, fait échouer le test : une route neuve doit être classee.
+ *       Le statut attendu est vérifié pour chaque rôle : anonyme, membre,
+ *       administrateur, super-administrateur. Les variables de chemin reçoivent une
+ *       référence aleatoire : le rôle autorise reçoit 404, le rôle refuse 403. Le
  *       refus precede toute recherche, ce que le volet « refus sans oracle » verifie
  *       avec une ressource reelle.</li>
- *   <li>Coherence des menus : la page d arrivee de chaque role est rendue, ses
- *       liens d en-tete, de menu et de cartes sont ouverts un a un. Aucun ne doit
- *       repondre 403, 404 ou 500.</li>
- *   <li>Atteignabilite : chaque ecran sans variable figure dans un menu d un role
+ *   <li>Cohérence des menus : la page d'arrivée de chaque rôle est rendue, ses
+ *       liens d'en-tête, de menu et de cartes sont ouverts un a un. Aucun ne doit
+ *       répondre 403, 404 ou 500.</li>
+ *   <li>Atteignabilite : chaque écran sans variable figure dans un menu d'un rôle
  *       autorise, ou dans {@link #ATTEINTS_DEPUIS}, qui nomme la page qui y mene.
- *       Le test verifie que cette page porte bien le lien. Les ecrans qu aucun clic
- *       n atteint par construction (lien de courriel, etape de connexion) sont dans
+ *       Le test verifie que cette page porte bien le lien. Les écrans qu'aucun clic
+ *       n'atteint par construction (lien de courriel, étape de connexion) sont dans
  *       {@link #HORS_NAVIGATION}, avec leur motif.</li>
  * </ol>
  */
@@ -81,10 +81,10 @@ class NavigationEcransIT extends SocleIntegration {
     /**
      * Une route GET classee.
      *
-     * @param appel           adresse concrete appelee (variables remplacees, parametres requis)
+     * @param appel           adresse concrete appelée (variables remplacées, parametres requis)
      * @param ecran           page HTML de navigation. {@code false} pour un fichier, un
      *                        fragment HTMX ou un retour de prestataire
-     * @param statutAutorise  statut attendu pour un role autorise
+     * @param statutAutorise  statut attendu pour un rôle autorise
      */
     record Route(String patron, String appel, Acces acces, boolean ecran, int statutAutorise) {
 
@@ -139,7 +139,7 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/retractation/formulaire/pdf", "/retractation/formulaire/pdf", Acces.PUBLIC, false, 200),
             new Route("/images/galerie/{reference}", "/images/galerie/" + REF, Acces.PUBLIC, false, 404),
             new Route("/images/galerie/{reference}/vignette", "/images/galerie/" + REF + "/vignette", Acces.PUBLIC, false, 404),
-            // --- etapes de connexion : une connexion aboutie est renvoyee a sa page d arrivee
+            // --- étapes de connexion : une connexion aboutie est renvoyée a sa page d'arrivée
             ecran("/connexion/etape", Acces.ETAPE),
             ecran("/connexion/etape/second-facteur", Acces.ETAPE),
             ecran("/connexion/etape/mot-de-passe", Acces.ETAPE),
@@ -307,16 +307,16 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/admin/comptes/administrateurs/nouveau", Acces.SUPER));
 
     /**
-     * Routes GET qui ne sont pas des ecrans de l application : API publique et sa
-     * documentation, page d erreur du conteneur. Classees pour que le balayage reste
+     * Routes GET qui ne sont pas des écrans de l'application : API publique et sa
+     * documentation, page d'erreur du conteneur. Classées pour que le balayage reste
      * exhaustif. Leur comportement est tenu ailleurs ({@code ApiPubliqueIT},
      * {@code PagesErreurIT}).
      */
     private static final Set<String> HORS_ECRANS_PREFIXES = Set.of("/api/", "/error");
 
     /**
-     * Ecrans sans variable atteints depuis une autre page que la page d arrivee : la
-     * route, la page qui porte le lien, et le role qui l ouvre. Le test rend la page et y
+     * Écrans sans variable atteints depuis une autre page que la page d'arrivée : la
+     * route, la page qui porte le lien, et le rôle qui l'ouvre. Le test rend la page et y
      * cherche le lien.
      */
     private static final Map<String, Atteinte> ATTEINTS_DEPUIS = new LinkedHashMap<>();
@@ -370,7 +370,7 @@ class NavigationEcransIT extends SocleIntegration {
                 new Atteinte("/admin/comptes/administrateurs", Role.SUPER_ADMINISTRATEUR));
     }
 
-    /** Ecrans sans variable qu aucun clic n atteint, par construction, avec leur motif. */
+    /** Écrans sans variable qu'aucun clic n'atteint, par construction, avec leur motif. */
     private static final Map<String, String> HORS_NAVIGATION = Map.ofEntries(
             Map.entry("/accueil", "alias de « / »"),
             Map.entry("/compte-supprime", "redirection après la suppression du compte"),
@@ -467,7 +467,7 @@ class NavigationEcransIT extends SocleIntegration {
         return HORS_ECRANS_PREFIXES.stream().anyMatch(route::startsWith);
     }
 
-    /** Statut attendu pour un role. Une redirection est notee 302. */
+    /** Statut attendu pour un rôle. Une redirection est notée 302. */
     private static int attendu(Route route, Role role) {
         boolean anonyme = role == Role.ANONYME;
         return switch (route.acces()) {
@@ -483,7 +483,7 @@ class NavigationEcransIT extends SocleIntegration {
         return statut != 403 && !(role == Role.ANONYME && route.acces() != Acces.PUBLIC);
     }
 
-    /** Liens internes d une page : en-tete, menus et pied, ou la page entiere. */
+    /** Liens internes d'une page : en-tête, menus et pied, ou la page entière. */
     private static Set<String> liens(String html, boolean pageEntiere) {
         Document page = Jsoup.parse(html);
         String selecteur = pageEntiere
@@ -587,9 +587,9 @@ class NavigationEcransIT extends SocleIntegration {
     }
 
     /**
-     * Le refus precede toute recherche : sans quoi la difference entre 403 (la ressource
-     * existe) et 404 (elle n existe pas) dirait au role refuse quelles references
-     * existent. Verifie avec une ressource reelle, pour chaque ecran a variable du
+     * Le refus precede toute recherche : sans quoi la différence entre 403 (la ressource
+     * existe) et 404 (elle n'existe pas) dirait au rôle refuse quelles références
+     * existent. Verifie avec une ressource reelle, pour chaque écran a variable du
      * back-office dont la ressource se cree en une ligne.
      */
     @Nested
@@ -607,7 +607,7 @@ class NavigationEcransIT extends SocleIntegration {
             assertThat(ouvrir(inventee, Role.MEMBRE).getStatus()).isEqualTo(403);
         }
 
-        /** Aucun ecran a variable n est garde au seul service : le refus est toujours celui de l URL. */
+        /** Aucun écran a variable n'est gardé au seul service : le refus est toujours celui de l'URL. */
         @Test
         @DisplayName("les seuls refus posés au service portent sur des écrans sans variable")
         void gardesDeServiceSansVariable() {
@@ -639,7 +639,7 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * Le droit d acces (art. 15) vaut pour tout titulaire. La suppression, non : un
+         * Le droit d'accès (art. 15) vaut pour tout titulaire. La suppression, non : un
          * compte du back-office se ferme par le super-administrateur.
          */
         @Test
@@ -654,8 +654,8 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * L administrateur ne commande pas (CdC 8.4) et lit ses messages au back-office.
-         * Il recoit en revanche des notifications (avis deposes, messages recus).
+         * L'administrateur ne commande pas (CdC 8.4) et lit ses messages au back-office.
+         * Il reçoit en revanche des notifications (avis deposes, messages reçus).
          * Le super-administrateur n'en reçoit aucune, l'exploitant n'étant pas le garage :
          * son en-tête ne porte pas le lien, qui menait à une liste toujours vide.
          */
@@ -676,9 +676,9 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * Motif « Disclosure Navigation » : le bouton nait cache et replie, il designe le
+         * Motif « Disclosure Navigation » : le bouton naît cache et replie, il designe le
          * panneau qui porte les liens, et le script qui le revele est externe. Le rendu
-         * replie lui-meme releve du navigateur ({@code lot/tests-navigateur}).
+         * replie lui-même releve du navigateur ({@code lot/tests-navigateur}).
          */
         @Test
         @DisplayName("menu repliable : bouton caché sans script, lié au panneau des liens, script externe")

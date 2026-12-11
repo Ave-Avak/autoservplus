@@ -22,16 +22,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Recette par defaut des ecrans GET du lot : chacun repond 200 dans sa configuration la
- * plus nue, aucun parametre, un principal du role attendu, une base seulement migree.
+ * Recette par défaut des écrans GET du lot : chacun répond 200 dans sa configuration la
+ * plus nue, aucun parametre, un principal du rôle attendu, une base seulement migrée.
  *
  * <p>Motif : six défauts trouvés par la seule recette manuelle portaient
- * tous sur un chemin par defaut qu aucun test n ouvrait. Un test choisit ses parametres,
+ * tous sur un chemin par défaut qu'aucun test n'ouvrait. Un test choisit ses parametres,
  * et choisit donc rarement « rien du tout ».</p>
  *
- * <p><b>Exclusion nommee</b> : {@code /mon-profil/securite/codes} n est pas un ecran
- * autonome mais l affichage d un attribut flash. Sans lui, il renvoie a l ecran de
- * securite, et ce renvoi est lui-meme verifie ici. Les ecrans d etape de connexion sont
+ * <p><b>Exclusion nommée</b> : {@code /mon-profil/securite/codes} n'est pas un écran
+ * autonome mais l'affichage d'un attribut flash. Sans lui, il renvoie a l'écran de
+ * sécurité, et ce renvoi est lui-même verifie ici. Les écrans d'étape de connexion sont
  * ouverts par {@code ConnexionSecondFacteurIT}, qui seul sait produire une connexion
  * partielle.</p>
  */

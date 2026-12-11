@@ -16,11 +16,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Format du fichier remis a la personne : nommage des champs, dates, montants et
- * encodage. Ce sont des engagements vis-a-vis d un destinataire exterieur au
- * projet, pas des details d implementation : d ou un test dedie.
+ * encodage. Ce sont des engagements vis-a-vis d'un destinataire extérieur au
+ * projet, pas des détails d'implémentation : d'où un test dedie.
  *
- * <p>Les assertions portent sur l arbre JSON relu, pas sur la chaine brute :
- * l indentation ne doit pas rendre le test cassant, seule la structure compte.
+ * <p>Les assertions portent sur l'arbre JSON relu, pas sur la chaine brute :
+ * l'indentation ne doit pas rendre le test cassant, seule la structure compte.
  */
 @DisplayName("SerialiseurExportJson")
 class SerialiseurExportJsonTest {
@@ -119,14 +119,14 @@ class SerialiseurExportJsonTest {
         assertThat(facture.path("numero_commande").asText()).isEqualTo("CMD-2026-0001");
         assertThat(facture.path("montant_tvac").decimalValue()).isEqualByComparingTo("48.38");
         assertThat(facture.path("pdf_archive").asBoolean()).isFalse();
-        // Metadonnees seulement : ni binaire encode, ni emplacement sur le serveur.
+        // Metadonnées seulement : ni binaire encode, ni emplacement sur le serveur.
         assertThat(texte()).doesNotContain(".pdf");
     }
 
     @Test
     @DisplayName("conserve les champs vides plutot que de les omettre")
     void champsNulsConserves() throws Exception {
-        // Une absence explicite informe la personne que la donnee n est pas
+        // Une absence explicite informe la personne que la donnée n'est pas
         // detenue. Un champ escamote laisse croire a un oubli.
         JsonNode commande = arbre().path("donnees_personnelles").path("commandes").get(0);
 

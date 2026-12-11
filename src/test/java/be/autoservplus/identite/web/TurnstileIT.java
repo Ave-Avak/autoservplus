@@ -24,27 +24,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Turnstile arme avec les <b>cles de test publiees par Cloudflare</b> : la cle de site
- * {@code 1x00000000000000000000AA} et la cle secrete
+ * Turnstile arme avec les <b>clés de test publiées par Cloudflare</b> : la clé de site
+ * {@code 1x00000000000000000000AA} et la clé secrete
  * {@code 1x0000000000000000000000000000000AA}, qui valide toujours.
  *
- * <h2>Ce que ce test prouve, et ce qu il ne prouve pas</h2>
+ * <h2>Ce que ce test prouve, et ce qu'il ne prouve pas</h2>
  *
- * <p>Il prouve le <b>cablage</b> : le widget est rendu quand une cle de site existe, le
- * jeton est transmis, la verification serveur est appelee et son verdict respecte.</p>
+ * <p>Il prouve le <b>cablage</b> : le widget est rendu quand une clé de site existe, le
+ * jeton est transmis, la vérification serveur est appelée et son verdict respecte.</p>
  *
- * <p>Les deux cas retenus ne dependent pas du reseau. Un troisieme (« jeton factice
- * accepte, donc compte cree ») a ete ecrit puis <b>retire</b> : la frontiere accepte
+ * <p>Les deux cas retenus ne dépendent pas du réseau. Un troisième (« jeton factice
+ * accepte, donc compte cree ») a été écrit puis <b>retire</b> : la frontiere accepte
  * la soumission quand Cloudflare est injoignable, si bien que ce cas passait au vert
- * avec ou sans reseau, et ne discriminait rien. Le respect du verdict est verifie par
+ * avec ou sans réseau, et ne discriminait rien. Le respect du verdict est vérifié par
  * {@code VerificateurTurnstileTest}, sur serveur simule.</p>
  *
- * <p>Il ne prouve <b>rien de la politique de securite du contenu</b>. Les cles de test
+ * <p>Il ne prouve <b>rien de la politique de sécurité du contenu</b>. Les clés de test
  * ne contactent aucun serveur : le widget rend un jeton factice sans jamais ouvrir de
  * trame vers {@code challenges.cloudflare.com}. Une directive manquante ne se verrait
- * donc pas ici. C est exactement ce qui s est produit avec {@code form-action} : la
- * passerelle bouchonnee redirigeait vers une page interne, le defaut n existait que sur
- * le chemin du vrai prestataire, et aucune build ne l a vu, seuls Chrome et Edge, en
+ * donc pas ici. C'est exactement ce qui s'est produit avec {@code form-action} : la
+ * passerelle bouchonnée redirigeait vers une page interne, le défaut n'existait que sur
+ * le chemin du vrai prestataire, et aucune build ne l'a vu, seuls Chrome et Edge, en
  * production, l'auraient révélé. La politique reste à vérifier avec une vraie clé de
  * site.</p>
  */
@@ -78,7 +78,7 @@ class TurnstileIT extends SocleIntegration {
     }
 
     /**
-     * Le jeton absent est refuse <b>sans appel</b> : il signale un formulaire poste
+     * Le jeton absent est refusé <b>sans appel</b> : il signale un formulaire poste
      * hors du navigateur, pas une panne de Cloudflare.
      */
     @Test
@@ -92,13 +92,13 @@ class TurnstileIT extends SocleIntegration {
     }
 
     /**
-     * <b>Le defaut que ce cas verrouille.</b> {@code @ConditionalOnProperty} considere
-     * une propriete presente des qu elle est declaree, meme vide. Or
-     * {@code application.yml} la declare avec une valeur par defaut vide. Le
-     * verificateur naissait donc sur TOUT deploiement, avec une cle vide, et refusait
-     * chaque soumission en silence : inscription, renvoi de verification et mot de
-     * passe oublie etaient morts par defaut. Verifie par {@code TurnstileAbsentIT},
-     * qui monte le contexte sans cle.
+     * <b>Le défaut que ce cas verrouille.</b> {@code @ConditionalOnProperty} considere
+     * une propriété présente dès qu'elle est déclarée, même vide. Or
+     * {@code application.yml} la declare avec une valeur par défaut vide. Le
+     * vérificateur naissait donc sur TOUT déploiement, avec une clé vide, et refusait
+     * chaque soumission en silence : inscription, renvoi de vérification et mot de
+     * passe oublie étaient morts par défaut. Verifie par {@code TurnstileAbsentIT},
+     * qui monte le contexte sans clé.
      */
     private void inscrire(String email, String jeton) throws Exception {
         var requete = post("/inscription").with(anonymous()).with(csrf())

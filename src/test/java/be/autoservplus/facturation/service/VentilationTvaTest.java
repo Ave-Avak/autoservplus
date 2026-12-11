@@ -18,10 +18,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * Ventilation de la TVA par taux, mention legale d une facture multi-taux.
+ * Ventilation de la TVA par taux, mention légale d'une facture multi-taux.
  *
  * <p>Les lignes sont construites par un vrai panier : leurs montants sortent des
- * memes methodes que ceux de la commande, ce qui rend verifiable la propriete qui
+ * mêmes méthodes que ceux de la commande, ce qui rend vérifiable la propriété qui
  * compte, le total des tranches egale au centime les montants factures.</p>
  */
 @DisplayName("VentilationTva")
@@ -38,7 +38,7 @@ class VentilationTvaTest {
         return piece;
     }
 
-    /** Panier reel : les lignes portent les memes calculs que ceux de la commande. */
+    /** Panier réel : les lignes portent les mêmes calculs que ceux de la commande. */
     private List<LignePanier> lignes(Object... pieceEtQuantite) {
         return panier(pieceEtQuantite).getLignes();
     }
@@ -75,7 +75,7 @@ class VentilationTvaTest {
                 piece("Recyclage", "50.00", "6.00"), 1));
 
         assertThat(ventilation.estMultiTaux()).isTrue();
-        // Multi-taux : aucun taux unique n est vrai, la colonne facture vaut NULL.
+        // Multi-taux : aucun taux unique n'est vrai, la colonne facture vaut NULL.
         assertThat(ventilation.tauxUnique()).isEmpty();
         assertThat(ventilation.tranches())
                 .extracting(v -> v.taux().toPlainString(),

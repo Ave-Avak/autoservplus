@@ -64,10 +64,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur de commande : delegation au service (identite du
- * contexte, IP de la requete), PRG vers la confirmation, reaffichage du
- * recapitulatif avec le message sous la bonne zone, CSRF, 404 non catche.
- * Le rendu reel des templates est couvert par {@code CommandeTemplatesIT}.
+ * WebMvcTest du contrôleur de commande : delegation au service (identité du
+ * contexte, IP de la requête), PRG vers la confirmation, reaffichage du
+ * récapitulatif avec le message sous la bonne zone, CSRF, 404 non catche.
+ * Le rendu réel des templates est couvert par {@code CommandeTemplatesIT}.
  */
 @WebMvcTest(controllers = CommandeController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
@@ -217,8 +217,8 @@ class CommandeControllerTest {
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("prestataire injoignable a l initiation : message lisible, jamais un 500")
     void initiationPrestataireInjoignable(CapturedOutput journal) throws Exception {
-        // Une page d erreur au moment de payer est le pire point de rupture d un
-        // parcours d achat. La commande reste valide et payable.
+        // Une page d'erreur au moment de payer est le pire point de rupture d'un
+        // parcours d'achat. La commande reste valide et payable.
         doThrow(new PrestataireIndisponibleException("detail technique du prestataire"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
@@ -226,14 +226,14 @@ class CommandeControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
                 .andExpect(flash().attributeExists("erreur"))
-                // Le detail technique ne doit pas atterrir a l ecran.
+                // Le détail technique ne doit pas atterrir a l'écran.
                 .andExpect(flash().attribute("erreur",
                         Matchers.not(
                                 Matchers.containsString("detail technique"))));
 
         // ... mais il doit atterrir dans le journal. Les deux moities comptent
-        // ensemble : ecran muet SANS trace, c est le defaut constate en repetition,
-        // ou un paiement echouait sans que rien ne dise pourquoi.
+        // ensemble : écran muet SANS trace, c'est le défaut constate en répétition,
+        // ou un paiement échouait sans que rien ne dise pourquoi.
         assertThat(journal).contains(
                 "Prestataire de paiement indisponible pour la commande " + REF);
         assertThat(journal).contains("detail technique du prestataire");
@@ -243,8 +243,8 @@ class CommandeControllerTest {
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("prestataire injoignable au retour : ni succes ni echec affirme")
     void retourPrestataireInjoignable(CapturedOutput journal) throws Exception {
-        // On ne sait pas si le paiement a abouti : affirmer un echec pousserait a
-        // payer une seconde fois un encaissement peut-etre deja passe.
+        // On ne sait pas si le paiement a abouti : affirmer un échec pousserait a
+        // payer une seconde fois un encaissement peut-être déjà passe.
         doThrow(new PrestataireIndisponibleException("injoignable"))
                 .when(paiements).constaterRetour(REF, "marie@exemple.be");
 
@@ -254,8 +254,8 @@ class CommandeControllerTest {
                 .andExpect(flash().attributeExists("erreur"))
                 .andExpect(flash().attributeCount(1));
 
-        // L ecran est volontairement muet sur la cause : le journal est alors le seul
-        // endroit ou elle existe.
+        // L'écran est volontairement muet sur la cause : le journal est alors le seul
+        // endroit où elle existe.
         assertThat(journal).contains(
                 "Prestataire de paiement indisponible pour la commande " + REF);
     }
@@ -289,8 +289,8 @@ class CommandeControllerTest {
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("GET retour : paiement non abouti, message d attente et NON d echec")
     void retourNonAbouti() throws Exception {
-        // Le retour survient aussi apres un abandon, et un paiement peut encore
-        // aboutir plus tard (virement). Annoncer un echec pousserait a payer deux fois.
+        // Le retour survient aussi après un abandon, et un paiement peut encore
+        // aboutir plus tard (virement). Annoncer un échec pousserait à payer deux fois.
         doReturn(SituationPaiement.A_PAYER).when(paiements).constaterRetour(REF, "marie@exemple.be");
 
         mvc.perform(get("/commande/{ref}/retour", REF))
@@ -368,7 +368,7 @@ class CommandeControllerTest {
                         .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
-                // Le message est resolu, jamais la cle brute a l'ecran.
+                // Le message est résolu, jamais la clé brute a l'écran.
                 .andExpect(flash().attribute(attribut, Matchers.allOf(
                         Matchers.notNullValue(),
                         Matchers.not(Matchers.containsString(cle)),

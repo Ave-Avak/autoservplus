@@ -24,8 +24,8 @@ class MollieProprietesTest {
         void absent() {
             assertThat(avec(null, null).estConfigure()).isFalse();
             assertThat(avec("", null).estConfigure()).isFalse();
-            // Une variable d environnement vide se traduit souvent par des espaces :
-            // les traiter comme une cle activerait la passerelle reelle sans cle.
+            // Une variable d'environnement vide se traduit souvent par des espaces :
+            // les traiter comme une clé activerait la passerelle reelle sans clé.
             assertThat(avec("   ", null).estConfigure()).isFalse();
         }
 
@@ -56,10 +56,10 @@ class MollieProprietesTest {
         @Test
         @DisplayName("un jeton d acces avance l exige aussi, quel que soit son prefixe")
         void jetonAvance() {
-            // Mollie a unifie ses pages de jetons et propose des « jetons d acces
+            // Mollie a unifié ses pages de jetons et propose des « jetons d'accès
             // avances » dont la documentation publique ne donne aucun prefixe. Une
-            // liste de prefixes acceptes aurait pris ceux-la pour des cles API et
-            // omis profileId et testmode, c est-a-dire encaisse dans le mauvais mode
+            // liste de prefixes acceptes aurait pris ceux-la pour des clés API et
+            // omis profileId et testmode, c'est-à-dire encaisse dans le mauvais mode
             // sans que rien ne le signale. La reconnaissance se fait donc par
             // exclusion de la seule forme dont le prefixe EST documente.
             assertThat(avec("adv_inconnu", "pfl_1").exigeContexteOrganisation()).isTrue();
@@ -71,9 +71,9 @@ class MollieProprietesTest {
         @Test
         @DisplayName("aucun identifiant : rien a exiger, c est le cas du repli")
         void aucunIdentifiant() {
-            // Sans cette garde, le repli sur la passerelle bouchonnee refuserait de
-            // demarrer faute de profil, une chaine vide n etant pas un prefixe de
-            // cle API.
+            // Sans cette garde, le repli sur la passerelle bouchonnée refuserait de
+            // démarrer faute de profil, une chaine vide n'étant pas un prefixe de
+            // clé API.
             assertThat(avec(null, null).exigeContexteOrganisation()).isFalse();
             assertThat(avec("  ", null).exigeContexteOrganisation()).isFalse();
         }
@@ -81,11 +81,11 @@ class MollieProprietesTest {
         @Test
         @DisplayName("les espaces autour de l identifiant sont retires")
         void jetonNettoye() {
-            // Une variable d environnement copiee-collee traine volontiers un espace
-            // ou un retour a la ligne. L en-tete Authorization ne le pardonnerait pas.
+            // Une variable d'environnement copiée-collee traine volontiers un espace
+            // ou un retour a la ligne. L'en-tête Authorization ne le pardonnerait pas.
             assertThat(avec("  test_abc123\n", null).jeton()).isEqualTo("test_abc123");
-            // Et sans le strip, « test_... » precede d un espace cesserait d etre
-            // reconnu comme une cle API : profileId partirait a tort.
+            // Et sans le strip, « test_... » precede d'un espace cesserait d'être
+            // reconnu comme une clé API : profileId partirait à tort.
             assertThat(avec("  test_abc123\n", null).exigeContexteOrganisation()).isFalse();
             assertThat(avec(" access_abc ", "pfl_1").exigeContexteOrganisation()).isTrue();
         }
@@ -98,9 +98,9 @@ class MollieProprietesTest {
         @Test
         @DisplayName("jeton d acces sans profil : refus, avec la marche a suivre")
         void jetonSansProfil() {
-            // Mollie exige profileId a la creation d un paiement quand l identifiant
-            // authentifie une organisation. Sans lui, l echec surviendrait au premier
-            // achat d un client plutot qu au demarrage.
+            // Mollie exige profileId a la création d'un paiement quand l'identifiant
+            // authentifie une organisation. Sans lui, l'échec surviendrait au premier
+            // achat d'un client plutôt qu'au démarrage.
             assertThatThrownBy(() -> avec("access_abc123", null).verifierCoherence())
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("profil-id")
@@ -146,8 +146,8 @@ class MollieProprietesTest {
         @Test
         @DisplayName("le message d erreur ne contient jamais l identifiant")
         void secretJamaisDivulgue() {
-            // Un secret ne doit pas pouvoir atterrir dans un journal par le detour
-            // d une erreur de demarrage.
+            // Un secret ne doit pas pouvoir atterrir dans un journal par le détour
+            // d'une erreur de démarrage.
             assertThatThrownBy(() -> avec("access_SECRET_A_NE_PAS_DIVULGUER", null)
                     .verifierCoherence())
                     .isInstanceOf(IllegalStateException.class)

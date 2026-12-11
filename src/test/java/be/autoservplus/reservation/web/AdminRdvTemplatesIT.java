@@ -51,8 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Complementaire de {@code AdminRdvControllerTest} qui vit dans un slice
  * @WebMvcTest sans templates. Ici on charge le vrai moteur Thymeleaf : une erreur
- * de parsing, un accesseur de record oublie ou un attribut de modele mal nomme
- * font echouer le test au premier rendu, plutot qu au premier clic en prod.</p>
+ * de parsing, un accesseur de record oublie ou un attribut de modèle mal nomme
+ * font échouer le test au premier rendu, plutôt qu'au premier clic en prod.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc

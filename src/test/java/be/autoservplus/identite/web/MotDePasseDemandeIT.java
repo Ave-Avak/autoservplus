@@ -23,15 +23,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Neutralite du formulaire public de reinitialisation de mot de passe.
+ * Neutralité du formulaire public de réinitialisation de mot de passe.
  *
- * <p>Ce formulaire est anonyme : tout ce qui distingue une adresse servie d une
- * adresse inconnue en fait un oracle d existence de compte, donc un moyen d enumerer
- * les membres. Le service portait deja cette neutralite. Le controleur la rompait en
- * renvoyant l adresse saisie au modele.</p>
+ * <p>Ce formulaire est anonyme : tout ce qui distingue une adresse servie d'une
+ * adresse inconnue en fait un oracle d'existence de compte, donc un moyen d'énumérer
+ * les membres. Le service portait déjà cette neutralité. Le contrôleur la rompait en
+ * renvoyant l'adresse saisie au modèle.</p>
  *
- * <p>Test d integration et non {@code @WebMvcTest} : c est le HTML reellement rendu
- * qui doit taire l adresse, et un test a doublures ne rendrait aucun HTML. Meme
+ * <p>Test d'intégration et non {@code @WebMvcTest} : c'est le HTML réellement rendu
+ * qui doit taire l'adresse, et un test a doublures ne rendrait aucun HTML. Même
  * raisonnement que {@link RenvoiVerificationIT}, dont ce parcours est le jumeau.</p>
  */
 @SpringBootTest
@@ -43,11 +43,11 @@ class MotDePasseDemandeIT extends SocleIntegration {
     private static final String MOT_DE_PASSE = "MotDePasseSolide2026!";
 
     /**
-     * IP fixe et propre a cette classe. Le plafond de debit des formulaires publics
+     * IP fixe et propre à cette classe. Le plafond de debit des formulaires publics
      * compte par adresse IP. Sans cette epingle, tous les cas de tous les tests
-     * partageraient le budget de {@code 127.0.0.1}, que MockMvc attribue par defaut,
-     * et un cas ajoute plus tard ferait echouer un cas ecrit avant lui.
-     * {@code 203.0.113.0/24} est la plage reservee a la documentation (RFC 5737).
+     * partageraient le budget de {@code 127.0.0.1}, que MockMvc attribue par défaut,
+     * et un cas ajoute plus tard ferait échouer un cas écrit avant lui.
+     * {@code 203.0.113.0/24} est la plage réservée à la documentation (RFC 5737).
      */
     private static final String IP = "203.0.113.41";
 
@@ -62,15 +62,15 @@ class MotDePasseDemandeIT extends SocleIntegration {
 
         assertThat(corpsApresDemande(email)).doesNotContain(email);
         // Une adresse inconnue non plus : sinon un lien forge menant ici donnerait a
-        // n importe quelle saisie l apparence d une confirmation emise par le site.
+        // n'importe quelle saisie l'apparence d'une confirmation émise par le site.
         String inconnue = adresseInconnue();
         assertThat(corpsApresDemande(inconnue)).doesNotContain(inconnue);
     }
 
     /**
-     * Le cas qui fait le travail. Comparer les deux corps, et pas seulement verifier
+     * Le cas qui fait le travail. Comparer les deux corps, et pas seulement vérifier
      * que chacun tait son adresse : une page qui dirait « compte introuvable » sans
-     * citer l adresse passerait le cas precedent tout en restant un oracle parfait.
+     * citer l'adresse passerait le cas précédent tout en restant un oracle parfait.
      */
     @Test
     @DisplayName("adresse connue et adresse inconnue rendent exactement la meme page")
@@ -81,9 +81,9 @@ class MotDePasseDemandeIT extends SocleIntegration {
     }
 
     /**
-     * Le pendant : la neutralite ne doit pas etre obtenue en ne faisant rien. Une
+     * Le pendant : la neutralité ne doit pas être obtenue en ne faisant rien. Une
      * adresse servie voit son jeton pose, une inconnue ne cree evidemment rien : la
-     * difference existe en base, elle ne sort simplement pas par la reponse.
+     * différence existe en base, elle ne sort simplement pas par la réponse.
      */
     @Test
     @DisplayName("le compte existant recoit bien un jeton, la neutralite n'est pas de l'inaction")
@@ -99,12 +99,12 @@ class MotDePasseDemandeIT extends SocleIntegration {
     }
 
     /**
-     * Corps de la reponse, <b>jetons CSRF neutralises</b> : ils changent a chaque
-     * requete pour des raisons qui n ont rien a voir avec la neutralite, et les
-     * comparer ferait echouer le test pour la seule difference legitime entre deux
-     * reponses. La normalisation est ecrite ici, en clair, plutot que cachee dans un
-     * utilitaire : ce qu un test de neutralite choisit d ignorer fait partie de ce
-     * qu il affirme.
+     * Corps de la réponse, <b>jetons CSRF neutralises</b> : ils changent à chaque
+     * requête pour des raisons qui n'ont rien à voir avec la neutralité, et les
+     * comparer ferait échouer le test pour la seule différence legitime entre deux
+     * réponses. La normalisation est écrite ici, en clair, plutôt que cachee dans un
+     * utilitaire : ce qu'un test de neutralité choisit d'ignorer fait partie de ce
+     * qu'il affirme.
      */
     private String corpsApresDemande(String email) throws Exception {
         String corps = mvc.perform(post("/mot-de-passe/oublie").param(PiegeAntiBot.CHAMP_HORODATAGE, affiche()).param("email", email)
@@ -119,10 +119,10 @@ class MotDePasseDemandeIT extends SocleIntegration {
     }
 
     /**
-     * Adresse inconnue NEUVE a chaque appel. Une constante partagee verrait son quota
-     * de debit consomme par les cas precedents : le dernier a s executer recevrait la
-     * page de plafond quand son terme de comparaison recevrait celle du succes, et la
-     * comparaison de neutralite echouerait pour une raison etrangere a la neutralite.
+     * Adresse inconnue NEUVE à chaque appel. Une constante partagée verrait son quota
+     * de debit consomme par les cas précédents : le dernier a s'exécuter recevrait la
+     * page de plafond quand son terme de comparaison recevrait celle du succès, et la
+     * comparaison de neutralité échouerait pour une raison etrangere a la neutralité.
      */
     private String adresseInconnue() {
         return "personne-sans-compte-" + COMPTEUR.getAndIncrement() + "@exemple.be";
@@ -138,10 +138,10 @@ class MotDePasseDemandeIT extends SocleIntegration {
     }
 
     /**
-     * Horodatage d affichage d un formulaire, place assez loin dans le passe pour
-     * satisfaire le delai minimal de {@code PiegeAntiBot} sans faire attendre le test.
-     * Un formulaire servi par l application porte ce champ. Ne pas l envoyer
-     * reviendrait a tester un robot.
+     * Horodatage d'affichage d'un formulaire, place assez loin dans le passe pour
+     * satisfaire le délai minimal de {@code PiegeAntiBot} sans faire attendre le test.
+     * Un formulaire servi par l'application porte ce champ. Ne pas l'envoyer
+     * reviendrait à tester un robot.
      */
     private static String affiche() {
         return String.valueOf(System.currentTimeMillis()

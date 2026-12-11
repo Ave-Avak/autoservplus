@@ -26,13 +26,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Tableau de bord de bout en bout (BL-1), sur un PostgreSQL reel.
+ * Tableau de bord de bout en bout (BL-1), sur un PostgreSQL réel.
  *
- * <p>L essentiel de ce qui peut casser ici est <b>dans les requetes</b> : expressions
+ * <p>L'essentiel de ce qui peut casser ici est <b>dans les requêtes</b> : expressions
  * de construction JPQL, {@code EXTRACT(EPOCH ...)} pour convertir un intervalle en
  * minutes, agregats sur des tables vides. Aucune ne se verifie a la compilation, et un
- * mock de repository les rendrait invisibles : d ou un test qui les execute vraiment,
- * y compris sur une base sans donnee.</p>
+ * mock de repository les rendrait invisibles : d'où un test qui les execute vraiment,
+ * y compris sur une base sans donnée.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -154,7 +154,7 @@ class TableauDeBordIT extends SocleIntegration {
             assertThat(bord.chiffreAffaire()).isNotNull();
             assertThat(bord.aEncaisser()).isNotNull();
             assertThat(bord.piecesEnAlerte()).isNotNull();
-            // V17 seede trois postes de demonstration : la capacite doit etre connue.
+            // V17 seede trois postes de démonstration : la capacité doit être connue.
             assertThat(bord.postesActifs()).isPositive();
             assertThat(bord.capaciteConnue())
                     .as("des plages d ouverture et des postes existent au seed")

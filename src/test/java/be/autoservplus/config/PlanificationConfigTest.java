@@ -12,14 +12,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Garde-fous du drapeau de planification.
  *
- * <p>Le drapeau existe pour les tests d integration, ou l ordonnanceur ne rend aucun
- * service. Le risque n est donc pas qu il soit mal ecrit, c est qu il <b>fuite en
+ * <p>Le drapeau existe pour les tests d'intégration, ou l'ordonnanceur ne rend aucun
+ * service. Le risque n'est donc pas qu'il soit mal écrit, c'est qu'il <b>fuite en
  * production</b>, ou que son extinction y passe inapercue. Ces trois cas verrouillent
- * les deux moities : la valeur par defaut, et le bruit qu une extinction doit faire.</p>
+ * les deux moities : la valeur par défaut, et le bruit qu'une extinction doit faire.</p>
  *
- * <p>{@link ApplicationContextRunner} plutot qu un {@code @SpringBootTest} : c est le
- * cablage conditionnel qui est en cause, pas l application. Un contexte complet
- * couterait une base de donnees pour verifier la presence d un bean.</p>
+ * <p>{@link ApplicationContextRunner} plutôt qu'un {@code @SpringBootTest} : c'est le
+ * cablage conditionnel qui est en cause, pas l'application. Un contexte complet
+ * coûterait une base de données pour vérifier la présence d'un bean.</p>
  */
 @ExtendWith(OutputCaptureExtension.class)
 @DisplayName("Drapeau de planification")
@@ -31,8 +31,8 @@ class PlanificationConfigTest {
 
     /**
      * Le cas qui compte le plus. Une planification qui exigerait un reglage explicite
-     * pour tourner serait eteinte partout ou personne n y a pense, a commencer par le
-     * deploiement, qui ne connait pas ce drapeau et n a pas a le connaitre.
+     * pour tourner serait eteinte partout ou personne n'y a pense, à commencer par le
+     * déploiement, qui ne connaît pas ce drapeau et n'a pas a le connaître.
      */
     @Test
     @DisplayName("propriete absente : la planification est ACTIVE")

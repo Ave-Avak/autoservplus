@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests de l entite Rdv : invariants de construction, calcul de la fin, machine a etats
- * et delai d annulation. Aucune dependance Spring : l entite se teste seule.
+ * Tests de l'entité Rdv : invariants de construction, calcul de la fin, machine à états
+ * et délai d'annulation. Aucune dépendance Spring : l'entité se teste seule.
  */
 @DisplayName("Rdv")
 class RdvTest {

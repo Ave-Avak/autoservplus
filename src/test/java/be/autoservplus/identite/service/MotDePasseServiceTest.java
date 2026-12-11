@@ -34,10 +34,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * Tests unitaires de la reinitialisation de mot de passe.
+ * Tests unitaires de la réinitialisation de mot de passe.
  *
- * <p>Verifie notamment que le service ne revele jamais l existence d un compte et que le
- * courriel emis s adapte a l etat reel du compte.</p>
+ * <p>Verifie notamment que le service ne revele jamais l'existence d'un compte et que le
+ * courriel émis s'adapte a l'état réel du compte.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("MotDePasseService")
@@ -86,7 +86,7 @@ class MotDePasseServiceTest {
             verify(courriel, never()).envoyerRappelVerification(any(), anyString());
             assertThat(lien.getValue()).startsWith("http://localhost:8080/mot-de-passe/nouveau?jeton=");
 
-            // Seule l empreinte du jeton du lien est en base, dans ses propres colonnes.
+            // Seule l'empreinte du jeton du lien est en base, dans ses propres colonnes.
             String clair = lien.getValue().substring(lien.getValue().indexOf('=') + 1);
             assertThat(membre.getJetonReinitialisationHache())
                     .isEqualTo(JetonLien.empreinte(clair))
@@ -106,7 +106,7 @@ class MotDePasseServiceTest {
 
             verify(courriel).envoyerRappelVerification(eq(membre), anyString());
             verify(courriel, never()).envoyerReinitialisationMotDePasse(any(), anyString());
-            // Un jeton de verification, de la duree ordinaire : il ne pose aucun mot de passe.
+            // Un jeton de vérification, de la durée ordinaire : il ne pose aucun mot de passe.
             assertThat(membre.getJetonReinitialisationHache()).isNull();
             assertThat(membre.getJetonExpiration())
                     .isEqualTo(MAINTENANT.plus(InscriptionService.VALIDITE_JETON));
@@ -226,7 +226,7 @@ class MotDePasseServiceTest {
             Utilisateur membre = membreActif();
             armer(membre, "jeton-valide", MAINTENANT.plusSeconds(600));
 
-            // Quatorze : l ancien plancher de douze l acceptait, la politique le refuse.
+            // Quatorze : l'ancien plancher de douze l'acceptait, la politique le refuse.
             assertThatThrownBy(() -> service.reinitialiser("jeton-valide", "atelier garage"))
                     .isInstanceOf(RegleMetierException.class)
                     .hasFieldOrPropertyWithValue("codeRegle", "RM-02");
@@ -278,7 +278,7 @@ class MotDePasseServiceTest {
         }
     }
 
-    /** Arme un jeton de reinitialisation, retrouve par son empreinte comme en base. */
+    /** Arme un jeton de réinitialisation, retrouve par son empreinte comme en base. */
     private void armer(Utilisateur membre, String clair, Instant expiration) {
         membre.preparerReinitialisation(JetonLien.empreinte(clair), expiration);
         when(repository.findByJetonReinitialisationHache(JetonLien.empreinte(clair)))

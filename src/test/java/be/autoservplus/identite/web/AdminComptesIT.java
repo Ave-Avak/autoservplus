@@ -34,9 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Gestion des comptes depuis le back-office (CdC 5.2.3), de bout en bout.
  *
- * <p>Le point que seul un test d integration etablit : une suspension ecrite par
- * l ecran <b>refuse effectivement la connexion suivante</b>. Le service ne fait
- * qu ecrire un statut. C est {@code UtilisateurDetailsService} qui en tire
+ * <p>Le point que seul un test d'intégration etablit : une suspension écrite par
+ * l'écran <b>refuse effectivement la connexion suivante</b>. Le service ne fait
+ * qu'écrire un statut. C'est {@code UtilisateurDetailsService} qui en tire
  * {@code disabled}, et rien dans le service ne le prouve.</p>
  */
 @SpringBootTest
@@ -90,10 +90,10 @@ class AdminComptesIT extends SocleIntegration {
     class Suspension {
 
         /**
-         * <b>Le cas que seul un test d integration etablit.</b> Le service ecrit un
-         * statut. C est {@code UtilisateurDetailsService} qui en tire {@code disabled}.
-         * Verifier l un sans l autre laisserait croire qu une suspension protege, alors
-         * que le lien entre les deux n est atteste nulle part ailleurs.
+         * <b>Le cas que seul un test d'intégration etablit.</b> Le service écrit un
+         * statut. C'est {@code UtilisateurDetailsService} qui en tire {@code disabled}.
+         * Vérifier l'un sans l'autre laisserait croire qu'une suspension protege, alors
+         * que le lien entre les deux n'est atteste nulle part ailleurs.
          */
         @Test
         @DisplayName("le compte suspendu ne peut plus se connecter")
@@ -156,13 +156,13 @@ class AdminComptesIT extends SocleIntegration {
     class Liste {
 
         /**
-         * <b>Le cas qui manquait, et que la recette a trouve a ma place.</b> Aucun test
-         * n ouvrait cet ecran : la requete testait {@code :filtre is null} pour rendre
-         * tout le monde, et PostgreSQL, incapable d inferer le type d un parametre nul,
-         * repondait {@code function lower(bytea) does not exist}, 500 des l ouverture.
-         * Meme piege que celui deja consigne pour le journal d audit (BL-7), et meme
-         * motif que le 404 du paiement : ce qu aucun test ne traverse, seule
-         * l exploitation le traverse.
+         * <b>Le cas qui manquait, et que la recette a trouvé a ma place.</b> Aucun test
+         * n'ouvrait cet écran : la requête testait {@code :filtre is null} pour rendre
+         * tout le monde, et PostgreSQL, incapable d'inférer le type d'un paramètre nul,
+         * répondait {@code function lower(bytea) does not exist}, 500 dès l'ouverture.
+         * Même piège que celui déjà consigné pour le journal d'audit (BL-7), et même
+         * motif que le 404 du paiement : ce qu'aucun test ne traverse, seule
+         * l'exploitation le traverse.
          */
         @Test
         @DisplayName("s'ouvre sans recherche et rend les membres")
@@ -219,8 +219,8 @@ class AdminComptesIT extends SocleIntegration {
         }
 
         /**
-         * L ecran des comptes privilegies est garde par le SERVICE et non par le
-         * matcher d URL : {@code /admin/**} admet tout administrateur.
+         * L'écran des comptes privilegies est gardé par le SERVICE et non par le
+         * matcher d'URL : {@code /admin/**} admet tout administrateur.
          */
         @Test
         @DisplayName("l'écran des comptes du back-office est refusé à un administrateur ordinaire")

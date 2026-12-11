@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Prestation au panier (F12-a) : figement des valeurs et separation des natures.
+ * Prestation au panier (F12-a) : figement des valeurs et séparation des natures.
  */
 @DisplayName("Panier : prestations (F12)")
 class PanierServiceLigneTest {
@@ -143,7 +143,7 @@ class PanierServiceLigneTest {
                 try {
                     panier.ajouterService(vidange, 1);
                 } catch (PanierDeNatureMixteException attendu) {
-                    // ignore : c'est l'etat du panier qu'on verifie
+                    // ignore : c'est l'état du panier qu'on verifie
                 }
             }).doesNotThrowAnyException();
             assertThat(panier.getLignes()).hasSize(1);

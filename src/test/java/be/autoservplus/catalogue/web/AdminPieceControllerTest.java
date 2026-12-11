@@ -50,10 +50,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur admin des pieces, symetrique d
+ * WebMvcTest du contrôleur admin des pièces, symetrique d
  * {@code AdminPrestationControllerTest} : seuls les comportements propres aux
- * pieces (reference fabricant, stock) et le tronc commun critique sont testes,
- * la symetrie du reste est portee par le meme code de base.
+ * pièces (référence fabricant, stock) et le tronc commun critique sont testes,
+ * la symetrie du reste est portée par le même code de base.
  */
 @WebMvcTest(controllers = AdminPieceController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)

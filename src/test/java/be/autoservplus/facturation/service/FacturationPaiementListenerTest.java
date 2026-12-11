@@ -22,8 +22,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Raccordement de l emission a l evenement de paiement. Le contrat transactionnel
- * lui-meme (AFTER_COMMIT) se prouve contre une vraie base : {@code EmissionFactureIT}.
+ * Raccordement de l'émission a l'événement de paiement. Le contrat transactionnel
+ * lui-même (AFTER_COMMIT) se prouve contre une vraie base : {@code EmissionFactureIT}.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("FacturationPaiementListener")
@@ -57,7 +57,7 @@ class FacturationPaiementListenerTest {
     @Test
     @DisplayName("course perdue sur l'unicite : la facture existe deja, rien a reprendre")
     void courseSurLUnicite() {
-        // L index partiel uq_facture_commande a refuse la seconde emission simultanee.
+        // L'index partiel uq_facture_commande a refusé la seconde émission simultanée.
         when(factures.emettrePourCommande(reference))
                 .thenThrow(new DataIntegrityViolationException("uq_facture_commande"));
 
@@ -71,8 +71,8 @@ class FacturationPaiementListenerTest {
         when(factures.emettrePourCommande(reference))
                 .thenThrow(new IllegalStateException("base indisponible"));
 
-        // Le paiement est committe. Laisser l exception remonter ne le defairait
-        // pas et polluerait le traitement du webhook. L erreur part en journal.
+        // Le paiement est committé. Laisser l'exception remonter ne le defairait
+        // pas et polluerait le traitement du webhook. L'erreur part en journal.
         assertThatCode(() -> listener.surCommandePayee(new CommandePayeeEvent(reference)))
                 .doesNotThrowAnyException();
     }

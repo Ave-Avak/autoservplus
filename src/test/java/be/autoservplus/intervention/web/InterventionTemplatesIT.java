@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Rendu du template membre intervention/suivi.html et de son fragment blocStatut
  * contre le contexte Spring complet. Detecte un accesseur manque, un typo dans
- * une expression ou une reference de fragment cassee au build, pas au premier
+ * une expression ou une référence de fragment cassee au build, pas au premier
  * clic membre.
  */
 @SpringBootTest
@@ -111,7 +111,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("badge")))
-                // Le fragment n est pas une page complete : pas de <html> ni de <header>.
+                // Le fragment n'est pas une page complete : pas de <html> ni de <header>.
                 .andExpect(content().string(not(containsString("<html"))))
                 .andExpect(content().string(not(containsString("<header"))));
     }
@@ -119,7 +119,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("intervention terminee : le fragment n'inclut plus hx-trigger (polling arrete)")
     void pollingArreteEnTerminee() throws Exception {
-        // Amener l intervention en TERMINEE via l API domaine (l orphaned Rdv est
+        // Amener l'intervention en TERMINEE via l'API domaine (l'orphaned Rdv est
         // conserve, le seul champ qui change est le statut).
         Intervention it = interventions.findByReference(reference).orElseThrow();
         it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
@@ -208,11 +208,11 @@ class InterventionTemplatesIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}", reference)).andExpect(status().isNotFound());
     }
 
-    // --- RM-15 : encart de validation et ecran de decision ---------------------------
+    // --- RM-15 : encart de validation et écran de décision ---------------------------
 
     /**
-     * Amene l intervention au-dela du seuil : devis initial 49,00 € HTVA, seuil a
-     * 53,90 €, on ajoute 89,00 €. L entite bascule d elle-meme.
+     * Amene l'intervention au-delà du seuil : devis initial 49,00 € HTVA, seuil a
+     * 53,90 €, on ajoute 89,00 €. L'entité bascule d'elle-même.
      */
     private void provoquerDepassement() {
         Prestation plaquettes = prestations.save(new Prestation(
@@ -234,7 +234,7 @@ class InterventionTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Validation requise")))
                 .andExpect(content().string(containsString("/validation")))
-                // RM-16 : le badge continue d'afficher le percu, pas le statut technique.
+                // RM-16 : le badge continue d'afficher le perçu, pas le statut technique.
                 .andExpect(content().string(containsString(">En cours<")))
                 .andExpect(content().string(not(containsString("ATTENTE_VALIDATION_MEMBRE"))));
     }
@@ -277,13 +277,13 @@ class InterventionTemplatesIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Vidange")))
-                // Tant que le membre n'a pas repondu, la ligne n'est ni due ni prevue :
-                // elle vit sur l'ecran de validation, pas dans le recapitulatif.
+                // Tant que le membre n'a pas répondu, la ligne n'est ni due ni prévue :
+                // elle vit sur l'écran de validation, pas dans le récapitulatif.
                 .andExpect(content().string(not(containsString("<td>Plaquettes avant</td>"))))
                 .andExpect(content().string(containsString("59,29")));
     }
 
-    // --- F17 : chronologie horodatee des changements de statut ------------------------
+    // --- F17 : chronologie horodatée des changements de statut ------------------------
 
     @Test
     @DisplayName("F17 : la chronologie s'affiche en percu, les transitions internes fusionnees (RM-16)")
@@ -294,16 +294,16 @@ class InterventionTemplatesIT extends SocleIntegration {
                 StatutIntervention.PLANIFIEE, t0, null, null));
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.PLANIFIEE,
                 StatutIntervention.EN_COURS, t0.plusSeconds(3600), null, null));
-        // Suspension : percue « En cours » comme l entree precedente, elle ne doit
-        // produire aucune etape supplementaire dans la chronologie du membre.
+        // Suspension : percue « En cours » comme l'entrée précédente, elle ne doit
+        // produire aucune étape supplémentaire dans la chronologie du membre.
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.EN_COURS,
                 StatutIntervention.SUSPENDUE, t0.plusSeconds(7200), null, null));
 
         mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Titre et libelles resolus par le MessageSource (cles i18n, locale fr).
+                // Titre et libellés résolus par le MessageSource (clés i18n, locale fr).
                 .andExpect(content().string(containsString("Chronologie")))
-                // 08:00Z le 1er decembre = 09:00 a Bruxelles. Date pre-formatee cote DTO.
+                // 08:00Z le 1er décembre = 09:00 a Bruxelles. Date pre-formatée cote DTO.
                 .andExpect(content().string(containsString("Mardi 1 décembre 2026 09:00")))
                 .andExpect(content().string(containsString("En attente")))
                 .andExpect(content().string(containsString("En cours")))
@@ -314,7 +314,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("intervention SUSPENDUE : le membre voit « En cours » (projection RM-16), pas « Suspendue »")
     void statutPercuMasqueLaSuspension() throws Exception {
-        // Amener l intervention en SUSPENDUE : PLANIFIEE -> EN_COURS -> SUSPENDUE.
+        // Amener l'intervention en SUSPENDUE : PLANIFIEE -> EN_COURS -> SUSPENDUE.
         Intervention it = interventions.findByReference(reference).orElseThrow();
         it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         it.suspendre();
@@ -322,12 +322,12 @@ class InterventionTemplatesIT extends SocleIntegration {
 
         mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Le texte affiche est le percu, pas le libelle technique.
+                // Le texte affiche est le perçu, pas le libellé technique.
                 .andExpect(content().string(containsString(">En cours<")))
-                // Le libelle technique « Suspendue » (majuscule initiale, tel
-                // qu affiche cote admin) ne doit pas apparaitre dans le rendu
-                // membre. La classe CSS badge-suspendue reste presente en
-                // minuscule (invisible, utile au styling) : c est acceptable.
+                // Le libellé technique « Suspendue » (majuscule initiale, tel
+                // qu'affiche cote admin) ne doit pas apparaître dans le rendu
+                // membre. La classe CSS badge-suspendue reste présente en
+                // minuscule (invisible, utile au styling) : c'est acceptable.
                 .andExpect(content().string(not(containsString("Suspendue"))));
     }
 }

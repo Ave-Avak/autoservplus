@@ -32,8 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * une fois à la main.
  *
  * <p>Conditions : processeur divisé par quatre et réseau 4G lente (150 ms d'aller-retour,
- * 1,6 Mbit/s en réception), celles du profil mobile de Lighthouse, appliquées par le
- * protocole de Chrome. Fenêtre de 412 px. Budget : LCP 2,5 s et CLS 0,1, les seuils
+ * 1,6 Mbit/s'en réception), celles du profil mobile de Lighthouse, appliquées par le
+ * protocole de Chrome. Fenêtre de 412 px. Budget : LCP 2,5 s'et CLS 0,1, les seuils
  * « bons » des Core Web Vitals.</p>
  *
  * <p>La compression gzip est activée dans ce seul contexte : en production, Caddy compresse

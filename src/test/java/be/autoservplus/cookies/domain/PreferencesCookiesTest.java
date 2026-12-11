@@ -11,9 +11,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Format du cookie de preference (F25). L enjeu de ces tests n est pas la
- * serialisation en elle-meme mais la regle qui la gouverne : une valeur qu on ne
- * sait pas relire ne doit jamais etre interpretee comme un consentement.
+ * Format du cookie de préférence (F25). L'enjeu de ces tests n'est pas la
+ * sérialisation en elle-même mais la regle qui la gouverne : une valeur qu'on ne
+ * sait pas relire ne doit jamais être interprétée comme un consentement.
  */
 @DisplayName("PreferencesCookies")
 class PreferencesCookiesTest {
@@ -56,9 +56,9 @@ class PreferencesCookiesTest {
 
         /**
          * Le point sensible : chacune de ces valeurs doit produire un vide, que
-         * l appelant traduit par « rien n a ete choisi, on repose la question ». La
-         * lire comme une acceptation reviendrait a fabriquer un consentement a partir
-         * d un cookie corrompu ou perime.
+         * l'appelant traduit par « rien n'a été choisi, on repose la question ». La
+         * lire comme une acceptation reviendrait à fabriquer un consentement à partir
+         * d'un cookie corrompu ou perime.
          */
         @ParameterizedTest(name = "valeur inexploitable : \"{0}\"")
         @ValueSource(strings = {"", "v1-", "v1-1", "v1-111", "v2-11", "11", "v1-ab", "v1-21", "V1-11"})

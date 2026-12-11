@@ -21,8 +21,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 /**
- * Notification de suppression de compte (F23) : elle part a l adresse <b>capturee</b>,
- * et son echec ne remonte pas.
+ * Notification de suppression de compte (F23) : elle part a l'adresse <b>capturée</b>,
+ * et son échec ne remonte pas.
  */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 @DisplayName("NotificationSuppressionListener")
@@ -41,8 +41,8 @@ class NotificationSuppressionListenerTest {
         ArgumentCaptor<DetailsSuppressionCompteCourriel> capture =
                 ArgumentCaptor.forClass(DetailsSuppressionCompteCourriel.class);
         verify(courriel).envoyerConfirmationSuppressionCompte(capture.capture());
-        // Recharger le compte ne rendrait que le jeton non routable : l evenement
-        // porte l adresse precisement parce qu elle n existe plus en base.
+        // Recharger le compte ne rendrait que le jeton non routable : l'événement
+        // porte l'adresse précisément parce qu'elle n'existe plus en base.
         assertThat(capture.getValue().adresseEmail()).isEqualTo("marie@exemple.be");
         assertThat(capture.getValue().prenom()).isEqualTo("Marie");
         assertThat(capture.getValue().langue()).isEqualTo(Langue.nl);
@@ -54,9 +54,9 @@ class NotificationSuppressionListenerTest {
         doThrow(new IllegalStateException("adresse refusée : marie@exemple.be"))
                 .when(courriel).envoyerConfirmationSuppressionCompte(any());
 
-        // AFTER_COMMIT : l anonymisation est deja committee, elle ne se rejoue pas.
-        // Laisser remonter l exception ne changerait rien en base et polluerait les
-        // journaux d une erreur qui n a aucune consequence pour la personne.
+        // AFTER_COMMIT : l'anonymisation est déjà committée, elle ne se rejoue pas.
+        // Laisser remonter l'exception ne changerait rien en base et polluerait les
+        // journaux d'une erreur qui n'a aucune conséquence pour la personne.
         assertThatCode(() -> new NotificationSuppressionListener(courriel).surCompteSupprime(
                 new CompteSupprimeEvent("marie@exemple.be", "Marie", reference, Langue.nl)))
                 .doesNotThrowAnyException();

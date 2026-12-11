@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Contraintes de V41 : la base porte elle-meme les invariants du second facteur, comme
+ * Contraintes de V41 : la base porte elle-même les invariants du second facteur, comme
  * elle porte ailleurs les enumerations et les exclusivites.
  */
 @SpringBootTest

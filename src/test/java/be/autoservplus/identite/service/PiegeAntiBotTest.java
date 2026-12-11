@@ -11,10 +11,10 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Controles passifs : champ piege et delai minimal.
+ * Controles passifs : champ piege et délai minimal.
  *
- * <p>Horloge figee : le delai minimal est une duree, et le tester avec une horloge
- * systeme reviendrait a faire attendre le test ou a le rendre sensible a la charge de
+ * <p>Horloge figée : le délai minimal est une durée, et le tester avec une horloge
+ * système reviendrait à faire attendre le test ou a le rendre sensible a la charge de
  * la machine.</p>
  */
 @DisplayName("PiegeAntiBot")
@@ -24,7 +24,7 @@ class PiegeAntiBotTest {
     private final PiegeAntiBot pieges =
             new PiegeAntiBot(Clock.fixed(MAINTENANT, ZoneOffset.UTC), true);
 
-    /** Horodatage vieux de {@code secondes}, tel qu un formulaire l aurait porte. */
+    /** Horodatage vieux de {@code secondes}, tel qu'un formulaire l'aurait porté. */
     private static String ilYa(long secondes) {
         return String.valueOf(MAINTENANT.minusSeconds(secondes).toEpochMilli());
     }
@@ -66,9 +66,9 @@ class PiegeAntiBotTest {
         }
 
         /**
-         * Un horodatage absent, illisible ou situe dans le futur ne vient pas d un
-         * formulaire servi par ce site : il a ete fabrique. Le traiter comme « assez
-         * ancien » laisserait passer la falsification la plus evidente.
+         * Un horodatage absent, illisible ou situe dans le futur ne vient pas d'un
+         * formulaire servi par ce site : il a été fabriqué. Le traiter comme « assez
+         * ancien » laisserait passer la falsification la plus évidente.
          */
         @Test
         @DisplayName("absent, illisible ou dans le futur : écarté")

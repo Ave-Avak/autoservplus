@@ -20,20 +20,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Preuve de consentement aux cookies contre un PostgreSQL reel (F25).
+ * Preuve de consentement aux cookies contre un PostgreSQL réel (F25).
  *
- * <p>Ce test existe pour que le commit qui livre le modele porte lui-meme sa preuve
- * base, sans dependre du bandeau : ce qu il etablit, aucun test a doublure ne le
- * peut. Les deux finalites {@code COOKIES_ANALYTIQUE} et {@code COOKIES_MARKETING}
- * n existaient pas avant la migration V29. Une insertion les portant aurait ete
- * rejetee par le CHECK {@code ck_consentement_type}. Qu elles s ecrivent et se
- * relisent <b>est</b> la verification que V29 a bien elargi la contrainte, et si
- * quelqu un revenait dessus, ce test tomberait, la ou le service en doublure
+ * <p>Ce test existe pour que le commit qui livre le modèle porte lui-même sa preuve
+ * base, sans dépendre du bandeau : ce qu'il etablit, aucun test a doublure ne le
+ * peut. Les deux finalités {@code COOKIES_ANALYTIQUE} et {@code COOKIES_MARKETING}
+ * n'existaient pas avant la migration V29. Une insertion les portant aurait été
+ * rejetee par le CHECK {@code ck_consentement_type}. Qu'elles s'écrivent et se
+ * relisent <b>est</b> la vérification que V29 a bien élargi la contrainte, et si
+ * quelqu'un revenait dessus, ce test tomberait, la ou le service en doublure
  * continuerait de passer.</p>
  *
- * <p>Le cas choisi est asymetrique (accorde d un cote, refuse de l autre) parce
- * qu il est le seul qu un modele a ligne unique ne saurait pas restituer : c est
- * lui qui justifie la granularite par finalite.</p>
+ * <p>Le cas choisi est asymetrique (accorde d'un cote, refuse de l'autre) parce
+ * qu'il est le seul qu'un modèle a ligne unique ne saurait pas restituer : c'est
+ * lui qui justifie la granularité par finalité.</p>
  *
  * <p>Le comportement append-only et le parcours HTTP complet relevent de
  * {@code ConsentementCookiesIT}, livre avec le bandeau.</p>
@@ -82,8 +82,8 @@ class PreuveConsentementCookiesIT extends SocleIntegration {
         assertThat(analytique.getAdresseIp()).isEqualTo(IP);
         assertThat(analytique.getDateConsentement()).isNotNull();
 
-        // Le refus est ecrit, pas omis : sans cette ligne, une absence resterait
-        // ambigue entre « a refuse » et « n a jamais ete interroge ».
+        // Le refus est écrit, pas omis : sans cette ligne, une absence resterait
+        // ambigue entre « a refusé » et « n'a jamais été interrogé ».
         Consentement marketing =
                 preuveUnique(marie.getEmail(), TypeDocumentConsentement.COOKIES_MARKETING);
         assertThat(marketing.isAccorde()).isFalse();

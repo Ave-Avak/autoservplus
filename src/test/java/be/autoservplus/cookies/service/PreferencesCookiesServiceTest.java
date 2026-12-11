@@ -34,9 +34,9 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
- * Ecriture de la preuve de consentement aux cookies (F25). Le comportement
+ * Écriture de la preuve de consentement aux cookies (F25). Le comportement
  * append-only de bout en bout, contre une vraie base, est couvert par
- * {@code ConsentementCookiesIT}. Ici on verifie la regle de granularite.
+ * {@code ConsentementCookiesIT}. Ici on verifie la regle de granularité.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("PreferencesCookiesService")
@@ -47,7 +47,7 @@ class PreferencesCookiesServiceTest {
     private static final String EMAIL = "marie@exemple.be";
     private static final String IP = "81.246.0.12";
 
-    /** Identifiant amorce par V33 : celui-la meme que portait la constante supprimee. */
+    /** Identifiant amorce par V33 : celui-la même que portait la constante supprimée. */
     private static final String VERSION_COOKIES = "COOKIES-2026-01";
 
     @Mock private UtilisateurRepository utilisateurs;
@@ -66,7 +66,7 @@ class PreferencesCookiesServiceTest {
 
     private void compteExiste() {
         when(utilisateurs.findByEmail(EMAIL)).thenReturn(Optional.of(marie));
-        // La version figee sur les deux preuves vient desormais de version_document (F24).
+        // La version figée sur les deux preuves vient désormais de version_document (F24).
         lenient().when(versionsDocuments.versionCourante(TypeDocumentVersionne.COOKIES))
                 .thenReturn(VERSION_COOKIES);
     }
@@ -115,7 +115,7 @@ class PreferencesCookiesServiceTest {
         }
 
         /**
-         * Le cas qui justifie a lui seul une preuve par finalite : un booleen unique
+         * Le cas qui justifie a lui seul une preuve par finalité : un booléen unique
          * ne saurait pas restituer ce choix la.
          */
         @Test
@@ -181,8 +181,8 @@ class PreferencesCookiesServiceTest {
     class VisiteurSansCompte {
 
         /**
-         * Rattacher un anonyme a une ligne supposerait de l identifier, c est-a-dire
-         * de collecter une donnee personnelle pour prouver qu il refuse d etre suivi.
+         * Rattacher un anonyme a une ligne supposerait de l'identifier, c'est-à-dire
+         * de collecter une donnée personnelle pour prouver qu'il refuse d'être suivi.
          */
         @Test
         @DisplayName("un visiteur non connecte ne laisse aucune trace en base")
@@ -209,8 +209,8 @@ class PreferencesCookiesServiceTest {
     class DureeDeMemorisation {
 
         /**
-         * Six mois calendaires depuis l horloge injectee, et non un nombre de jours
-         * approche : du 23 aout au 23 fevrier, annee bissextile comprise.
+         * Six mois calendaires depuis l'horloge injectée, et non un nombre de jours
+         * approche : du 23 août au 23 fevrier, année bissextile comprise.
          */
         @Test
         @DisplayName("memorise le choix six mois, calcules sur l'horloge injectee")

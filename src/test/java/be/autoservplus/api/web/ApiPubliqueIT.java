@@ -52,12 +52,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * API publique de bout en bout (BL-8), sur un PostgreSQL reel.
+ * API publique de bout en bout (BL-8), sur un PostgreSQL réel.
  *
- * <p>Tout est joue <b>en anonyme</b> : c est le seul mode d acces de cette API, et un
- * test authentifie ne prouverait pas qu elle est ouverte. Le test verifie aussi ce
- * qu elle ne doit <b>pas</b> exposer (donnee de gestion, verbe d ecriture) car c est
- * la que se situe le risque d une surface publique.</p>
+ * <p>Tout est joué <b>en anonyme</b> : c'est le seul mode d'accès de cette API, et un
+ * test authentifie ne prouverait pas qu'elle est ouverte. Le test verifie aussi ce
+ * qu'elle ne doit <b>pas</b> exposer (donnée de gestion, verbe d'écriture) car c'est
+ * la que se situe le risque d'une surface publique.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -468,8 +468,8 @@ class ApiPubliqueIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.paths./api/v1/prestations").exists())
                     .andExpect(jsonPath("$.paths./api/v1/garages").exists())
-                    // Le webhook de paiement n est pas une API publique : le publier
-                    // reviendrait a en signaler l existence.
+                    // Le webhook de paiement n'est pas une API publique : le publier
+                    // reviendrait a en signaler l'existence.
                     .andExpect(jsonPath("$.paths./webhooks/paiement").doesNotExist());
         }
 
@@ -483,15 +483,15 @@ class ApiPubliqueIT extends SocleIntegration {
         @Test
         @DisplayName("une route /api/v1 non declaree n est PAS publique par defaut")
         void surfaceFermeeParDefaut() throws Exception {
-            // Verrouille le caractere fail-closed du matcher. Les deux statuts
-            // distinguent exactement les deux ecritures possibles :
+            // Verrouille le caractère fail-closed du matcher. Les deux statuts
+            // distinguent exactement les deux écritures possibles :
             //   .requestMatchers(GET, "/api/v1/**")  -> route permise, aucun handler -> 404
             //   .requestMatchers(GET, "/api/v1/prestations/**", "/api/v1/garages/**")
             //                                        -> route non permise, anonyme  -> 401
             // Sans ce test, un retour au joker republierait toute route future sans
-            // que rien ne le signale. Le refus etait une redirection vers la connexion
-            // tant que /api passait par la chaine du site : la chaine sans etat de
-            // l API repond 401, un logiciel n ayant rien a faire d une page de connexion.
+            // que rien ne le signale. Le refus était une redirection vers la connexion
+            // tant que /api passait par la chaine du site : la chaine sans état de
+            // l'API répond 401, un logiciel n'ayant rien à faire d'une page de connexion.
             mvc.perform(get("/api/v1/pieces"))
                     .andExpect(status().isUnauthorized());
             mvc.perform(get("/api/v1/membres"))

@@ -18,10 +18,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 /**
  * Verdict de Cloudflare et comportement en panne, sur serveur simule.
  *
- * <p>Ce que le test d integration ne peut pas montrer : avec les cles de test, la
- * frontiere rend le meme resultat que Cloudflare reponde ou non, elle accepte dans
+ * <p>Ce que le test d'intégration ne peut pas montrer : avec les clés de test, la
+ * frontiere rend le même résultat que Cloudflare reponde ou non, elle accepte dans
  * les deux cas. Seul un serveur simule permet de distinguer « Cloudflare a valide » de
- * « Cloudflare n a pas repondu ».</p>
+ * « Cloudflare n'a pas répondu ».</p>
  */
 @DisplayName("Verification Turnstile")
 class VerificateurTurnstileTest {
@@ -50,8 +50,8 @@ class VerificateurTurnstileTest {
     }
 
     /**
-     * Le cas qui compte : un jeton refuse doit etre refuse. Sans ce test, une
-     * implementation qui accepterait tout passerait tous les autres.
+     * Le cas qui compte : un jeton refuse doit être refusé. Sans ce test, une
+     * implémentation qui accepterait tout passerait tous les autres.
      */
     @Test
     @DisplayName("réponse success=false : jeton refusé")
@@ -81,9 +81,9 @@ class VerificateurTurnstileTest {
     }
 
     /**
-     * Une panne de Cloudflare ne bloque pas l inscription : les trois autres couches
-     * restent en vigueur, et lui confier la disponibilite du site serait un choix,
-     * pas une consequence.
+     * Une panne de Cloudflare ne bloque pas l'inscription : les trois autres couches
+     * restent en vigueur, et lui confier la disponibilité du site serait un choix,
+     * pas une conséquence.
      */
     @Test
     @DisplayName("Cloudflare injoignable : la soumission passe")
@@ -96,9 +96,9 @@ class VerificateurTurnstileTest {
     }
 
     /**
-     * Un jeton absent signale un formulaire poste hors du navigateur, pas une panne :
-     * il est refuse <b>sans appel</b>. Aucune attente n est posee sur le serveur, donc
-     * tout appel ferait echouer ce test.
+     * Un jeton absent signale un formulaire posté hors du navigateur, pas une panne :
+     * il est refusé <b>sans appel</b>. Aucune attente n'est posée sur le serveur, donc
+     * tout appel ferait échouer ce test.
      */
     @Test
     @DisplayName("jeton absent : refusé sans aucun appel")

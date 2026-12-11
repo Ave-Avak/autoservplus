@@ -44,10 +44,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Connexion en plusieurs etapes, de bout en bout, par le VRAI formulaire de connexion.
+ * Connexion en plusieurs étapes, de bout en bout, par le VRAI formulaire de connexion.
  *
- * <p>Aucun cas n emploie {@code user(...)} pour etablir la connexion : ce raccourci
- * installe une authentification complete et sauterait precisement ce qui est a prouver,
+ * <p>Aucun cas n'emploie {@code user(...)} pour établir la connexion : ce raccourci
+ * installe une authentification complete et sauterait précisément ce qui est à prouver,
  * que le mot de passe seul n'ouvre rien. Un test qui court-circuite une couche ne voit
  * pas ce qu'elle fait : le décalage de fuseau et le 404 du paiement fictif sont passés au
  * vert de cette façon.</p>
@@ -122,24 +122,24 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         Utilisateur membre = creer(TypeUtilisateur.MEMBRE, true, false);
         MockHttpSession session = session(connecter(membre, MOT_DE_PASSE));
 
-        // Route publique MUTANTE : le choix des cookies ne s ecrit en base que pour un
+        // Route publique MUTANTE : le choix des cookies ne s'écrit en base que pour un
         // compte connecte. Une connexion partielle ne doit pas agir au nom du compte.
         mvc.perform(post("/cookies/preferences").session(session).with(csrf())
                         .param("action", "accepter"))
                 .andExpect(status().is3xxRedirection());
         assertThat(consentementsCookies(membre)).isZero();
 
-        // Route publique LUE : l en-tete ne la traite pas comme une connexion.
+        // Route publique LUE : l'en-tête ne la traite pas comme une connexion.
         mvc.perform(get("/").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(Matchers.not(
                         Matchers.containsString("href=\"/mon-compte\""))));
 
-        // Le contexte anonyme n a pas ete enregistre : l etape se reprend et aboutit.
+        // Le contexte anonyme n'a pas été enregistré : l'étape se reprend et aboutit.
         MvcResult fin = saisirCode(session, codeCourant(SECRET));
         assertThat(fin.getResponse().getRedirectedUrl()).isEqualTo("/mon-compte");
 
-        // Contre-epreuve : connexion aboutie, le meme geste ecrit bien la preuve.
+        // Contre-epreuve : connexion aboutie, le même geste écrit bien la preuve.
         mvc.perform(post("/cookies/preferences").session(session).with(csrf())
                         .param("action", "accepter"))
                 .andExpect(status().is3xxRedirection());
@@ -155,7 +155,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     @DisplayName("la date d'activation suit la locale du rendu, en NL comme en EN")
     void dateDActivationLocalisee() throws Exception {
         Utilisateur membre = creer(TypeUtilisateur.MEMBRE, true, false);
-        // Meme fuseau que #temporals, qui formate un Instant dans le fuseau du systeme.
+        // Même fuseau que #temporals, qui formate un Instant dans le fuseau du système.
         var activeLe = relire(membre).getMfaActiveLe().atZone(ZoneId.systemDefault());
 
         for (Locale langue : List.of(Locale.of("nl"), Locale.ENGLISH)) {
@@ -178,8 +178,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Le coeur du lot : le mot de passe seul n ouvre ni le back-office, ni l espace
-     * membre. Chaque refus renvoie a l etape, et aucun ne rend la page demandee.
+     * Le coeur du lot : le mot de passe seul n'ouvre ni le back-office, ni l'espace
+     * membre. Chaque refus renvoie a l'étape, et aucun ne rend la page demandée.
      */
     @Test
     @DisplayName("en état partiel, /admin/** et l'espace membre sont refusés et renvoient à l'étape")
@@ -198,8 +198,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         }
         mvc.perform(get(EtapeConnexion.PREFIXE).session(session))
                 .andExpect(redirectedUrl("/connexion/etape/second-facteur"));
-        // La derniere connexion n est pas datee au mot de passe : elle ne l est qu a
-        // l aboutissement.
+        // La dernière connexion n'est pas datée au mot de passe : elle ne l'est qu'a
+        // l'aboutissement.
         assertThat(relire(admin).getDerniereConnexion()).isNull();
     }
 
@@ -381,8 +381,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Ordre impose : pour un compte deja enrole, le second facteur precede le changement.
-     * Sinon, qui ne detient que le mot de passe remis pourrait le remplacer par le sien.
+     * Ordre impose : pour un compte déjà enrole, le second facteur precede le changement.
+     * Sinon, qui ne détient que le mot de passe remis pourrait le remplacer par le sien.
      */
     @Test
     @DisplayName("changement imposé : après le second facteur, et il bloque toutes les routes")
@@ -398,7 +398,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         mvc.perform(get("/connexion/etape/mot-de-passe").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk());
 
-        // Le mot de passe remis ne leve pas l obligation.
+        // Le mot de passe remis ne leve pas l'obligation.
         mvc.perform(post("/connexion/etape/mot-de-passe").session(session).with(csrf())
                         .locale(Locale.FRENCH)
                         .param("motDePasse", MOT_DE_PASSE).param("confirmation", MOT_DE_PASSE))
@@ -448,8 +448,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Le champ de secours est un second formulaire vers la meme route : le code y passe
-     * par le meme service, donc le meme journal et le meme compteur d echecs.
+     * Le champ de secours est un second formulaire vers la même route : le code y passe
+     * par le même service, donc le même journal et le même compteur d'échecs.
      */
     @Test
     @DisplayName("code de secours par son champ distinct : accepté une fois, refus rouvrant le champ")

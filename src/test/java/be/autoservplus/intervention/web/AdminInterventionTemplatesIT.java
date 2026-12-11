@@ -45,8 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Rendu Thymeleaf des templates admin/interventions.html et
  * admin/intervention-detail.html contre le contexte Spring complet.
- * Une erreur de parsing ou un accesseur manquant echoue au build plutot qu'au
- * premier clic en prod. Meme approche que {@code AdminRdvTemplatesIT}.
+ * Une erreur de parsing ou un accesseur manquant echoue au build plutôt qu'au
+ * premier clic en prod. Même approche que {@code AdminRdvTemplatesIT}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -131,9 +131,9 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     }
 
     /**
-     * RM-14, defense en profondeur : le domaine refuse l ajout hors EN_COURS, l ecran
-     * ne doit pas y inviter. On verifie sur le rendu reel, pas sur le flag du DTO :
-     * c est le template qui decide ce que le garage voit.
+     * RM-14, defense en profondeur : le domaine refuse l'ajout hors EN_COURS, l'écran
+     * ne doit pas y inviter. On verifie sur le rendu réel, pas sur le flag du DTO :
+     * c'est le template qui decide ce que le garage voit.
      */
     @Test
     @DisplayName("PLANIFIEE : pas de formulaire d'ajout de ligne, mais l'explication (RM-14)")

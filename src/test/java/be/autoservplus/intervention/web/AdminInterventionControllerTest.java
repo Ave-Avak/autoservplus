@@ -57,11 +57,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur admin des interventions. Meme structure que
- * {@code AdminRdvControllerTest} : securite d URL test-only sans
- * {@code @EnableMethodSecurity} (l AOP interfere avec @MockitoBean), stub
- * ViewResolver pour ne pas dependre des templates a ce niveau, doReturn/doThrow
- * pour eviter les invocations phantom.
+ * WebMvcTest du contrôleur admin des interventions. Même structure que
+ * {@code AdminRdvControllerTest} : sécurité d'URL test-only sans
+ * {@code @EnableMethodSecurity} (l'AOP interfere avec @MockitoBean), stub
+ * ViewResolver pour ne pas dépendre des templates a ce niveau, doReturn/doThrow
+ * pour éviter les invocations phantom.
  */
 @WebMvcTest(controllers = AdminInterventionController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)

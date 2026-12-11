@@ -39,9 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur panier : delegation au service, pattern PRG avec flash,
- * traduction des refus metier en messages, CSRF, et 404 non catche sur une ligne
- * d autrui. Le rendu reel des templates est couvert par {@code PanierTemplatesIT}.
+ * WebMvcTest du contrôleur panier : delegation au service, pattern PRG avec flash,
+ * traduction des refus métier en messages, CSRF, et 404 non catche sur une ligne
+ * d'autrui. Le rendu réel des templates est couvert par {@code PanierTemplatesIT}.
  */
 @WebMvcTest(controllers = PanierController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)

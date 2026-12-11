@@ -50,9 +50,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur admin des prestations. Meme structure que les autres
- * slices web : securite d URL test-only, stub ViewResolver, doReturn/doThrow.
- * Le rendu reel des templates et la securite de bout en bout sont couverts par
+ * WebMvcTest du contrôleur admin des prestations. Même structure que les autres
+ * slices web : sécurité d'URL test-only, stub ViewResolver, doReturn/doThrow.
+ * Le rendu réel des templates et la sécurité de bout en bout sont couverts par
  * {@code AdminCatalogueTemplatesIT}.
  */
 @WebMvcTest(controllers = AdminPrestationController.class,

@@ -45,8 +45,8 @@ class ChiffrementSecretMfaTest {
     }
 
     /**
-     * La donnee authentifiee lie le chiffre a son compte : recopie sur une autre ligne, il
-     * doit echouer au lieu de donner a un second compte le secret du premier.
+     * La donnée authentifiée lie le chiffre a son compte : recopie sur une autre ligne, il
+     * doit échouer au lieu de donner a un second compte le secret du premier.
      */
     @Test
     @DisplayName("un chiffré recopié sur un autre compte ne se déchiffre pas")

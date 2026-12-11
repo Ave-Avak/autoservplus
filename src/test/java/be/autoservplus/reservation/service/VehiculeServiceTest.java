@@ -30,10 +30,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Tests unitaires de la gestion du parc de vehicules.
+ * Tests unitaires de la gestion du parc de véhicules.
  *
- * <p>Une part importante de ces tests porte sur le controle du proprietaire : c est le
- * seul rempart contre l acces au vehicule d autrui par manipulation de l URL.</p>
+ * <p>Une part importante de ces tests porte sur le controle du propriétaire : c'est le
+ * seul rempart contre l'accès au véhicule d'autrui par manipulation de l'URL.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("VehiculeService")
@@ -43,10 +43,10 @@ class VehiculeServiceTest {
     private static final String PAUL = "paul@exemple.be";
 
     /**
-     * Horloge figee, et non {@code systemUTC} : la suppression logique horodate
-     * desormais depuis l horloge injectee, donc la date ecrite est verifiable a la
-     * valeur pres. Avec une horloge systeme on ne pourrait qu en constater la
-     * presence, ce qui ne distinguerait pas l instant injecte d un
+     * Horloge figée, et non {@code systemUTC} : la suppression logique horodate
+     * désormais depuis l'horloge injectée, donc la date écrite est vérifiable a la
+     * valeur près. Avec une horloge système on ne pourrait qu'en constater la
+     * présence, ce qui ne distinguerait pas l'instant injecte d'un
      * {@code Instant.now()} revenu en douce.
      */
     private static final Instant MAINTENANT = Instant.parse("2026-09-20T11:30:00Z");
@@ -58,8 +58,8 @@ class VehiculeServiceTest {
 
     @BeforeEach
     void construireLeService() {
-        // Construction explicite plutot que @InjectMocks : l horloge n est pas une
-        // doublure et n a aucune raison d en etre une.
+        // Construction explicite plutôt que @InjectMocks : l'horloge n'est pas une
+        // doublure et n'a aucune raison d'en être une.
         service = new VehiculeService(vehicules, membres,
                 Clock.fixed(MAINTENANT, ZoneOffset.UTC));
     }
@@ -269,7 +269,7 @@ class VehiculeServiceTest {
 
             assertThat(vehicule.estSupprime()).isTrue();
             assertThat(vehicule.getDeletedBy()).isEqualTo(MARIE);
-            // L horodatage vient de l horloge injectee, pas de l heure de la machine.
+            // L'horodatage vient de l'horloge injectée, pas de l'heure de la machine.
             assertThat(vehicule.getDeletedAt()).isEqualTo(MAINTENANT);
             verify(vehicules, never()).delete(any());
         }
@@ -342,7 +342,7 @@ class VehiculeServiceTest {
         return new Vehicule(membre(email), "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
     }
 
-    /** Retourne le type d exception levee, afin de comparer deux comportements. */
+    /** Retourne le type d'exception levée, afin de comparer deux comportements. */
     private Class<?> attraper(Runnable action) {
         try {
             action.run();

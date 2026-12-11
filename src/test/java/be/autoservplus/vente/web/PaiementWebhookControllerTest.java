@@ -31,8 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Endpoint webhook : accessible sans session ni jeton CSRF (configuration miroir
- * de SecuriteConfig), il delegue au service qui relit le statut aupres du
- * prestataire. Le corps de la requete n est jamais cru.
+ * de SecuriteConfig), il delegue au service qui relit le statut auprès du
+ * prestataire. Le corps de la requête n'est jamais cru.
  */
 @WebMvcTest(controllers = PaiementWebhookController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
@@ -61,11 +61,11 @@ class PaiementWebhookControllerTest {
     @Test
     @DisplayName("prestataire injoignable : 503 sans détail, jamais 200, pour que le prestataire rejoue")
     void panneDuPrestataireNonAbsorbee(CapturedOutput journal) throws Exception {
-        // Asymetrie deliberee avec les ecrans, qui traduisent cette meme exception en
+        // Asymétrie deliberee avec les écrans, qui traduisent cette même exception en
         // message lisible. Ici le correspondant est une machine : un 200 signifierait
-        // « c est traite » et le prestataire ne rappellerait jamais, laissant la
-        // commande en attente apres un encaissement reel. Le traitement etant
-        // idempotent, le rejeu provoque par l erreur est sans risque.
+        // « c'est traité » et le prestataire ne rappellerait jamais, laissant la
+        // commande en attente après un encaissement réel. Le traitement étant
+        // idempotent, le rejeu provoque par l'erreur est sans risque.
         doThrow(new PrestataireIndisponibleException("refus detaille du prestataire"))
                 .when(service).traiterNotification("tr_panne");
 
@@ -92,7 +92,7 @@ class PaiementWebhookControllerTest {
                 .andExpect(status().isOk());
 
         verify(service).traiterNotification("tr_fictif_0001");
-        // Formulation verrouillee ici parce que docs/deploiement.md la cite mot pour
+        // Formulation verrouillée ici parce que docs/deploiement.md la cite mot pour
         // mot : une reformulation silencieuse rendrait la documentation fausse.
         assertThat(journal).contains("Notification du prestataire pour le paiement "
                 + "tr_fictif_0001 : statut relu = REUSSI, commande passee PAYEE, "
@@ -102,9 +102,9 @@ class PaiementWebhookControllerTest {
     @Test
     @DisplayName("prestataire injoignable : aucune ligne n annonce un statut non relu")
     void pasDeTraceQuandLeStatutNAPuEtreRelu(CapturedOutput journal) throws Exception {
-        // Le 503 provoque un rejeu. Ecrire « statut relu = ... » alors que la
-        // relecture a echoue rendrait la trace mensongere au moment exact ou
-        // l exploitant s y fie.
+        // Le 503 provoque un rejeu. Écrire « statut relu = ... » alors que la
+        // relecture a échoué rendrait la trace mensongere au moment exact ou
+        // l'exploitant s'y fie.
         doThrow(new PrestataireIndisponibleException("injoignable"))
                 .when(service).traiterNotification("tr_muet");
 

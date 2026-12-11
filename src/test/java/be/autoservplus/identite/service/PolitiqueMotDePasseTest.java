@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Politique de mot de passe : bornes en caracteres et en octets, refus traduits.
+ * Politique de mot de passe : bornes en caractères et en octets, refus traduits.
  * Les listes de refus sont couvertes par {@code ValidateurMotDePasseSolideTest}.
  */
 @DisplayName("Politique de mot de passe")
@@ -21,7 +21,7 @@ class PolitiqueMotDePasseTest {
     private final PolitiqueMotDePasse politique =
             new PolitiqueMotDePasse(new MotsDePasseCourants(), motDePasse -> false);
 
-    /** Phrase hors liste de refus, a la longueur exacte demandee. */
+    /** Phrase hors liste de refus, a la longueur exacte demandée. */
     private static String phrase(int longueur) {
         return "atelier du garage de la rue haute ".repeat(5).substring(0, longueur);
     }
@@ -47,8 +47,8 @@ class PolitiqueMotDePasseTest {
     }
 
     /**
-     * Le cas que la limite en caracteres laissait passer : quarante caracteres, sous
-     * l ancien maximum de cent, mais quatre-vingts octets, que BCrypt refuse.
+     * Le cas que la limite en caractères laissait passer : quarante caractères, sous
+     * l'ancien maximum de cent, mais quatre-vingts octets, que BCrypt refuse.
      */
     @Test
     @DisplayName("40 caractères accentués dépassant 72 octets : refusés, sans exception")
@@ -77,8 +77,8 @@ class PolitiqueMotDePasseTest {
     }
 
     /**
-     * Treize lettres et un emoji : quinze unites UTF-16, que {@code length()} comptait
-     * comme quinze caracteres, mais quatorze points de code.
+     * Treize lettres et un emoji : quinze unités UTF-16, que {@code length()} comptait
+     * comme quinze caractères, mais quatorze points de code.
      */
     @Test
     @DisplayName("quatorze caractères dont un emoji : refusés")

@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur membre. Verifie ownership (404 si non-proprietaire,
+ * WebMvcTest du contrôleur membre. Verifie ownership (404 si non-propriétaire,
  * via {@code @ResponseStatus(NOT_FOUND)} sur RessourceIntrouvableException),
  * rendu du fragment blocStatut isole, et redirection depuis-rdv.
  */
@@ -59,7 +59,7 @@ class InterventionControllerTest {
 
     @Autowired private MockMvc mvc;
     @MockitoBean private InterventionService service;
-    // BL-4 : le controleur demande a AvisService si le lien de depot doit apparaitre.
+    // BL-4 : le contrôleur demande a AvisService si le lien de dépôt doit apparaître.
     @MockitoBean private AvisService avis;
 
     @TestConfiguration
@@ -155,7 +155,7 @@ class InterventionControllerTest {
                 .andExpect(model().attribute("instantPage", affichage - Duration.ofMinutes(14).toMillis()));
     }
 
-    // --- RM-15 : ecran de validation du depassement -----------------------------------
+    // --- RM-15 : écran de validation du dépassement -----------------------------------
 
     @Test
     @WithMockUser(username = "marie@exemple.be")

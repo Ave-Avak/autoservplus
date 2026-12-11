@@ -49,11 +49,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Articulation VI.53 / rétractation (F12-b), sur un PostgreSQL reel.
+ * Articulation VI.53 / rétractation (F12-b), sur un PostgreSQL réel.
  *
- * <p>Couvre les <b>quatre</b> branches de la regle, parce que trois d entre elles
- * aboutissent au meme resultat par des chemins differents : seule la combinaison
- * « renonciation ET pleinement execute » retire le droit de retractation.</p>
+ * <p>Couvre les <b>quatre</b> branches de la regle, parce que trois d'entre elles
+ * aboutissent au même résultat par des chemins différents : seule la combinaison
+ * « renonciation ET pleinement execute » retire le droit de rétractation.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -86,7 +86,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
                 Motorisation.ESSENCE));
     }
 
-    /** Les gestes reserves au garage. Ce n est pas l objet du test. */
+    /** Les gestes reserves au garage. Ce n'est pas l'objet du test. */
     private void enAdministrateur(Runnable action) {
         SecurityContext avant = SecurityContextHolder.getContext();
         try {
@@ -99,7 +99,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
         }
     }
 
-    /** Commande de services payee, avec ou sans renonciation VI.53. */
+    /** Commande de services payée, avec ou sans renonciation VI.53. */
     private UUID commandePayee(boolean renonciation) throws Exception {
         UUID prestation = prestations.findByActifTrueOrderByLibelleAsc().get(0).getReference();
         paniers.ajouterService(membre, prestation, 1);
@@ -110,12 +110,12 @@ class RetractationServiceVi53IT extends SocleIntegration {
     }
 
     /**
-     * Paiement par la VRAIE chaine (depart, statut programme chez le prestataire
-     * bouchonne, webhook) et non un UPDATE direct : c est le webhook qui fait basculer
+     * Paiement par la VRAIE chaine (départ, statut programme chez le prestataire
+     * bouchonne, webhook) et non un UPDATE direct : c'est le webhook qui fait basculer
      * la commande a PAYEE, et court-circuiter ce chemin testerait autre chose.
      */
     private void payer(UUID reference) throws Exception {
-        // MockMvc VIDE le SecurityContextHolder a la fin de chaque requete : sans cette
+        // MockMvc VIDE le SecurityContextHolder a la fin de chaque requête : sans cette
         // sauvegarde, les appels de service directs qui suivent perdraient le contexte
         // pose par @WithMockUser et leveraient AuthenticationCredentialsNotFound.
         SecurityContext avant = SecurityContextHolder.getContext();
@@ -164,7 +164,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
         @DisplayName("service AVEC renonciation mais PAS execute : retractable")
         void avecRenonciationNonExecute() throws Exception {
             UUID commande = commandePayee(true);
-            // Aucun dossier d'atelier ouvert : rien n'a ete fait pour le client.
+            // Aucun dossier d'atelier ouvert : rien n'a été fait pour le client.
 
             assertThatCode(() -> retractations.demander(membre, commande, null))
                     .as("la renonciation ne prend effet qu a l execution pleine")
@@ -273,7 +273,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
                     UUID.class, "REF-VI53B-" + n);
 
             paniers.ajouterPiece(membre, piece, 1);
-            // Case cochee volontairement : elle doit rester sans effet sur des pieces.
+            // Case cochée volontairement : elle doit rester sans effet sur des pièces.
             UUID commande = commandes.passerCommande(membre, true, true, "127.0.0.1")
                     .reference();
             payer(commande);

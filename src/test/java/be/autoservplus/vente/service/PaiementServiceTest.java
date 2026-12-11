@@ -77,7 +77,7 @@ class PaiementServiceTest {
                 () -> Optional.of("systeme"),
                 Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
                 // Barre finale volontaire : elle verifie que le service la retire au
-                // lieu de produire une URL a double separateur.
+                // lieu de produire une URL a double séparateur.
                 "https://garage.example/");
 
         marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
@@ -101,7 +101,7 @@ class PaiementServiceTest {
         commande.reprendreLignes(panier.getLignes());
     }
 
-    /** Paiement initie et connu du repository sous sa reference prestataire. */
+    /** Paiement initie et connu du repository sous sa référence prestataire. */
     private Paiement paiementInitie() {
         Paiement paiement = new Paiement(commande, commande.getMontantTvac(), MAINTENANT);
         paiement.enregistrerReferencePrestataire("tr_fictif_0001");
@@ -157,7 +157,7 @@ class PaiementServiceTest {
             DepartPaiement depart = service.initierPaiement(commande.getReference(), EMAIL);
 
             assertThat(depart).isEqualTo(DepartPaiement.vers("/paiement-fictif/tr_fictif_0001"));
-            // La commande est verrouillee avant la creation, comme par le webhook.
+            // La commande est verrouillée avant la création, comme par le webhook.
             verify(commandes).verrouillerParId(10L);
             ArgumentCaptor<Paiement> captor = ArgumentCaptor.forClass(Paiement.class);
             verify(paiements).saveAndFlush(captor.capture());
@@ -170,15 +170,15 @@ class PaiementServiceTest {
             assertThat(paiement.getMontant()).isEqualByComparingTo("80.21");
             assertThat(paiement.getDateInitiation()).isEqualTo(MAINTENANT);
 
-            // La cle d idempotence du paiement accompagne bien la demande au prestataire.
+            // La clé d'idempotence du paiement accompagne bien la demande au prestataire.
             ArgumentCaptor<DemandePaiement> demande = ArgumentCaptor.forClass(DemandePaiement.class);
             verify(prestataire).creerPaiement(demande.capture());
             assertThat(demande.getValue().cleIdempotence()).isEqualTo(paiement.getCleIdempotence());
 
-            // Les deux adresses remises au prestataire sont ABSOLUES et derivees de
-            // l URL publique : le prestataire renvoie un navigateur depuis l exterieur,
-            // et notifie un serveur sans session : ni l un ni l autre ne saurait quoi
-            // faire d un chemin relatif. La barre finale de la configuration est retiree.
+            // Les deux adresses remises au prestataire sont ABSOLUES et dérivées de
+            // l'URL publique : le prestataire renvoie un navigateur depuis l'extérieur,
+            // et notifie un serveur sans session : ni l'un ni l'autre ne saurait quoi
+            // faire d'un chemin relatif. La barre finale de la configuration est retirée.
             assertThat(demande.getValue().urlRetour())
                     .isEqualTo("https://garage.example/commande/"
                             + commande.getReference() + "/retour");
@@ -210,7 +210,7 @@ class PaiementServiceTest {
         }
     }
 
-    /** Commande du membre, en attente de paiement, sans tentative tant qu'aucune n'est ajoutee. */
+    /** Commande du membre, en attente de paiement, sans tentative tant qu'aucune n'est ajoutée. */
     private void commandeAPayer(Paiement... ouvertes) {
         when(commandes.findByReference(commande.getReference())).thenReturn(Optional.of(commande));
         when(commandes.verrouillerParId(10L)).thenReturn(Optional.of(commande));
@@ -282,7 +282,7 @@ class PaiementServiceTest {
 
             assertThat(depart.issue()).isEqualTo(DepartPaiement.Issue.DEJA_PAYEE);
             assertThat(commande.getStatut()).isEqualTo(StatutCommande.PAYEE);
-            // Facture et courriel partent par l'evenement, une seule fois.
+            // Facture et courriel partent par l'événement, une seule fois.
             verify(evenements).publishEvent(new CommandePayeeEvent(commande.getReference()));
             verify(prestataire, never()).creerPaiement(any());
         }
@@ -373,7 +373,7 @@ class PaiementServiceTest {
             Paiement concurrente = new Paiement(commande, commande.getMontantTvac(), MAINTENANT);
             when(commandes.findByReference(commande.getReference())).thenReturn(Optional.of(commande));
             when(commandes.verrouillerParId(10L)).thenReturn(Optional.of(commande));
-            // Aucune tentative a la premiere lecture, une sous le verrou.
+            // Aucune tentative a la première lecture, une sous le verrou.
             when(paiements.findByCommandeAndStatutIn(eq(commande), any()))
                     .thenReturn(List.of())
                     .thenReturn(List.of(concurrente));
@@ -392,9 +392,9 @@ class PaiementServiceTest {
         @Test
         @DisplayName("le moyen rapporte par le prestataire est enregistre sur le paiement")
         void moyenDePaiementEnregistre() {
-            // Le CdC P384 demande le mode de paiement au detail d une commande. Le
-            // prestataire ne le connait qu une fois le client passe par sa page : il
-            // arrive donc a la relecture, pas a la creation.
+            // Le CdC P384 demande le mode de paiement au détail d'une commande. Le
+            // prestataire ne le connaît qu'une fois le client passe par sa page : il
+            // arrive donc a la relecture, pas a la création.
             Paiement paiement = paiementInitie();
             etatAuthentique(StatutPaiement.REUSSI, "bancontact");
             cheminConfirmation();
@@ -407,9 +407,9 @@ class PaiementServiceTest {
         @Test
         @DisplayName("le moyen deja enregistre n est jamais reecrit par un rejeu")
         void moyenJamaisReecrit() {
-            // La relecture est rejouee a chaque notification et a chaque retour du
+            // La relecture est rejouée à chaque notification et à chaque retour du
             // membre. Un prestataire qui cesserait de rapporter le moyen effacerait
-            // sinon une donnee que la facture emise a peut-etre deja opposee.
+            // sinon une donnée que la facture émise a peut-être déjà opposée.
             Paiement paiement = paiementInitie();
             etatAuthentique(StatutPaiement.REUSSI, "bancontact");
             cheminConfirmation();
@@ -427,8 +427,8 @@ class PaiementServiceTest {
         @Test
         @DisplayName("un prestataire qui ne rapporte aucun moyen laisse le champ vide")
         void aucunMoyenRapporte() {
-            // Le bouchon est dans ce cas : l ecran dit « moyen non communique » plutot
-            // que d inventer un moyen que personne n a employe.
+            // Le bouchon est dans ce cas : l'écran dit « moyen non communique » plutôt
+            // que d'inventer un moyen que personne n'a employé.
             Paiement paiement = paiementInitie();
             statutAuthentique(StatutPaiement.REUSSI);
             cheminConfirmation();
@@ -491,14 +491,14 @@ class PaiementServiceTest {
         }
 
         /**
-         * Regle (a) : la derniere ampoule est partie entre la conversion et le
-         * paiement. La commande passe QUAND MEME PAYEE (on n annule pas un
-         * encaissement), le stock plancher a 0, le drapeau leve l alerte.
+         * Regle (a) : la dernière ampoule est partie entre la conversion et le
+         * paiement. La commande passe QUAND MEME PAYEE (on n'annule pas un
+         * encaissement), le stock plancher a 0, le drapeau leve l'alerte.
          */
         @Test
         @DisplayName("rupture au paiement : PAYEE quand meme, stock plancher a 0, alerte levee")
         void ruptureAuPaiement() {
-            ampoule.setQuantiteStock(1); // 3 demandees
+            ampoule.setQuantiteStock(1); // 3 demandées
             paiementInitie();
             statutAuthentique(StatutPaiement.REUSSI);
             cheminConfirmation();

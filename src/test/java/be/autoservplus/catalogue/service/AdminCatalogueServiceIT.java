@@ -49,15 +49,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * RM-29 et RM-28 contre un vrai PostgreSQL 16 : les references d historique sont
- * de vraies lignes {@code rdv_service} et {@code ligne_panier}, comptees par les
- * requetes natives des repositories. Un JPQL mocke ne prouverait rien ici.
+ * RM-29 et RM-28 contre un vrai PostgreSQL 16 : les références d'historique sont
+ * de vraies lignes {@code rdv_service} et {@code ligne_panier}, comptées par les
+ * requêtes natives des repositories. Un JPQL mocke ne prouverait rien ici.
  *
- * <p>Prouve aussi les invariants transverses du lot : la suppression definitive est
- * bien <b>physique</b> (verification JDBC, car {@code @SQLRestriction} masquerait un
- * simple soft delete), une modification de prix catalogue ne reecrit ni les lignes
- * figees d une commande deja passee (A5) ni celles d une intervention deja ouverte
- * (A2), et l historisation des modifications (A2, A5) est ecrite en base, requetable
+ * <p>Prouve aussi les invariants transverses du lot : la suppression définitive est
+ * bien <b>physique</b> (vérification JDBC, car {@code @SQLRestriction} masquerait un
+ * simple soft delete), une modification de prix catalogue ne réécrit ni les lignes
+ * figées d'une commande déjà passée (A5) ni celles d'une intervention déjà ouverte
+ * (A2), et l'historisation des modifications (A2, A5) est écrite en base, requetable
  * et triee.</p>
  */
 @SpringBootTest
@@ -97,7 +97,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
         plaquettes = pieces.save(plaquettes);
         marie = utilisateurs.save(MembresDeTest.membre(
                 "marie@exemple.be", "$2a$12$h", "Dupont", "Marie"));
-        // Le compte derriere le @WithMockUser de classe : sans lui en base, le « qui »
+        // Le compte derrière le @WithMockUser de classe : sans lui en base, le « qui »
         // du journal des modifications resterait nul faute de cible pour la FK.
         utilisateurs.save(new Utilisateur(
                 "admin@garage.be", "$2a$12$h", "Garage", "Paul", TypeUtilisateur.ADMINISTRATEUR));
@@ -111,7 +111,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 List.of(vidange), null));
     }
 
-    /** Les donnees de la vidange du setUp, avec les seules valeurs passees en parametre. */
+    /** Les données de la vidange du setUp, avec les seules valeurs passées en parametre. */
     private DonneesPrestation vidangeAvec(String libelle, String prixHtva, int dureeMinutes) {
         return new DonneesPrestation("IT-CAT-ENT", "IT-CAT-VID", libelle, null,
                 new BigDecimal(prixHtva), new BigDecimal("21.00"), dureeMinutes, true);
@@ -121,7 +121,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
     @WithMockUser(username = "membre@exemple.be", roles = "MEMBRE")
     @DisplayName("@PreAuthorize rejette un utilisateur sans role ADMINISTRATEUR")
     void rejetteNonAdmin() {
-        // @WithMockUser de methode surcharge celui de la classe : le rejet vient du
+        // @WithMockUser de méthode surcharge celui de la classe : le rejet vient du
         // @PreAuthorize(hasRole('ADMINISTRATEUR')) de classe sur AdminCatalogueService.
         assertThatThrownBy(() -> admin.prestationsPourAdmin(
                         FiltreArticlesAdmin.aucun(),
@@ -144,8 +144,8 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 .isInstanceOf(SuppressionRefuseeException.class)
                 .hasFieldOrPropertyWithValue("codeRegle", "RM-29");
 
-        // RM-28 : la desactivation, elle, passe, et la prestation disparait du
-        // catalogue public tout en restant chargee par reference pour les historiques.
+        // RM-28 : la désactivation, elle, passe, et la prestation disparaît du
+        // catalogue public tout en restant chargée par référence pour les historiques.
         admin.desactiverPrestation(vidange.getReference());
         assertThat(cataloguePublic.prestationsActives())
                 .extracting(ArticleVue::reference)
@@ -209,7 +209,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 new BigDecimal("25.00"), new BigDecimal("21.00"), 8, 2, true));
         pieces.flush();
 
-        // La ligne de commande garde le prix et le libelle figes a l ajout au panier.
+        // La ligne de commande garde le prix et le libellé figes a l'ajout au panier.
         assertThat(jdbc.queryForObject(
                 "SELECT prix_unitaire_htva FROM ligne_panier WHERE piece_id = ?",
                 BigDecimal.class, plaquettes.getId()))
@@ -219,7 +219,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 String.class, plaquettes.getId()))
                 .isEqualTo("Plaquettes avant");
 
-        // Le catalogue, lui, est bien a jour.
+        // Le catalogue, lui, est bien à jour.
         assertThat(pieces.findByReference(plaquettes.getReference()).orElseThrow().getPrixHtva())
                 .isEqualByComparingTo(new BigDecimal("25.00"));
     }
@@ -233,8 +233,8 @@ class AdminCatalogueServiceIT extends SocleIntegration {
         admin.modifierPrestation(vidange.getReference(), vidangeAvec("Vidange complete", "79.00", 45));
         prestations.flush();
 
-        // La ligne d intervention garde le prix et le libelle figes a l ouverture du
-        // dossier : le catalogue du jour n a pas voix au chapitre sur un devis emis.
+        // La ligne d'intervention garde le prix et le libellé figes a l'ouverture du
+        // dossier : le catalogue du jour n'a pas voix au chapitre sur un devis émis.
         assertThat(jdbc.queryForObject(
                 "SELECT prix_unitaire_htva FROM ligne_intervention WHERE service_id = ?",
                 BigDecimal.class, vidange.getId()))
@@ -243,13 +243,13 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 "SELECT libelle_fige FROM ligne_intervention WHERE service_id = ?",
                 String.class, vidange.getId()))
                 .isEqualTo("Vidange");
-        // Le devis initial, fige a la creation de l intervention, ne bouge pas non plus.
+        // Le devis initial, fige a la création de l'intervention, ne bouge pas non plus.
         assertThat(jdbc.queryForObject(
                 "SELECT montant_devis_htva FROM intervention WHERE rdv_id = ?",
                 BigDecimal.class, rdv.getId()))
                 .isEqualByComparingTo(new BigDecimal("49.00"));
 
-        // Le catalogue, lui, est bien a jour : c est la seule chose qui a change.
+        // Le catalogue, lui, est bien à jour : c'est la seule chose qui a changé.
         assertThat(prestations.findByReference(vidange.getReference()).orElseThrow().getPrixHtva())
                 .isEqualByComparingTo(new BigDecimal("79.00"));
     }
@@ -271,8 +271,8 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                         tuple("libelle", "Vidange", "Vidange express"),
                         tuple("prixHtva", "49.00", "59.00"));
 
-        // « Qui » : resolu depuis le contexte de securite du @WithMockUser de classe,
-        // puis remonte a l entite pour poser une vraie cle etrangere.
+        // « Qui » : résolu depuis le contexte de sécurité du @WithMockUser de classe,
+        // puis remonte a l'entité pour poser une vraie clé etrangere.
         assertThat(historique).extracting(ModificationCatalogueVue::auteur)
                 .containsOnly("Paul Garage");
         assertThat(historique).allSatisfy(vue -> assertThat(vue.horodatage()).isNotNull());
@@ -287,7 +287,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
         pieces.flush();
 
         // Lecture JDBC : les lignes existent vraiment en base, pas seulement dans le
-        // contexte de persistance. Seuls la marque et le prix ont change.
+        // contexte de persistance. Seuls la marque et le prix ont changé.
         assertThat(jdbc.queryForList(
                 "SELECT champ_modifie, valeur_avant, valeur_apres, auteur_id"
                         + " FROM historique_modification_catalogue"
@@ -311,7 +311,7 @@ class AdminCatalogueServiceIT extends SocleIntegration {
                 new BigDecimal("19.99"), new BigDecimal("21.00"), 10, 0, true));
         Long idSupprime = plaquettes.getId();
 
-        // RM-29 : jamais referencee, la piece part physiquement. L absence de FK sur
+        // RM-29 : jamais référencée, la pièce part physiquement. L'absence de FK sur
         // entite_id est ce qui permet a la trace de lui survivre.
         admin.supprimerDefinitivementPiece(plaquettes.getReference());
 

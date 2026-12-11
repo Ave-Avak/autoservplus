@@ -26,11 +26,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Import CSV du catalogue de bout en bout (BL-2), sur un PostgreSQL reel.
+ * Import CSV du catalogue de bout en bout (BL-2), sur un PostgreSQL réel.
  *
- * <p>Le point critique est le <b>tout ou rien</b> : il ne se verifie qu avec une vraie
+ * <p>Le point critique est le <b>tout ou rien</b> : il ne se verifie qu'avec une vraie
  * transaction, et un test avec repository mocke ne prouverait rien. Une ligne invalide
- * placee <b>apres</b> des lignes valides doit annuler jusqu aux creations deja
+ * placee <b>après</b> des lignes valides doit annuler jusqu'aux créations déjà
  * faites.</p>
  */
 @SpringBootTest

@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Archivage sur disque : emplacement, relecture, et refus de tout nom de fichier
- * qui ne serait pas un numero de facture.
+ * qui ne serait pas un numéro de facture.
  */
 @DisplayName("ArchiveComptable")
 class ArchiveComptableTest {
@@ -32,7 +32,7 @@ class ArchiveComptableTest {
     void classementParExercice() {
         String chemin = archive().archiver((short) 2026, "2026-0042", PDF);
 
-        // Chemin relatif en base : deplacer l archive ne rend pas caduques des
+        // Chemin relatif en base : déplacer l'archive ne rend pas caduques des
         // milliers de lignes facture.chemin_pdf.
         assertThat(chemin).isEqualTo("2026/2026-0042.pdf");
         assertThat(racine.resolve(chemin)).exists().hasBinaryContent(PDF);
@@ -61,7 +61,7 @@ class ArchiveComptableTest {
     @Test
     @DisplayName("un fichier disparu de l'archive se signale, il ne casse pas")
     void fichierDisparu() {
-        // Le service regenere alors : mieux vaut un document reconstruit qu un
+        // Le service regenere alors : mieux vaut un document reconstruit qu'un
         // client sans facture.
         assertThat(archive().lire("2026/2026-9999.pdf")).isEmpty();
     }

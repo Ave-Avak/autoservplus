@@ -30,9 +30,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Deux verifications SIMULTANEES du meme code n en acceptent qu une.
+ * Deux vérifications SIMULTANEES du même code n'en acceptent qu'une.
  *
- * <p>Seul un test d integration le montre : la garde tient a la base (verrou de ligne
+ * <p>Seul un test d'intégration le montre : la garde tient a la base (verrou de ligne
  * sur le compte, UPDATE conditionnels), que les bouchons du test unitaire remplacent.
  * Chaque fil appelle le service dans sa propre transaction.</p>
  */
@@ -64,7 +64,7 @@ class SecondFacteurConcurrenceIT extends SocleIntegration {
         return utilisateurs.saveAndFlush(u);
     }
 
-    /** Un code refuse sur toute la fenetre de tolerance, pas seulement au pas courant. */
+    /** Un code refuse sur toute la fenêtre de tolerance, pas seulement au pas courant. */
     private String codeFaux() {
         for (int candidat = 0; ; candidat++) {
             String code = "%06d".formatted(candidat);
@@ -74,7 +74,7 @@ class SecondFacteurConcurrenceIT extends SocleIntegration {
         }
     }
 
-    /** Lance les deux verifications au meme signal et rend leurs verdicts. */
+    /** Lance les deux vérifications au même signal et rend leurs verdicts. */
     private List<Resultat> deuxFoisEnMemeTemps(String email, String code) throws Exception {
         ExecutorService fils = Executors.newFixedThreadPool(2);
         CountDownLatch depart = new CountDownLatch(1);
@@ -106,7 +106,7 @@ class SecondFacteurConcurrenceIT extends SocleIntegration {
         List<Resultat> resultats = deuxFoisEnMemeTemps(membre.getEmail(), Totp.code(SECRET, pas));
 
         assertThat(resultats).containsExactlyInAnyOrder(Resultat.ACCEPTE, Resultat.REFUSE);
-        // La transaction perdante n a pas reecrit un pas perime en validant.
+        // La transaction perdante n'a pas réécrit un pas perime en validant.
         assertThat(utilisateurs.findById(membre.getId()).orElseThrow().getMfaDernierPas())
                 .isGreaterThanOrEqualTo(pas);
     }

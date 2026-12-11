@@ -15,8 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Note de credit (F30) : contre-passation exacte de la facture, montants positifs,
- * et exercice relu du numero.
+ * Note de crédit (F30) : contre-passation exacte de la facture, montants positifs,
+ * et exercice relu du numéro.
  */
 @DisplayName("Avoir")
 class AvoirTest {
@@ -46,8 +46,8 @@ class AvoirTest {
         assertThat(avoir.getMontantHtva()).isEqualByComparingTo("39.98");
         assertThat(avoir.getMontantTva()).isEqualByComparingTo("8.40");
         assertThat(avoir.getMontantTvac()).isEqualByComparingTo("48.38");
-        // Le sens du document est porte par sa nature, pas par le signe : le CHECK
-        // ck_avoir_montants du socle exige d ailleurs des montants positifs.
+        // Le sens du document est porté par sa nature, pas par le signe : le CHECK
+        // ck_avoir_montants du socle exige d'ailleurs des montants positifs.
         assertThat(avoir.getMontantTvac()).isPositive();
         assertThat(avoir.getFacture()).isSameAs(facture);
         assertThat(avoir.getDateEmission()).isEqualTo(CONTRE_PASSATION);
@@ -60,16 +60,16 @@ class AvoirTest {
         Avoir avoir = Avoir.contrePassant("AV-2026-0001", facture,
                 Avoir.MOTIF_RETRACTATION, CONTRE_PASSATION);
 
-        // Ranger ici une phrase francaise donnerait une note de credit francaise a
-        // un client neerlandophone : le PDF traduit a l impression.
+        // Ranger ici une phrase française donnerait une note de crédit française a
+        // un client néerlandophone : le PDF traduit a l'impression.
         assertThat(avoir.getMotif()).isEqualTo("RETRACTATION_F30");
     }
 
     @Test
     @DisplayName("l'exercice se relit du numero, pas de la date d'emission")
     void exerciceLuDuNumero() {
-        // Deduire l annee de date_emission dependrait du fuseau de conversion et
-        // pourrait basculer d un exercice a l autre dans la nuit du 31 decembre.
+        // Déduire l'année de date_emission dépendrait du fuseau de conversion et
+        // pourrait basculer d'un exercice a l'autre dans la nuit du 31 décembre.
         assertThat(Avoir.contrePassant("AV-2026-0001", facture, Avoir.MOTIF_RETRACTATION,
                 CONTRE_PASSATION).exercice()).isEqualTo((short) 2026);
         assertThat(Avoir.contrePassant("AV-2027-0113", facture, Avoir.MOTIF_RETRACTATION,

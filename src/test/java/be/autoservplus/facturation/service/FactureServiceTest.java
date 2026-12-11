@@ -40,9 +40,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Emission d une facture de commande (F31) : recopie des montants figes,
- * ventilation, idempotence et refus d une commande non payee. La continuite de la
- * numerotation, elle, se prouve contre une vraie base ({@code NumerotationFactureIT}).
+ * Émission d'une facture de commande (F31) : recopie des montants figes,
+ * ventilation, idempotence et refus d'une commande non payée. La continuité de la
+ * numérotation, elle, se prouve contre une vraie base ({@code NumerotationFactureIT}).
  */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 @DisplayName("FactureService")
@@ -161,9 +161,9 @@ class FactureServiceTest {
             assertThat(facture.getMontantHtva()).isEqualByComparingTo("39.98");
             assertThat(facture.getMontantTva()).isEqualByComparingTo("8.40");
             assertThat(facture.getMontantTvac()).isEqualByComparingTo("48.38");
-            // Horodatee par l horloge injectee, jamais par Instant.now().
+            // Horodatée par l'horloge injectée, jamais par Instant.now().
             assertThat(facture.getDateEmission()).isEqualTo(MAINTENANT);
-            // Encaissement deja realise : rien a reclamer, donc pas d echeance.
+            // Encaissement déjà realise : rien à réclamer, donc pas d'échéance.
             assertThat(facture.getDateEcheance()).isNull();
             assertThat(facture.getCheminPdf())
                     .as("Le PDF est fabrique a la premiere demande, pas a l emission")
@@ -218,8 +218,8 @@ class FactureServiceTest {
 
             assertThat(service.emettrePourCommande(commande.getReference())).isSameAs(existante);
 
-            // Le point qui compte : un rejeu ne doit pas bruler un numero, sinon la
-            // suite legale se troue a chaque webhook redistribue.
+            // Le point qui compte : un rejeu ne doit pas bruler un numéro, sinon la
+            // suite légale se troue à chaque webhook redistribue.
             verify(numeros, never()).prochain();
             verify(factures, never()).save(any());
         }

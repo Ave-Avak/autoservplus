@@ -136,10 +136,10 @@ class NotificationInterventionListenerTest {
     @Test
     @DisplayName("intervention sans titulaire (entree directe) : aucun membre a prevenir")
     void sansRdvAucunCourriel() {
-        // Entree directe au garage : ni rendez-vous ni commande, donc aucun titulaire.
+        // Entrée directe au garage : ni rendez-vous ni commande, donc aucun titulaire.
         // Depuis F12-b le listener interroge titulaire() et non getRdv() : une
-        // intervention nee d une commande de services a bien un membre a prevenir,
-        // meme sans rendez-vous.
+        // intervention née d'une commande de services a bien un membre à prévenir,
+        // même sans rendez-vous.
         Intervention sansRdv = mock(Intervention.class);
         when(sansRdv.titulaire()).thenReturn(null);
         UUID ref = UUID.randomUUID();

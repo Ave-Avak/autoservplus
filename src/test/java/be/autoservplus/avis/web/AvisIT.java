@@ -56,15 +56,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Avis de bout en bout (BL-4), sur un PostgreSQL reel.
+ * Avis de bout en bout (BL-4), sur un PostgreSQL réel.
  *
- * <p>Trois choses ne peuvent se verifier qu ici : les contraintes du socle V7 jamais
- * exercees jusqu a present ({@code ck_avis_note}, {@code uq_avis_intervention}),
- * l <b>extension de F23</b> qui neutralise le commentaire a l anonymisation, et la
- * double garde de l ecran de moderation (URL puis methode).</p>
+ * <p>Trois choses ne peuvent se vérifier qu'ici : les contraintes du socle V7 jamais
+ * exercées jusqu'à présent ({@code ck_avis_note}, {@code uq_avis_intervention}),
+ * l <b>extension de F23</b> qui neutralise le commentaire a l'anonymisation, et la
+ * double garde de l'écran de modération (URL puis méthode).</p>
  *
- * <p>Sans {@code @Transactional} de classe : l anonymisation flushe et enchaine
- * plusieurs ecritures, qu une transaction de test rollbackee masquerait.</p>
+ * <p>Sans {@code @Transactional} de classe : l'anonymisation flushe et enchaine
+ * plusieurs écritures, qu'une transaction de test rollbackee masquerait.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -91,7 +91,7 @@ class AvisIT extends SocleIntegration {
     @Autowired private PasswordEncoder encodeur;
     @Autowired private TransactionTemplate transactions;
 
-    /** Membre, vehicule, RDV et intervention menee jusqu a TERMINEE. */
+    /** Membre, véhicule, RDV et intervention menee jusqu'à TERMINEE. */
     private Contexte contexteNotable() {
         int n = COMPTEUR.getAndIncrement();
         String email = "avis" + n + "@exemple.be";
@@ -109,9 +109,9 @@ class AvisIT extends SocleIntegration {
             return interventions.saveAndFlush(new Intervention(numeros.prochain(), rdv))
                     .getReference();
         });
-        // demarrer et terminer sont reserves a l administrateur. C'est la fixture, pas
-        // l'objet du test : on lui donne son propre contexte plutot que d'imposer le
-        // role ADMINISTRATEUR aux tests qui doivent justement s'en passer.
+        // démarrer et terminer sont réservés a l'administrateur. C'est la fixture, pas
+        // l'objet du test : on lui donne son propre contexte plutôt que d'imposer le
+        // rôle ADMINISTRATEUR aux tests qui doivent justement s'en passer.
         enAdministrateur(() -> {
             interventionService.demarrer(reference, false);
             interventionService.terminer(reference, RelevesDeTest.complet());
@@ -157,8 +157,8 @@ class AvisIT extends SocleIntegration {
             Contexte c = contexteNotable();
             service.deposer(c.email(), c.referenceIntervention(), (short) 4, "Premier.");
 
-            // Ecriture directe par le repository : on court-circuite volontairement la
-            // garde du service pour verifier que la BASE tient seule. C'est elle qui
+            // Écriture directe par le repository : on court-circuite volontairement la
+            // garde du service pour vérifier que la BASE tient seule. C'est elle qui
             // protege de la course entre deux onglets, pas le controle applicatif.
             assertThatThrownBy(() -> transactions.executeWithoutResult(statut -> {
                 Utilisateur membre = utilisateurs.findByEmail(c.email()).orElseThrow();
@@ -249,8 +249,8 @@ class AvisIT extends SocleIntegration {
             Contexte c = contexteNotable();
             Avis depose = service.deposer(c.email(), c.referenceIntervention(), (short) 3, null);
 
-            // Appel direct au service, sans requete HTTP : si la protection d URL
-            // /admin/** venait a sauter, c'est cette garde qui tient encore.
+            // Appel direct au service, sans requête HTTP : si la protection d'URL
+            // /admin/** venait à sauter, c'est cette garde qui tient encore.
             assertThatThrownBy(() -> adminAvis.masquer(depose.getReference()))
                     .isInstanceOf(AccessDeniedException.class);
         }
@@ -260,9 +260,9 @@ class AvisIT extends SocleIntegration {
         @DisplayName("masquer retire de la fiche publique sans effacer la ligne")
         void masquageRetireDeLaSynthese() throws Exception {
             Contexte c = contexteNotable();
-            // deposer identifie le membre par son parametre, pas par le contexte de
-            // securite : l administrateur authentifie ici satisfait isAuthenticated()
-            // et l ownership est verifie contre c.email().
+            // déposer identifie le membre par son parametre, pas par le contexte de
+            // sécurité : l'administrateur authentifie ici satisfait isAuthenticated()
+            // et l'ownership est vérifié contre c.email().
             Avis depose = service.deposer(c.email(), c.referenceIntervention(),
                     (short) 2, "A revoir.");
 

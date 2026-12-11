@@ -29,17 +29,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Le coeur legal de F31 : la numerotation des factures est CONTINUE, sans trou.
+ * Le coeur légal de F31 : la numérotation des factures est CONTINUE, sans trou.
  *
- * <p>Volontairement <b>sans</b> {@code @Transactional} de classe. Toute la propriete
- * a prouver tient dans le comportement transactionnel du compteur : un test qui
- * s executerait dans une transaction englobante rollbackee ne demontrerait rien, et
- * le test de concurrence exige deux transactions reellement committees, sur deux
+ * <p>Volontairement <b>sans</b> {@code @Transactional} de classe. Toute la propriété
+ * à prouver tient dans le comportement transactionnel du compteur : un test qui
+ * s'exécuterait dans une transaction englobante rollbackee ne demontrerait rien, et
+ * le test de concurrence exige deux transactions réellement committées, sur deux
  * connexions distinctes. Le nettoyage est donc explicite.</p>
  *
- * <p>Le generateur y est instancie a la main avec une horloge figee : l exercice
- * comptable est la donnee sous test, il doit etre choisi, pas subi. Le bean injecte
- * sert la ou c est son proxy transactionnel qui est verifie.</p>
+ * <p>Le générateur y est instancie à la main avec une horloge figée : l'exercice
+ * comptable est la donnée sous test, il doit être choisi, pas subi. Le bean injecte
+ * sert là où c'est son proxy transactionnel qui est vérifié.</p>
  */
 @SpringBootTest
 @DisplayName("Numerotation continue des factures (integration)")
@@ -50,7 +50,7 @@ class NumerotationFactureIT extends SocleIntegration {
     @Autowired private CompteurFactureRepository compteurs;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private JdbcTemplate jdbc;
-    /** Le bean reel, seul porteur du proxy transactionnel (voir refuseHorsTransaction). */
+    /** Le bean réel, seul porteur du proxy transactionnel (voir refuseHorsTransaction). */
     @Autowired private GenerateurNumeroFacture generateurInjecte;
 
     private TransactionTemplate transaction;
@@ -58,23 +58,23 @@ class NumerotationFactureIT extends SocleIntegration {
     @BeforeEach
     void setUp() {
         transaction = new TransactionTemplate(transactions);
-        // Aucune transaction englobante : les lignes committees par un test
+        // Aucune transaction englobante : les lignes committées par un test
         // survivraient au suivant.
         jdbc.update("DELETE FROM compteur_facture");
     }
 
     /**
-     * Generateur a horloge choisie. Instancie a la main, donc <b>sans</b> le proxy
+     * Générateur a horloge choisie. Instancie à la main, donc <b>sans</b> le proxy
      * transactionnel de Spring : sans effet sur les tests qui suivent, tous executes
      * dans une transaction explicite. La garde {@code MANDATORY}, elle, se verifie
-     * necessairement sur le bean injecte.
+     * nécessairement sur le bean injecte.
      */
     private GenerateurNumeroFacture generateurAu(String instant) {
         return new GenerateurNumeroFacture(compteurs,
                 Clock.fixed(Instant.parse(instant), BRUXELLES), FuseauxDeTest.bruxelles());
     }
 
-    /** Un numero tire dans sa propre transaction, committee. */
+    /** Un numéro tire dans sa propre transaction, committée. */
     private String numeroCommite(GenerateurNumeroFacture generateur) {
         return transaction.execute(statut -> generateur.prochain().valeur());
     }
@@ -95,8 +95,8 @@ class NumerotationFactureIT extends SocleIntegration {
         GenerateurNumeroFacture generateur = generateurAu("2026-08-22T10:00:00Z");
         assertThat(numeroCommite(generateur)).isEqualTo("2026-0001");
 
-        // Emission qui echoue apres l attribution du numero : exactement le
-        // scenario qui, avec une sequence PostgreSQL, perdrait le 0002 a jamais.
+        // Émission qui echoue après l'attribution du numéro : exactement le
+        // scénario qui, avec une séquence PostgreSQL, perdrait le 0002 a jamais.
         assertThatThrownBy(() -> transaction.execute(statut -> {
             generateur.prochain();
             throw new IllegalStateException("echec simule de l emission");
@@ -113,8 +113,8 @@ class NumerotationFactureIT extends SocleIntegration {
     @Test
     @DisplayName("un numero ne peut pas etre tire hors transaction")
     void refuseHorsTransaction() {
-        // Sans cette garde, l increment serait committe seul puis l emission
-        // pourrait echouer : le trou reapparaitrait par la porte de derriere.
+        // Sans cette garde, l'incrément serait committé seul puis l'émission
+        // pourrait échouer : le trou réapparaîtrait par la porte de derrière.
         assertThatThrownBy(() -> generateurInjecte.prochain())
                 .isInstanceOf(IllegalTransactionStateException.class);
 
@@ -135,7 +135,7 @@ class NumerotationFactureIT extends SocleIntegration {
                 .as("Nouvel exercice, nouvelle suite : la numerotation ne continue pas 2026")
                 .isEqualTo("2027-0001");
 
-        // Les deux compteurs coexistent : 2026 reste consultable, figee.
+        // Les deux compteurs coexistent : 2026 reste consultable, figée.
         assertThat(jdbc.queryForObject(
                 "SELECT dernier_numero FROM compteur_facture WHERE exercice = 2026", Integer.class))
                 .isEqualTo(2);
@@ -182,9 +182,9 @@ class NumerotationFactureIT extends SocleIntegration {
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM compteur_facture", Integer.class)).isZero();
 
-        // Deux toutes premieres factures de l annee en meme temps : sans le
-        // ON CONFLICT DO NOTHING, la perdante violerait la cle primaire et sa
-        // transaction entiere serait condamnee.
+        // Deux toutes premières factures de l'année en même temps : sans le
+        // ON CONFLICT DO NOTHING, la perdante violerait la clé primaire et sa
+        // transaction entière serait condamnée.
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch depart = new CountDownLatch(1);
         Future<String> premiere = pool.submit(() -> {

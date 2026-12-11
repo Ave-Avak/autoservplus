@@ -18,20 +18,20 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Garde-fou sur les attributs d accessibilite portes par le CORPS des gabarits.
+ * Garde-fou sur les attributs d'accessibilite portes par le CORPS des gabarits.
  *
- * <p>Poser ces attributs une fois ne suffit pas : le vrai risque est qu un ecran
- * ajoute plus tard reintroduise le defaut sans que rien ne le signale. Ces cas
- * balaient donc l ensemble des gabarits plutot que ceux corriges aujourd hui, et
- * echouent en NOMMANT le fichier et la balise fautive, meme parti que
- * {@code SchemaIT.listeDesTracesExhaustive}, qui casse la build lorsqu une table
+ * <p>Poser ces attributs une fois ne suffit pas : le vrai risque est qu'un écran
+ * ajoute plus tard reintroduise le défaut sans que rien ne le signale. Ces cas
+ * balaient donc l'ensemble des gabarits plutôt que ceux corriges aujourd'hui, et
+ * échouent en NOMMANT le fichier et la balise fautive, même parti que
+ * {@code SchemaIT.listeDesTracesExhaustive}, qui casse la build lorsqu'une table
  * echappe au balayage RGPD.</p>
  *
- * <p>Test <b>unitaire</b> et non d integration : il lit des fichiers, sans Spring ni
- * base. C est aussi ce qui le rend assez rapide pour tourner a chaque {@code test}.</p>
+ * <p>Test <b>unitaire</b> et non d'intégration : il lit des fichiers, sans Spring ni
+ * base. C'est aussi ce qui le rend assez rapide pour tourner à chaque {@code test}.</p>
  *
- * <p><b>Hors perimetre, deliberement</b> : le lien d evitement et les attributs de
- * l en-tete, recopies dans une soixantaine de gabarits. Les verrouiller ici
+ * <p><b>Hors périmètre, délibérément</b> : le lien d'évitement et les attributs de
+ * l'en-tête, recopies dans une soixantaine de gabarits. Les verrouiller ici
  * figerait une duplication que la passe « fragment de layout commun » doit
  * supprimer.</p>
  */
@@ -85,9 +85,9 @@ class GabaritsAccessiblesTest {
     class Tableaux {
 
         /**
-         * Sans {@code scope}, un lecteur d ecran ne rattache aucune cellule a sa
+         * Sans {@code scope}, un lecteur d'écran ne rattache aucune cellule a sa
          * colonne : le tableau est lu comme une suite de valeurs sans etiquette, ce qui
-         * le rend inexploitable des qu il depasse deux colonnes.
+         * le rend inexploitable dès qu'il depasse deux colonnes.
          */
         @Test
         @DisplayName("toute cellule d en-tete declare sa portee")
@@ -110,9 +110,9 @@ class GabaritsAccessiblesTest {
         }
 
         /**
-         * Une cellule d en-tete vide n annonce rien : la colonne des actions devient
-         * anonyme. Le patron du projet est un libelle porte par
-         * {@code <span class="visuellement-cache">}, visible du seul lecteur d ecran.
+         * Une cellule d'en-tête vide n'annonce rien : la colonne des actions devient
+         * anonyme. Le patron du projet est un libellé porte par
+         * {@code <span class="visuellement-cache">}, visible du seul lecteur d'écran.
          */
         @Test
         @DisplayName("aucune cellule d en-tete n est vide")
@@ -138,12 +138,12 @@ class GabaritsAccessiblesTest {
     class Retours {
 
         /**
-         * Un message flash apparait apres une soumission. Sans {@code role}, il est
-         * rendu a l ecran mais jamais annonce : l utilisateur de lecteur d ecran voit
-         * son action aboutir ou echouer sans qu aucune information ne lui parvienne.
+         * Un message flash apparaît après une soumission. Sans {@code role}, il est
+         * rendu a l'écran mais jamais annonce : l'utilisateur de lecteur d'écran voit
+         * son action aboutir ou échouer sans qu'aucune information ne lui parvienne.
          *
-         * <p>{@code alert} pour l erreur (assertif, interrompt), {@code status} pour le
-         * succes (poli, attend une pause) : intervertir les deux ferait interrompre la
+         * <p>{@code alert} pour l'erreur (assertif, interrompt), {@code status} pour le
+         * succès (poli, attend une pause) : intervertir les deux ferait interrompre la
          * lecture pour une confirmation anodine.</p>
          */
         @Test
@@ -165,8 +165,8 @@ class GabaritsAccessiblesTest {
         }
 
         /**
-         * Un {@code th:errors} n est rendu QUE lorsque la validation a echoue. Le
-         * contenu est donc present des le chargement de la page de retour, ou
+         * Un {@code th:errors} n'est rendu QUE lorsque la validation a échoué. Le
+         * contenu est donc présent dès le chargement de la page de retour, ou
          * {@code role="alert"} le fait annoncer.
          */
         @Test
@@ -192,9 +192,9 @@ class GabaritsAccessiblesTest {
     class Langue {
 
         /**
-         * Non-regression de F6. Un {@code lang} fige annoncerait du francais sur une
-         * page neerlandaise, que le lecteur d ecran prononcerait alors avec la
-         * phonetique francaise. Le doublon {@code lang="fr"} est conserve a dessein :
+         * Non-régression de F6. Un {@code lang} fige annoncerait du français sur une
+         * page neerlandaise, que le lecteur d'écran prononcerait alors avec la
+         * phonetique française. Le doublon {@code lang="fr"} est conservé a dessein :
          * il sert de repli au gabarit ouvert hors serveur.
          */
         @Test
@@ -216,15 +216,15 @@ class GabaritsAccessiblesTest {
     class Titres {
 
         /**
-         * Le titre est la premiere chose qu annonce un lecteur d ecran a l ouverture,
+         * Le titre est la première chose qu'annonce un lecteur d'écran a l'ouverture,
          * et le seul reperage disponible quand plusieurs onglets sont ouverts. Fige en
-         * francais, il reste francais sur une page servie en neerlandais : le defaut
-         * meme que F6 corrige dans le corps, revenu par l en-tete du document.
+         * français, il reste français sur une page servie en néerlandais : le défaut
+         * même que F6 corrige dans le corps, revenu par l'en-tête du document.
          *
          * <p><b>Le filtre est le CHEMIN, pas le contenu.</b> Les quatre enveloppes de
          * {@code templates/fragments/} portent elles aussi un {@code <html>} et un
-         * {@code <title>} factice, qui n est jamais rendu : filtrer sur la presence
-         * d une balise les prendrait pour des pages.</p>
+         * {@code <title>} factice, qui n'est jamais rendu : filtrer sur la présence
+         * d'une balise les prendrait pour des pages.</p>
          */
         @Test
         @DisplayName("toute page servie lie son titre a la locale, sans exception")
@@ -316,9 +316,9 @@ class GabaritsAccessiblesTest {
     }
 
     /**
-     * Gabarits reellement servis comme page. Un gabarit range sous un dossier
-     * {@code fragments} est insere dans une autre page et n a donc ni titre ni
-     * en-tete propres.
+     * Gabarits réellement servis comme page. Un gabarit range sous un dossier
+     * {@code fragments} est inséré dans une autre page et n'a donc ni titre ni
+     * en-tête propres.
      */
     private static List<Path> pages() {
         return gabarits().stream()

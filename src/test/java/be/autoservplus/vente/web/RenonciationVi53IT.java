@@ -40,11 +40,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Renonciation VI.53 (F12-a), sur un PostgreSQL reel.
+ * Renonciation VI.53 (F12-a), sur un PostgreSQL réel.
  *
- * <p>Verifie ce qui ne se voit qu en base : les <b>deux</b> ecritures de V31, l etat
+ * <p>Verifie ce qui ne se voit qu'en base : les <b>deux</b> écritures de V31, l'état
  * sur {@code commande.renonciation_vi53} et la preuve dans {@code consentement}, et
- * le fait que le refus s ecrit autant que l accord.</p>
+ * le fait que le refus s'écrit autant que l'accord.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -72,9 +72,9 @@ class RenonciationVi53IT extends SocleIntegration {
     }
 
     /**
-     * Le seed ne cree AUCUNE piece (V16 ne seede que des prestations). Les cas
-     * « panier de pieces » doivent donc fabriquer la leur : un test qui se sauterait
-     * faute de donnee ne prouverait rien.
+     * Le seed ne cree AUCUNE pièce (V16 ne seede que des prestations). Les cas
+     * « panier de pièces » doivent donc fabriquer la leur : un test qui se sauterait
+     * faute de donnée ne prouverait rien.
      */
     private UUID unePiece() {
         jdbc.update("""
@@ -209,9 +209,9 @@ class RenonciationVi53IT extends SocleIntegration {
 
             mvc.perform(get("/commande").with(user(membre)))
                     .andExpect(status().isOk())
-                    // Assertion PRECISE sur la balise elle-meme : une case pre-cochee
-                    // vaudrait consentement implicite, et chercher « checked » n importe
-                    // ou dans la page rendrait le test dependant du reste du gabarit.
+                    // Assertion PRECISE sur la balise elle-même : une case pre-cochée
+                    // vaudrait consentement implicite, et chercher « checked » n'importe
+                    // ou dans la page rendrait le test dépendant du reste du gabarit.
                     .andExpect(content().string(containsString(
                             "name=\"renonciationVi53\" value=\"true\">")))
                     // Le client ne voit l'heure limite qu'au retour du paiement : l'échéance de

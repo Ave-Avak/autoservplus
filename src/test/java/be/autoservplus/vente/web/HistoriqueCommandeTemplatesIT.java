@@ -31,10 +31,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rendu reel de l ecran d historique contre le contexte Spring complet : c est ici
- * qu une cle i18n manquante ou une expression Thymeleaf fautive se voit, pas dans
- * le {@code @WebMvcTest} qui court-circuite le gabarit. Les requetes fixent la
- * locale : MockMvc est anglophone par defaut.
+ * Rendu réel de l'écran d'historique contre le contexte Spring complet : c'est ici
+ * qu'une clé i18n manquante ou une expression Thymeleaf fautive se voit, pas dans
+ * le {@code @WebMvcTest} qui court-circuite le gabarit. Les requêtes fixent la
+ * locale : MockMvc est anglophone par défaut.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -48,16 +48,16 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @Autowired private CommandeRepository commandes;
     @Autowired private FactureService factures;
     /**
-     * Meme horloge que les services. Les dates de ces jeux d essai en derivent au
-     * lieu d etre ecrites en dur : une commande datee d un jour fixe finit par sortir
-     * de la fenetre de retractation de quatorze jours, et le test devient rouge a une
-     * date qui n a rien a voir avec le code qu il verifie.
+     * Même horloge que les services. Les dates de ces jeux d'essai en derivent au
+     * lieu d'être écrites en dur : une commande datée d'un jour fixe finit par sortir
+     * de la fenêtre de rétractation de quatorze jours, et le test devient rouge a une
+     * date qui n'a rien à voir avec le code qu'il verifie.
      */
     @Autowired private Clock horloge;
 
     private Utilisateur marie;
 
-    /** Conclusion d une commande assez recente pour rester retractable (F30). */
+    /** Conclusion d'une commande assez récente pour rester rétractable (F30). */
     private Instant hier() {
         return horloge.instant().minus(Duration.ofDays(1));
     }
@@ -124,9 +124,9 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("une commande payee et recente propose la demande d'annulation (F30)")
     void proposeLaDemandeDAnnulation() throws Exception {
-        // La colonne d annulation vient du module retractation, assemblee par le
-        // controleur : ce test verifie que la jointure du gabarit fonctionne, et que
-        // le bouton n apparait que la ou l eligibilite est reelle.
+        // La colonne d'annulation vient du module rétractation, assemblee par le
+        // contrôleur : ce test verifie que la jointure du gabarit fonctionne, et que
+        // le bouton n'apparaît que la ou l'éligibilité est reelle.
         Commande commande = commandePayee("CMD-IT-HIST-0004");
 
         mvc.perform(get("/commandes").locale(Locale.FRENCH))
@@ -158,7 +158,7 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("une commande non payee ne propose pas la demande d'annulation")
     void pasDAnnulationSansPaiement() throws Exception {
-        // Rien a rembourser : proposer le bouton serait une promesse fausse.
+        // Rien à rembourser : proposer le bouton serait une promesse fausse.
         Commande enAttente = commandes.saveAndFlush(new Commande("CMD-IT-HIST-0005", marie,
                 new BigDecimal("10.00"), new BigDecimal("2.10"), new BigDecimal("12.10"),
                 hier()));
@@ -195,8 +195,8 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("une commande en attente propose de reprendre son paiement")
     void proposeLaRepriseDuPaiement() throws Exception {
-        // Le bouton de la page de confirmation ne sert qu une fois : sans celui-ci,
-        // un membre qui a ferme l onglet ne pouvait plus payer nulle part.
+        // Le bouton de la page de confirmation ne sert qu'une fois : sans celui-ci,
+        // un membre qui a fermé l'onglet ne pouvait plus payer nulle part.
         Commande enAttente = commandes.saveAndFlush(new Commande("CMD-IT-HIST-0006", marie,
                 new BigDecimal("10.00"), new BigDecimal("2.10"), new BigDecimal("12.10"),
                 horloge.instant().minus(Duration.ofMinutes(5))));
@@ -207,7 +207,7 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
                         "/commande/" + enAttente.getReference() + "/payer")))
                 .andExpect(content().string(containsString("Procéder au paiement")))
                 // Plusieurs lignes peuvent attendre leur paiement : le bouton nomme
-                // la commande qu il paie, sinon les boutons sont indistinguables.
+                // la commande qu'il paie, sinon les boutons sont indistinguables.
                 .andExpect(content().string(containsString(
                         "Procéder au paiement de la commande " + enAttente.getNumero())));
     }
@@ -215,7 +215,7 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("une commande payee ne propose plus de la payer")
     void pasDeRepriseUneFoisPayee() throws Exception {
-        // Reproposer le paiement a qui vient de payer invite a payer deux fois.
+        // Reproposer le paiement a qui vient de payer invite à payer deux fois.
         Commande payee = commandePayee("CMD-IT-HIST-0007");
 
         mvc.perform(get("/commandes").locale(Locale.FRENCH))

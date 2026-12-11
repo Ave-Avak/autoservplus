@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Changement d adresse de courriel en deux temps (CdC 5.2.2, option A1).
+ * Changement d'adresse de courriel en deux temps (CdC 5.2.2, option A1).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -89,7 +89,7 @@ class ChangementEmailIT extends SocleIntegration {
     }
 
     /**
-     * Jeton du dernier lien de confirmation envoye. La base n en garde que l empreinte,
+     * Jeton du dernier lien de confirmation envoye. La base n'en garde que l'empreinte,
      * le jeton en clair ne se lit que dans le courriel.
      */
     private String jetonDe(String adresse) {
@@ -129,7 +129,7 @@ class ChangementEmailIT extends SocleIntegration {
         /**
          * Le mot de passe ne doit jamais repartir dans la page : {@code th:field} le
          * repeuplerait, et il se retrouverait en clair dans le cache du navigateur et
-         * dans toute copie d ecran.
+         * dans toute copie d'écran.
          */
         @Test
         @DisplayName("le mot de passe soumis n'est jamais réaffiché")
@@ -145,9 +145,9 @@ class ChangementEmailIT extends SocleIntegration {
     class Neutralite {
 
         /**
-         * <b>Le cas central du lot.</b> Comparer les deux PAGES, et non verifier
-         * seulement que l une ne cite pas l adresse : une page qui annoncerait
-         * « adresse deja utilisee » sans la citer resterait un oracle parfait.
+         * <b>Le cas central du lot.</b> Comparer les deux PAGES, et non vérifier
+         * seulement que l'une ne cite pas l'adresse : une page qui annoncerait
+         * « adresse déjà utilisée » sans la citer resterait un oracle parfait.
          */
         @Test
         @DisplayName("adresse libre et adresse déjà prise rendent exactement la même réponse")
@@ -161,7 +161,7 @@ class ChangementEmailIT extends SocleIntegration {
             assertThat(versOccupee.getStatus()).isEqualTo(versLibre.getStatus());
             assertThat(versOccupee.getRedirectedUrl()).isEqualTo(versLibre.getRedirectedUrl());
 
-            // Et en base, l effet DIFFERE bien : c est ce que l ecran ne dit pas.
+            // Et en base, l'effet DIFFERE bien : c'est ce que l'écran ne dit pas.
             assertThat(relire(email).getEmailEnAttente()).isEqualTo(cible);
         }
     }
@@ -176,7 +176,7 @@ class ChangementEmailIT extends SocleIntegration {
             demander(cible, MOT_DE_PASSE);
             String jeton = jetonDe(email);
 
-            // Aucune authentification : le lien arrive dans la NOUVELLE boite, souvent
+            // Aucune authentification : le lien arrive dans la NOUVELLE boîte, souvent
             // ouverte dans un autre navigateur.
             mvc.perform(get("/changement-adresse/confirmation").param("jeton", jeton)
                             .locale(Locale.FRENCH))
@@ -190,8 +190,8 @@ class ChangementEmailIT extends SocleIntegration {
         }
 
         /**
-         * Le nom d utilisateur EST l adresse : apres la bascule, le principal en
-         * session designe une adresse que plus aucune ligne ne porte.
+         * Le nom d'utilisateur EST l'adresse : après la bascule, le principal en
+         * session désigne une adresse que plus aucune ligne ne porte.
          */
         @Test
         @DisplayName("la session en cours est coupée par la bascule")
@@ -213,11 +213,11 @@ class ChangementEmailIT extends SocleIntegration {
         }
 
         /**
-         * <b>La propriete de securite qui justifie la migration V38.</b> Le jeton de
-         * changement part vers une adresse NON ENCORE PROUVEE. S il etait accepte par
-         * la reinitialisation de mot de passe, son porteur fixerait le mot de passe du
+         * <b>La propriété de sécurité qui justifie la migration V38.</b> Le jeton de
+         * changement part vers une adresse NON ENCORE PROUVEE. S'il était accepté par
+         * la réinitialisation de mot de passe, son porteur fixerait le mot de passe du
          * compte.
-         * Le flux destine a verifier une adresse deviendrait un flux de prise de
+         * Le flux destine à vérifier une adresse deviendrait un flux de prise de
          * controle.
          */
         @Test
@@ -226,7 +226,7 @@ class ChangementEmailIT extends SocleIntegration {
             demander(cible, MOT_DE_PASSE);
             String jeton = jetonDe(email);
 
-            // Le formulaire de nouveau mot de passe n est meme pas propose.
+            // Le formulaire de nouveau mot de passe n'est même pas propose.
             mvc.perform(get("/mot-de-passe/nouveau").param("jeton", jeton).locale(Locale.FRENCH))
                     .andExpect(status().isNotFound())
                     .andExpect(content().string(containsString("Ce lien ne peut pas être utilisé.")));

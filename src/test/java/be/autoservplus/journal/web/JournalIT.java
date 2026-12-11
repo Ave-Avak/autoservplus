@@ -36,9 +36,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Journal d audit de bout en bout (BL-7), sur un PostgreSQL reel.
+ * Journal d'audit de bout en bout (BL-7), sur un PostgreSQL réel.
  *
- * <p>Le risque est concentre dans <b>l UNION native</b> : elle est assemblee
+ * <p>Le risque est concentre dans <b>l'UNION native</b> : elle est assemblee
  * dynamiquement selon le filtre de type, et aucune de ses variantes ne se verifie a la
  * compilation. Le test execute les quatre combinaisons, y compris sur une base sans
  * historique.</p>
@@ -145,15 +145,15 @@ class JournalIT extends SocleIntegration {
     }
 
     /**
-     * Lecture d une ligne REELLE, et non d un resultat vide.
+     * Lecture d'une ligne REELLE, et non d'un résultat vide.
      *
-     * <p>C est le trou que les cas precedents laissaient : ils verifient que les quatre
-     * variantes de l UNION s executent et qu une periode sans trace rend une liste vide,
-     * donc jamais la <b>conversion</b> d une ligne. Le service castait l horodatage en
+     * <p>C'est le trou que les cas précédents laissaient : ils vérifient que les quatre
+     * variantes de l'UNION s'exécutent et qu'une période sans trace rend une liste vide,
+     * donc jamais la <b>conversion</b> d'une ligne. Le service castait l'horodatage en
      * {@code java.sql.Timestamp} alors que le pilote rend un {@code java.time.Instant}
-     * pour une colonne {@code TIMESTAMPTZ} : l ecran tombait en 500 des la premiere trace
-     * ecrite, et aucun test ne le voyait parce que les deux tables d historique
-     * n avaient jamais ete alimentees hors de ce fichier.</p>
+     * pour une colonne {@code TIMESTAMPTZ} : l'écran tombait en 500 dès la première trace
+     * écrite, et aucun test ne le voyait parce que les deux tables d'historique
+     * n'avaient jamais été alimentées hors de ce fichier.</p>
      */
     @Nested
     @DisplayName("Conversion d une ligne reelle")

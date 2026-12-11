@@ -43,8 +43,8 @@ class ValidateurMotDePasseSolideTest {
         }
 
         /**
-         * Le depassement a son propre message : « trop court ou compromis » serait
-         * incomprehensible pour une phrase trop longue, et la longueur n apprend rien.
+         * Le dépassement a son propre message : « trop court ou compromis » serait
+         * incomprehensible pour une phrase trop longue, et la longueur n'apprend rien.
          */
         @Test
         @DisplayName("au-delà de 72 octets : refusé, avec le message de longueur")
@@ -74,8 +74,8 @@ class ValidateurMotDePasseSolideTest {
     class SansComposition {
 
         /**
-         * Le point de l ecart au cahier des charges : une phrase sans majuscule, sans
-         * chiffre et sans caractere special est acceptee des lors qu elle est longue.
+         * Le point de l'écart au cahier des charges : une phrase sans majuscule, sans
+         * chiffre et sans caractère spécial est acceptée dès lors qu'elle est longue.
          */
         @Test
         @DisplayName("une phrase en minuscules, sans chiffre ni symbole, est acceptée")
@@ -114,8 +114,8 @@ class ValidateurMotDePasseSolideTest {
         }
 
         /**
-         * Ce qui est deja refuse par la liste embarquee n a pas a etre soumis a un
-         * tiers : moins de donnees sortent, et le refus ne depend pas d un service.
+         * Ce qui est déjà refuse par la liste embarquée n'a pas à être soumis à un
+         * tiers : moins de données sortent, et le refus ne dépend pas d'un service.
          */
         @Test
         @DisplayName("la liste embarquée tranche avant tout appel distant")

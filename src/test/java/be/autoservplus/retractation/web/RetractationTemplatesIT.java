@@ -41,15 +41,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rendu reel des ecrans de retractation (F30) contre le contexte Spring complet.
+ * Rendu réel des écrans de rétractation (F30) contre le contexte Spring complet.
  *
- * <p>C est ici qu une cle i18n manquante se voit : pas dans un {@code @WebMvcTest},
- * qui court-circuite le gabarit. Le projet a deja perdu un bloc entier de cles a un
- * merge sans que rien ne le signale avant l execution : ces trois ecrans sont neufs
- * et entierement traduits, ils doivent etre rendus au moins une fois dans chaque
+ * <p>C'est ici qu'une clé i18n manquante se voit : pas dans un {@code @WebMvcTest},
+ * qui court-circuite le gabarit. Le projet a déjà perdu un bloc entier de clés a un
+ * merge sans que rien ne le signale avant l'exécution : ces trois écrans sont neufs
+ * et entièrement traduits, ils doivent être rendus au moins une fois dans chaque
  * langue par la build.</p>
  *
- * <p>Les requetes fixent la locale : MockMvc est anglophone par defaut, et un test
+ * <p>Les requêtes fixent la locale : MockMvc est anglophone par défaut, et un test
  * qui ne la fixerait pas ne prouverait rien sur les fichiers FR et NL.</p>
  */
 @SpringBootTest
@@ -64,16 +64,16 @@ class RetractationTemplatesIT extends SocleIntegration {
     @Autowired private CommandeRepository commandes;
     @Autowired private DemandeAnnulationRepository demandes;
     /**
-     * Meme horloge que les services. Les dates de ces jeux d essai en derivent au
-     * lieu d etre ecrites en dur : une commande datee d un jour fixe finit par sortir
-     * de la fenetre de retractation de quatorze jours, et ces ecrans cessent alors de
-     * se rendre a une date qui n a rien a voir avec le code qu ils verifient.
+     * Même horloge que les services. Les dates de ces jeux d'essai en derivent au
+     * lieu d'être écrites en dur : une commande datée d'un jour fixe finit par sortir
+     * de la fenêtre de rétractation de quatorze jours, et ces écrans cessent alors de
+     * se rendre a une date qui n'a rien à voir avec le code qu'ils vérifient.
      */
     @Autowired private Clock horloge;
 
     private Utilisateur marie;
 
-    /** Conclusion d une commande assez recente pour rester retractable (F30). */
+    /** Conclusion d'une commande assez récente pour rester rétractable (F30). */
     private Instant hier() {
         return horloge.instant().minus(Duration.ofDays(1));
     }
@@ -92,7 +92,7 @@ class RetractationTemplatesIT extends SocleIntegration {
         return commandes.saveAndFlush(commande);
     }
 
-    // --- ecran membre -------------------------------------------------------------------
+    // --- écran membre -------------------------------------------------------------------
 
     @Test
     @DisplayName("le formulaire de demande se rend en francais, avec ses mentions legales")
@@ -105,9 +105,9 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("CMD-IT-RETT-0001")))
                 .andExpect(content().string(containsString("48,38")))
                 .andExpect(content().string(containsString("rétractation")))
-                // Le membre doit savoir qu il n a pas a se justifier.
+                // Le membre doit savoir qu'il n'a pas a se justifier.
                 .andExpect(content().string(containsString("facultatif")))
-                // Aucune cle non resolue ne doit passer.
+                // Aucune clé non resolue ne doit passer.
                 .andExpect(content().string(not(containsString("??retractation"))));
     }
 
@@ -237,7 +237,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString(HtmlUtils.htmlEscape(texte, "UTF-8"))));
     }
 
-    // --- ecran admin --------------------------------------------------------------------
+    // --- écran admin --------------------------------------------------------------------
 
     @Test
     @DisplayName("la file du garage affiche la demande, son anciennete et ses deux actions")
@@ -251,7 +251,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CMD-IT-RETT-0005")))
                 .andExpect(content().string(containsString("Marie")))
-                // Le montant est sur le bouton : l administrateur voit ce qu il engage.
+                // Le montant est sur le bouton : l'administrateur voit ce qu'il engage.
                 .andExpect(content().string(containsString("48,38")))
                 .andExpect(content().string(containsString("Refuser")))
                 .andExpect(content().string(not(containsString("??admin.retractations"))));

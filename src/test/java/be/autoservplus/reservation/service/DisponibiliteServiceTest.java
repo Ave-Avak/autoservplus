@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests du calcul des disponibilites, avec horloge fixe.
+ * Tests du calcul des disponibilités, avec horloge fixe.
  *
  * <p>Repere temporel : nous sommes le lundi 14 septembre 2026 a 08:00 UTC. Le garage
  * est a Bruxelles (UTC+2 en septembre). Une plage 08:00-12:00 locale correspond donc
@@ -346,7 +346,7 @@ class DisponibiliteServiceTest {
             when(rdvs.actifsChevauchant(any(), any(), any()))
                     .thenReturn(List.of(rdvSur(pont1, local(MERCREDI, 8, 0)))); // 08:00-09:00
 
-            // Tampon de 10 min : un depart a 09:00 empiete sur [07:50, 09:10) -> exclu.
+            // Tampon de 10 min : un départ a 09:00 empiete sur [07:50, 09:10) -> exclu.
             assertThat(debuts(service.creneauxDuJour(MERCREDI, 60)))
                     .containsExactly(local(MERCREDI, 9, 30), local(MERCREDI, 10, 0),
                             local(MERCREDI, 10, 30), local(MERCREDI, 11, 0));

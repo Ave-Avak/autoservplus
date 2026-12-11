@@ -18,7 +18,7 @@ class CodeQrSvgTest {
                 .contains("role=\"img\"", "aria-label=\"Code QR à scanner\"", "fill=\"#ffffff\"")
                 .contains("<path fill=\"#000000\" d=\"M")
                 .doesNotContain("href", "https://");
-        // Seule URL admise : l identifiant d espace de noms SVG, qui n est jamais charge.
+        // Seule URL admise : l'identifiant d'espace de noms SVG, qui n'est jamais charge.
         assertThat(svg.replace("xmlns=\"http://www.w3.org/2000/svg\"", "")).doesNotContain("http://");
     }
 

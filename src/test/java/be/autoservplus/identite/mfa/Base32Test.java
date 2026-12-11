@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("Base 32 (RFC 4648)")
 class Base32Test {
 
-    /** Vecteurs de la RFC 4648 §10, sans le remplissage que l URI otpauth n emploie pas. */
+    /** Vecteurs de la RFC 4648 §10, sans le remplissage que l'URI otpauth n'emploie pas. */
     @ParameterizedTest(name = "\"{0}\" -> {1}")
     @CsvSource({"f, MY", "fo, MZXQ", "foo, MZXW6", "foob, MZXW6YQ", "fooba, MZXW6YTB",
             "foobar, MZXW6YTBOI"})

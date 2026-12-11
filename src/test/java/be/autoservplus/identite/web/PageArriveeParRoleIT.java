@@ -32,13 +32,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 /**
- * Page d arrivee selon le role, a la fin de chaque parcours de connexion.
+ * Page d'arrivée selon le rôle, a la fin de chaque parcours de connexion.
  *
  * <p>Le back-office arrive sur {@code /admin}, le membre sur {@code /mon-compte}. Le
  * super-administrateur est le cas qui discrimine : il ne porte que
- * {@code ROLE_SUPER_ADMINISTRATEUR}, et seule la hierarchie des roles l envoie au
+ * {@code ROLE_SUPER_ADMINISTRATEUR}, et seule la hiérarchie des rôles l'envoie au
  * back-office. Les parcours avec second facteur et changement impose sont tenus par
- * {@code ConnexionSecondFacteurIT}. Ici, les fins qui n y figuraient pas.</p>
+ * {@code ConnexionSecondFacteurIT}. Ici, les fins qui n'y figuraient pas.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -115,8 +115,8 @@ class PageArriveeParRoleIT extends SocleIntegration {
     }
 
     /**
-     * L enrolement aboutit sur les codes de secours, qui ne s affichent qu une fois.
-     * C est leur bouton de sortie qui doit alors mener au back-office.
+     * L'enrôlement aboutit sur les codes de secours, qui ne s'affichent qu'une fois.
+     * C'est leur bouton de sortie qui doit alors mener au back-office.
      */
     @Test
     @DisplayName("enrôlement d'un administrateur : les codes de secours mènent au back-office")

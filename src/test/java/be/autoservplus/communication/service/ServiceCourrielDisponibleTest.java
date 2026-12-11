@@ -11,21 +11,21 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Un envoi de courriel doit etre cable dans TOUT environnement, et ce test le
- * verifie a la structure plutot qu au demarrage.
+ * Un envoi de courriel doit être câblé dans TOUT environnement, et ce test le
+ * verifie a la structure plutôt qu'au démarrage.
  *
- * <p><b>Le defaut qu il verrouille a reellement existe.</b>
- * L'implementation console, alors seule implementation de {@link ServiceCourriel},
- * portait {@code @Profile("!prod")} : demarrer en profil {@code prod} echouait
- * au cablage, faute de bean a injecter. Le probleme ne se voyait dans aucun test,
- * puisqu aucun ne demarre sous ce profil. Il ne serait apparu qu au premier
- * deploiement reel, c est-a-dire au pire moment.</p>
+ * <p><b>Le défaut qu'il verrouille a réellement existe.</b>
+ * L'implémentation console, alors seule implémentation de {@link ServiceCourriel},
+ * portait {@code @Profile("!prod")} : démarrer en profil {@code prod} échouait
+ * au cablage, faute de bean à injecter. Le problème ne se voyait dans aucun test,
+ * puisqu'aucun ne demarre sous ce profil. Il ne serait apparu qu'au premier
+ * déploiement réel, c'est-à-dire au pire moment.</p>
  *
- * <p>La regle est generale et se lit telle quelle : tant qu il n existe qu une
- * implementation, elle ne peut etre conditionnee par rien. Le relais SMTP n'en a pas
- * ajoute une seconde : {@link CourrielSortant} reste l'unique implementation, et le
+ * <p>La regle est generale et se lit telle quelle : tant qu'il n'existe qu'une
+ * implémentation, elle ne peut être conditionnee par rien. Le relais SMTP n'en a pas
+ * ajoute une seconde : {@link CourrielSortant} reste l'unique implémentation, et le
  * choix entre relais et journal se fait en dessous, par {@link TransportCourriel}, dans
- * une seule methode de configuration.</p>
+ * une seule méthode de configuration.</p>
  */
 @DisplayName("Disponibilite du service de courriel")
 class ServiceCourrielDisponibleTest {

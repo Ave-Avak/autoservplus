@@ -19,12 +19,12 @@ import java.util.Locale;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Contenu du PDF, lu dans le PDF lui-meme : chaque mention obligatoire d une
- * facture belge doit s y retrouver.
+ * Contenu du PDF, lu dans le PDF lui-même : chaque mention obligatoire d'une
+ * facture belge doit s'y retrouver.
  *
  * <p>Le {@code MessageSource} est le vrai, charge des fichiers {@code i18n} livres :
- * un bouchon rendrait le test aveugle a une cle manquante, qui est precisement
- * l erreur la plus probable sur un document multilingue.</p>
+ * un bouchon rendrait le test aveugle a une clé manquante, qui est précisément
+ * l'erreur la plus probable sur un document multilingue.</p>
  */
 @DisplayName("GenerateurPdfFacture")
 class GenerateurPdfFactureTest {
@@ -78,8 +78,8 @@ class GenerateurPdfFactureTest {
     }
 
     /**
-     * Texte du PDF, blancs normalises : une cellule etroite renvoie son libelle a la
-     * ligne (« Maatstaf van / heffing »), ce qui n est pas un defaut du document mais
+     * Texte du PDF, blancs normalises : une cellule etroite renvoie son libellé a la
+     * ligne (« Maatstaf van / heffing »), ce qui n'est pas un défaut du document mais
      * casserait des assertions litterales.
      */
     private static String texteDu(byte[] pdf) throws IOException {
@@ -179,7 +179,7 @@ class GenerateurPdfFactureTest {
         String texte = texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)));
 
         // Ventilation : base imposable et TVA de chaque taux, mention obligatoire
-        // des qu une facture melange plusieurs taux.
+        // dès qu'une facture melange plusieurs taux.
         assertThat(texte).contains("Base imposable");
         assertThat(texte).contains("50,00", "3,00", "100,00", "21,00");
         // Totaux : HTVA, TVA, TVAC.

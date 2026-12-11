@@ -57,17 +57,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Tests web du controleur admin.
+ * Tests web du contrôleur admin.
  *
- * <p>Une config de securite dediee au test reproduit uniquement la regle d URL
+ * <p>Une config de sécurité dédiée au test reproduit uniquement la regle d'URL
  * {@code /admin/**} de {@code SecuriteConfig}, SANS {@code @EnableMethodSecurity} :
  * le {@code @PreAuthorize} du service reste en prod (defense en profondeur), mais
- * n est pas active ici pour eviter que l AOP wrappe le {@link MockitoBean} et
+ * n'est pas active ici pour éviter que l'AOP wrappe le {@link MockitoBean} et
  * cause des appels vers le vrai code depuis les stubbings.</p>
  *
- * <p>Les templates admin n existent pas encore (arrivent au commit suivant).
+ * <p>Les templates admin n'existent pas encore (arrivent au commit suivant).
  * {@code ThymeleafAutoConfiguration} est exclu du slice, et un {@link ViewResolver}
- * stub prend sa place : le test verifie le nom de vue et le contenu du modele,
+ * stub prend sa place : le test verifie le nom de vue et le contenu du modèle,
  * pas le HTML rendu.</p>
  */
 @WebMvcTest(controllers = AdminRdvController.class,
@@ -101,7 +101,7 @@ class AdminRdvControllerTest {
         ViewResolver stubViewResolver() {
             // Sans Thymeleaf, ce ViewResolver est le seul de la chaine. Il renvoie
             // pour tout nom de vue une View no-op : le DispatcherServlet appelle
-            // render() qui n ecrit rien, le test verifie modele et view name.
+            // render() qui n'écrit rien, le test verifie modèle et view name.
             return (viewName, locale) -> (model, request, response) -> { /* no-op */ };
         }
     }
@@ -111,10 +111,10 @@ class AdminRdvControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Reset explicite : le mock adminRdvs est partage entre les @Nested au
-        // sein du meme contexte Spring, et le reset automatique de @MockitoBean
-        // peut ne pas nettoyer les invocations enregistrees si un stubbing via
-        // when() a laisse une invocation « phantom ».
+        // Reset explicite : le mock adminRdvs est partagé entre les @Nested au
+        // sein du même contexte Spring, et le reset automatique de @MockitoBean
+        // peut ne pas nettoyer les invocations enregistrées si un stubbing via
+        // when() a laissé une invocation « phantom ».
         Mockito.reset(adminRdvs);
         vueEnAttente = new RdvVueAdmin(REF, "RDV-2026-0001",
                 "EN_ATTENTE", "10:00", "10:30",

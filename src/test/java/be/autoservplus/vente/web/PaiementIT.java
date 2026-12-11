@@ -51,8 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Chaine de paiement de bout en bout contre le BOUCHON : conversion, initiation
  * (URL du prestataire), webhook anonyme sans CSRF traite via la relecture du
- * statut, decrement du stock, idempotence du rejeu. Aucun appel Mollie reel :
- * la passerelle de production n est active qu en profil prod.
+ * statut, décrément du stock, idempotence du rejeu. Aucun appel Mollie réel :
+ * la passerelle de production n'est active qu'en profil prod.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -90,7 +90,7 @@ class PaiementIT extends SocleIntegration {
         ampoule = pieces.save(ampoule);
     }
 
-    /** Panier RM-30 du module converti en commande. Retourne la reference de la commande. */
+    /** Panier RM-30 du module converti en commande. Retourne la référence de la commande. */
     private UUID commander() throws Exception {
         panierService.ajouterPiece("marie@exemple.be", ampoule.getReference(), 3);
         panierService.ajouterPiece("marie@exemple.be", plaquettes.getReference(), 2);
@@ -143,7 +143,7 @@ class PaiementIT extends SocleIntegration {
         }
     }
 
-    /** Initie le paiement et retourne la reference attribuee par le prestataire fictif. */
+    /** Initie le paiement et retourne la référence attribuée par le prestataire fictif. */
     private String initierPaiement(UUID referenceCommande) throws Exception {
         String redirection = mvc.perform(
                         post("/commande/{ref}/payer", referenceCommande).with(csrf()))
@@ -170,8 +170,8 @@ class PaiementIT extends SocleIntegration {
         String referencePrestataire = initierPaiement(referenceCommande);
         prestataireFictif.programmerStatut(referencePrestataire, StatutPaiement.REUSSI);
 
-        // Le prestataire appelle sans session ni jeton : c est la configuration
-        // reelle de securite qui laisse passer, et la RELECTURE du statut qui decide.
+        // Le prestataire appelle sans session ni jeton : c'est la configuration
+        // reelle de sécurité qui laisse passer, et la RELECTURE du statut qui decide.
         mvc.perform(post("/webhooks/paiement").with(anonymous())
                         .param("id", referencePrestataire))
                 .andExpect(status().isOk());
@@ -185,7 +185,7 @@ class PaiementIT extends SocleIntegration {
         assertThat(stock(plaquettes)).isEqualTo(8);
         assertThat(stock(ampoule)).isEqualTo(2);
 
-        // Rejeu du meme webhook : idempotent, aucun double decrement.
+        // Rejeu du même webhook : idempotent, aucun double décrément.
         mvc.perform(post("/webhooks/paiement").with(anonymous())
                         .param("id", referencePrestataire))
                 .andExpect(status().isOk());

@@ -78,7 +78,7 @@ class SecondFacteurServiceTest {
         ReflectionTestUtils.setField(titulaire, "id", 42L);
         lenient().when(utilisateurs.findByEmail(EMAIL)).thenReturn(Optional.of(titulaire));
         lenient().when(utilisateurs.findForUpdateByEmail(EMAIL)).thenReturn(Optional.of(titulaire));
-        // L UPDATE conditionnel reussit ici : la concurrence est prouvee en integration.
+        // L UPDATE conditionnel réussit ici : la concurrence est prouvée en intégration.
         lenient().when(utilisateurs.accepterPasSiNouveau(eq(42L), anyLong())).thenReturn(1);
         lenient().when(codes.consommerSiUtilisable(any(), any())).thenReturn(1);
         lenient().when(codes.save(any(CodeSecours.class))).thenAnswer(invocation -> {
@@ -90,11 +90,11 @@ class SecondFacteurServiceTest {
         service = service(new ChiffrementSecretMfa(Map.of((short) 1, cle1), (short) 1));
     }
 
-    /** Enrole le titulaire et rend le secret, comme l application d authentification le lirait. */
+    /** Enrole le titulaire et rend le secret, comme l'application d'authentification le lirait. */
     private byte[] enroler(SecondFacteurService avec) {
         String cle = avec.preparerEnrolement(EMAIL).cleBase32();
         byte[] secret = Base32.decoder(cle);
-        // Le pas precedent : celui de MAINTENANT reste ainsi disponible pour la connexion.
+        // Le pas précédent : celui de MAINTENANT reste ainsi disponible pour la connexion.
         avec.confirmerEnrolement(EMAIL, Totp.code(secret, Totp.pasDe(MAINTENANT) - 1), "session-1");
         return secret;
     }
@@ -245,7 +245,7 @@ class SecondFacteurServiceTest {
     @DisplayName("un secret indéchiffrable donne un refus propre, sans compter d'échec")
     void secretIndechiffrable() {
         byte[] secret = enroler(service);
-        // Meme version de cle, autre valeur : le tag GCM ne se verifie plus.
+        // Même version de clé, autre valeur : le tag GCM ne se verifie plus.
         SecondFacteurService cleRemplacee = service(new ChiffrementSecretMfa(
                 Map.of((short) 1, new SecretKeySpec(new byte[] {
                         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,

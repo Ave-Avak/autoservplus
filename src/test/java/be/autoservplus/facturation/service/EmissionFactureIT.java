@@ -51,14 +51,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Emission de la facture au bout de la chaine reelle : panier, commande, paiement,
+ * Émission de la facture au bout de la chaine reelle : panier, commande, paiement,
  * webhook, puis la facture, produite par le listener AFTER_COMMIT (F31).
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, comme
  * {@code NotificationInterventionIT} : le contrat teste EST le commit. Une
- * transaction englobante rollbackee empecherait le listener de se declencher et ce
- * fichier ne prouverait rien. Consequence : les donnees restent en base du conteneur
- * (jetable, un par classe), d ou les references uniques par test.</p>
+ * transaction englobante rollbackee empêcherait le listener de se déclencher et ce
+ * fichier ne prouverait rien. Conséquence : les données restent en base du conteneur
+ * (jetable, un par classe), d'où les références uniques par test.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -66,7 +66,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("Emission de la facture apres paiement (integration)")
 class EmissionFactureIT extends SocleIntegration {
 
-    /** Sans rollback, chaque test laisse ses donnees : les references doivent differer. */
+    /** Sans rollback, chaque test laisse ses données : les références doivent différer. */
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
 
     @Autowired private MockMvc mvc;
@@ -107,7 +107,7 @@ class EmissionFactureIT extends SocleIntegration {
         });
     }
 
-    /** Panier converti en commande. Retourne la reference de la commande. */
+    /** Panier converti en commande. Retourne la référence de la commande. */
     private UUID commander(Piece piece, int quantite) throws Exception {
         panierService.ajouterPiece("marie@exemple.be", piece.getReference(), quantite);
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
@@ -116,7 +116,7 @@ class EmissionFactureIT extends SocleIntegration {
         return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
-    /** Paie la commande jusqu au webhook confirme : c est le commit qui declenche tout. */
+    /** Paie la commande jusqu'au webhook confirme : c'est le commit qui declenche tout. */
     private void payer(UUID referenceCommande) throws Exception {
         notifier(regler(referenceCommande));
     }
@@ -138,7 +138,7 @@ class EmissionFactureIT extends SocleIntegration {
                 .param("id", referencePrestataire)).andExpect(status().isOk());
     }
 
-    /** Facture d une commande, lue dans sa propre transaction (la classe n en a pas). */
+    /** Facture d'une commande, lue dans sa propre transaction (la classe n'en a pas). */
     private Facture factureDe(UUID referenceCommande) {
         return transactions.execute(statut ->
                 factureService.factureDe(referenceCommande).orElseThrow());
@@ -181,7 +181,7 @@ class EmissionFactureIT extends SocleIntegration {
         payer(referenceCommande);
         String numeroInitial = factureDe(referenceCommande).getNumero();
 
-        // Trois rejeux du meme webhook, comme un prestataire qui reessaie.
+        // Trois rejeux du même webhook, comme un prestataire qui reessaie.
         String referencePrestataire = referencePrestataireDe(referenceCommande);
         notifier(referencePrestataire);
         notifier(referencePrestataire);
@@ -247,7 +247,7 @@ class EmissionFactureIT extends SocleIntegration {
         UUID referenceCommande = commander(piece, 1);
         payer(referenceCommande);
 
-        // Le garage double son prix apres l encaissement.
+        // Le garage double son prix après l'encaissement.
         transactions.executeWithoutResult(statut -> {
             Piece rechargee = pieces.findByReference(piece.getReference()).orElseThrow();
             rechargee.modifierPrix(new BigDecimal("200.00"));
@@ -260,7 +260,7 @@ class EmissionFactureIT extends SocleIntegration {
                 .as("La facture porte le prix encaisse, pas le catalogue du jour")
                 .isEqualByComparingTo("100.00");
         assertThat(facture.getMontantTvac()).isEqualByComparingTo("121.00");
-        // La ligne facturee garde aussi son libelle fige.
+        // La ligne facturée garde aussi son libellé fige.
         assertThat(jdbc.queryForObject("""
                 SELECT l.libelle_fige FROM ligne_panier l
                 JOIN commande c ON c.id = l.commande_id

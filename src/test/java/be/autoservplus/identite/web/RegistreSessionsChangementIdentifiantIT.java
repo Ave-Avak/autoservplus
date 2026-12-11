@@ -31,16 +31,16 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Le registre de sessions suit-il le changement d identifiant qui fait aboutir la
+ * Le registre de sessions suit-il le changement d'identifiant qui fait aboutir la
  * connexion ?
  *
  * <p><b>Pourquoi un vrai serveur.</b> Le registre apprend le changement par
  * {@code HttpSessionIdListener}, que le conteneur de servlets appelle et que MockMvc
- * n appelle jamais : sous MockMvc, ce test passerait ou echouerait pour une raison sans
- * rapport avec la production. S il echouait en production, l identifiant de la session
- * complete serait inconnu du registre, et la suspension ou la reinitialisation ne la
- * fermerait pas : en silence, puisque le filtre de sessions laisse passer ce qu il ne
- * connait pas.</p>
+ * n'appelle jamais : sous MockMvc, ce test passerait ou échouerait pour une raison sans
+ * rapport avec la production. S'il échouait en production, l'identifiant de la session
+ * complete serait inconnu du registre, et la suspension ou la réinitialisation ne la
+ * fermerait pas : en silence, puisque le filtre de sessions laisse passer ce qu'il ne
+ * connaît pas.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DisplayName("Registre de sessions et changement d'identifiant (serveur réel)")
@@ -133,7 +133,7 @@ class RegistreSessionsChangementIdentifiantIT extends SocleIntegration {
         assertThat(registre.getSessionInformation(identifiantComplet)).isNotNull();
         assertThat(lire("/mon-compte").statusCode()).isEqualTo(200);
 
-        // La preuve qui compte : une revocation atteint bien la session complete.
+        // La preuve qui compte : une révocation atteint bien la session complete.
         assertThat(revocation.revoquer(admin.getEmail())).isPositive();
         HttpResponse<String> apresRevocation = lire("/mon-compte");
         assertThat(apresRevocation.statusCode()).isEqualTo(302);

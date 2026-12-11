@@ -74,26 +74,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Export du droit d acces de bout en bout (F22), sur un PostgreSQL reel.
+ * Export du droit d'accès de bout en bout (F22), sur un PostgreSQL réel.
  *
  * <p>Ce que les tests unitaires ne peuvent pas prouver, et qui se joue ici :
  * <ul>
- *   <li>l <b>etancheite</b> reelle, cote SQL. Deux membres ont chacun un vehicule,
+ *   <li>l <b>etancheite</b> reelle, cote SQL. Deux membres ont chacun un véhicule,
  *       une commande, un rendez-vous, une intervention et un consentement. Le
- *       document produit pour l un ne doit porter aucune trace de l autre. Les
- *       bouchons d un test unitaire rendent ce qu on leur dicte. Seule une vraie
- *       requete valide les clauses {@code WHERE};</li>
- *   <li>les {@code JOIN FETCH} du module : {@code open-in-view} est desactive et
- *       les entites sont converties en objets de transfert, un chargement paresseux
+ *       document produit pour l'un ne doit porter aucune trace de l'autre. Les
+ *       bouchons d'un test unitaire rendent ce qu'on leur dicte. Seule une vraie
+ *       requête valide les clauses {@code WHERE};</li>
+ *   <li>les {@code JOIN FETCH} du module : {@code open-in-view} est désactivé et
+ *       les entités sont converties en objets de transfert, un chargement paresseux
  *       oublie se verrait ici.</li>
- *   <li>le rendu reel du template et la resolution des cles i18n.</li>
+ *   <li>le rendu réel du template et la résolution des clés i18n.</li>
  * </ul>
  *
  * <p>Chaque test emploie une <b>adresse distincte</b> : la limite de 24 heures vit
  * dans un composant singleton, que le rollback transactionnel de la base ne remet
- * pas a zero entre deux methodes.
+ * pas a zéro entre deux méthodes.
  *
- * <p>Les requetes fixent la locale francaise, MockMvc etant anglophone par defaut.
+ * <p>Les requêtes fixent la locale française, MockMvc étant anglophone par défaut.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -126,7 +126,7 @@ class ExportDonneesIT extends SocleIntegration {
 
     private final ObjectMapper lecteur = new ObjectMapper();
 
-    /** Numero legal attribue a la facture de chaque membre, releve a la creation. */
+    /** Numéro légal attribue a la facture de chaque membre, releve a la création. */
     private final Map<String, String> numerosFactures = new HashMap<>();
 
     private Piece plaquettes;
@@ -156,10 +156,10 @@ class ExportDonneesIT extends SocleIntegration {
     }
 
     /**
-     * Cree un membre complet : vehicule, consentement horodate avec adresse IP,
-     * commande convertie d un panier, rendez-vous et intervention. Chaque section
-     * de l export a ainsi de quoi se remplir, et de quoi fuir, si l etancheite
-     * etait defaillante.
+     * Cree un membre complet : véhicule, consentement horodate avec adresse IP,
+     * commande convertie d'un panier, rendez-vous et intervention. Chaque section
+     * de l'export a ainsi de quoi se remplir, et de quoi fuir, si l'etancheite
+     * était defaillante.
      */
     private Utilisateur membreComplet(String email, String motDePasse, String plaque,
                                       String marque, String numeroDossier, String ip,
@@ -182,19 +182,19 @@ class ExportDonneesIT extends SocleIntegration {
                 Instant.parse("2026-03-01T08:00:00Z")));
         commande.reprendreLignes(panier.getLignes());
         // Les lignes changent de rattachement (panier_id -> commande_id) : le flush
-        // pousse ce changement de cle etrangere avant que l'export ne relise.
+        // pousse ce changement de clé etrangere avant que l'export ne relise.
         paniers.flush();
 
-        // Commande payee puis facturee par le vrai service : la facture porte un
-        // numero legal attribue par le compteur, que le test ne fabrique pas.
+        // Commande payée puis facturée par le vrai service : la facture porte un
+        // numéro légal attribue par le compteur, que le test ne fabrique pas.
         commande.confirmerPaiement(Instant.parse("2026-03-01T08:05:00Z"));
         commandes.saveAndFlush(commande);
         numerosFactures.put(email,
                 facturation.emettrePourCommande(commande.getReference()).getNumero());
 
-        // Article laisse au panier apres la commande : une piece DIFFERENTE, sinon
-        // l'ajout retrouverait la ligne deja rattachee a la commande (la collection
-        // du panier n'est pas purgee) et se heurterait a son immuabilite comptable.
+        // Article laisse au panier après la commande : une pièce DIFFERENTE, sinon
+        // l'ajout retrouverait la ligne déjà rattachée à la commande (la collection
+        // du panier n'est pas purgée) et se heurterait a son immuabilité comptable.
         panier.ajouterPiece(ampoule, 3);
         paniers.flush();
 
@@ -214,8 +214,8 @@ class ExportDonneesIT extends SocleIntegration {
 
         // Le contexte de persistance est vide avant l'export : en production celui-ci
         // s'execute dans sa propre transaction et relit tout depuis la base. Sans ce
-        // clear, les collections deja chargees ici (les lignes deplacees du panier
-        // vers la commande, notamment) masqueraient ce que les requetes rendent
+        // clear, les collections déjà chargées ici (les lignes déplacées du panier
+        // vers la commande, notamment) masqueraient ce que les requêtes rendent
         // vraiment.
         entites.flush();
         entites.clear();
@@ -252,7 +252,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .contains("Message de Volkswagen")
                 .contains("81.240.10.7")
                 .contains(numerosFactures.get("marie@exemple.be"));
-        // Rien de Jean : ni vehicule, ni dossier, ni adresse IP de consentement,
+        // Rien de Jean : ni véhicule, ni dossier, ni adresse IP de consentement,
         // ni surtout sa facture : un document comptable nominatif.
         assertThat(document)
                 .doesNotContain("2-XYZ-789").doesNotContain("Renault")
@@ -301,14 +301,14 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(devisExporte.get(0).path("lignes").size()).isEqualTo(1);
         assertThat(devisExporte.get(0).path("lignes").get(0).path("libelle").asText()).isEqualTo("Ampoule H7");
 
-        // Panier en cours : articles choisis, jamais commandes, mais detenus.
+        // Panier en cours : articles choisis, jamais commandes, mais détenus.
         JsonNode panier = donnees.path("panier_en_cours");
         assertThat(panier.path("nombre_articles").asInt()).isEqualTo(3);
         assertThat(panier.path("lignes").size()).isEqualTo(1);
         assertThat(panier.path("lignes").get(0).path("libelle").asText()).isEqualTo("Ampoule H7");
         assertThat(panier.path("lignes").get(0).path("taux_tva").decimalValue())
                 .isEqualByComparingTo("6.00");
-        // La date d'ajout vient de ligne_panier.created_at, que l'entite n'expose pas.
+        // La date d'ajout vient de ligne_panier.created_at, que l'entité n'expose pas.
         assertThat(panier.path("lignes").get(0).path("date_ajout").asText()).endsWith("Z");
         assertThat(panier.path("total_tvac").decimalValue()).isEqualByComparingTo("31.83");
 
@@ -320,8 +320,8 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(donnees.path("rendez_vous").get(0).path("prestations").size()).isEqualTo(1);
         assertThat(donnees.path("interventions").get(0).path("lignes").size()).isEqualTo(1);
 
-        // Facture : la vraie, celle du module facturation, avec le numero legal
-        // attribue par le compteur, et non un decalque de la commande payee.
+        // Facture : la vraie, celle du module facturation, avec le numéro légal
+        // attribue par le compteur, et non un decalque de la commande payée.
         JsonNode facture = donnees.path("factures").get(0);
         assertThat(facture.path("numero").asText())
                 .isEqualTo(numerosFactures.get("paul@exemple.be"))
@@ -331,10 +331,10 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(facture.path("montant_tva").decimalValue()).isEqualByComparingTo("8.40");
         assertThat(facture.path("montant_tvac").decimalValue()).isEqualByComparingTo("48.38");
         assertThat(facture.path("date_emission").asText()).endsWith("Z");
-        // Metadonnees seulement : aucun binaire, aucun chemin de fichier.
+        // Metadonnées seulement : aucun binaire, aucun chemin de fichier.
         assertThat(facture.path("pdf_archive").asBoolean()).isFalse();
 
-        // L'IP du consentement est une donnee du membre : elle sort.
+        // L'IP du consentement est une donnée du membre : elle sort.
         assertThat(donnees.path("consentements").get(0).path("adresse_ip").asText())
                 .isEqualTo("81.240.10.9");
 
@@ -401,8 +401,8 @@ class ExportDonneesIT extends SocleIntegration {
                 .doesNotContain("mot_de_passe_hache")
                 .doesNotContain("jeton-it-a-ne-jamais-exporter")
                 .doesNotContain("jeton_verification");
-        // « mot_de_passe » apparait bien dans le document, mais uniquement comme
-        // cle de la note d'exclusion qui explique pourquoi il n'y figure pas.
+        // « mot_de_passe » apparaît bien dans le document, mais uniquement comme
+        // clé de la note d'exclusion qui explique pourquoi il n'y figure pas.
         assertThat(lecteur.readTree(document).path("exclusions").path("mot_de_passe").asText())
                 .isNotBlank();
     }
@@ -420,16 +420,16 @@ class ExportDonneesIT extends SocleIntegration {
 
         JsonNode donnees = lecteur.readTree(exporter(MDP_MARIE)).path("donnees_personnelles");
 
-        // Le vehicule sort malgre le @SQLRestriction de l'entite : la ligne est
-        // toujours en base, donc la donnee est toujours detenue.
+        // Le véhicule sort malgré le @SQLRestriction de l'entité : la ligne est
+        // toujours en base, donc la donnée est toujours detenue.
         JsonNode vehicule = donnees.path("vehicules").get(0);
         assertThat(donnees.path("vehicules").size()).isEqualTo(1);
         assertThat(vehicule.path("plaque").asText()).isEqualTo("8-CHL-001");
         assertThat(vehicule.path("supprime").asBoolean()).isTrue();
         assertThat(vehicule.path("date_suppression").asText()).endsWith("Z");
 
-        // Et son historique d'atelier ne disparait pas avec lui : c'est tout
-        // l'interet d'une suppression logique.
+        // Et son historique d'atelier ne disparaît pas avec lui : c'est tout
+        // l'intérêt d'une suppression logique.
         assertThat(donnees.path("rendez_vous").size()).isEqualTo(1);
         assertThat(donnees.path("rendez_vous").get(0).path("vehicule").asText())
                 .isEqualTo("8-CHL-001");
@@ -451,7 +451,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .andExpect(redirectedUrl("http://localhost/mes-donnees?erreur=motdepasse"))
                 .andExpect(content().string(""));
 
-        // Le quota n'a pas ete consomme : le bon mot de passe aboutit dans la foulee.
+        // Le quota n'a pas été consommé : le bon mot de passe aboutit dans la foulee.
         assertThat(exporter(MDP_MARIE)).contains("5-HUG-001");
     }
 
@@ -488,7 +488,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("article 15")))
                 .andExpect(content().string(containsString("Ce que le fichier ne contient pas")))
                 .andExpect(content().string(containsString("Exporter mes données")))
-                // Champ de re-authentification present, avec sa protection CSRF.
+                // Champ de re-authentification présent, avec sa protection CSRF.
                 .andExpect(content().string(containsString("name=\"motDePasse\"")))
                 .andExpect(content().string(containsString("_csrf")));
     }

@@ -70,7 +70,7 @@ class PanierServiceTest {
         marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);
         plaquettes = new Piece(freinage, "FRE-001", "Plaquettes avant", new BigDecimal("19.99"));
-        plaquettes.setQuantiteStock(10); // taux par defaut : 21.00
+        plaquettes.setQuantiteStock(10); // taux par défaut : 21.00
         ampoule = new Piece(freinage, "ECL-001", "Ampoule H7", new BigDecimal("10.01"));
         ampoule.setTauxTva(new BigDecimal("6.00"));
         ampoule.setQuantiteStock(5);
@@ -83,7 +83,7 @@ class PanierServiceTest {
         return panier;
     }
 
-    /** A poser dans les seuls tests ou une ecriture aboutit (Mockito strict). */
+    /** À poser dans les seuls tests ou une écriture aboutit (Mockito strict). */
     private void avecEcriture() {
         when(paniers.saveAndFlush(any(Panier.class))).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -107,7 +107,7 @@ class PanierServiceTest {
             PanierVue vue = service.ajouterPiece(EMAIL, plaquettes.getReference(), 2);
 
             ArgumentCaptor<Panier> captor = ArgumentCaptor.forClass(Panier.class);
-            // Deux ecritures du MEME panier (creation puis contenu), pas deux paniers.
+            // Deux écritures du MEME panier (création puis contenu), pas deux paniers.
             verify(paniers, times(2)).saveAndFlush(captor.capture());
             assertThat(captor.getAllValues().get(0)).isSameAs(captor.getAllValues().get(1));
             assertThat(captor.getValue().getMembre()).isSameAs(marie);
@@ -203,8 +203,8 @@ class PanierServiceTest {
             avecEcriture();
             service.ajouterPiece(EMAIL, plaquettes.getReference(), 2);
 
-            // 2 deja au panier + 3 demandees = 5 > 4 en stock : refus, et la quantite
-            // remontee est ce qui peut encore etre AJOUTE (4 - 2 = 2).
+            // 2 déjà au panier + 3 demandées = 5 > 4 en stock : refus, et la quantité
+            // remontee est ce qui peut encore être AJOUTE (4 - 2 = 2).
             assertThatThrownBy(() -> service.ajouterPiece(EMAIL, plaquettes.getReference(), 3))
                     .isInstanceOf(StockInsuffisantException.class)
                     .satisfies(e -> assertThat(((StockInsuffisantException) e).getQuantiteDisponible())
@@ -261,11 +261,11 @@ class PanierServiceTest {
     @DisplayName("modification, retrait, vidage")
     class ModificationEtRetrait {
 
-        /** Panier de marie avec une ligne persistee (id 1) de 2 plaquettes. */
+        /** Panier de marie avec une ligne persistée (id 1) de 2 plaquettes. */
         private Panier panierAvecLigne() {
             Panier panier = panierExistant();
             LignePanier ligne = panier.ajouterPiece(plaquettes, 2);
-            // L'id est pose par la base a la persistence. En test unitaire, on le
+            // L'id est posé par la base a la persistence. En test unitaire, on le
             // fixe par reflexion pour pouvoir adresser la ligne comme le fera le web.
             ReflectionTestUtils.setField(ligne, "id", 1L);
             return panier;
@@ -401,7 +401,7 @@ class PanierServiceTest {
     class TotauxRm30 {
 
         /**
-         * Cas a taux mixtes, verifie a la main :
+         * Cas a taux mixtes, verifie à la main :
          * <pre>
          * Ampoule H7   : 10,01 x 3 = 30,03 HTVA. TVAC = 30,03 x 1,06 = 31,8318 -> 31,83.
          *                TVA = 31,83 - 30,03 = 1,80  (taux 6 %)

@@ -38,10 +38,10 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.eq;
 
 /**
- * Tests unitaires du service d inscription.
+ * Tests unitaires du service d'inscription.
  *
- * <p>Le repository est simule : aucun acces a la base de donnees. L horloge est figee,
- * ce qui permet de verifier l expiration des jetons sans attendre.</p>
+ * <p>Le repository est simulé : aucun accès a la base de données. L'horloge est figée,
+ * ce qui permet de vérifier l'expiration des jetons sans attendre.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("InscriptionService")
@@ -64,7 +64,7 @@ class InscriptionServiceTest {
 
     @BeforeEach
     void preparer() {
-        encodeur = spy(new BCryptPasswordEncoder(4)); // cout reduit : les tests doivent rester rapides
+        encodeur = spy(new BCryptPasswordEncoder(4)); // coût réduit : les tests doivent rester rapides
         Clock horlogeFigee = Clock.fixed(MAINTENANT, ZoneOffset.UTC);
         service = new InscriptionService(repository, encodeur, horlogeFigee, courriel,
                 new PolitiqueMotDePasse(new MotsDePasseCourants(), motDePasse -> false),
@@ -223,7 +223,7 @@ class InscriptionServiceTest {
         @Test
         @DisplayName("refuse, appelé directement, un mot de passe de quatorze caractères")
         void refuseUnMotDePasseTropCourt() {
-            // Quatorze : l ancien plancher de douze l acceptait, la politique le refuse.
+            // Quatorze : l'ancien plancher de douze l'acceptait, la politique le refuse.
             assertThatThrownBy(() -> service.inscrire(
                     "marie@exemple.be", "atelier garage", "Dupont", "Marie", Langue.fr, true, "203.0.113.1"))
                     .isInstanceOf(RegleMetierException.class)
@@ -413,7 +413,7 @@ class InscriptionServiceTest {
 
             Utilisateur resultat = service.renvoyerVerification("marie@exemple.be");
 
-            // Le jeton precedent ne peut pas etre relu en clair : un jeton neuf le remplace.
+            // Le jeton précédent ne peut pas être relu en clair : un jeton neuf le remplace.
             assertThat(resultat.getJetonVerificationHache())
                     .isNotEqualTo(JetonLien.empreinte("ancien")).hasSize(64);
             assertThat(resultat.getJetonExpiration())
@@ -447,9 +447,9 @@ class InscriptionServiceTest {
     class DemandeDeRenvoi {
 
         /**
-         * Le coeur de la garantie : les trois situations doivent etre indiscernables du
-         * dehors. Verifie ici sur le service, et de nouveau sur la reponse HTTP complete
-         * par RenvoiVerificationIT : un ecran peut trahir ce que le service tait.
+         * Le coeur de la garantie : les trois situations doivent être indiscernables du
+         * dehors. Verifie ici sur le service, et de nouveau sur la réponse HTTP complete
+         * par RenvoiVerificationIT : un écran peut trahir ce que le service tait.
          */
         @Test
         @DisplayName("ne leve rien sur une adresse inconnue et n envoie aucun courriel")
@@ -474,8 +474,8 @@ class InscriptionServiceTest {
         }
 
         /**
-         * L adresse vide passe par normaliser(), qui leve RM-01. Ce chemin doit lui
-         * aussi rester muet : une soumission a blanc ne doit pas se distinguer d une
+         * L'adresse vide passe par normaliser(), qui leve RM-01. Ce chemin doit lui
+         * aussi rester muet : une soumission à blanc ne doit pas se distinguer d'une
          * soumission valide.
          */
         @Test

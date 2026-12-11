@@ -16,22 +16,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * En-tetes de securite reellement emis sur une reponse servie.
+ * En-tetes de sécurité réellement émis sur une réponse servie.
  *
- * <p>Test d <b>integration</b> et non {@code @WebMvcTest} : ce qui doit etre prouve
- * n est pas que {@code SecuriteConfig} declare une politique, mais qu un navigateur
- * la recoit. Un test a doublures instancie sa propre chaine de filtres (celle des
+ * <p>Test d <b>intégration</b> et non {@code @WebMvcTest} : ce qui doit être prouvé
+ * n'est pas que {@code SecuriteConfig} declare une politique, mais qu'un navigateur
+ * la reçoit. Un test a doublures instancie sa propre chaine de filtres (celle des
  * {@code SecuriteTest} qui parsement les {@code @WebMvcTest} du projet) et resterait
  * vert quelle que soit la politique reelle.</p>
  *
- * <p><b>Pourquoi {@code form-action} merite un test a lui seul.</b> Le depart vers le
- * paiement est un POST dont la reponse redirige vers Mollie. Chrome et Edge
+ * <p><b>Pourquoi {@code form-action} merite un test a lui seul.</b> Le départ vers le
+ * paiement est un POST dont la réponse redirige vers Mollie. Chrome et Edge
  * appliquent {@code form-action} a la cible de cette redirection, Firefox non. Le
- * defaut ne se manifeste donc ni dans {@code verify}, ni sur la passerelle
- * bouchonnee (qui redirige vers une page interne, couverte par {@code 'self'}) ni
- * meme sur un navigateur. Il a fallu une repetition de deploiement avec le vrai
- * prestataire, menee depuis Chrome, pour le voir. A defaut de pouvoir rejouer cela
- * dans une suite de tests, c est la politique elle-meme qui est verrouillee ici.</p>
+ * défaut ne se manifeste donc ni dans {@code verify}, ni sur la passerelle
+ * bouchonnée (qui redirige vers une page interne, couverte par {@code 'self'}) ni
+ * même sur un navigateur. Il a fallu une répétition de déploiement avec le vrai
+ * prestataire, menee depuis Chrome, pour le voir. À défaut de pouvoir rejouer cela
+ * dans une suite de tests, c'est la politique elle-même qui est verrouillée ici.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,28 +64,28 @@ class EnTetesSecuriteIT extends SocleIntegration {
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("default-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy",
-                        // HTMX est servi en local : aucun CDN n a jamais ete autorise.
-                        // Le seul hote ajoute depuis est celui de Turnstile, verifie
+                        // HTMX est servi en local : aucun CDN n'a jamais été autorisé.
+                        // Le seul hôte ajoute depuis est celui de Turnstile, verifie
                         // par le test dedie ci-dessous.
                         containsString("script-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("frame-ancestors 'none'")))
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("base-uri 'self'")))
-                // Un joker sur form-action rendrait le test precedent vert tout en
-                // autorisant l envoi d un formulaire vers n importe quel tiers.
+                // Un joker sur form-action rendrait le test précédent vert tout en
+                // autorisant l'envoi d'un formulaire vers n'importe quel tiers.
                 .andExpect(header().string("Content-Security-Policy", not(containsString("*"))));
     }
 
     /**
-     * Turnstile exige deux directives, et une seule et meme origine dans les deux.
+     * Turnstile exige deux directives, et une seule et même origine dans les deux.
      *
-     * <p><b>Ce que ce test ne prouve pas</b>, et c est le point : les cles de test de
-     * Cloudflare ne contactent rien (pas d iframe, jeton factice) donc aucun test ne
-     * peut reveler qu il manque une directive. C est exactement ce qui s est produit
-     * avec {@code form-action} : la passerelle bouchonnee redirigeait vers une page
-     * interne, le defaut n existait que sur le chemin du vrai prestataire, et aucune
-     * build ne l a vu. La completude de cette politique ne se verifie qu avec une
+     * <p><b>Ce que ce test ne prouve pas</b>, et c'est le point : les clés de test de
+     * Cloudflare ne contactent rien (pas d'iframe, jeton factice) donc aucun test ne
+     * peut révéler qu'il manque une directive. C'est exactement ce qui s'est produit
+     * avec {@code form-action} : la passerelle bouchonnée redirigeait vers une page
+     * interne, le défaut n'existait que sur le chemin du vrai prestataire, et aucune
+     * build ne l'a vu. La completude de cette politique ne se verifie qu'avec une
      * vraie clé de site, sur l'hôte localhost, en observant le widget réel.</p>
      */
     @Test
@@ -96,11 +96,11 @@ class EnTetesSecuriteIT extends SocleIntegration {
                         containsString("script-src 'self' https://challenges.cloudflare.com")))
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("frame-src https://challenges.cloudflare.com")))
-                // Declaree explicitement : sans elle, connect-src retombait sur
-                // default-src, et la politique ne disait pas ce qu elle autorisait.
+                // Déclarée explicitement : sans elle, connect-src retombait sur
+                // default-src, et la politique ne disait pas ce qu'elle autorisait.
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("connect-src 'self'")))
-                // Charger la trame d un tiers chez nous n autorise pas un tiers a
+                // Charger la trame d'un tiers chez nous n'autorise pas un tiers a
                 // charger nos pages chez lui.
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("frame-ancestors 'none'")));

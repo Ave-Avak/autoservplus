@@ -31,12 +31,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Changement d adresse en deux temps (CdC 5.2.2).
+ * Changement d'adresse en deux temps (CdC 5.2.2).
  *
- * <p>Les cas de neutralite sont les plus importants du lot : ils verifient que deux
- * situations qui different en base produisent un comportement <b>indiscernable</b>
- * pour celui qui demande. Un test qui se contenterait de constater l absence
- * d exception ne prouverait rien : c est l egalite des effets observables qui
+ * <p>Les cas de neutralité sont les plus importants du lot : ils vérifient que deux
+ * situations qui différent en base produisent un comportement <b>indiscernable</b>
+ * pour celui qui demande. Un test qui se contenterait de constater l'absence
+ * d'exception ne prouverait rien : c'est l'égalité des effets observables qui
  * compte.</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -91,8 +91,8 @@ class ChangementEmailServiceTest {
 
             demander();
 
-            // Le coeur de l option A1 : tant que rien n est prouve, le compte reste
-            // joignable a l adresse d origine.
+            // Le coeur de l'option A1 : tant que rien n'est prouvé, le compte reste
+            // joignable a l'adresse d'origine.
             assertThat(membre.getEmail()).isEqualTo(ACTUELLE);
             assertThat(membre.getEmailEnAttente()).isEqualTo(CIBLE);
             assertThat(membre.getJetonChangementEmailHache()).hasSize(64);
@@ -154,9 +154,9 @@ class ChangementEmailServiceTest {
         }
 
         /**
-         * Sans cette garde, quelqu un pourrait s inscrire avec l adresse d autrui puis
-         * s en detacher avant que le titulaire ne s en apercoive : le compte porterait
-         * alors une adresse prouvee sans qu aucune ne l ait jamais ete.
+         * Sans cette garde, quelqu'un pourrait s'inscrire avec l'adresse d'autrui puis
+         * s'en détacher avant que le titulaire ne s'en apercoive : le compte porterait
+         * alors une adresse prouvée sans qu'aucune ne l'ait jamais été.
          */
         @Test
         @DisplayName("adresse d'origine non vérifiée : refus")
@@ -182,9 +182,9 @@ class ChangementEmailServiceTest {
         }
 
         /**
-         * Le plafond est consomme AVANT toute lecture liee a la cible : un decompte qui
-         * ne s incrementerait que pour les adresses libres se lirait a la milliseconde
-         * pres et rendrait le refus bavard.
+         * Le plafond est consommé AVANT toute lecture liée à la cible : un decompte qui
+         * ne s'incrementerait que pour les adresses libres se lirait a la milliseconde
+         * près et rendrait le refus bavard.
          */
         @Test
         @DisplayName("plafond atteint : refus, sans interroger la base sur la cible")
@@ -211,11 +211,11 @@ class ChangementEmailServiceTest {
 
             demander();
 
-            // Ce que le demandeur NE voit pas : aucune exception, donc le meme ecran.
+            // Ce que le demandeur NE voit pas : aucune exception, donc le même écran.
             assertThat(membre.changementEmailEnCours()).isFalse();
             verify(courriel, never()).envoyerConfirmationNouvelleAdresse(any(), anyString());
-            // Ce qu il voit : l avis a son ancienne adresse, exactement comme en cas de
-            // succes. Son absence trahirait l indisponibilite de la cible.
+            // Ce qu'il voit : l'avis a son ancienne adresse, exactement comme en cas de
+            // succès. Son absence trahirait l'indisponibilité de la cible.
             verify(courriel).envoyerAvisChangementAdresse(any());
         }
 
@@ -237,7 +237,7 @@ class ChangementEmailServiceTest {
     @DisplayName("confirmation")
     class Confirmation {
 
-        /** Le jeton en clair ne se lit que dans le lien envoye, la base n en a que l empreinte. */
+        /** Le jeton en clair ne se lit que dans le lien envoye, la base n'en a que l'empreinte. */
         private String armer() {
             cibleLibre();
             demander();
@@ -266,9 +266,9 @@ class ChangementEmailServiceTest {
         }
 
         /**
-         * L index partiel reserve l adresse contre une autre DEMANDE, pas contre une
-         * INSCRIPTION intervenue depuis. Sans ce controle la bascule echouerait au
-         * flush sur uq_utilisateur_email, c est-a-dire par une erreur technique.
+         * L'index partiel reserve l'adresse contre une autre DEMANDE, pas contre une
+         * INSCRIPTION intervenue depuis. Sans ce controle la bascule échouerait au
+         * flush sur uq_utilisateur_email, c'est-à-dire par une erreur technique.
          */
         @Test
         @DisplayName("adresse prise entre la demande et la confirmation : refus propre")
@@ -283,8 +283,8 @@ class ChangementEmailServiceTest {
                     .isEqualTo("lien-courriel.invalide");
 
             assertThat(membre.getEmail()).isEqualTo(ACTUELLE);
-            // La demande est abandonnee : la laisser vivante ferait echouer chaque
-            // nouveau clic de la meme facon, sans que le membre sache quoi faire.
+            // La demande est abandonnée : la laisser vivante ferait échouer chaque
+            // nouveau clic de la même façon, sans que le membre sache quoi faire.
             assertThat(membre.changementEmailEnCours()).isFalse();
         }
 

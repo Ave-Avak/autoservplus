@@ -20,31 +20,31 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Toute cle citee par une annotation de validation existe dans les <b>trois</b>
+ * Toute clé citée par une annotation de validation existe dans les <b>trois</b>
  * langues.
  *
- * <h2>Le defaut que ce test aurait empeche</h2>
+ * <h2>Le défaut que ce test aurait empeche</h2>
  *
- * <p>Huit cles {@code validation.*} etaient citees par {@code InscriptionForm} et
- * {@code Vehicule} sans figurer dans aucun fichier de messages. Une cle introuvable
- * n est pas une erreur au sens de Bean Validation : le message est rendu <b>tel
- * quel</b>. Le formulaire public d inscription affichait donc
- * {@code {validation.email.format}} a l utilisateur, constate en soumettant le
- * formulaire sur une application demarree, pas deduit.</p>
+ * <p>Huit clés {@code validation.*} étaient citées par {@code InscriptionForm} et
+ * {@code Vehicule} sans figurer dans aucun fichier de messages. Une clé introuvable
+ * n'est pas une erreur au sens de Bean Validation : le message est rendu <b>tel
+ * quel</b>. Le formulaire public d'inscription affichait donc
+ * {@code {validation.email.format}} a l'utilisateur, constate en soumettant le
+ * formulaire sur une application démarrée, pas déduit.</p>
  *
- * <p>Le defaut avait survecu parce que <b>rien ne le regardait</b> : aucun test ne
- * couvrait ces messages, et une cle manquante ne casse ni la compilation, ni le
- * demarrage, ni le rendu. Elle ne se voit qu a l ecran, au moment ou un visiteur se
+ * <p>Le défaut avait survécu parce que <b>rien ne le regardait</b> : aucun test ne
+ * couvrait ces messages, et une clé manquante ne casse ni la compilation, ni le
+ * démarrage, ni le rendu. Elle ne se voit qu'a l'écran, au moment où un visiteur se
  * trompe de saisie.</p>
  *
- * <h2>Pourquoi balayer les annotations plutot que verifier une liste</h2>
+ * <h2>Pourquoi balayer les annotations plutôt que vérifier une liste</h2>
  *
- * <p>Une liste de cles ecrite a la main dans un test vieillit comme le reste : elle
- * ne dit rien de la cle ajoutee demain. Ce test lit les <b>sources</b>, en extrait
- * les cles reellement citees, et echoue sur la premiere qui n est pas traduite. Meme
+ * <p>Une liste de clés écrite à la main dans un test vieillit comme le reste : elle
+ * ne dit rien de la clé ajoutee demain. Ce test lit les <b>sources</b>, en extrait
+ * les clés réellement citées, et echoue sur la première qui n'est pas traduite. Même
  * patron que {@code SchemaIT.listeDesTracesExhaustive} et
- * {@code GabaritsAccessiblesTest} : ce qui protege n est pas la declaration, c est le
- * test qui echoue quand elle cesse d etre vraie.</p>
+ * {@code GabaritsAccessiblesTest} : ce qui protege n'est pas la déclaration, c'est le
+ * test qui echoue quand elle cesse d'être vraie.</p>
  */
 @DisplayName("Cles de validation traduites")
 class ClesValidationTest {
@@ -53,9 +53,9 @@ class ClesValidationTest {
     private static final Path I18N = Path.of("src/main/resources/i18n");
 
     /**
-     * Ne retient que l attribut {@code message} d une annotation, et seulement quand
-     * sa valeur est <b>entierement</b> une cle entre accolades. Bean Validation ne
-     * resout que cette forme-la. Un message litteral ne concerne pas ce test.
+     * Ne retient que l'attribut {@code message} d'une annotation, et seulement quand
+     * sa valeur est <b>entièrement</b> une clé entre accolades. Bean Validation ne
+     * résout que cette forme-la. Un message littéral ne concerne pas ce test.
      */
     private static final Pattern MESSAGE = Pattern.compile("message\\s*=\\s*\"\\{([^}]+)}\"");
 
@@ -63,8 +63,8 @@ class ClesValidationTest {
     @DisplayName("chaque clé citée par une annotation existe en FR, NL et EN")
     void toutesLesClesSontTraduites() throws IOException {
         Set<String> citees = clesCitees();
-        // Garde-fou du garde-fou : si l extraction ne trouve plus rien, le test
-        // passerait au vert en ne verifiant rien. Le projet en cite une vingtaine.
+        // Garde-fou du garde-fou : si l'extraction ne trouve plus rien, le test
+        // passerait au vert en ne vérifiant rien. Le projet en cite une vingtaine.
         assertThat(citees)
                 .as("Aucune clé extraite : l'extraction des annotations ne fonctionne plus")
                 .hasSizeGreaterThan(10);
@@ -109,8 +109,8 @@ class ClesValidationTest {
 
     /**
      * Lecture en <b>UTF-8</b> et non par {@code Properties.load(InputStream)}, qui
-     * suppose ISO-8859-1 : les valeurs accentuees seraient illisibles. Seules les cles
-     * comptent ici, mais lire faux pour n en regarder qu une moitie serait un piege
+     * suppose ISO-8859-1 : les valeurs accentuées seraient illisibles. Seules les clés
+     * comptent ici, mais lire faux pour n'en regarder qu'une moitie serait un piege
      * pose pour le prochain.
      */
     private static Properties charger(Path fichier) throws IOException {

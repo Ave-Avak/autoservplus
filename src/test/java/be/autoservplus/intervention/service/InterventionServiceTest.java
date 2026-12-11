@@ -506,9 +506,9 @@ class InterventionServiceTest {
 
         /**
          * RM-14 vu du service : le trou de RM-15 se refermait a la source. Un ajout en
-         * PLANIFIEE ne passait par aucun controle de seuil. Il est desormais refuse,
-         * donc toute ligne parvenue au dossier a franchi le controle. Rien n est
-         * persiste, et aucun courriel de depassement ne part.
+         * PLANIFIEE ne passait par aucun controle de seuil. Il est désormais refuse,
+         * donc toute ligne parvenue au dossier a franchi le controle. Rien n'est
+         * persiste, et aucun courriel de dépassement ne part.
          */
         @Test
         @DisplayName("ajout en PLANIFIEE : refuse, rien n'est ecrit, aucun courriel (RM-14)")
@@ -544,7 +544,7 @@ class InterventionServiceTest {
     @DisplayName("chronologie des statuts (F17)")
     class Chronologie {
 
-        /** Derniere ligne d historique ecrite par le service. */
+        /** Dernière ligne d'historique écrite par le service. */
         private HistoriqueStatutIntervention derniereEntree() {
             ArgumentCaptor<HistoriqueStatutIntervention> captor =
                     ArgumentCaptor.forClass(HistoriqueStatutIntervention.class);
@@ -666,9 +666,9 @@ class InterventionServiceTest {
             Prestation chere = new Prestation(c, "REP-1", "Plaquettes", new BigDecimal("89.00"), 60);
             when(prestations.findByReference(chere.getReference())).thenReturn(Optional.of(chere));
 
-            // L ajout au-dela du seuil bascule l entite : premiere entree historisee.
+            // L'ajout au-delà du seuil bascule l'entité : première entrée historisee.
             service.ajouterLigneMainOeuvre(it.getReference(), chere.getReference(), BigDecimal.valueOf(1));
-            // La reponse du membre fait repartir le travail : seconde entree.
+            // La réponse du membre fait repartir le travail : seconde entrée.
             service.validerDepassement(it.getReference(), "marie@exemple.be");
 
             ArgumentCaptor<HistoriqueStatutIntervention> captor =
@@ -688,7 +688,7 @@ class InterventionServiceTest {
             Intervention it = new Intervention("INT-2026-0001", rdv);
             doReturn(Optional.of(it)).when(interventions).findByReference(it.getReference());
 
-            // PLANIFIEE -> TERMINEE est interdit par la machine a etats.
+            // PLANIFIEE -> TERMINEE est interdit par la machine à états.
             assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(IllegalStateException.class);
 
@@ -701,8 +701,8 @@ class InterventionServiceTest {
         void auteurResoluDepuisLeContexte() {
             Utilisateur admin = new Utilisateur("admin@garage.be", "$2a$12$h", "Garage", "Paul",
                     TypeUtilisateur.ADMINISTRATEUR);
-            // La resolution elle-meme (contexte de securite, anonyme, compte absent)
-            // est prouvee par AuteurCourantTest : ici on verifie le raccordement.
+            // La résolution elle-même (contexte de sécurité, anonyme, compte absent)
+            // est prouvée par AuteurCourantTest : ici on verifie le raccordement.
             when(auteurCourant.resoudre()).thenReturn(admin);
             Intervention it = interventionChargee();
 
@@ -724,7 +724,7 @@ class InterventionServiceTest {
                     new HistoriqueStatutIntervention(it, StatutIntervention.PLANIFIEE,
                             StatutIntervention.EN_COURS, MAINTENANT.plusSeconds(600), null, null),
                     // Suspension et reprise : percues « En cours » toutes les deux,
-                    // elles ne doivent produire aucune entree supplementaire.
+                    // elles ne doivent produire aucune entrée supplémentaire.
                     new HistoriqueStatutIntervention(it, StatutIntervention.EN_COURS,
                             StatutIntervention.SUSPENDUE, MAINTENANT.plusSeconds(1200), null, null),
                     new HistoriqueStatutIntervention(it, StatutIntervention.SUSPENDUE,
@@ -802,7 +802,7 @@ class InterventionServiceTest {
             Intervention it = new Intervention("INT-2026-0001", rdv);
             doReturn(Optional.of(it)).when(interventions).findByReference(it.getReference());
 
-            // PLANIFIEE -> TERMINEE est interdit : l exception sort avant la publication.
+            // PLANIFIEE -> TERMINEE est interdit : l'exception sort avant la publication.
             assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(IllegalStateException.class);
 

@@ -28,9 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Colonne « Auteur » du journal de securite sur la fiche : titulaire, systeme, ou autre
- * compte nomme. Un {@code auteur_id} nul servait aux deux premiers cas, que l ecran
- * confondait en « Titulaire ou systeme ».
+ * Colonne « Auteur » du journal de sécurité sur la fiche : titulaire, système, ou autre
+ * compte nomme. Un {@code auteur_id} nul servait aux deux premiers cas, que l'écran
+ * confondait en « Titulaire ou système ».
  */
 @SpringBootTest
 @AutoConfigureMockMvc

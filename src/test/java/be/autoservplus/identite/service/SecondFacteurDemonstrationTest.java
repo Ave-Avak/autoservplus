@@ -60,7 +60,7 @@ class SecondFacteurDemonstrationTest {
         return chiffrement.dechiffrer(admin.getMfaSecretChiffre(), admin.getMfaCleVersion(), admin.getId());
     }
 
-    /** Le cas de la base restauree depuis le dump : l admin existe, sans aucun secret. */
+    /** Le cas de la base restaurée depuis le dump : l'admin existe, sans aucun secret. */
     @Test
     @DisplayName("admin existant sans secret : le secret publié est posé et actif")
     void poseSiManquant() {
@@ -87,8 +87,8 @@ class SecondFacteurDemonstrationTest {
     }
 
     /**
-     * Cle maitre changee sans conserver l ancienne : le secret en place ne s ouvre plus.
-     * Le laisser en place enfermerait l admin de demonstration hors du back-office.
+     * Clé maitre changée sans conserver l'ancienne : le secret en place ne s'ouvre plus.
+     * Le laisser en place enfermerait l'admin de démonstration hors du back-office.
      */
     @Test
     @DisplayName("secret chiffré sous une clé disparue : compté comme manquant, reposé")

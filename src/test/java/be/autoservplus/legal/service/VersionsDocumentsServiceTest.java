@@ -34,9 +34,9 @@ class VersionsDocumentsServiceTest {
 
     @BeforeEach
     void construire() {
-        // Horloge figee et non systeme : la resolution filtre sur date_effet, donc elle
-        // depend du temps. Un test qui laisserait l heure courante s y glisser passerait
-        // ou echouerait selon le jour.
+        // Horloge figée et non système : la résolution filtre sur date_effet, donc elle
+        // dépend du temps. Un test qui laisserait l'heure courante s'y glisser passerait
+        // ou échouerait selon le jour.
         service = new VersionsDocumentsService(versions, Clock.fixed(MAINTENANT, ZoneOffset.UTC));
     }
 
@@ -46,9 +46,9 @@ class VersionsDocumentsServiceTest {
         when(versions.versionsEnVigueur(eq(TypeDocumentVersionne.CGV), any(), any(Pageable.class)))
                 .thenReturn(List.of());
 
-        // Une preuve sans version enregistrerait que le membre a accepte « quelque chose ».
+        // Une preuve sans version enregistrerait que le membre a accepté « quelque chose ».
         // Mieux vaut refuser la commande que produire une preuve qui ne prouve rien :
-        // l absence ne peut venir que d une base incompletement migree, jamais d une
+        // l'absence ne peut venir que d'une base incompletement migrée, jamais d'une
         // saisie utilisateur, donc aucun parcours legitime ne bute ici.
         assertThatThrownBy(() -> service.versionCourante(TypeDocumentVersionne.CGV))
                 .isInstanceOf(IllegalStateException.class)

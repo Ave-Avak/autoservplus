@@ -21,15 +21,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Vitrine publique : accueil et page de contact.
  *
- * <p>Tests d <b>integration</b> et non {@code @WebMvcTest}, pour la meme raison que
- * les documents legaux : ce qui doit etre prouve n est pas qu une route est
- * declaree, mais qu elle rend un document contenant reellement les coordonnees du
+ * <p>Tests d <b>intégration</b> et non {@code @WebMvcTest}, pour la même raison que
+ * les documents légaux : ce qui doit être prouvé n'est pas qu'une route est
+ * déclarée, mais qu'elle rend un document contenant réellement les coordonnées du
  * garage et ses horaires. Un test a doublures resterait vert si la page se
- * construisait a vide.</p>
+ * construisait à vide.</p>
  *
  * <p>Les horaires attendus sont ceux du seed V10 : ouverture du lundi au vendredi
- * plus le samedi matin, dimanche ferme. Le test lit donc la meme source que
- * l agenda de reservation, ce qui est precisement le point defendu : deux sources
+ * plus le samedi matin, dimanche ferme. Le test lit donc la même source que
+ * l'agenda de réservation, ce qui est précisément le point défendu : deux sources
  * finiraient par diverger.</p>
  */
 @SpringBootTest
@@ -44,9 +44,9 @@ class VitrineIT extends SocleIntegration {
     class Contact {
 
         /**
-         * Anonyme, et pas seulement « non authentifie » : l article VI.45 CDE veut
+         * Anonyme, et pas seulement « non authentifie » : l'article VI.45 CDE veut
          * que ces informations soient accessibles avant que le consommateur ne soit
-         * lie, donc avant toute creation de compte.
+         * lie, donc avant toute création de compte.
          */
         @Test
         @DisplayName("est servie au visiteur sans compte")
@@ -57,10 +57,10 @@ class VitrineIT extends SocleIntegration {
         }
 
         /**
-         * Les mentions de l article VI.45 viennent de la configuration
-         * {@code autoservplus.garage.*}, celle qui imprime l en-tete des factures.
-         * Les valeurs attendues sont les valeurs de demonstration livrees : le test
-         * echouerait si la page se mettait a ecrire ses propres coordonnees.
+         * Les mentions de l'article VI.45 viennent de la configuration
+         * {@code autoservplus.garage.*}, celle qui imprime l'en-tête des factures.
+         * Les valeurs attendues sont les valeurs de démonstration livrées : le test
+         * échouerait si la page se mettait à écrire ses propres coordonnées.
          */
         @Test
         @DisplayName("porte l identite legale lue de la configuration")
@@ -77,16 +77,16 @@ class VitrineIT extends SocleIntegration {
         void horairesDeLaBase() throws Exception {
             mvc.perform(get("/contact").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(containsString("Lundi")))
-                    // Matin et apres-midi restent distincts : le seed pose deux plages
+                    // Matin et après-midi restent distincts : le seed pose deux plages
                     // le lundi, les fusionner annoncerait une ouverture a midi.
                     .andExpect(content().string(containsString("08:00 - 12:00")))
                     .andExpect(content().string(containsString("13:00 - 18:00")));
         }
 
         /**
-         * Le dimanche n a aucune plage au seed. La ligne doit exister et dire
-         * « Fermé » : une ligne absente ne distingue pas une fermeture d une saisie
-         * oubliee, et c est le lecteur qui paie la difference en se deplacant.
+         * Le dimanche n'a aucune plage au seed. La ligne doit exister et dire
+         * « Fermé » : une ligne absente ne distingue pas une fermeture d'une saisie
+         * oubliée, et c'est le lecteur qui paie la différence en se deplacant.
          */
         @Test
         @DisplayName("annonce Ferme le jour sans plage plutot que d omettre la ligne")
@@ -97,9 +97,9 @@ class VitrineIT extends SocleIntegration {
         }
 
         /**
-         * WCAG 3.1.1 : l attribut de langue suit la locale servie. Le libelle traduit
-         * et l attribut sont verifies <b>ensemble</b> : les dissocier laisserait
-         * revenir le defaut que F6 a corrige, une page annoncant une langue et en
+         * WCAG 3.1.1 : l'attribut de langue suit la locale servie. Le libellé traduit
+         * et l'attribut sont vérifiés <b>ensemble</b> : les dissocier laisserait
+         * revenir le défaut que F6 a corrigé, une page annonçant une langue et en
          * servant une autre.
          */
         @Test
@@ -112,9 +112,9 @@ class VitrineIT extends SocleIntegration {
         }
 
         /**
-         * Le plan d acces est un lien sortant, pas une carte embarquee : aucune
-         * ressource tierce n est chargee, donc la CSP {@code script-src 'self'} reste
-         * intacte et aucun traceur ne s installe sur une page publique.
+         * Le plan d'accès est un lien sortant, pas une carte embarquée : aucune
+         * ressource tierce n'est chargée, donc la CSP {@code script-src 'self'} reste
+         * intacte et aucun traceur ne s'installe sur une page publique.
          */
         @Test
         @DisplayName("propose un plan sans charger de ressource tierce")
@@ -160,8 +160,8 @@ class VitrineIT extends SocleIntegration {
     class Accueil {
 
         /**
-         * L accueil ne portait aucun lien public : ni catalogue, ni contact. La
-         * moitie « vitrine » du site n etait atteignable qu en connaissant les
+         * L'accueil ne portait aucun lien public : ni catalogue, ni contact. La
+         * moitie « vitrine » du site n'était atteignable qu'en connaissant les
          * adresses.
          */
         @Test

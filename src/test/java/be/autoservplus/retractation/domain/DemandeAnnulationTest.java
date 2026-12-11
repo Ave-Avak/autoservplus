@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Machine a etats de la demande de retractation (F30, RM-23) : les gardes vivent
- * dans l entite, pas dans le service. Un second appelant ne peut pas les
+ * Machine a états de la demande de rétractation (F30, RM-23) : les gardes vivent
+ * dans l'entité, pas dans le service. Un second appelant ne peut pas les
  * contourner en oubliant de les recopier.
  */
 @DisplayName("DemandeAnnulation")
@@ -63,9 +63,9 @@ class DemandeAnnulationTest {
     @Test
     @DisplayName("le motif du membre est facultatif : vide ou blanc vaut absence")
     void motifMembreFacultatif() {
-        // Le droit de retractation est inconditionnel (CDE art. VI.47) : exiger un
-        // motif poserait une condition la ou la loi n en pose aucune. La colonne
-        // reste NULL plutot que de contenir une chaine vide.
+        // Le droit de rétractation est inconditionnel (CDE art. VI.47) : exiger un
+        // motif poserait une condition là où la loi n'en pose aucune. La colonne
+        // reste NULL plutôt que de contenir une chaine vide.
         assertThat(new DemandeAnnulation(commande, null, MAINTENANT).getMotifMembre()).isNull();
         assertThat(new DemandeAnnulation(commande, "   ", MAINTENANT).getMotifMembre()).isNull();
         assertThat(new DemandeAnnulation(commande, "  trop cher  ", MAINTENANT).getMotifMembre())
@@ -83,9 +83,9 @@ class DemandeAnnulationTest {
 
             demande.valider(note, admin, MAINTENANT.plusSeconds(3600));
 
-            // Un seul geste, parce que ck_demande_annulation_avoir refuse l etat
-            // intermediaire « validee sans avoir » : transitionner puis rattacher
-            // produirait, entre les deux ecritures, une ligne que la base rejette.
+            // Un seul geste, parce que ck_demande_annulation_avoir refuse l'état
+            // intermédiaire « validée sans avoir » : transitionner puis rattacher
+            // produirait, entre les deux écritures, une ligne que la base rejette.
             assertThat(demande.getStatut()).isEqualTo(StatutDemandeAnnulation.VALIDEE);
             assertThat(demande.getAvoir()).isSameAs(note);
             assertThat(demande.getDecidePar()).isSameAs(admin);

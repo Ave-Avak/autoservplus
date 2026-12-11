@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
  * Tests du pont entre les comptes AutoServ+ et Spring Security.
  *
  * <p>Cette classe decide qui peut se connecter : compte actif, compte non verifie,
- * compte verrouille. Ses regles conditionnent l acces a toute l application.</p>
+ * compte verrouille. Ses règles conditionnent l'accès a toute l'application.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("UtilisateurDetailsService")

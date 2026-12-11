@@ -18,14 +18,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Garde-fous sur {@code css/autoservplus.css}.
  *
- * <p>{@code :invalid} colorait en rouge tout champ requis des l affichage, avant toute
- * saisie : un formulaire vierge se presentait comme une erreur. {@code :user-invalid}
- * n agit qu apres interaction. Le retour de {@code :invalid}, raccourci tentant, est
+ * <p>{@code :invalid} colorait en rouge tout champ requis dès l'affichage, avant toute
+ * saisie : un formulaire vierge se présentait comme une erreur. {@code :user-invalid}
+ * n'agit qu'après interaction. Le retour de {@code :invalid}, raccourci tentant, est
  * refuse ici.</p>
  *
- * <p>Les contrastes sont calcules depuis la feuille. Les liens de langue (1.13:1) et
- * l indicateur de focus (2.40:1) etaient illisibles sur le bleu de l en-tete, alors que
- * le commentaire de tete de la feuille annoncait des contrastes conformes. Les couleurs
+ * <p>Les contrastes sont calculés depuis la feuille. Les liens de langue (1.13:1) et
+ * l'indicateur de focus (2.40:1) étaient illisibles sur le bleu de l'en-tête, alors que
+ * le commentaire de tête de la feuille annonçait des contrastes conformes. Les couleurs
  * sont relues dans la feuille, variables resolues, et le ratio est celui de WCAG 2.1.</p>
  */
 @DisplayName("Feuille de style")
@@ -56,7 +56,7 @@ class FeuilleDeStyleTest {
                 .isFalse();
     }
 
-    /** Technique C40 : l un des deux anneaux tient 3:1 sur chacun des fonds du site. */
+    /** Technique C40 : l'un des deux anneaux tient 3:1 sur chacun des fonds du site. */
     @Test
     @DisplayName("focus à deux couleurs : au moins 3:1 sur fond blanc comme sur le bleu de l'en-tête")
     void focusLisibleSurLesDeuxFonds() {

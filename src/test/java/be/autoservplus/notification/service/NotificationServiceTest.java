@@ -44,9 +44,9 @@ import static org.mockito.Mockito.when;
 /**
  * Tests unitaires de {@link NotificationService} (BL-6).
  *
- * <p>{@link StaticMessageSource} plutot qu un mock de {@code MessageSource} : on veut
- * verifier que le service <b>compose le message</b> a partir du type et de l argument,
- * pas seulement qu il appelle une methode.</p>
+ * <p>{@link StaticMessageSource} plutôt qu'un mock de {@code MessageSource} : on veut
+ * vérifier que le service <b>compose le message</b> à partir du type et de l'argument,
+ * pas seulement qu'il appelle une méthode.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

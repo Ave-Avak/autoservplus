@@ -25,17 +25,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Deploiement <b>sans</b> Turnstile : le cas par defaut, et celui qui etait casse.
+ * Déploiement <b>sans</b> Turnstile : le cas par défaut, et celui qui était casse.
  *
- * <p>{@code application.yml} declare {@code cle-secrete} avec une valeur par defaut
- * vide. Un {@code @ConditionalOnProperty} sur le seul nom la jugeait presente : le
- * verificateur naissait avec une cle vide, aucun jeton ne lui parvenait puisque le
- * widget n etait pas rendu, et il refusait <b>chaque soumission, en silence, sur la
- * page du cas nominal</b>. Inscription, renvoi de verification et mot de passe oublie
- * etaient morts sur tout deploiement sans Turnstile.</p>
+ * <p>{@code application.yml} declare {@code cle-secrete} avec une valeur par défaut
+ * vide. Un {@code @ConditionalOnProperty} sur le seul nom la jugeait présente : le
+ * vérificateur naissait avec une clé vide, aucun jeton ne lui parvenait puisque le
+ * widget n'était pas rendu, et il refusait <b>chaque soumission, en silence, sur la
+ * page du cas nominal</b>. Inscription, renvoi de vérification et mot de passe oublie
+ * étaient morts sur tout déploiement sans Turnstile.</p>
  *
- * <p>Une cle vide n est pas une cle : la condition le dit desormais, et ce test le
- * verifie par l effet, un compte est reellement cree.</p>
+ * <p>Une clé vide n'est pas une clé : la condition le dit désormais, et ce test le
+ * verifie par l'effet, un compte est réellement cree.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,8 +67,8 @@ class TurnstileAbsentIT extends SocleIntegration {
     }
 
     /**
-     * Le cas qui fait le travail : sans jeton et sans Turnstile, l inscription aboutit.
-     * C est exactement ce qui ne marchait plus.
+     * Le cas qui fait le travail : sans jeton et sans Turnstile, l'inscription aboutit.
+     * C'est exactement ce qui ne marchait plus.
      */
     @Test
     @DisplayName("aucune clé : l'inscription aboutit sans jeton")

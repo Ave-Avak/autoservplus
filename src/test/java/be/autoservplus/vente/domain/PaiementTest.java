@@ -17,10 +17,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Machines a etats du paiement et de la commande : les gardes vivent dans les
- * entites, en particulier celles qui tranchent la course job d expiration /
+ * Machines a états du paiement et de la commande : les gardes vivent dans les
+ * entités, en particulier celles qui tranchent la course job d'expiration /
  * webhook tardif, une PAYEE ne redevient pas ANNULEE, une ANNULEE ne devient
- * pas PAYEE, un REUSSI est irreversible.
+ * pas PAYEE, un REUSSI est irréversible.
  */
 @DisplayName("Machines a etats paiement et commande")
 class PaiementTest {
@@ -134,7 +134,7 @@ class PaiementTest {
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.INITIE);
             assertThat(paiement.getCleIdempotence()).isNotBlank();
 
-            // Un webhook « paid » peut arriver sans que « pending » ait ete vu.
+            // Un webhook « paid » peut arriver sans que « pending » ait été vu.
             paiement.confirmer(MAINTENANT.plusSeconds(60));
 
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REUSSI);
@@ -173,8 +173,8 @@ class PaiementTest {
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
             assertThat(paiement.getReferenceRemboursement()).isEqualTo("re_fictif_0001");
             assertThat(paiement.estTermine()).isTrue();
-            // La date de finalisation date l encaissement, pas le remboursement :
-            // c est elle que porte la facture immuable, elle ne se reecrit pas.
+            // La date de finalisation date l'encaissement, pas le remboursement :
+            // c'est elle que porte la facture immuable, elle ne se réécrit pas.
             assertThat(paiement.getDateFinalisation()).isEqualTo(MAINTENANT);
             assertThatThrownBy(() -> paiement.rembourser("re_fictif_0002"))
                     .isInstanceOf(IllegalStateException.class);
@@ -195,8 +195,8 @@ class PaiementTest {
         @Test
         @DisplayName("la cle d'idempotence du remboursement est stable et distincte de celle du paiement")
         void cleIdempotenceRemboursement() {
-            // Stable : un rejeu envoie la meme cle, le prestataire ne rembourse
-            // qu une fois. Une cle tiree au hasard donnerait la garantie inverse.
+            // Stable : un rejeu envoie la même clé, le prestataire ne rembourse
+            // qu'une fois. Une clé tirée au hasard donnerait la garantie inverse.
             assertThat(paiement.cleIdempotenceRemboursement())
                     .isEqualTo(paiement.cleIdempotenceRemboursement())
                     .isNotEqualTo(paiement.getCleIdempotence())
@@ -265,8 +265,8 @@ class PaiementTest {
 
             commande.rembourser(MAINTENANT.plusSeconds(86_400));
 
-            // REMBOURSEE et non ANNULEE : une commande encaissee puis contre-passee
-            // n est pas une commande jamais payee.
+            // REMBOURSEE et non ANNULEE : une commande encaissée puis contre-passée
+            // n'est pas une commande jamais payée.
             assertThat(commande.getStatut()).isEqualTo(StatutCommande.REMBOURSEE);
             assertThat(commande.getMotifAnnulation())
                     .isEqualTo(MotifAnnulationCommande.RETRACTATION_F30);

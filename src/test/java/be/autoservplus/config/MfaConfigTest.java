@@ -18,8 +18,8 @@ class MfaConfigTest {
     private static final String CLE_32_OCTETS = Base64.getEncoder().encodeToString(new byte[32]);
 
     /**
-     * Plus de profil d exception : le refus ne depend que de la presence de la cle. La
-     * methode ne recoit d ailleurs plus l environnement : aucun profil ne peut l assouplir.
+     * Plus de profil d'exception : le refus ne dépend que de la présence de la clé. La
+     * méthode ne reçoit d'ailleurs plus l'environnement : aucun profil ne peut l'assouplir.
      */
     @ParameterizedTest(name = "cle « {0} »")
     @NullAndEmptySource

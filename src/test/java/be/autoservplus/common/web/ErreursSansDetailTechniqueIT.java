@@ -31,18 +31,18 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Aucune reponse d erreur ne porte de detail technique ni la page Whitelabel, en HTML
+ * Aucune réponse d'erreur ne porte de détail technique ni la page Whitelabel, en HTML
  * comme en JSON, sur un vrai serveur.
  *
- * <p>Le test demarre un vrai serveur. Une exception non rattrapee repasse par le
+ * <p>Le test demarre un vrai serveur. Une exception non rattrapée repasse par le
  * conteneur ({@code sendError}, puis dispatch {@code ERROR} vers {@code /error}).
- * MockMvc ne fait jamais ce second passage, c est donc la que la trace sortait sans
- * qu aucun test la voie.</p>
+ * MockMvc ne fait jamais ce second passage, c'est donc la que la trace sortait sans
+ * qu'aucun test la voie.</p>
  *
- * <p>Il reprend les valeurs de devtools. Hors devtools, Spring Boot ne revele deja
- * rien : un test sans elles passerait avec ou sans le reglage d {@code application.yml}.
- * L initialiseur les inscrit en derniere position, comme devtools : le test echoue des
- * que {@code server.error.*} cesse d etre pose explicitement.</p>
+ * <p>Il reprend les valeurs de devtools. Hors devtools, Spring Boot ne revele déjà
+ * rien : un test sans elles passerait avec ou sans le reglage d'{@code application.yml}.
+ * L'initialiseur les inscrit en dernière position, comme devtools : le test echoue des
+ * que {@code server.error.*} cesse d'être posé explicitement.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = ErreursSansDetailTechniqueIT.CommeDevtools.class)
@@ -53,7 +53,7 @@ class ErreursSansDetailTechniqueIT extends SocleIntegration {
     private static final String MOT_DE_PASSE = "phrase de passe du test des erreurs techniques";
     private static final String[] INTERDITS = {"Whitelabel", "Exception", "at org.", "introuvable :"};
 
-    /** Les valeurs que devtools pose en developpement, au rang le plus faible. */
+    /** Les valeurs que devtools pose en développement, au rang le plus faible. */
     static class CommeDevtools implements ApplicationContextInitializer<ConfigurableApplicationContext> {
         @Override
         public void initialize(ConfigurableApplicationContext contexte) {
@@ -99,7 +99,7 @@ class ErreursSansDetailTechniqueIT extends SocleIntegration {
         assertThat(connexion.headers().firstValue("Location")).hasValueSatisfying(l -> assertThat(l).endsWith("/mon-compte"));
     }
 
-    /** La page traduite en HTML, et la reponse JSON du meme chemin sans aucun detail. */
+    /** La page traduite en HTML, et la réponse JSON du même chemin sans aucun détail. */
     private void verifier(String chemin, int statut, String langue, String titre) throws Exception {
         HttpResponse<String> page = lire(chemin, "text/html", langue);
         assertThat(page.statusCode()).as(chemin).isEqualTo(statut);

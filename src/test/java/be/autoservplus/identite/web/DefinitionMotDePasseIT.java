@@ -42,9 +42,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Creation d un administrateur, lien de definition, reinitialisation du second facteur.
+ * Création d'un administrateur, lien de définition, réinitialisation du second facteur.
  *
- * <p>Le lien est lu sur le port de notification, la ou il part reellement, et non
+ * <p>Le lien est lu sur le port de notification, là où il part réellement, et non
  * fabriqué par le test : c'est le défaut du 404 du paiement fictif, resté invisible à la
  * build parce que le test produisait lui-même l'étape suivante.</p>
  */
@@ -80,7 +80,7 @@ class DefinitionMotDePasseIT extends SocleIntegration {
         return user(chef.getEmail()).roles("SUPER_ADMINISTRATEUR");
     }
 
-    /** Cree un administrateur par l ecran et rend le jeton tel qu il est parti. */
+    /** Cree un administrateur par l'écran et rend le jeton tel qu'il est parti. */
     private String creerAdministrateur(String email) throws Exception {
         mvc.perform(post("/admin/comptes/administrateurs/nouveau").with(commeChef()).with(csrf())
                         .param("email", email).param("prenom", "Ana").param("nom", "Lopez"))
@@ -92,7 +92,7 @@ class DefinitionMotDePasseIT extends SocleIntegration {
         ArgumentCaptor<String> lien = ArgumentCaptor.forClass(String.class);
         verify(courriel, atLeastOnce()).envoyerLienDefinitionMotDePasse(
                 argThat(u -> u.getEmail().equals(email)), lien.capture());
-        // Lien absolu, sur l adresse publique du deploiement.
+        // Lien absolu, sur l'adresse publique du déploiement.
         assertThat(lien.getValue()).startsWith("http").contains(PREFIXE_LIEN);
         return lien.getValue().substring(lien.getValue().indexOf(PREFIXE_LIEN) + PREFIXE_LIEN.length());
     }
@@ -130,8 +130,8 @@ class DefinitionMotDePasseIT extends SocleIntegration {
     }
 
     /**
-     * Quarante caracteres accentues : sous l ancien maximum de cent, mais quatre-vingts
-     * octets, que BCrypt refuse par une exception. Le formulaire doit l arreter avant.
+     * Quarante caractères accentues : sous l'ancien maximum de cent, mais quatre-vingts
+     * octets, que BCrypt refuse par une exception. Le formulaire doit l'arrêter avant.
      */
     @Test
     @DisplayName("au-delà de 72 octets : refus lisible sur le formulaire, pas d'erreur 500")
@@ -165,7 +165,7 @@ class DefinitionMotDePasseIT extends SocleIntegration {
         assertThat(defini.doitChangerMotDePasse()).isFalse();
         assertThat(encodeur.matches(CHOISI, defini.getMotDePasseHache())).isTrue();
 
-        // Rejoue : meme page que pour un lien inconnu ou expire.
+        // Rejoue : même page que pour un lien inconnu ou expire.
         mvc.perform(post("/compte/definition").with(csrf()).locale(Locale.FRENCH)
                         .param("jeton", jeton).param("motDePasse", "autre phrase encore plus longue")
                         .param("confirmation", "autre phrase encore plus longue"))
@@ -173,7 +173,7 @@ class DefinitionMotDePasseIT extends SocleIntegration {
                 .andExpect(content().string(not(containsString("name=\"motDePasse\""))));
         assertThat(encodeur.matches(CHOISI, parEmail(email).getMotDePasseHache())).isTrue();
 
-        // Premiere connexion : le second facteur s impose aussitot.
+        // Première connexion : le second facteur s'impose aussitôt.
         mvc.perform(post("/connexion").with(csrf()).param("email", email).param("password", CHOISI))
                 .andExpect(redirectedUrl("/connexion/etape/enrolement"));
     }

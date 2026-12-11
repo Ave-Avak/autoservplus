@@ -49,17 +49,17 @@ import static org.mockito.Mockito.verify;
  * une transaction rollbackee.
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, contrairement aux
- * autres IT : envelopper les tests dans une transaction rollbackee empecherait tout
- * commit, et le listener {@code AFTER_COMMIT} ne se declencherait jamais. Le contrat
- * teste est precisement le commit. Consequence : les donnees inserees restent en base
- * du conteneur (jetable, un par classe), d ou les fixtures a suffixe unique.</p>
+ * autres IT : envelopper les tests dans une transaction rollbackee empêcherait tout
+ * commit, et le listener {@code AFTER_COMMIT} ne se déclencherait jamais. Le contrat
+ * teste est précisément le commit. Conséquence : les données insérées restent en base
+ * du conteneur (jetable, un par classe), d'où les fixtures a suffixe unique.</p>
  */
 @SpringBootTest
 @WithMockUser(username = "admin@garage.be", roles = "ADMINISTRATEUR")
 @DisplayName("Notification de cloture d'intervention (integration)")
 class NotificationInterventionIT extends SocleIntegration {
 
-    /** Numeros de RDV et creneaux uniques : sans rollback, chaque test laisse ses donnees. */
+    /** Numéros de RDV et créneaux uniques : sans rollback, chaque test laisse ses données. */
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
 
     @Autowired private InterventionService service;
@@ -76,8 +76,8 @@ class NotificationInterventionIT extends SocleIntegration {
 
     @BeforeEach
     void setUp() {
-        // Fixtures partagees, creees au premier test puis reutilisees : sans rollback,
-        // une recreation violerait les contraintes d unicite (email, plaque).
+        // Fixtures partagées, créées au premier test puis reutilisées : sans rollback,
+        // une recreation violerait les contraintes d'unicité (email, plaque).
         transactions.executeWithoutResult(statut -> {
             Utilisateur marie = utilisateurs.findByEmail("marie@exemple.be")
                     .orElseGet(() -> utilisateurs.save(MembresDeTest.membre(
@@ -94,11 +94,11 @@ class NotificationInterventionIT extends SocleIntegration {
     }
 
     /**
-     * Un RDV sur un creneau unique (contrainte d exclusion) et son intervention
+     * Un RDV sur un créneau unique (contrainte d'exclusion) et son intervention
      * EN_COURS. La fixture est construite DANS une transaction : le constructeur de
      * {@code Rdv} verifie RM-06 via {@code vehicule.appartientA(membre)}, et le membre
-     * d un vehicule recharge est un proxy lazy, hors session, il ne s initialise pas.
-     * La transaction est committee avant le test : c est le commit de {@code terminer},
+     * d'un véhicule recharge est un proxy lazy, hors session, il ne s'initialise pas.
+     * La transaction est committée avant le test : c'est le commit de {@code terminer},
      * pas celui-ci, que le test observe.
      */
     private UUID interventionEnCours() {
@@ -108,7 +108,7 @@ class NotificationInterventionIT extends SocleIntegration {
             Vehicule golf = vehicules.findAll().stream()
                     .filter(v -> "1-ABC-123".equals(v.getPlaque()))
                     .findFirst().orElseThrow();
-            // Catalogue et postes seedes par V16/V17 : on reutilise plutot que dupliquer.
+            // Catalogue et postes seedes par V16/V17 : on reutilise plutôt que dupliquer.
             Prestation prestation = prestations.findByActifTrueOrderByLibelleAsc().get(0);
             PosteAtelier poste = postes.findAll().get(0);
             Rdv rdv = rdvs.saveAndFlush(new Rdv("RDV-IT-NOTIF-%04d".formatted(n), marie, golf, poste,
@@ -127,8 +127,8 @@ class NotificationInterventionIT extends SocleIntegration {
 
         service.terminer(ref, RelevesDeTest.complet());
 
-        // Le listener AFTER_COMMIT s execute de maniere synchrone au commit : la
-        // verification peut suivre immediatement l appel.
+        // Le listener AFTER_COMMIT s'execute de manière synchrone au commit : la
+        // vérification peut suivre immédiatement l'appel.
         ArgumentCaptor<DetailsInterventionTerminee> captor =
                 ArgumentCaptor.forClass(DetailsInterventionTerminee.class);
         verify(courriel).envoyerInterventionTerminee(captor.capture());

@@ -53,10 +53,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Rendu du formulaire de prise de rendez-vous.
  *
- * <p>Verifie que les bornes de la fenetre de reservation sont poussees dans le HTML au
- * format ISO yyyy-MM-dd. C est ce format qu attend l input HTML5 <code>type="date"</code> :
- * le rendre au format belge dd/MM/yyyy casserait la validation cote navigateur. Les
- * valeurs viennent du service. Le test fige la fenetre pour verifier la sortie exacte.</p>
+ * <p>Verifie que les bornes de la fenêtre de réservation sont poussées dans le HTML au
+ * format ISO yyyy-MM-dd. C'est ce format qu'attend l'input HTML5 <code>type="date"</code> :
+ * le rendre au format belge dd/MM/yyyy casserait la validation côté navigateur. Les
+ * valeurs viennent du service. Le test fige la fenêtre pour vérifier la sortie exacte.</p>
  */
 @WebMvcTest(RdvController.class)
 @DisplayName("RdvController : formulaire")
@@ -142,19 +142,19 @@ class RdvControllerFormulaireTest {
                         Matchers.hasProperty("prestations", Matchers.empty())));
     }
 
-    // --- routage des refus metier vers les champs du formulaire -----------------------
+    // --- routage des refus métier vers les champs du formulaire -----------------------
     //
-    // Le routage se fait par TYPE d exception, plus par le code de regle : chaque
-    // branche est testee contre le rendu reel du template, prefixe [RM-xx] banni.
+    // Le routage se fait par TYPE d'exception, plus par le code de regle : chaque
+    // branche est testee contre le rendu réel du template, prefixe [RM-xx] banni.
 
-    /** Stubs necessaires au re-rendu du formulaire apres un refus (retourFormulaire). */
+    /** Stubs nécessaires au re-rendu du formulaire après un refus (retourFormulaire). */
     private void stubsFormulaire() {
         when(rdvs.premierJourReservable()).thenReturn(LocalDate.of(2026, 9, 15));
         when(rdvs.dernierJourReservable()).thenReturn(LocalDate.of(2026, 11, 14));
         when(rdvs.prestationsProposees()).thenReturn(Map.of());
         when(rdvs.creneauxPour(any(), any())).thenReturn(List.of());
-        // Au moins un vehicule : sans lui, le template court-circuite le formulaire
-        // (« enregistrez d'abord un vehicule ») et aucune erreur de champ ne s affiche.
+        // Au moins un véhicule : sans lui, le template court-circuite le formulaire
+        // (« enregistrez d'abord un véhicule ») et aucune erreur de champ ne s'affiche.
         when(vehicules.vuesDuMembre("membre@exemple.be")).thenReturn(List.of(
                 new VehiculeVue(UUID.randomUUID(), "1-ABC-123", "VW", "Golf",
                         "DIESEL", (short) 2020, 100000, null, "VW Golf (1-ABC-123)")));
@@ -254,7 +254,7 @@ class RdvControllerFormulaireTest {
                 .andExpect(status().isOk())
                 // Le plafond porte sur le COMPTE : l'ancrer sous « prestations »
                 // disait au membre de corriger un choix qui n'est pas en cause.
-                // Zero erreur de CHAMP, exactement une erreur GLOBALE.
+                // Zéro erreur de CHAMP, exactement une erreur GLOBALE.
                 .andExpect(resultat -> {
                     BindingResult liaison = (BindingResult) resultat.getModelAndView()
                             .getModel().get(BindingResult.MODEL_KEY_PREFIX + "formulaire");

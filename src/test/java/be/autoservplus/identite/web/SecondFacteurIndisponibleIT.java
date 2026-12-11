@@ -43,10 +43,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Secret TOTP indechiffrable, de bout en bout par le formulaire de connexion.
  *
- * <p>Classe a part : l espion sur le depot des codes de secours change le contexte
- * Spring, et le reste des cas de connexion n en a pas besoin. L espion est la seule
- * preuve que la recherche des codes n a pas eu lieu : un code non consomme le serait
- * aussi apres une comparaison sans succes.</p>
+ * <p>Classe à part : l'espion sur le dépôt des codes de secours change le contexte
+ * Spring, et le reste des cas de connexion n'en a pas besoin. L'espion est la seule
+ * preuve que la recherche des codes n'a pas eu lieu : un code non consomme le serait
+ * aussi après une comparaison sans succès.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -57,7 +57,7 @@ class SecondFacteurIndisponibleIT extends SocleIntegration {
     private static final String MOT_DE_PASSE = "phrase de passe du test indisponible";
     private static final byte[] SECRET = "secret de vingt octs".getBytes();
     private static final String CODE_SECOURS = "ABCD-2345";
-    /** Aucune cle maitre de cette version : le cas d une cle perdue. */
+    /** Aucune clé maitre de cette version : le cas d'une clé perdue. */
     private static final short VERSION_INCONNUE = 99;
 
     @Autowired private MockMvc mvc;
@@ -91,7 +91,7 @@ class SecondFacteurIndisponibleIT extends SocleIntegration {
         assertThat(connexion.getResponse().getRedirectedUrl()).isEqualTo("/connexion/etape/second-facteur");
         MockHttpSession session = (MockHttpSession) connexion.getRequest().getSession(false);
 
-        // Le code de secours VALIDE, par son champ : s il etait essaye, il serait accepte.
+        // Le code de secours VALIDE, par son champ : s'il était essayé, il serait accepté.
         MvcResult reponse = mvc.perform(post("/connexion/etape/second-facteur").session(session)
                 .with(csrf()).locale(Locale.FRENCH)
                 .param("mode", "secours").param("code", CODE_SECOURS)).andReturn();
@@ -115,7 +115,7 @@ class SecondFacteurIndisponibleIT extends SocleIntegration {
         assertThat(evenements.evenementsDe(admin.getId())).extracting(e -> e.getType())
                 .doesNotContain(TypeEvenementSecurite.SECOND_FACTEUR_ECHEC,
                         TypeEvenementSecurite.CODE_SECOURS_CONSOMME);
-        // La connexion reste partielle : rien n a ete ouvert.
+        // La connexion reste partielle : rien n'a été ouvert.
         assertThat(mvc.perform(get("/mon-compte").session(session))
                 .andReturn().getResponse().getRedirectedUrl()).isEqualTo(EtapeConnexion.PREFIXE);
     }

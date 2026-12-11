@@ -32,8 +32,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Emission de la note de credit (F30) : contre-passation exacte, idempotence
- * applicative et appartenance. La continuite de la numerotation, elle, se prouve
+ * Émission de la note de crédit (F30) : contre-passation exacte, idempotence
+ * applicative et appartenance. La continuité de la numérotation, elle, se prouve
  * contre une vraie base ({@code NumerotationAvoirIT}).
  */
 @ExtendWith(MockitoExtension.class)
@@ -74,8 +74,8 @@ class AvoirServiceTest {
 
         Avoir avoir = service.contrePasser(facture, Avoir.MOTIF_RETRACTATION);
 
-        // Numero de la suite des AVOIRS, distincte de celle des factures : « 2026-0042 »
-        // pour la facture, « AV-2026-0001 » pour l avoir qui la corrige.
+        // Numéro de la suite des AVOIRS, distincte de celle des factures : « 2026-0042 »
+        // pour la facture, « AV-2026-0001 » pour l'avoir qui la corrige.
         assertThat(avoir.getNumero()).isEqualTo("AV-2026-0001");
         assertThat(avoir.getNumero()).isNotEqualTo(facture.getNumero());
         assertThat(avoir.getMontantHtva()).isEqualByComparingTo(facture.getMontantHtva());
@@ -93,7 +93,7 @@ class AvoirServiceTest {
 
         assertThat(service.contrePasser(facture, Avoir.MOTIF_RETRACTATION)).isSameAs(existant);
 
-        // Consommer un numero pour rien creuserait un trou dans la suite legale.
+        // Consommer un numéro pour rien creuserait un trou dans la suite légale.
         verify(numeros, never()).prochain();
         verify(avoirs, never()).save(any());
     }
@@ -106,8 +106,8 @@ class AvoirServiceTest {
         when(avoirs.findByReference(avoir.getReference())).thenReturn(Optional.of(avoir));
 
         assertThat(service.pourMembre(avoir.getReference(), "marie@exemple.be")).isSameAs(avoir);
-        // Confirmer l existence d une note de credit a un tiers lui apprendrait au
-        // passage que son titulaire s est retracte.
+        // Confirmer l'existence d'une note de crédit a un tiers lui apprendrait au
+        // passage que son titulaire s'est retracte.
         assertThatThrownBy(() -> service.pourMembre(avoir.getReference(), "jean@exemple.be"))
                 .isInstanceOf(RessourceIntrouvableException.class);
     }

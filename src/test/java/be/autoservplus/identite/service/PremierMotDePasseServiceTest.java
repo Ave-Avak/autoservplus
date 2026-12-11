@@ -103,7 +103,7 @@ class PremierMotDePasseServiceTest {
         exploitant.exigerChangementMotDePasse();
         when(utilisateurs.findByEmail("chef@exemple.be")).thenReturn(Optional.of(exploitant));
 
-        // Aucun formulaire ici : c est la garde du service qui refuse.
+        // Aucun formulaire ici : c'est la garde du service qui refuse.
         assertThatThrownBy(() -> service.definir(jeton.clair(), "atelier garage"))
                 .isInstanceOf(RefusTraduit.class).hasFieldOrPropertyWithValue("codeRegle", "RM-02");
         assertThatThrownBy(() -> service.changerImpose("chef@exemple.be", "atelier garage"))

@@ -75,22 +75,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Suppression de compte contre une vraie base (F23) : c est ici que se verifient les
- * points qu aucun test unitaire ne peut voir, les documents comptables restent
- * intacts, le balayage des colonnes d audit porte reellement, la ligne anonymisee
- * reste jointe malgre le {@code @SQLRestriction}, et l ancienne adresse redevient
+ * Suppression de compte contre une vraie base (F23) : c'est ici que se vérifient les
+ * points qu'aucun test unitaire ne peut voir, les documents comptables restent
+ * intacts, le balayage des colonnes d'audit porte réellement, la ligne anonymisée
+ * reste jointe malgré le {@code @SQLRestriction}, et l'ancienne adresse redevient
  * libre.
  *
- * <p>Volontairement <b>sans</b> {@code @Transactional} de classe : la facture nait
- * d un listener AFTER_COMMIT et le balayage est une fonction native. Une transaction
- * englobante rollbackee ne prouverait rien. Consequence : les donnees restent en base
- * du conteneur, d ou les adresses uniques par test.</p>
+ * <p>Volontairement <b>sans</b> {@code @Transactional} de classe : la facture naît
+ * d'un listener AFTER_COMMIT et le balayage est une fonction native. Une transaction
+ * englobante rollbackee ne prouverait rien. Conséquence : les données restent en base
+ * du conteneur, d'où les adresses uniques par test.</p>
  *
- * <p>Ce fichier n exerce que le <b>service</b> : ce qui passe par le controleur (le
- * refus sans confirmation, l impossibilite de viser le compte d autrui, la revocation
- * de session) vit dans {@code SuppressionCompteWebIT}. La separation n est pas
+ * <p>Ce fichier n'exerce que le <b>service</b> : ce qui passe par le contrôleur (le
+ * refus sans confirmation, l'impossibilite de viser le compte d'autrui, la révocation
+ * de session) vit dans {@code SuppressionCompteWebIT}. La séparation n'est pas
  * cosmetique : elle laisse ce fichier compiler et passer sans la couche web, donc
- * prouver l anonymisation dans le commit qui la livre.</p>
+ * prouver l'anonymisation dans le commit qui la livre.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -157,7 +157,7 @@ class SuppressionCompteIT extends SocleIntegration {
         });
     }
 
-    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturee. */
+    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturée. */
     private UUID commandePayee(Utilisateur acheteur) throws Exception {
         Piece piece = piece();
         executerEn(acheteur.getEmail(), () -> {
@@ -269,7 +269,7 @@ class SuppressionCompteIT extends SocleIntegration {
         assertThat(apres.getLocalite()).isNull();
         assertThat(apres.getStatut()).isEqualTo(StatutUtilisateur.SUPPRIME);
         assertThat(apres.getAnonymiseLe()).isNotNull();
-        // L ancien mot de passe ne connecte plus, et la verification refuse
+        // L'ancien mot de passe ne connecte plus, et la vérification refuse
         // proprement : le hachage reste un BCrypt valide.
         assertThat(encodeur.matches(MOT_DE_PASSE, apres.getMotDePasseHache())).isFalse();
         assertThat(utilisateurs.findByEmail(adresseReelle)).isEmpty();
@@ -326,9 +326,9 @@ class SuppressionCompteIT extends SocleIntegration {
         supprimer(marie);
 
         // Le piege du @SQLRestriction : renseigner deleted_at masquerait la ligne de
-        // toutes les requetes, et une facture conservee ne pourrait plus resoudre son
-        // titulaire. findById passe par la restriction : s il rend la ligne, elle
-        // n est pas masquee.
+        // toutes les requêtes, et une facture conservée ne pourrait plus résoudre son
+        // titulaire. findById passe par la restriction : s'il rend la ligne, elle
+        // n'est pas masquée.
         assertThat(jdbc.queryForObject(
                 "SELECT deleted_at FROM utilisateur WHERE id = ?", Object.class, marie.getId()))
                 .isNull();
@@ -348,9 +348,9 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // Article 17.3.b : l obligation de conservation (art. 60 Code TVA) prime sur
-        // l effacement pour ces documents precis. Rien n est regenere, rien n est
-        // reecrit.
+        // Article 17.3.b : l'obligation de conservation (art. 60 Code TVA) prime sur
+        // l'effacement pour ces documents précis. Rien n'est régénéré, rien n'est
+        // réécrit.
         assertThat(jdbc.queryForObject("SELECT numero FROM facture WHERE id = ?",
                 String.class, facture.getId())).isEqualTo(numeroAvant);
         // L'instantané du client (V61) reste tel qu'émis : la facture doit porter
@@ -361,7 +361,7 @@ class SuppressionCompteIT extends SocleIntegration {
                 String.class, facture.getId())).isEqualTo("Rue de la Loi");
         assertThat(jdbc.queryForObject("SELECT montant_tvac FROM facture WHERE id = ?",
                 BigDecimal.class, facture.getId())).isEqualByComparingTo(montantAvant);
-        // La commande garde ses montants. Seule la ligne utilisateur a change.
+        // La commande garde ses montants. Seule la ligne utilisateur a changé.
         assertThat(jdbc.queryForObject("SELECT montant_tvac FROM commande WHERE reference = ?",
                 BigDecimal.class, commande)).isEqualByComparingTo(montantAvant);
     }
@@ -375,8 +375,8 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // La relation ne casse pas et n affiche pas un vide : c est tout l interet
-        // d avoir laisse la ligne vivante.
+        // La relation ne casse pas et n'affiche pas un vide : c'est tout l'intérêt
+        // d'avoir laisse la ligne vivante.
         String titulaire = transactions.execute(s -> factures.pourMembre(
                 facture.getReference(),
                 "anonyme-" + marie.getId() + "@supprime.invalid").getMembre().nomComplet());
@@ -418,7 +418,7 @@ class SuppressionCompteIT extends SocleIntegration {
                 String.class, facture.getId())).isEqualTo("nl");
     }
 
-    /** Texte de la premiere page, flux de contenu decompresse. */
+    /** Texte de la première page, flux de contenu decompresse. */
     private static String texteDe(byte[] pdf) throws Exception {
         PdfReader lecteur = new PdfReader(pdf);
         try {
@@ -436,18 +436,18 @@ class SuppressionCompteIT extends SocleIntegration {
         vehicule(marie, "1-SUP-" + marie.getId());
         commandePayee(marie);
 
-        // Avant : JpaAuditingConfig a bien ecrit l adresse en clair.
+        // Avant : JpaAuditingConfig a bien écrit l'adresse en clair.
         assertThat(compterOccurrences(adresseReelle)).isPositive();
 
         supprimer(marie);
 
-        // Apres : plus une seule occurrence, dans AUCUNE table du schema.
+        // Après : plus une seule occurrence, dans AUCUNE table du schéma.
         assertThat(compterOccurrences(adresseReelle))
                 .as("Un effacement qui laisse l identifiant de connexion en clair n en est pas un")
                 .isZero();
     }
 
-    /** Occurrences de l adresse dans toutes les colonnes d audit du schema. */
+    /** Occurrences de l'adresse dans toutes les colonnes d'audit du schéma. */
     private long compterOccurrences(String adresse) {
         return jdbc.queryForObject("""
                 SELECT coalesce(sum(n), 0) FROM (
@@ -472,11 +472,11 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // Le point delicat : l audit JPA pose updated_by au flush. Si le balayage
-        // passait AVANT ce flush, ou si un re-tampon survenait au commit, l adresse
-        // reapparaitrait sur la ligne meme qu on vient de vider. L assertion porte
-        // donc sur l etat en base APRES commit, lu en SQL brut : la lire par
-        // l entite ne prouverait rien, le cache de session pouvant la masquer.
+        // Le point delicat : l'audit JPA pose updated_by au flush. Si le balayage
+        // passait AVANT ce flush, ou si un re-tampon survenait au commit, l'adresse
+        // réapparaîtrait sur la ligne même qu'on vient de vider. L'assertion porte
+        // donc sur l'état en base APRES commit, lu en SQL brut : la lire par
+        // l'entité ne prouverait rien, le cache de session pouvant la masquer.
         assertThat(jdbc.queryForObject(
                 "SELECT updated_by FROM utilisateur WHERE id = ?", String.class, marie.getId()))
                 .isNotEqualTo(adresseReelle)
@@ -495,9 +495,9 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // Les colonnes d audit sont nullables : NULL passerait. Le jeton est prefere
-        // parce qu il reste resoluble : savoir QUE la ligne a ete creee par le compte
-        // 42, desormais anonymise, est encore de la tracabilite. Un NULL la perdrait.
+        // Les colonnes d'audit sont nullables : NULL passerait. Le jeton est prefere
+        // parce qu'il reste resoluble : savoir QUE la ligne a été créée par le compte
+        // 42, désormais anonymise, est encore de la traçabilité. Un NULL la perdrait.
         assertThat(jdbc.queryForList(
                 "SELECT created_by FROM vehicule WHERE membre_id = ?", String.class, marie.getId()))
                 .allSatisfy(valeur -> assertThat(valeur).isEqualTo(jeton));
@@ -521,8 +521,8 @@ class SuppressionCompteIT extends SocleIntegration {
         Utilisateur marie = membre();
         Vehicule golf = vehicule(marie, "1-SUP-" + COMPTEUR.getAndIncrement());
         // Un RDV suffit : fk_rdv_vehicule est en ON DELETE RESTRICT. poste_id est
-        // NOT NULL et V17 seede les postes. L intervalle est decale par vehicule
-        // pour ne pas heurter l exclusion ex_rdv_poste_intervalle.
+        // NOT NULL et V17 seede les postes. L'intervalle est decale par véhicule
+        // pour ne pas heurter l'exclusion ex_rdv_poste_intervalle.
         jdbc.update("""
                 INSERT INTO rdv (numero, membre_id, vehicule_id, poste_id, statut, debut, fin)
                 SELECT ?, ?, ?, p.id, 'EN_ATTENTE',
@@ -540,7 +540,7 @@ class SuppressionCompteIT extends SocleIntegration {
                 Boolean.class, golf.getId())).isFalse();
         assertThat(jdbc.queryForObject("SELECT numero_chassis FROM vehicule WHERE id = ?",
                 String.class, golf.getId())).isNull();
-        // La FK tient : l historique d atelier reste lisible pour le garage.
+        // La FK tient : l'historique d'atelier reste lisible pour le garage.
         assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv WHERE vehicule_id = ?",
                 Integer.class, golf.getId())).isEqualTo(1);
     }
@@ -634,7 +634,7 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        // uq_utilisateur_email porte sur toute la table : le jeton libere l adresse.
+        // uq_utilisateur_email porte sur toute la table : le jeton libere l'adresse.
         Utilisateur nouveau = transactions.execute(statut -> utilisateurs.saveAndFlush(
                 MembresDeTest.membre(adresseReelle, encodeur.encode(MOT_DE_PASSE),
                         "Dupont", "Marie")));
@@ -649,17 +649,17 @@ class SuppressionCompteIT extends SocleIntegration {
         String adresseReelle = marie.getEmail();
         supprimer(marie);
 
-        // L ancienne adresse ne resout plus aucun compte : c est la garde
-        // d existence qui refuse, avant meme celle du mot de passe. L entite en
-        // porte une troisieme (estAnonymise), qu on n atteint donc jamais par ce
-        // chemin : trois etages pour une operation irreversible.
+        // L'ancienne adresse ne résout plus aucun compte : c'est la garde
+        // d'existence qui refuse, avant même celle du mot de passe. L'entité en
+        // porte une troisième (estAnonymise), qu'on n'atteint donc jamais par ce
+        // chemin : trois étages pour une opération irréversible.
         assertThatThrownBy(() -> executerEn(adresseReelle, () -> {
             suppression.supprimer(adresseReelle, MOT_DE_PASSE, "SUPPRIMER");
             return null;
         })).isInstanceOf(RessourceIntrouvableException.class);
 
         // Et par le jeton anonyme, le hachage inerte refuse la re-authentification :
-        // personne ne connait le secret aleatoire qui l a produit.
+        // personne ne connaît le secret aleatoire qui l'a produit.
         String jeton = "anonyme-" + marie.getId() + "@supprime.invalid";
         assertThatThrownBy(() -> executerEn(jeton, () -> {
             suppression.supprimer(jeton, MOT_DE_PASSE, "SUPPRIMER");
@@ -667,13 +667,13 @@ class SuppressionCompteIT extends SocleIntegration {
         })).isInstanceOf(ReauthentificationEchoueeException.class);
     }
 
-    // --- helper d identite ---------------------------------------------------------------
+    // --- helper d'identité ---------------------------------------------------------------
 
     /**
-     * Execute sous une identite donnee, dans sa transaction. Le contexte est pose
+     * Execute sous une identité donnée, dans sa transaction. Le contexte est posé
      * explicitement : la chaine de filtres vide le {@code SecurityContextHolder} a la
-     * fin de chaque requete MockMvc, et les services portent {@code @PreAuthorize}.
-     * C est aussi ce qui fait ecrire les colonnes d audit avec la bonne adresse.
+     * fin de chaque requête MockMvc, et les services portent {@code @PreAuthorize}.
+     * C'est aussi ce qui fait écrire les colonnes d'audit avec la bonne adresse.
      */
     private <T> T executerEn(String email, Supplier<T> action) {
         SecurityContext contexte = SecurityContextHolder.createEmptyContext();

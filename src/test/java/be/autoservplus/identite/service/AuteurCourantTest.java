@@ -23,8 +23,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Point unique de resolution de l auteur d une action journalisee : les quatre
- * branches sont couvertes ici, une fois, plutot que dans chaque service qui
+ * Point unique de résolution de l'auteur d'une action journalisée : les quatre
+ * branches sont couvertes ici, une fois, plutôt que dans chaque service qui
  * journalise.
  */
 @ExtendWith(MockitoExtension.class)
@@ -36,7 +36,7 @@ class AuteurCourantTest {
 
     @AfterEach
     void tearDown() {
-        // Le contexte de securite est un ThreadLocal : sans nettoyage, un test qui
+        // Le contexte de sécurité est un ThreadLocal : sans nettoyage, un test qui
         // pose un principal contaminerait les suivants.
         SecurityContextHolder.clearContext();
     }
@@ -57,7 +57,7 @@ class AuteurCourantTest {
     @DisplayName("sans authentification, l'auteur est nul : la trace existe quand meme")
     void sansAuthentification() {
         assertThat(auteurCourant.resoudre()).isNull();
-        // Aucune requete inutile en base pour un traitement systeme.
+        // Aucune requête inutile en base pour un traitement système.
         verifyNoInteractions(utilisateurs);
     }
 

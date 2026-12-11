@@ -18,11 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Immuabilite d une ligne rattachee a une commande : piece comptable, elle ne se
- * modifie plus et ne se supprime plus. La garde vit dans l ENTITE, pas dans une
- * convention d appel. Le scenario adverse est celui de la transaction de
- * conversion : la collection du panier n est pas purgee en session, un appelant y
- * tient donc encore la ligne deplacee. Chaque chemin doit se heurter a la garde.
+ * Immuabilité d'une ligne rattachée à une commande : pièce comptable, elle ne se
+ * modifie plus et ne se supprime plus. La garde vit dans l'ENTITE, pas dans une
+ * convention d'appel. Le scénario adverse est celui de la transaction de
+ * conversion : la collection du panier n'est pas purgée en session, un appelant y
+ * tient donc encore la ligne déplacée. Chaque chemin doit se heurter a la garde.
  */
 @DisplayName("LignePanier : immuabilite apres rattachement a une commande")
 class LignePanierTest {
@@ -81,8 +81,8 @@ class LignePanierTest {
 
     /**
      * Chemin adverse realiste : dans la transaction de conversion, la collection du
-     * panier contient encore la ligne deplacee. La modifier via l agregat doit
-     * echouer sur la garde de l entite, pas reussir en silence.
+     * panier contient encore la ligne déplacée. La modifier via l'agrégat doit
+     * échouer sur la garde de l'entité, pas reussir en silence.
      */
     @Test
     @DisplayName("via l'agregat panier encore en memoire : la modification echoue aussi")

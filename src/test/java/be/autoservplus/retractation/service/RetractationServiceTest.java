@@ -46,18 +46,18 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Controle d eligibilite de la retractation (F30, RM-23) : ce que le systeme sait
+ * Controle d'éligibilité de la rétractation (F30, RM-23) : ce que le système sait
  * trancher seul.
  *
- * <p>La fenetre de quatorze jours est exercee a <b>horloge gelee</b> : c est tout
- * l interet de l horloge injectee. Avec {@code Instant.now()}, ces tests seraient
- * soit indeterministes, soit obliges d attendre deux semaines.</p>
+ * <p>La fenêtre de quatorze jours est exercée a <b>horloge gelée</b> : c'est tout
+ * l'intérêt de l'horloge injectée. Avec {@code Instant.now()}, ces tests seraient
+ * soit indeterministes, soit obligés d'attendre deux semaines.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("RetractationService")
 class RetractationServiceTest {
 
-    /** Vendredi 4 septembre 2026, 10 h. Toutes les commandes sont datees par rapport a lui. */
+    /** Vendredi 4 septembre 2026, 10 h. Toutes les commandes sont datees par rapport à lui. */
     private static final Instant MAINTENANT = Instant.parse("2026-09-04T10:00:00Z");
     private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
 
@@ -162,7 +162,7 @@ class RetractationServiceTest {
         }
     }
 
-    /** Commande payee, passee il y a {@code joursEcoules} jours. */
+    /** Commande payée, passée il y a {@code joursEcoules} jours. */
     private Commande commandePayeeIlYA(long joursEcoules) {
         Commande commande = new Commande("CMD-2026-0001", marie,
                 new BigDecimal("39.98"), new BigDecimal("8.40"), new BigDecimal("48.38"),
@@ -353,7 +353,7 @@ class RetractationServiceTest {
         @Test
         @DisplayName("le delai court depuis la conclusion de la commande, pas depuis le paiement")
         void departDuDelai() {
-            // Ici la commande date de J-13 mais n a ete payee qu hier : c est bien J-13
+            // Ici la commande date de J-13 mais n'a été payée qu'hier : c'est bien J-13
             // qui compte pour une prestation.
             Commande commande = new Commande("CMD-2026-0001", marie,
                     new BigDecimal("39.98"), new BigDecimal("8.40"), new BigDecimal("48.38"),
@@ -422,7 +422,7 @@ class RetractationServiceTest {
         @Test
         @DisplayName("une commande annulee faute de paiement repond « cloturee », pas « non payee »")
         void commandeAnnulee() {
-            // L ordre des gardes n est pas neutre : l etat terminal prime sur le
+            // L'ordre des gardes n'est pas neutre : l'état terminal prime sur le
             // statut de paiement, sinon une annulation RM-21 se lirait comme un
             // paiement en attente.
             Commande annulee = new Commande("CMD-2026-0003", marie,
@@ -511,12 +511,12 @@ class RetractationServiceTest {
     class EtatDeLaCommande {
 
         /**
-         * Le detail d une commande et la liste doivent proposer la retractation aux
-         * memes conditions : un bouton visible d un cote et absent de l autre, pour la
-         * meme commande, serait incomprehensible pour le membre. Les deux chemins
+         * Le détail d'une commande et la liste doivent proposer la rétractation aux
+         * mêmes conditions : un bouton visible d'un cote et absent de l'autre, pour la
+         * même commande, serait incomprehensible pour le membre. Les deux chemins
          * partagent {@code refusEventuel} et la construction de la vue. Ce test le
-         * verifie sur le resultat plutot que sur la structure du code, de sorte qu il
-         * tombe si quelqu un reecrit l un des deux calculs.
+         * verifie sur le résultat plutôt que sur la structure du code, de sorte qu'il
+         * tombe si quelqu'un réécrit l'un des deux calculs.
          */
         @Test
         @DisplayName("rend exactement la meme vue que la liste, commande eligible")
@@ -586,7 +586,7 @@ class RetractationServiceTest {
             assertThat(depuisLeDetail.estEnAttente()).isTrue();
         }
 
-        /** Meme garde que partout : la commande d autrui est introuvable, pas interdite. */
+        /** Même garde que partout : la commande d'autrui est introuvable, pas interdite. */
         @Test
         @DisplayName("la commande d'un autre membre remonte comme introuvable")
         void commandeDAutrui() {

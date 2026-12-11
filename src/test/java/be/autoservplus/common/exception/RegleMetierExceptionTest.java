@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Separation du message utilisateur et du code de tracabilite.
+ * Séparation du message utilisateur et du code de traçabilité.
  *
- * <p>Le code de regle a longtemps ete compose dans le message lui-meme et ressortait
- * a l ecran, partout ou un controleur remonte {@code getMessage()} en message flash.
+ * <p>Le code de regle a longtemps été composé dans le message lui-même et ressortait
+ * a l'écran, partout ou un contrôleur remonte {@code getMessage()} en message flash.
  * Ce test verrouille les trois canaux pour que le prefixe ne revienne pas.</p>
  */
 @DisplayName("RegleMetierException : message utilisateur et code de tracabilite")
@@ -60,7 +60,7 @@ class RegleMetierExceptionTest {
         @Test
         @DisplayName("le code reste lisible par le code appelant")
         void codeExpose() {
-            // C'est ainsi que RdvController choisit le champ de formulaire a annoter :
+            // C'est ainsi que RdvController choisit le champ de formulaire à annoter :
             // sur le code, jamais en analysant le texte du message.
             assertThat(new RegleMetierException("RM-11", "Trop tard.").getCodeRegle())
                     .isEqualTo("RM-11");

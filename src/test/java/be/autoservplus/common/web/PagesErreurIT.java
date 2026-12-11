@@ -56,14 +56,14 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
- * Pages d erreur 403, 404 et 500 : traduites, sans detail technique, avec un retour vers
- * la page d arrivee du role, a la place de la page Whitelabel de Spring Boot.
+ * Pages d'erreur 403, 404 et 500 : traduites, sans détail technique, avec un retour vers
+ * la page d'arrivée du rôle, à la place de la page Whitelabel de Spring Boot.
  *
- * <p>Le test demarre un vrai serveur. Une erreur que le controleur ne rattrape pas
+ * <p>Le test demarre un vrai serveur. Une erreur que le contrôleur ne rattrape pas
  * repasse par le conteneur ({@code sendError}, puis dispatch {@code ERROR} vers
- * {@code /error}). MockMvc ne fait jamais ce second passage. Seul le cas 500, qu aucune
- * requete ne sait provoquer proprement, est rendu en appelant {@code /error} avec le
- * statut que le conteneur y aurait pose.</p>
+ * {@code /error}). MockMvc ne fait jamais ce second passage. Seul le cas 500, qu'aucune
+ * requête ne sait provoquer proprement, est rendu en appelant {@code /error} avec le
+ * statut que le conteneur y aurait posé.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DisplayName("Pages d'erreur (serveur réel)")
@@ -154,7 +154,7 @@ class PagesErreurIT extends SocleIntegration {
     @DisplayName("404")
     class Introuvable {
 
-        /** Avant l ouverture du dispatch ERROR, ce visiteur etait renvoye a la connexion. */
+        /** Avant l'ouverture du dispatch ERROR, ce visiteur était renvoyé a la connexion. */
         @Test
         @DisplayName("visiteur anonyme, adresse inconnue d'une zone publique : page traduite, retour à l'accueil")
         void anonyme() throws Exception {

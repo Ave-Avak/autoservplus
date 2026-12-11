@@ -14,12 +14,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("TOTP (RFC 6238)")
 class TotpTest {
 
-    /** Cle de l annexe B pour HMAC-SHA1 : « 12345678901234567890 » en ASCII. */
+    /** Clé de l'annexe B pour HMAC-SHA1 : « 12345678901234567890 » en ASCII. */
     private static final byte[] CLE_RFC = "12345678901234567890".getBytes(StandardCharsets.US_ASCII);
 
     /**
-     * Vecteurs de l annexe B, colonne SHA1. Ils sont donnes sur huit chiffres : le calcul
-     * est le meme, seule la troncature finale change, six chiffres en sont le modulo.
+     * Vecteurs de l'annexe B, colonne SHA1. Ils sont donnés sur huit chiffres : le calcul
+     * est le même, seule la troncature finale change, six chiffres en sont le modulo.
      */
     @ParameterizedTest(name = "T = {0} s -> {1}")
     @CsvSource({

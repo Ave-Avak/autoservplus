@@ -41,7 +41,7 @@ class IndisponibiliteTest {
 
     @ParameterizedTest(name = "[{0}h, {1}h) contre [10h, 12h) -> {2}")
     @CsvSource({
-            "08, 09, false",   // entierement avant
+            "08, 09, false",   // entièrement avant
             "08, 10, false",   // se termine au debut : intervalles semi-ouverts, pas de contact
             "08, 11, true",    // deborde sur le debut
             "10, 12, true",    // identique

@@ -72,15 +72,15 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 /**
- * Retractation au bout de la chaine reelle (F30, RM-23) : panier, commande,
- * paiement, facture, demande du membre, decision du garage, puis la note de credit
+ * Rétractation au bout de la chaine reelle (F30, RM-23) : panier, commande,
+ * paiement, facture, demande du membre, décision du garage, puis la note de crédit
  * et le remboursement.
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, comme
- * {@code EmissionFactureIT} : la facture nait d un listener AFTER_COMMIT, et une
- * transaction englobante rollbackee empecherait tout de se declencher. Consequence :
- * les donnees restent en base du conteneur (jetable, un par classe), d ou les
- * references uniques par test.</p>
+ * {@code EmissionFactureIT} : la facture naît d'un listener AFTER_COMMIT, et une
+ * transaction englobante rollbackee empêcherait tout de se déclencher. Conséquence :
+ * les données restent en base du conteneur (jetable, un par classe), d'où les
+ * références uniques par test.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -88,7 +88,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("Retractation de bout en bout (integration)")
 class RetractationIT extends SocleIntegration {
 
-    /** Sans rollback, chaque test laisse ses donnees : les references doivent differer. */
+    /** Sans rollback, chaque test laisse ses données : les références doivent différer. */
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
 
     private static final String MARIE = "marie@exemple.be";
@@ -141,7 +141,7 @@ class RetractationIT extends SocleIntegration {
         });
     }
 
-    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturee. */
+    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturée. */
     private UUID commandePayee(Piece piece, int quantite) throws Exception {
         panierService.ajouterPiece("marie@exemple.be", piece.getReference(), quantite);
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
@@ -166,7 +166,7 @@ class RetractationIT extends SocleIntegration {
     }
 
     /**
-     * Avoir de la commande, charge avec ses associations : la requete du repository
+     * Avoir de la commande, charge avec ses associations : la requête du repository
      * fetche la facture et son membre, que le test lit hors transaction.
      */
     private Avoir avoirDe(UUID referenceCommande) {
@@ -192,7 +192,7 @@ class RetractationIT extends SocleIntegration {
         validerParAdmin(demande.getReference());
 
         Avoir avoir = avoirDe(commande);
-        // Numero de la suite des avoirs, distincte de celle des factures.
+        // Numéro de la suite des avoirs, distincte de celle des factures.
         assertThat(avoir.getNumero()).matches("AV-2\\d{3}-\\d{4}");
         assertThat(avoir.getNumero()).isNotEqualTo(facture.getNumero());
         // Contre-passation au centime : ce sont les montants de la facture, pas un
@@ -214,7 +214,7 @@ class RetractationIT extends SocleIntegration {
                 SELECT p.reference_remboursement FROM paiement p
                 JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
                 """, String.class, commande)).startsWith("re_fictif_");
-        // La facture d origine reste intacte : c est l avoir qui la corrige.
+        // La facture d'origine reste intacte : c'est l'avoir qui la corrige.
         assertThat(jdbc.queryForObject(
                 "SELECT montant_tvac FROM facture WHERE id = ?", BigDecimal.class, facture.getId()))
                 .isEqualByComparingTo("48.38");
@@ -228,7 +228,7 @@ class RetractationIT extends SocleIntegration {
         validerParAdmin(demande.getReference());
         String numeroInitial = avoirDe(commande).getNumero();
 
-        // Second clic de l administrateur : la machine a etats de la demande refuse.
+        // Second clic de l'administrateur : la machine à états de la demande refuse.
         assertThatThrownBy(() -> validerParAdmin(demande.getReference()))
                 .isInstanceOf(IllegalStateException.class);
 
@@ -287,7 +287,7 @@ class RetractationIT extends SocleIntegration {
     @DisplayName("apres un refus, le membre peut redemander tant que le delai court")
     void redemandeApresRefus() throws Exception {
         // Un refus porte sur un constat date. Il ne prive pas le consommateur de
-        // son droit pour toujours. L index partiel ne contraint que EN_ATTENTE.
+        // son droit pour toujours. L'index partiel ne contraint que EN_ATTENTE.
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
         DemandeAnnulation premiere = demanderAnnulation(commande);
         refuserParAdmin(premiere.getReference(), "Emballage manquant");
@@ -304,8 +304,8 @@ class RetractationIT extends SocleIntegration {
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
         DemandeAnnulation demande = demanderAnnulation(commande);
 
-        // Defense en profondeur : la protection d URL /admin/** n est pas la seule
-        // garde, l appel direct au service est refuse lui aussi.
+        // Defense en profondeur : la protection d'URL /admin/** n'est pas la seule
+        // garde, l'appel direct au service est refusé lui aussi.
         assertThatThrownBy(() -> executerEn(MARIE, MEMBRE, () ->
                 adminRetractations.valider(demande.getReference(), "marie@exemple.be")))
                 .isInstanceOf(AccessDeniedException.class);
@@ -494,7 +494,7 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(result -> assertThat(result.getResponse().getContentAsByteArray())
                         .startsWith("%PDF".getBytes()));
 
-        // Le PDF est archive a la premiere demande, puis relu tel quel (sept ans).
+        // Le PDF est archivé a la première demande, puis relu tel quel (sept ans).
         assertThat(jdbc.queryForObject(
                 "SELECT chemin_pdf FROM avoir WHERE reference = ?", String.class, referenceAvoir))
                 .matches("\\d{4}/avoirs/AV-\\d{4}-\\d{4}\\.pdf");
@@ -508,17 +508,17 @@ class RetractationIT extends SocleIntegration {
         validerParAdmin(demande.getReference());
 
         // Jean demande le document de Marie : 404. Un 403 lui apprendrait que cette
-        // note de credit existe, et donc que sa titulaire s est retractee.
+        // note de crédit existe, et donc que sa titulaire s'est rétractée.
         mvc.perform(get("/avoirs/{ref}/pdf", avoirDe(commande).getReference())
                         .with(user(JEAN)))
                 .andExpect(status().isNotFound());
     }
 
-    // --- helpers d execution sous l identite de l administrateur -----------------------------
+    // --- helpers d'exécution sous l'identité de l'administrateur -----------------------------
 
     /**
-     * L administrateur de seed (V10) : il existe reellement en base, ce qui compte,
-     * car la demande stocke son decideur en cle etrangere, et un principal purement fictif
+     * L'administrateur de seed (V10) : il existe réellement en base, ce qui compte,
+     * car la demande stocke son decideur en clé etrangere, et un principal purement fictif
      * ne suffirait pas.
      */
     private void validerParAdmin(UUID referenceDemande) {
@@ -532,15 +532,15 @@ class RetractationIT extends SocleIntegration {
     }
 
     /**
-     * Execute une action de service sous une identite donnee, dans sa transaction.
+     * Execute une action de service sous une identité donnée, dans sa transaction.
      *
-     * <p>Le contexte de securite est pose <b>explicitement</b> et non herite de
+     * <p>Le contexte de sécurité est posé <b>explicitement</b> et non herite de
      * {@code @WithMockUser} : la chaine de filtres vide le {@code SecurityContextHolder}
-     * a la fin de chaque requete MockMvc, si bien qu un appel de service direct
-     * effectue apres un {@code mvc.perform} ne trouverait plus d authentification et
-     * echouerait sur le {@code @PreAuthorize} du service. Poser le contexte ici rend
-     * chaque appel independant de ce qui le precede, et permet d exercer les deux
-     * roles dans un meme test.</p>
+     * a la fin de chaque requête MockMvc, si bien qu'un appel de service direct
+     * effectue après un {@code mvc.perform} ne trouverait plus d'authentification et
+     * échouerait sur le {@code @PreAuthorize} du service. Poser le contexte ici rend
+     * chaque appel indépendant de ce qui le precede, et permet d'exercer les deux
+     * rôles dans un même test.</p>
      */
     private <T> T executerEn(String email, String role, Supplier<T> action) {
         SecurityContext contexte = SecurityContextHolder.createEmptyContext();

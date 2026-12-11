@@ -45,10 +45,10 @@ import static org.mockito.Mockito.when;
 /**
  * Les quatre gardes de la gestion des comptes (CdC 5.2.3).
  *
- * <p>Chaque garde est verifiee <b>par son effet</b> (statut inchange, journal non
- * ecrit) et non par le seul fait qu une exception parte : un refus qui laisserait
- * une ligne de journal derriere lui serait pire qu un refus silencieux, puisqu il
- * documenterait un evenement qui n a pas eu lieu.</p>
+ * <p>Chaque garde est vérifiée <b>par son effet</b> (statut inchange, journal non
+ * écrit) et non par le seul fait qu'une exception parte : un refus qui laisserait
+ * une ligne de journal derrière lui serait pire qu'un refus silencieux, puisqu'il
+ * documenterait un événement qui n'a pas eu lieu.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("GestionComptesService : gardes")
@@ -80,7 +80,7 @@ class GestionComptesServiceTest {
         chef = compte(3L, "chef@exemple.be", TypeUtilisateur.SUPER_ADMINISTRATEUR);
     }
 
-    /** L identifiant et la reference sont poses par la base. Le test les impose. */
+    /** L'identifiant et la référence sont posés par la base. Le test les impose. */
     private Utilisateur compte(long id, String email, TypeUtilisateur type) {
         Utilisateur u = new Utilisateur(email, "$2a$12$empreinte", "Nom", "Prenom", type);
         u.confirmerAdresseEmail();
@@ -131,9 +131,9 @@ class GestionComptesServiceTest {
         }
 
         /**
-         * La revocation accompagne la SUSPENSION et elle seule : la declencher a la
-         * reactivation deconnecterait le membre au moment precis ou on lui rend
-         * l acces.
+         * La révocation accompagne la SUSPENSION et elle seule : la déclencher a la
+         * réactivation déconnecterait le membre au moment précis ou on lui rend
+         * l'accès.
          */
         @Test
         @DisplayName("la suspension ferme les sessions ouvertes, la réactivation non")
@@ -186,8 +186,8 @@ class GestionComptesServiceTest {
     class DernierSuperAdmin {
 
         /**
-         * Le decompte EXCLUT la cible : il rend ce qu il resterait APRES le geste. Un
-         * decompte qui l inclurait vaudrait un de trop et laisserait suspendre le
+         * Le decompte EXCLUT la cible : il rend ce qu'il resterait APRES le geste. Un
+         * decompte qui l'inclurait vaudrait un de trop et laisserait suspendre le
          * dernier.
          */
         @Test
@@ -224,7 +224,7 @@ class GestionComptesServiceTest {
         /**
          * La garde ne porte QUE sur les super-administrateurs : sans ce cas, une garde
          * trop large interdirait de suspendre un administrateur ordinaire et personne
-         * ne s en apercevrait avant la production.
+         * ne s'en apercevrait avant la production.
          */
         @Test
         @DisplayName("elle ne s'applique pas à un administrateur ordinaire")
@@ -326,8 +326,8 @@ class GestionComptesServiceTest {
         }
 
         /**
-         * Un compte supprime au sens F23 est anonymise : le reactiver rendrait
-         * joignable une ligne dont l adresse est un jeton non routable.
+         * Un compte supprime au sens F23 est anonymisé : le réactiver rendrait
+         * joignable une ligne dont l'adresse est un jeton non routable.
          */
         @Test
         @DisplayName("un compte supprimé ne se suspend ni ne se réactive")

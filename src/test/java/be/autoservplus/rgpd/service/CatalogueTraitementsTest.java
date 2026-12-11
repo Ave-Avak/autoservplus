@@ -22,12 +22,12 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Rappel legal de l article 15 : structure, completude et disponibilite dans les
+ * Rappel légal de l'article 15 : structure, completude et disponibilité dans les
  * trois langues.
  *
- * <p>Le test monte un vrai {@code MessageSource} sur les fichiers du projet plutot
- * qu un bouchon : ce qui doit etre verifie ici n est pas que le composant sait
- * concatener des cles, c est qu <b>aucune mention obligatoire ne manque</b> dans le
+ * <p>Le test monte un vrai {@code MessageSource} sur les fichiers du projet plutôt
+ * qu'un bouchon : ce qui doit être vérifié ici n'est pas que le composant sait
+ * concatener des clés, c'est qu <b>aucune mention obligatoire ne manque</b> dans le
  * fichier livre. Un bouchon rendrait le test vert avec des fichiers vides.
  */
 @DisplayName("CatalogueTraitements")
@@ -42,8 +42,8 @@ class CatalogueTraitementsTest {
         ResourceBundleMessageSource source = new ResourceBundleMessageSource();
         source.setBasename("i18n/messages");
         source.setDefaultEncoding("UTF-8");
-        // Meme reglage que application.yml : la langue du systeme de build ne doit
-        // pas decider du contenu d un document juridique.
+        // Même reglage que application.yml : la langue du système de build ne doit
+        // pas décider du contenu d'un document juridique.
         source.setFallbackToSystemLocale(false);
         return source;
     }
@@ -129,10 +129,10 @@ class CatalogueTraitementsTest {
             assertThat(infos.finalites()).hasSize(11);
             assertThat(infos.categoriesDonnees()).hasSize(7).allSatisfy(
                     categorie -> assertThat(categorie).isNotBlank());
-            // Cinq depuis l ajout de Cloudflare (Turnstile) et de Have I Been Pwned.
-            // Le compte seul ne dit rien : chaque destinataire doit etre nomme, avoir
-            // un role et un pays traduits, sans quoi une cle absente passerait pour un
-            // destinataire valide dans l export remis au membre (article 15.1.c).
+            // Cinq depuis l'ajout de Cloudflare (Turnstile) et de Have I Been Pwned.
+            // Le compte seul ne dit rien : chaque destinataire doit être nommé, avoir
+            // un rôle et un pays traduits, sans quoi une clé absente passerait pour un
+            // destinataire valide dans l'export remis au membre (article 15.1.c).
             assertThat(infos.destinataires()).hasSize(5).allSatisfy(destinataire -> {
                 assertThat(destinataire.nom()).isNotBlank().doesNotStartWith("??");
                 assertThat(destinataire.role()).isNotBlank().doesNotStartWith("??");
@@ -195,10 +195,10 @@ class CatalogueTraitementsTest {
 
     /**
      * Garde-fou du chantier i18n : {@code ResourceBundle} retombe silencieusement
-     * sur le fichier par defaut quand une cle manque en NL ou en EN. Un export
-     * neerlandophone pourrait donc partir avec des mentions legales francaises sans
-     * qu aucune exception ne soit levee. La comparaison porte sur les fichiers
-     * eux-memes, seul endroit ou le trou est visible.
+     * sur le fichier par défaut quand une clé manque en NL ou en EN. Un export
+     * néerlandophone pourrait donc partir avec des mentions légales francaises sans
+     * qu'aucune exception ne soit levée. La comparaison porte sur les fichiers
+     * eux-mêmes, seul endroit où le trou est visible.
      */
     @Test
     @DisplayName("les cles rgpd.* existent a l'identique en FR, NL et EN")

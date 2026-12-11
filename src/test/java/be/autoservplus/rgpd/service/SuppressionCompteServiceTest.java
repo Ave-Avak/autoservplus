@@ -59,8 +59,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Suppression de compte (F23) : les deux gardes, la capture de l adresse avant
- * ecrasement, et le traitement du parc. La chaine reelle contre une vraie base est
+ * Suppression de compte (F23) : les deux gardes, la capture de l'adresse avant
+ * écrasement, et le traitement du parc. La chaine reelle contre une vraie base est
  * couverte par {@code SuppressionCompteIT}.
  */
 @ExtendWith(MockitoExtension.class)
@@ -86,7 +86,7 @@ class SuppressionCompteServiceTest {
     @Mock private DonneesDuMembreSuppressionRepository donnees;
     @Mock private RdvRepository rendezVous;
 
-    /** Encodeur reel : la re-authentification doit etre exercee, pas simulee. */
+    /** Encodeur réel : la re-authentification doit être exercée, pas simulée. */
     private final PasswordEncoder encodeur = new BCryptPasswordEncoder(4);
 
     private SuppressionCompteService service;
@@ -188,7 +188,7 @@ class SuppressionCompteServiceTest {
         void motDePasseAbsent() {
             compteExiste();
 
-            // BCrypt n accepte pas le null : il est ecarte avant l appel a l encodeur.
+            // BCrypt n'accepte pas le null : il est écarté avant l'appel a l'encodeur.
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", null, "SUPPRIMER"))
                     .isInstanceOf(ReauthentificationEchoueeException.class);
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", "", "SUPPRIMER"))
@@ -267,8 +267,8 @@ class SuppressionCompteServiceTest {
                     ArgumentCaptor.forClass(CompteSupprimeEvent.class);
             verify(evenements).publishEvent(capture.capture());
             CompteSupprimeEvent evenement = capture.getValue();
-            // Recharger apres coup ne donnerait que le jeton non routable : sans
-            // capture, le courriel de confirmation n aurait plus de destinataire.
+            // Recharger après coup ne donnerait que le jeton non routable : sans
+            // capture, le courriel de confirmation n'aurait plus de destinataire.
             assertThat(evenement.adresseEmail()).isEqualTo("marie@exemple.be");
             assertThat(evenement.prenom()).isEqualTo("Marie");
             assertThat(evenement.reference()).isEqualTo(marie.getReference());
@@ -285,8 +285,8 @@ class SuppressionCompteServiceTest {
 
             // TLD reserve par la RFC 2606 : aucun envoi accidentel ne partira.
             assertThat(marie.getEmail()).endsWith("@supprime.invalid");
-            // Format BCrypt conserve : l ancien mot de passe ne connecte plus, et la
-            // verification refuse proprement au lieu de lever sur un format invalide.
+            // Format BCrypt conserve : l'ancien mot de passe ne connecte plus, et la
+            // vérification refuse proprement au lieu de lever sur un format invalide.
             assertThat(marie.getMotDePasseHache()).hasSize(60).startsWith("$2");
             assertThat(encodeur.matches(MOT_DE_PASSE, marie.getMotDePasseHache())).isFalse();
         }
@@ -300,8 +300,8 @@ class SuppressionCompteServiceTest {
             service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER");
 
             verify(tracesAudit).anonymiser("marie@exemple.be", marie.getEmail());
-            // Le compte est ecrit avant le balayage : sinon l audit JPA reposerait
-            // updated_by = adresse du membre apres le passage du balayage.
+            // Le compte est écrit avant le balayage : sinon l'audit JPA reposerait
+            // updated_by = adresse du membre après le passage du balayage.
             verify(utilisateurs).saveAndFlush(marie);
         }
 
@@ -387,13 +387,13 @@ class SuppressionCompteServiceTest {
             service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER");
 
             // Les FK ON DELETE RESTRICT interdisent la suppression physique : le
-            // patron RM-29 anonymise a la place, l historique reste lisible.
+            // patron RM-29 anonymise à la place, l'historique reste lisible.
             verify(vehicules, never()).supprimerPhysiquement(any());
             assertThat(golf.getPlaque()).isNotEqualTo("1-ABC-123").startsWith("ANON-");
             assertThat(golf.getNumeroChassis()).isNull();
             assertThat(golf.getKilometrage()).isNull();
             assertThat(golf.isActif()).isFalse();
-            // Marque et modele restent : ils decrivent un objet, pas une personne.
+            // Marque et modèle restent : ils décrivent un objet, pas une personne.
             assertThat(golf.getMarque()).isEqualTo("VW");
         }
     }

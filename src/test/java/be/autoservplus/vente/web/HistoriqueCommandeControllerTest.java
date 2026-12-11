@@ -41,8 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Rapprochement commande / facture / retractation au niveau du controleur : chaque
- * module repond sur son domaine, l assemblage se fait ici. Le rendu reel du gabarit
+ * Rapprochement commande / facture / rétractation au niveau du contrôleur : chaque
+ * module répond sur son domaine, l'assemblage se fait ici. Le rendu réel du gabarit
  * est couvert par {@code HistoriqueCommandeTemplatesIT}.
  */
 @WebMvcTest(controllers = HistoriqueCommandeController.class,
@@ -96,7 +96,7 @@ class HistoriqueCommandeControllerTest {
         assertThat(lignes.get(0).estFacturee()).isTrue();
         assertThat(lignes.get(0).referenceFacture()).isEqualTo(FACTURE);
         assertThat(lignes.get(0).numeroFacture()).isEqualTo("2026-0007");
-        // Une commande non payee n a pas de facture : aucun bouton ne doit apparaitre.
+        // Une commande non payée n'a pas de facture : aucun bouton ne doit apparaître.
         assertThat(lignes.get(1).estFacturee()).isFalse();
     }
 
@@ -111,8 +111,8 @@ class HistoriqueCommandeControllerTest {
 
         mvc.perform(get("/commandes")).andExpect(status().isOk());
 
-        // Jamais un identifiant de requete : sans cela, changer un parametre dans
-        // l URL suffirait a lire l historique de n importe qui.
+        // Jamais un identifiant de requête : sans cela, changer un parametre dans
+        // l'URL suffirait à lire l'historique de n'importe qui.
         Mockito.verify(commandes).historiqueDuMembre("marie@exemple.be");
         Mockito.verify(factures).facturesDuMembre("marie@exemple.be");
         Mockito.verify(retractations).etatsDuMembre("marie@exemple.be");
@@ -144,7 +144,7 @@ class HistoriqueCommandeControllerTest {
         }
     }
 
-    /** Thymeleaf est exclu : le nom de vue est verifie, pas son rendu. */
+    /** Thymeleaf est exclu : le nom de vue est vérifié, pas son rendu. */
     @TestConfiguration
     static class StubViewResolver {
         @Bean

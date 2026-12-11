@@ -38,11 +38,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rendu des ecrans du back-office catalogue (A1-A6) contre le contexte Spring
+ * Rendu des écrans du back-office catalogue (A1-A6) contre le contexte Spring
  * complet : i18n FR/NL par le MessageSource (y compris les messages de contrainte
- * Bean Validation en cles i18n), diagnostic RM-29 a l ecran, securite d URL reelle
- * de SecuriteConfig et CSRF. Les requetes fixent la locale : MockMvc est anglophone
- * par defaut.
+ * Bean Validation en clés i18n), diagnostic RM-29 a l'écran, sécurité d'URL reelle
+ * de SecuriteConfig et CSRF. Les requêtes fixent la locale : MockMvc est anglophone
+ * par défaut.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -124,7 +124,7 @@ class AdminCatalogueTemplatesIT extends SocleIntegration {
                         .param("tauxTva", "21.00")
                         .param("dureeMinutes", "30"))
                 .andExpect(status().isOk())
-                // Cle {admin.catalogue.validation.libelle} resolue par le MessageSource.
+                // Clé {admin.catalogue.validation.libelle} resolue par le MessageSource.
                 .andExpect(content().string(containsString("Le nom est obligatoire")));
     }
 
@@ -212,7 +212,7 @@ class AdminCatalogueTemplatesIT extends SocleIntegration {
         assertThat(pieces.findByReference(plaquettes.getReference()).orElseThrow().isActif())
                 .isFalse();
 
-        // RM-28 cote public : la piece n apparait plus dans la liste du catalogue.
+        // RM-28 cote public : la pièce n'apparaît plus dans la liste du catalogue.
         mvc.perform(get("/pieces").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Plaquettes avant"))));

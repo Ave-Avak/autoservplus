@@ -53,9 +53,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Conversion du panier en commande de bout en bout (F14) : recapitulatif RM-30,
- * mention legale du bouton (art. VI.45 CDE), CGV revalidees serveur, PRG vers la
- * confirmation, preuve d acceptation en base, refus total sur stock insuffisant.
+ * Conversion du panier en commande de bout en bout (F14) : récapitulatif RM-30,
+ * mention légale du bouton (art. VI.45 CDE), CGV revalidées serveur, PRG vers la
+ * confirmation, preuve d'acceptation en base, refus total sur stock insuffisant.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -239,8 +239,8 @@ class CommandeTemplatesIT extends SocleIntegration {
         String urlConfirmation = "/commande/" + CommandesDeTest.reference(redirection, jdbc) + "/confirmation";
 
         // Artefact de test : toute la classe partage une transaction et un contexte de
-        // persistance, la collection du panier resterait a jour d'avant-conversion.
-        // En production, chaque requete a son propre contexte. flush + clear simulent
+        // persistance, la collection du panier resterait à jour d'avant-conversion.
+        // En production, chaque requête a son propre contexte. flush + clear simulent
         // ce rechargement.
         entityManager.flush();
         entityManager.clear();
@@ -249,7 +249,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CMD-")))
                 .andExpect(content().string(containsString("80,21")))
-                // Le module paiement a remplace le placeholder par le vrai depart.
+                // Le module paiement a remplacé le placeholder par le vrai départ.
                 .andExpect(content().string(containsString("Procéder au paiement")));
 
         List<Commande> enBase = commandes.findAll();
@@ -261,21 +261,21 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .findByUtilisateurEmailAndTypeDocument(
                         "marie@exemple.be", TypeDocumentConsentement.CGV);
         assertThat(preuves).hasSize(1);
-        // Comparee a la version REELLEMENT en vigueur et non a un identifiant ecrit ici :
-        // ce que ce test doit etablir, c est que la conversion fige la version du jour,
-        // pas laquelle elle est. Le litteral « CGV-2026-01 » qui figurait la a fait
-        // echouer ce test a la publication de CGV-2026-02 (V35), alors que le
-        // comportement verifie n avait pas bouge : un test couple au calendrier
-        // editorial des conditions generales, ce qui n est pas son sujet.
+        // Comparée a la version REELLEMENT en vigueur et non a un identifiant écrit ici :
+        // ce que ce test doit établir, c'est que la conversion fige la version du jour,
+        // pas laquelle elle est. Le littéral « CGV-2026-01 » qui figurait la a fait
+        // échouer ce test a la publication de CGV-2026-02 (V35), alors que le
+        // comportement verifie n'avait pas bouge : un test couple au calendrier
+        // editorial des conditions générales, ce qui n'est pas son sujet.
         assertThat(preuves.get(0).getVersionAcceptee())
                 .isEqualTo(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV));
         assertThat(preuves.get(0).isAccorde()).isTrue();
         assertThat(preuves.get(0).getAdresseIp()).isEqualTo("127.0.0.1");
 
-        // Les lignes ont ete DEPLACEES : preuve COTE BASE, apres vidage de la session
+        // Les lignes ont été DEPLACEES : preuve COTE BASE, après vidage de la session
         // (le clear ci-dessus). Le panier RECHARGE depuis PostgreSQL n'a plus aucune
-        // ligne, ce n'est pas un etat d'instance en memoire. La gestion du piege
-        // orphanRemoval est donc verifiee la ou elle compte : sur les FK.
+        // ligne, ce n'est pas un état d'instance en mémoire. La gestion du piege
+        // orphanRemoval est donc vérifiée là où elle compte : sur les FK.
         Panier recharge = paniers.findByMembreEmail("marie@exemple.be").orElseThrow();
         assertThat(recharge.getLignes())
                 .as("Le panier-contenant survit mais ne contient plus de ligne active")
@@ -290,7 +290,7 @@ class CommandeTemplatesIT extends SocleIntegration {
     @DisplayName("stock devenu insuffisant : refus TOTAL, panier intact, zero commande, zero preuve")
     void stockInsuffisantRefusTotal() throws Exception {
         remplirLePanier();
-        // Un autre membre a rafle le stock entre l ajout au panier et la conversion.
+        // Un autre membre a rafle le stock entre l'ajout au panier et la conversion.
         plaquettes.setQuantiteStock(1);
         pieces.saveAndFlush(plaquettes);
 

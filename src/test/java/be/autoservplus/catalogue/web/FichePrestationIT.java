@@ -27,11 +27,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Le bouton « Prendre rendez-vous » d une fiche de prestation mene a la reservation.
+ * Le bouton « Prendre rendez-vous » d'une fiche de prestation mene a la réservation.
  *
- * <p>Il pointait {@code /rendez-vous/nouveau}, une route qui n a jamais existe : un
+ * <p>Il pointait {@code /rendez-vous/nouveau}, une route qui n'a jamais existe : un
  * membre connecte recevait un 404. Le cas suit le lien tel que la page le rend, et non
- * une adresse recopiee dans le test, qui aurait pu diverger du gabarit.</p>
+ * une adresse recopiée dans le test, qui aurait pu diverger du gabarit.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc

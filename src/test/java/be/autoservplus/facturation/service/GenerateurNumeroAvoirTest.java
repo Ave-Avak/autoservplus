@@ -21,8 +21,8 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 /**
- * Attribution du numero d avoir : format, exercice, et ordre creation puis verrou.
- * La continuite reelle de la suite se prouve contre une vraie base
+ * Attribution du numéro d'avoir : format, exercice, et ordre création puis verrou.
+ * La continuité reelle de la suite se prouve contre une vraie base
  * ({@code NumerotationAvoirIT}).
  */
 @ExtendWith(MockitoExtension.class)
@@ -45,8 +45,8 @@ class GenerateurNumeroAvoirTest {
 
         NumeroAvoir numero = generateur("2026-08-25T09:00:00Z").prochain();
 
-        // Sans le prefixe, « 2026-0001 » designerait a la fois la premiere facture
-        // et le premier avoir de l annee : les deux suites repartent a 1.
+        // Sans le prefixe, « 2026-0001 » désignerait à la fois la première facture
+        // et le premier avoir de l'année : les deux suites repartent a 1.
         assertThat(numero.valeur()).isEqualTo("AV-2026-0001");
         assertThat(numero.exercice()).isEqualTo((short) 2026);
         assertThat(numero.sequenceAnnuelle()).isEqualTo(1);
@@ -68,8 +68,8 @@ class GenerateurNumeroAvoirTest {
     @Test
     @DisplayName("la ligne de l'exercice est creee AVANT d'etre verrouillee")
     void creationPuisVerrou() {
-        // On ne peut pas verrouiller une ligne absente : inverser l ordre ferait
-        // echouer la premiere emission de chaque annee.
+        // On ne peut pas verrouiller une ligne absente : inverser l'ordre ferait
+        // échouer la première émission de chaque année.
         CompteurAvoir compteur = new CompteurAvoir((short) 2027);
         when(compteurs.verrouillerParExercice((short) 2027)).thenReturn(Optional.of(compteur));
         when(compteurs.saveAndFlush(any(CompteurAvoir.class))).thenAnswer(i -> i.getArgument(0));

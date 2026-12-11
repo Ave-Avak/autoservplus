@@ -65,11 +65,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests unitaires du back-office catalogue : creation (A1, A4) et modification
- * (A2, A5), unicites, coherence de type des categories, stock.
+ * Tests unitaires du back-office catalogue : création (A1, A4) et modification
+ * (A2, A5), unicites, cohérence de type des catégories, stock.
  *
- * <p>La securite {@code @PreAuthorize} n est pas evaluee ici (pas de contexte
- * Spring) : elle est prouvee en integration par {@code AdminCatalogueServiceIT},
+ * <p>La sécurité {@code @PreAuthorize} n'est pas évaluée ici (pas de contexte
+ * Spring) : elle est prouvée en intégration par {@code AdminCatalogueServiceIT},
  * comme pour {@code AdminRdvService}.</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -92,7 +92,7 @@ class AdminCatalogueServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Horloge figee : l horodatage du journal des modifications (A2, A5) est une
+        // Horloge figée : l'horodatage du journal des modifications (A2, A5) est une
         // valeur attendue du test, pas un instant subi.
         service = new AdminCatalogueService(categories, prestations, pieces, historiques,
                 auteurCourant, stockage, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
@@ -104,7 +104,7 @@ class AdminCatalogueServiceTest {
         return entite;
     }
 
-    /** Les lignes d historique ecrites par l appel qui vient de se produire, dans l ordre. */
+    /** Les lignes d'historique écrites par l'appel qui vient de se produire, dans l'ordre. */
     private List<HistoriqueModificationCatalogue> lignesHistorisees() {
         ArgumentCaptor<HistoriqueModificationCatalogue> capture =
                 ArgumentCaptor.forClass(HistoriqueModificationCatalogue.class);
@@ -273,8 +273,8 @@ class AdminCatalogueServiceTest {
         private Prestation vidangeExistante() {
             Prestation prestation = new Prestation(entretien, "VID", "Vidange",
                     new BigDecimal("75.00"), 60);
-            // Le journal des modifications designe sa cible par son id : une entite
-            // chargee depuis la base en a toujours un, une entite de test doit se le
+            // Le journal des modifications designe sa cible par son id : une entité
+            // chargée depuis la base en a toujours un, une entité de test doit se le
             // voir poser.
             ReflectionTestUtils.setField(prestation, "id", 7L);
             when(prestations.findByReference(prestation.getReference()))
@@ -302,7 +302,7 @@ class AdminCatalogueServiceTest {
             assertThat(prestation.getTauxTva()).isEqualByComparingTo(new BigDecimal("6.00"));
             assertThat(prestation.getDureeMinutes()).isEqualTo(45);
             assertThat(prestation.isActif()).isFalse();
-            // Le code est l identite technique de la prestation : il reste inchange.
+            // Le code est l'identité technique de la prestation : il reste inchange.
             assertThat(prestation.getCode()).isEqualTo("VID");
         }
 
@@ -462,7 +462,7 @@ class AdminCatalogueServiceTest {
             assertThat(piece.getQuantiteStock()).isEqualTo(20);
             assertThat(piece.getSeuilAlerte()).isEqualTo(5);
             assertThat(piece.isActif()).isFalse();
-            // La reference fabricant est l ancre d unicite de la piece : inchangee.
+            // La référence fabricant est l'ancre d'unicité de la pièce : inchangée.
             assertThat(piece.getReferenceFabricant()).isEqualTo("F-001");
         }
     }
@@ -498,7 +498,7 @@ class AdminCatalogueServiceTest {
             return piece;
         }
 
-        /** Les donnees de la prestation persistee, avec le seul prix modifie. */
+        /** Les données de la prestation persistée, avec le seul prix modifie. */
         private DonneesPrestation vidangeAvecPrix(String prixHtva) {
             return new DonneesPrestation("ENTRETIEN", "VID", "Vidange", "Huile et filtre",
                     new BigDecimal(prixHtva), new BigDecimal("21.00"), 60, true);
@@ -518,9 +518,9 @@ class AdminCatalogueServiceTest {
                 assertThat(ligne.getChampModifie()).isEqualTo("prixHtva");
                 assertThat(ligne.getValeurAvant()).isEqualTo("75.00");
                 assertThat(ligne.getValeurApres()).isEqualTo("89.00");
-                // Le « quand » vient de l horloge injectee, jamais d un Instant.now().
+                // Le « quand » vient de l'horloge injectée, jamais d'un Instant.now().
                 assertThat(ligne.getHorodatage()).isEqualTo(MAINTENANT);
-                // Le « qui » vient du contexte de securite, jamais d un parametre de requete.
+                // Le « qui » vient du contexte de sécurité, jamais d'un parametre de requête.
                 assertThat(ligne.getAuteur()).isSameAs(paul);
             });
         }
@@ -559,7 +559,7 @@ class AdminCatalogueServiceTest {
         void aucuneLignePourUneEchelleDifferente() {
             Prestation prestation = vidangePersistee();
 
-            // Le formulaire renvoie « 75 » la ou la base stocke « 75.00 » : meme montant.
+            // Le formulaire renvoie « 75 » la ou la base stocke « 75.00 » : même montant.
             service.modifierPrestation(prestation.getReference(), vidangeAvecPrix("75"));
 
             verifyNoInteractions(historiques);
@@ -617,8 +617,8 @@ class AdminCatalogueServiceTest {
                         assertThat(ligne.getEntiteId()).isEqualTo(9L);
                     })
                     .extracting(HistoriqueModificationCatalogue::getChampModifie)
-                    // La description, seule inchangee, est absente. La reference
-                    // fabricant est immuable, elle n est jamais comparee.
+                    // La description, seule inchangée, est absente. La référence
+                    // fabricant est immuable, elle n'est jamais comparée.
                     .containsExactly("categorie", "libelle", "marque", "prixHtva", "tauxTva",
                             "quantiteStock", "seuilAlerte", "actif");
         }
@@ -729,7 +729,7 @@ class AdminCatalogueServiceTest {
                     .hasFieldOrPropertyWithValue("codeRegle", "RM-29")
                     .hasMessageContaining("desactivation");
 
-            // Jamais de suppression physique d une entite referencee.
+            // Jamais de suppression physique d'une entité référencée.
             verify(prestations, never()).delete(any());
         }
 
@@ -775,7 +775,7 @@ class AdminCatalogueServiceTest {
         void traduitLaCourseEnRefusMetier() {
             Prestation prestation = vidangePersistee();
             when(prestations.nombreReferencesHistoriques(any())).thenReturn(0L);
-            // La FK ON DELETE RESTRICT joue son role de seconde ligne au flush.
+            // La FK ON DELETE RESTRICT joue son rôle de seconde ligne au flush.
             doThrow(new DataIntegrityViolationException("fk_rdv_service_svc"))
                     .when(prestations).flush();
 

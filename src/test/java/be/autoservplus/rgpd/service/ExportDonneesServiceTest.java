@@ -81,12 +81,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Agregation de l export du droit d acces (F22).
+ * Agrégation de l'export du droit d'accès (F22).
  *
- * <p>Le {@link CatalogueTraitements} n est pas bouchonne : le rappel legal fait
- * partie de ce que l export doit contenir, un bouchon rendrait la verification
- * vide de sens. Le serialiseur non plus : les assertions d exclusion (mot de passe,
- * carte bancaire) portent sur le document reellement produit, seul endroit ou une
+ * <p>Le {@link CatalogueTraitements} n'est pas bouchonne : le rappel légal fait
+ * partie de ce que l'export doit contenir, un bouchon rendrait la vérification
+ * vide de sens. Le serialiseur non plus : les assertions d'exclusion (mot de passe,
+ * carte bancaire) portent sur le document réellement produit, seul endroit où une
  * fuite serait visible.
  */
 @ExtendWith(MockitoExtension.class)
@@ -152,8 +152,8 @@ class ExportDonneesServiceTest {
         marie.setCodePostal("1000");
         marie.setLocalite("Bruxelles");
         marie.setLangue(Langue.fr);
-        // created_at est pose par l auditing JPA, et l identifiant par la base :
-        // ni l un ni l autre n existe dans un test unitaire.
+        // created_at est posé par l'auditing JPA, et l'identifiant par la base :
+        // ni l'un ni l'autre n'existe dans un test unitaire.
         ReflectionTestUtils.setField(marie, "createdAt", CREATION_COMPTE);
         ReflectionTestUtils.setField(marie, "id", ID_MARIE);
 
@@ -172,9 +172,9 @@ class ExportDonneesServiceTest {
     }
 
     /**
-     * Facture emise pour la commande, telle que le module facturation la produit.
-     * Les montants ne sont pas re-saisis : ils sont recopies de la commande par la
-     * fabrique de l entite, exactement comme a l emission reelle.
+     * Facture émise pour la commande, telle que le module facturation la produit.
+     * Les montants ne sont pas re-saisis : ils sont recopiés de la commande par la
+     * fabrique de l'entité, exactement comme a l'émission reelle.
      */
     private Facture factureDe(Commande commande) {
         commande.confirmerPaiement(EMISSION_FACTURE.minusSeconds(60));
@@ -186,8 +186,8 @@ class ExportDonneesServiceTest {
      * Compte trouve, toutes les sections vides : le socle de la plupart des cas.
      *
      * <p>Bouchons {@code lenient} a dessein : chaque test remplace la ou les
-     * sections qui l interessent, et un bouchon « vide » ainsi eclipse ferait
-     * echouer le mode strict pour une raison sans rapport avec ce qui est teste.
+     * sections qui l'interessent, et un bouchon « vide » ainsi eclipse ferait
+     * échouer le mode strict pour une raison sans rapport avec ce qui est testé.
      */
     private void compteSansDonnees() {
         lenient().when(utilisateurs.findByEmail(EMAIL)).thenReturn(Optional.of(marie));
@@ -201,9 +201,9 @@ class ExportDonneesServiceTest {
     }
 
     /**
-     * Ajoute la Golf au parc du membre. Necessaire des qu un rendez-vous ou une
-     * intervention est attendu : la plaque y est rapprochee depuis le parc, et les
-     * interventions sont cherchees par identifiant de vehicule.
+     * Ajoute la Golf au parc du membre. Nécessaire dès qu'un rendez-vous ou une
+     * intervention est attendu : la plaque y est rapprochée depuis le parc, et les
+     * interventions sont cherchées par identifiant de véhicule.
      */
     private void avecLaGolfAuParc() {
         lenient().when(vehicules.pourMembre(ID_MARIE)).thenReturn(List.of(golf));
@@ -216,10 +216,10 @@ class ExportDonneesServiceTest {
     }
 
     /**
-     * Commande de deux plaquettes, nee de la conversion d un panier comme en
+     * Commande de deux plaquettes, née de la conversion d'un panier comme en
      * production (la conversion <b>deplace</b> la ligne, elle ne la recopie pas).
-     * L identifiant est pose a la main : le regroupement des lignes par commande
-     * s appuie dessus, et JPA ne l attribue pas hors persistance.
+     * L'identifiant est posé à la main : le regroupement des lignes par commande
+     * s'appuie dessus, et JPA ne l'attribue pas hors persistance.
      */
     private Commande commandeAvecLignes() {
         Panier panier = new Panier(marie);
@@ -232,7 +232,7 @@ class ExportDonneesServiceTest {
         return commande;
     }
 
-    /** Lignes desormais rattachees a la commande, telles que le repository les rendrait. */
+    /** Lignes désormais rattachées a la commande, telles que le repository les rendrait. */
     private List<LignePanier> lignesDe(Commande commande) {
         Panier panier = new Panier(marie);
         panier.ajouterPiece(plaquettes, 2);
@@ -414,16 +414,16 @@ class ExportDonneesServiceTest {
                     service.assembler(EMAIL).donneesPersonnelles().factures();
 
             assertThat(exportees).singleElement().satisfies(facture -> {
-                // Le numero legal, d une suite continue par exercice : pas le
-                // numero de commande, pas un identifiant technique.
+                // Le numéro légal, d'une suite continue par exercice : pas le
+                // numéro de commande, pas un identifiant technique.
                 assertThat(facture.numero()).isEqualTo("2026-0007");
                 assertThat(facture.dateEmission()).isEqualTo(EMISSION_FACTURE);
                 assertThat(facture.montantHtva()).isEqualByComparingTo("39.98");
                 assertThat(facture.montantTva()).isEqualByComparingTo("8.40");
                 assertThat(facture.montantTvac()).isEqualByComparingTo("48.38");
-                // Rattachement a la section commandes du meme fichier.
+                // Rattachement a la section commandes du même fichier.
                 assertThat(facture.numeroCommande()).isEqualTo("CMD-2026-0001");
-                // Aucun PDF encore fabrique : il l est a la premiere demande.
+                // Aucun PDF encore fabrique : il l'est a la première demande.
                 assertThat(facture.pdfArchive()).isFalse();
             });
         }
@@ -449,9 +449,9 @@ class ExportDonneesServiceTest {
             facture.archiverPdf("2026/2026-0007.pdf");
             when(factures.pourMembre(EMAIL)).thenReturn(List.of(facture));
 
-            // L export est un document de donnees : il dit qu un PDF est conserve,
+            // L'export est un document de données : il dit qu'un PDF est conservé,
             // il ne le transporte pas, ni le fichier, ni son emplacement sur le
-            // serveur, qui ne decrit pas la personne.
+            // serveur, qui ne décrit pas la personne.
             ExportDonnees.FactureExport exportee =
                     service.assembler(EMAIL).donneesPersonnelles().factures().get(0);
             assertThat(exportee.toString()).doesNotContain("2026/2026-0007.pdf");
@@ -532,11 +532,11 @@ class ExportDonneesServiceTest {
                     service.assembler(EMAIL).donneesPersonnelles().vehicules();
 
             // La ligne reste en base : l'effacer effacerait l'historique d'atelier,
-            // donc la donnee est detenue et l'article 15 impose de la restituer.
+            // donc la donnée est detenue et l'article 15 impose de la restituer.
             assertThat(exportes).singleElement().satisfies(vehicule -> {
                 assertThat(vehicule.plaque()).isEqualTo("1-ABC-123");
                 assertThat(vehicule.supprime()).isTrue();
-                // Sans marqueur, le membre croirait posseder encore ce vehicule.
+                // Sans marqueur, le membre croirait posseder encore ce véhicule.
                 assertThat(vehicule.dateSuppression()).isNotNull();
             });
         }
@@ -554,9 +554,9 @@ class ExportDonneesServiceTest {
             ExportDonnees.DonneesPersonnelles donnees =
                     service.assembler(EMAIL).donneesPersonnelles();
 
-            // Retirer un vehicule du parc ne doit pas faire disparaitre ses dossiers
-            // de l'export : la suppression est logique precisement pour les garder.
-            // La plaque est rapprochee depuis le parc, pas lue sur la relation.
+            // Retirer un véhicule du parc ne doit pas faire disparaître ses dossiers
+            // de l'export : la suppression est logique précisément pour les garder.
+            // La plaque est rapprochée depuis le parc, pas lue sur la relation.
             assertThat(donnees.rendezVous()).singleElement()
                     .satisfies(rdv -> assertThat(rdv.vehicule()).isEqualTo("1-ABC-123"));
             assertThat(donnees.interventions()).singleElement()
@@ -569,7 +569,7 @@ class ExportDonneesServiceTest {
             compteSansDonnees();
 
             assertThat(service.assembler(EMAIL).donneesPersonnelles().interventions()).isEmpty();
-            // Un IN () vide n'a pas de sens et n'a pas a etre soumis a la base.
+            // Un IN () vide n'a pas de sens et n'a pas à être soumis à la base.
             verify(interventions, never()).pourVehicules(any());
         }
 
@@ -629,13 +629,13 @@ class ExportDonneesServiceTest {
             ExportDonnees.PanierExport exporte =
                     service.assembler(EMAIL).donneesPersonnelles().panierEnCours();
 
-            // Une section vide affirme que rien n'est detenu. L'absence de
+            // Une section vide affirme que rien n'est détenu. L'absence de
             // section laisserait planer un doute sur un oubli.
             assertThat(exporte.lignes()).isEmpty();
             assertThat(exporte.nombreArticles()).isZero();
             assertThat(exporte.totalTvac()).isEqualByComparingTo("0.00");
             assertThat(exporte.dateCreation()).isNull();
-            // RM-19 : une lecture ne provoque aucune creation de panier.
+            // RM-19 : une lecture ne provoque aucune création de panier.
             verify(panierExport, never()).datesAjout(any());
         }
 
@@ -654,8 +654,8 @@ class ExportDonneesServiceTest {
 
             assertThat(exportees).singleElement().satisfies(interv -> {
                 assertThat(interv.numero()).isEqualTo("INT-2026-0001");
-                // SUSPENDUE est une mecanique interne d'atelier : le membre lit
-                // « En cours », dans l'export comme sur son ecran de suivi.
+                // SUSPENDUE est une mécanique interne d'atelier : le membre lit
+                // « En cours », dans l'export comme sur son écran de suivi.
                 assertThat(interv.statut()).isEqualTo("En cours");
                 assertThat(interv.rendezVous()).isEqualTo("RDV-2026-0001");
                 assertThat(interv.vehicule()).isEqualTo("1-ABC-123");
@@ -731,9 +731,9 @@ class ExportDonneesServiceTest {
             Consentement inscription = Consentement.acceptation(marie,
                     TypeDocumentConsentement.NEWSLETTER, "NL-2026-01", "81.240.10.7",
                     Instant.parse("2026-02-01T10:00:00Z"));
-            // La table est append-only : un retrait s'ecrit en nouvelle ligne
+            // La table est append-only : un retrait s'écrit en nouvelle ligne
             // accorde = false. Aucune fabrique publique ne le fait encore (F25) :
-            // le test simule la ligne que la base sait deja porter.
+            // le test simule la ligne que la base sait déjà porter.
             Consentement retrait = Consentement.acceptation(marie,
                     TypeDocumentConsentement.NEWSLETTER, "NL-2026-01", "81.240.10.7",
                     Instant.parse("2026-05-01T10:00:00Z"));
@@ -744,7 +744,7 @@ class ExportDonneesServiceTest {
 
             assertThat(export.donneesPersonnelles().profil().consentementMarketing()).isFalse();
             // L'historique complet reste restitue : le retrait ne fait pas
-            // disparaitre la preuve de l'acceptation initiale.
+            // disparaître la preuve de l'acceptation initiale.
             assertThat(export.donneesPersonnelles().consentements()).hasSize(2);
         }
 
@@ -836,9 +836,9 @@ class ExportDonneesServiceTest {
 
             service.assembler(EMAIL);
 
-            // Aucune section ne peut ramener la donnee d'un tiers : l'adresse du
+            // Aucune section ne peut ramener la donnée d'un tiers : l'adresse du
             // membre connecte est la condition de chaque chargement, pas un filtre
-            // applique apres coup. L'etancheite reelle, cote SQL, est prouvee par
+            // applique après coup. L'etancheite reelle, cote SQL, est prouvée par
             // ExportDonneesIT sur deux membres en base.
             verify(utilisateurs).findByEmail(EMAIL);
             verify(vehicules).pourMembre(ID_MARIE);
@@ -846,8 +846,8 @@ class ExportDonneesServiceTest {
             verify(commandes).pourMembre(EMAIL);
             verify(consentements).pourMembre(EMAIL);
             verify(paniers).findByMembreEmail(EMAIL);
-            // Les interventions sont cherchees par les vehicules du membre, seule
-            // liste qui inclue ceux qu'il a retires de son parc.
+            // Les interventions sont cherchées par les véhicules du membre, seule
+            // liste qui inclue ceux qu'il a retirés de son parc.
             verify(interventions).pourVehicules(Set.of(ID_GOLF));
         }
 
@@ -903,7 +903,7 @@ class ExportDonneesServiceTest {
 
             assertThatThrownBy(() -> service.exporter(EMAIL, "mauvais"))
                     .isInstanceOf(ReauthentificationEchoueeException.class);
-            // Aucune source n'est meme interrogee : la garde precede l'agregation.
+            // Aucune source n'est même interrogee : la garde precede l'agrégation.
             verify(vehicules, never()).pourMembre(any());
         }
 
@@ -917,7 +917,7 @@ class ExportDonneesServiceTest {
             assertThatThrownBy(() -> service.exporter(EMAIL, ""))
                     .isInstanceOf(ReauthentificationEchoueeException.class);
             // BCrypt leve sur un mot de passe nul : la garde le traite comme un
-            // echec metier, pas comme une panne technique.
+            // échec métier, pas comme une panne technique.
             verify(encodeur, never()).matches(any(), any());
         }
 
@@ -932,7 +932,7 @@ class ExportDonneesServiceTest {
                     .isInstanceOf(ReauthentificationEchoueeException.class);
 
             // Le membre reste en droit d'exporter : sinon, un tiers pourrait le
-            // priver de son droit d'acces en saisissant un mot de passe au hasard.
+            // priver de son droit d'accès en saisissant un mot de passe au hasard.
             assertThat(service.attenteRestante(EMAIL)).isEmpty();
             assertThat(service.exporter(EMAIL, "MotDePasseDeMarie!").contenu()).isNotEmpty();
         }

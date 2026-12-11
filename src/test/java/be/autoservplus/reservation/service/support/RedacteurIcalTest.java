@@ -13,12 +13,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Conformite du fichier iCalendar produit (F38, RFC 5545).
+ * Conformité du fichier iCalendar produit (F38, RFC 5545).
  *
- * <p>Les cas verifies sont ceux qu un fichier ecrit a la main rate en silence :
- * fins de ligne, echappement, pliage sur les octets. Aucun ne se voit a la lecture
- * du fichier : ils se voient a l import, chez le membre, dans un client de
- * calendrier qu on n a pas sous la main.</p>
+ * <p>Les cas verifies sont ceux qu'un fichier écrit à la main rate en silence :
+ * fins de ligne, échappement, pliage sur les octets. Aucun ne se voit a la lecture
+ * du fichier : ils se voient a l'import, chez le membre, dans un client de
+ * calendrier qu'on n'a pas sous la main.</p>
  */
 @DisplayName("Redacteur iCalendar (RFC 5545)")
 class RedacteurIcalTest {
@@ -62,7 +62,7 @@ class RedacteurIcalTest {
 
         /**
          * Toutes les lignes se terminent par CRLF (§3.1). Un fichier en LF seul est
-         * tolere par certains clients et rejete par d autres : le defaut ne se
+         * tolere par certains clients et rejete par d'autres : le défaut ne se
          * manifeste alors que chez une partie des membres, ce qui est le pire cas
          * possible pour le diagnostiquer.
          */
@@ -114,9 +114,9 @@ class RedacteurIcalTest {
     class Echappement {
 
         /**
-         * Le cas reel : toute adresse belge contient une virgule. Non echappee, elle
-         * scinde la valeur de LOCATION en deux valeurs, et l adresse affichee dans
-         * l agenda perd tout ce qui suit la premiere virgule.
+         * Le cas réel : toute adresse belge contient une virgule. Non échappée, elle
+         * scinde la valeur de LOCATION en deux valeurs, et l'adresse affichee dans
+         * l'agenda perd tout ce qui suit la première virgule.
          */
         @Test
         @DisplayName("echappe la virgule d une adresse")
@@ -141,16 +141,16 @@ class RedacteurIcalTest {
             String ics = RedacteurIcal.calendrier(evenement("r", "l", "ligne 1\nligne 2"));
 
             assertThat(ics).contains("DESCRIPTION:ligne 1\\nligne 2");
-            // Le retour a la ligne d origine ne doit PAS survivre tel quel : il
-            // terminerait la propriete et rendrait la suite illisible.
+            // Le retour a la ligne d'origine ne doit PAS survivre tel quel : il
+            // terminerait la propriété et rendrait la suite illisible.
             assertThat(ics).doesNotContain("DESCRIPTION:ligne 1\r\nligne 2");
         }
 
         /**
-         * L URL est de type URI, pas TEXT : l echapper transformerait ses separateurs
-         * en litteraux et le lien deviendrait inutilisable. La distinction est facile
-         * a perdre lors d une refactorisation qui « uniformiserait » l ecriture des
-         * proprietes.
+         * L URL est de type URI, pas TEXT : l'échapper transformerait ses séparateurs
+         * en littéraux et le lien deviendrait inutilisable. La distinction est facile
+         * à perdre lors d'une refactorisation qui « uniformiserait » l'écriture des
+         * propriétés.
          */
         @Test
         @DisplayName("n echappe pas l URL, qui n est pas une valeur de texte")
@@ -192,11 +192,11 @@ class RedacteurIcalTest {
         }
 
         /**
-         * Le point le plus facile a rater : le pliage porte sur les OCTETS UTF-8, et
-         * un caractere accentue en occupe deux. Couper au milieu d une sequence
+         * Le point le plus facile à rater : le pliage porte sur les OCTETS UTF-8, et
+         * un caractère accentue en occupe deux. Couper au milieu d'une séquence
          * produit un fichier que le client rejette. Le controle est indirect mais
-         * concluant : si une coupure tombait mal, la chaine repliee ne redonnerait
-         * pas le texte d origine.
+         * concluant : si une coupure tombait mal, la chaine repliée ne redonnerait
+         * pas le texte d'origine.
          */
         @Test
         @DisplayName("ne coupe jamais un caractere accentue en deux")

@@ -46,18 +46,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Notifications in-app de bout en bout (BL-6), sur un PostgreSQL reel.
+ * Notifications in-app de bout en bout (BL-6), sur un PostgreSQL réel.
  *
- * <p>Verifie les deux niveaux de garde exiges par le projet : la <b>protection d URL</b>
- * de {@code SecuriteConfig} (un anonyme est renvoye vers la connexion) et le
- * <b>{@code @PreAuthorize} de methode</b> du service (invoque hors requete, il refuse
- * sans authentification). Verifie surtout que la notification d autrui produit un
- * <b>404 et non un 403</b> : confirmer l existence de la ligne renseignerait deja.</p>
+ * <p>Verifie les deux niveaux de garde exiges par le projet : la <b>protection d'URL</b>
+ * de {@code SecuriteConfig} (un anonyme est renvoyé vers la connexion) et le
+ * <b>{@code @PreAuthorize} de méthode</b> du service (invoque hors requête, il refuse
+ * sans authentification). Verifie surtout que la notification d'autrui produit un
+ * <b>404 et non un 403</b> : confirmer l'existence de la ligne renseignerait déjà.</p>
  *
  * <p>Sans {@code @Transactional} de classe : les depots passent par le service, et une
- * transaction de test rollbackee masquerait ce que la base a reellement accepte (les
+ * transaction de test rollbackee masquerait ce que la base a réellement accepte (les
  * CHECK {@code ck_notification_statut} et {@code ck_notification_canal} du socle V7,
- * jamais exerces jusqu ici).</p>
+ * jamais exerces jusqu'ici).</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -223,9 +223,9 @@ class NotificationIT extends SocleIntegration {
         @DisplayName("le titulaire marque sa notification, le compteur retombe")
         void marquageParLeTitulaire() throws Exception {
             Notification sienne = deposerPour(marie, "RDV-2026-0103");
-            // Etat verifie par le repository et non par le service : les methodes de
-            // lecture portent @PreAuthorize, et le test ne s execute pas sous
-            // authentification. C est precisement ce que garantit preAuthorizeDeMethode.
+            // État verifie par le repository et non par le service : les méthodes de
+            // lecture portent @PreAuthorize, et le test ne s'execute pas sous
+            // authentification. C'est précisément ce que garantit preAuthorizeDeMethode.
             assertThat(nonLuesDe(marie)).isPositive();
 
             mvc.perform(post("/mes-notifications/{id}/lue", sienne.getId())
@@ -298,9 +298,9 @@ class NotificationIT extends SocleIntegration {
         @WithMockUser(username = "intrus@exemple.be")
         @DisplayName("le depot reste ouvert au listener, qui s execute sans contexte de securite")
         void depotSansGarde() {
-            // Regression : poser un @PreAuthorize de classe sur NotificationService
-            // ferait perdre toute notification, les listeners AFTER_COMMIT s executant
-            // hors requete. Ce test casse si la garde remonte au niveau classe.
+            // Régression : poser un @PreAuthorize de classe sur NotificationService
+            // ferait perdre toute notification, les listeners AFTER_COMMIT s'executant
+            // hors requête. Ce test casse si la garde remonte au niveau classe.
             assertThat(charger(marie)).isNotNull();
             service.deposer(charger(marie), TypeNotification.COMMANDE_PAYEE, "CMD-2026-0001");
 

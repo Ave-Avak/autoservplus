@@ -28,11 +28,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Commandes, messages et notifications atteints par clic depuis l espace membre.
+ * Commandes, messages et notifications atteints par clic depuis l'espace membre.
  *
- * <p>Les trois ecrans n etaient lies que depuis eux-memes ou depuis la page de
- * confirmation d une commande. Les compteurs, eux, n existaient que sur deux ou trois
- * pages : le cas les lit sur un ecran sans rapport, les vehicules, pour etablir qu ils
+ * <p>Les trois écrans n'étaient liés que depuis eux-mêmes ou depuis la page de
+ * confirmation d'une commande. Les compteurs, eux, n'existaient que sur deux ou trois
+ * pages : le cas les lit sur un écran sans rapport, les véhicules, pour établir qu'ils
  * sont devenus globaux.</p>
  */
 @SpringBootTest

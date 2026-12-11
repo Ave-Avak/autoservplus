@@ -64,7 +64,7 @@ class CommandeServiceTest {
     private static final String IP = "203.0.113.7";
     private static final Instant MAINTENANT = Instant.parse("2026-09-14T09:00:00Z");
 
-    /** Identifiant amorce par V33 : celui-la meme que portait la constante supprimee. */
+    /** Identifiant amorce par V33 : celui-la même que portait la constante supprimée. */
     private static final String VERSION_CGV = "CGV-2026-01";
     private static final String VERSION_VI53 = "VI53-2026-01";
 
@@ -93,7 +93,7 @@ class CommandeServiceTest {
         marie = MembresDeTest.membre(EMAIL, "$2a$12$h", "Dupont", "Marie");
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);
         plaquettes = new Piece(freinage, "FRE-001", "Plaquettes avant", new BigDecimal("19.99"));
-        plaquettes.setQuantiteStock(10); // taux par defaut : 21.00
+        plaquettes.setQuantiteStock(10); // taux par défaut : 21.00
         ampoule = new Piece(freinage, "ECL-001", "Ampoule H7", new BigDecimal("10.01"));
         ampoule.setTauxTva(new BigDecimal("6.00"));
         ampoule.setQuantiteStock(5);
@@ -116,9 +116,9 @@ class CommandeServiceTest {
             ReflectionTestUtils.setField(enregistree, "id", 42L);
             return enregistree;
         });
-        // Depuis F24 la version figee sur la preuve est resolue en base et non lue sur une
-        // constante. lenient : les paniers de pieces ne posent pas la question VI.53, donc
-        // la seconde resolution n est pas toujours atteinte.
+        // Depuis F24 la version figée sur la preuve est resolue en base et non lue sur une
+        // constante. lenient : les paniers de pièces ne posent pas la question VI.53, donc
+        // la seconde résolution n'est pas toujours atteinte.
         lenient().when(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                 .thenReturn(VERSION_CGV);
         lenient().when(versionsDocuments.versionCourante(TypeDocumentVersionne.RENONCIATION_RETRACTATION))
@@ -130,7 +130,7 @@ class CommandeServiceTest {
     class ConversionNominale {
 
         /**
-         * Montants verifies a la main (cas a taux mixtes du module vente) :
+         * Montants verifies à la main (cas a taux mixtes du module vente) :
          * ampoules 30,03 HTVA / 1,80 TVA / 31,83 TVAC. Plaquettes 39,98 / 8,40 /
          * 48,38. Totaux 70,01 / 10,20 / 80,21. HTVA + TVA = TVAC par construction.
          */
@@ -315,15 +315,15 @@ class CommandeServiceTest {
         }
 
         /**
-         * La premiere ligne (ampoules) est en stock, la seconde (plaquettes) ne
-         * l est plus : le refus doit etre TOTAL, pas de commande, pas de preuve,
-         * stock intact, et AUCUNE ligne reaffectee, pas meme celle qui passait.
+         * La première ligne (ampoules) est en stock, la seconde (plaquettes) ne
+         * l'est plus : le refus doit être TOTAL, pas de commande, pas de preuve,
+         * stock intact, et AUCUNE ligne reaffectee, pas même celle qui passait.
          */
         @Test
         @DisplayName("stock insuffisant sur une ligne : refus total, rien n'est modifie (atomicite)")
         void stockInsuffisantRefusTotal() {
             Panier panier = panierRempli();
-            plaquettes.setQuantiteStock(1); // 2 demandees au panier
+            plaquettes.setQuantiteStock(1); // 2 demandées au panier
 
             assertThatThrownBy(() -> service.passerCommande(EMAIL, true, false, IP))
                     .isInstanceOf(StockInsuffisantException.class)

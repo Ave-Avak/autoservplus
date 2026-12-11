@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Resolution des versions de documents sur la base reellement migree (F24).
+ * Résolution des versions de documents sur la base réellement migrée (F24).
  */
 @SpringBootTest
 @DisplayName("Versionnage des documents (integration)")
@@ -38,9 +38,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @DisplayName("gele les trois documents consentis dans les trois langues, versions remplacees comprises")
         void troisLanguesParVersion() {
             // Une version = un jeu de trois textes publies ensemble. Le compte total croit
-            // donc de trois a chaque publication, et non de un : V33 amorce trois documents,
+            // donc de trois à chaque publication, et non de un : V33 amorce trois documents,
             // V35 publie une seconde version des CGV, V43 une nouvelle version des trois,
-            // V53 une quatrieme version des CGV, V84_1 une troisieme version des cookies,
+            // V53 une quatrieme version des CGV, V84_1 une troisième version des cookies,
             // V1004 une cinquieme version des CGV.
             assertThat(versions.count())
                     .isEqualTo((2L * TypeDocumentVersionne.values().length + 4)
@@ -59,9 +59,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @DisplayName("n ouvre le CHECK qu aux documents pour lesquels une preuve est reellement ecrite")
         void checkFermeSurLesTroisTypes() {
             // POLITIQUE_CONFIDENTIALITE et NEWSLETTER existent au CHECK de consentement
-            // sans qu aucune ligne ne soit jamais ecrite pour eux : leur versionner un
-            // texte creerait une version qu aucune preuve ne resout, et laisserait croire
-            // l inverse. Le refus vient de la base, pas d une convention de code.
+            // sans qu'aucune ligne ne soit jamais écrite pour eux : leur versionner un
+            // texte créerait une version qu'aucune preuve ne résout, et laisserait croire
+            // l'inverse. Le refus vient de la base, pas d'une convention de code.
             assertThatThrownBy(() -> jdbc.update("""
                     INSERT INTO version_document
                         (type_document, version, langue, date_effet, contenu, empreinte)
@@ -89,7 +89,7 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("resout la version en vigueur, y compris apres une publication")
         void continuite() {
-            // CGV a change de version avec V35 (article 9, conservation portee a dix ans),
+            // CGV a changé de version avec V35 (article 9, conservation portée a dix ans),
             // puis les trois documents avec V43 (typographie), puis CGV avec V53 (annexe 1
             // du livre VI, confirmation du contrat), puis les cookies avec V84_1 (introduction
             // du bandeau raccourcie), puis CGV avec V1004 (paiement, créneau retenu, annulation
@@ -105,8 +105,8 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("une version retiree du jeu resolvable n est plus servie comme courante")
         void versionRetireeNonResolue() {
-            // actif = false ne supprime pas : la ligne reste consultable a l archive. Ce qui
-            // doit cesser, c est qu elle soit proposee comme le texte du jour.
+            // actif = false ne supprime pas : la ligne reste consultable a l'archive. Ce qui
+            // doit cesser, c'est qu'elle soit proposée comme le texte du jour.
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                     .isNotEqualTo("CGV-2026-01");
             assertThat(versionsDocuments.archive(TypeDocumentVersionne.CGV, "CGV-2026-01",
@@ -117,8 +117,8 @@ class VersionnageDocumentsIT extends SocleIntegration {
 
         /**
          * Le point que F24 devait rendre vrai : une preuve de consentement ne designe plus
-         * un numero en l air. On confronte ici l ENSEMBLE des valeurs distinctes
-         * reellement presentes en base (celles du seed comme celles ecrites par les
+         * un numéro en l'air. On confronte ici l'ENSEMBLE des valeurs distinctes
+         * réellement presentes en base (celles du seed comme celles écrites par les
          * parcours) a la table des versions.
          */
         @Test
@@ -150,9 +150,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Transactional
         @DisplayName("une version datee dans le futur n est pas encore en vigueur")
         void publicationAnticipee() {
-            // Publier a l avance est la pratique attendue quand un changement de conditions
-            // doit etre annonce avant de s appliquer. Sans le filtre sur date_effet, la
-            // nouvelle version prendrait effet a l instant de son insertion, et des
+            // Publier à l'avance est la pratique attendue quand un changement de conditions
+            // doit être annoncé avant de s'appliquer. Sans le filtre sur date_effet, la
+            // nouvelle version prendrait effet à l'instant de son insertion, et des
             // membres accepteraient un texte annonce comme pas encore applicable.
             for (Langue langue : Langue.values()) {
                 jdbc.update("""
@@ -200,9 +200,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("sert encore le texte d origine d une version remplacee")
         void versionRemplacee() {
-            // Le point que V35 met a l epreuve : apres publication de CGV-2026-02, la preuve
-            // d un membre qui a accepte 2026-01 doit toujours pouvoir montrer CE qu il a
-            // accepte, donc l ancienne redaction, celle qui annoncait sept ans.
+            // Le point que V35 met a l'epreuve : après publication de CGV-2026-02, la preuve
+            // d'un membre qui a accepté 2026-01 doit toujours pouvoir montrer CE qu'il a
+            // accepte, donc l'ancienne rédaction, celle qui annonçait sept ans.
             TexteArchiveVue vue = versionsDocuments
                     .archive(TypeDocumentVersionne.CGV, "CGV-2026-01", Locale.FRENCH)
                     .orElseThrow();

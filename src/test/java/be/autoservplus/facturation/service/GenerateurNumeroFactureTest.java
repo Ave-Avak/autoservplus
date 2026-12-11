@@ -21,8 +21,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Forme du numero et lecture de l exercice depuis l horloge injectee. Les
- * proprietes qui ne se prouvent que contre une vraie base (verrou, absence de
+ * Forme du numéro et lecture de l'exercice depuis l'horloge injectée. Les
+ * propriétés qui ne se prouvent que contre une vraie base (verrou, absence de
  * trou au rollback, concurrence) sont couvertes par {@code NumerotationFactureIT}.
  */
 @ExtendWith(MockitoExtension.class)
@@ -72,8 +72,8 @@ class GenerateurNumeroFactureTest {
 
         generateurAu("2026-08-22T10:00:00Z").prochain();
 
-        // Sans cette creation prealable, il n y aurait aucune ligne a verrouiller
-        // pour la toute premiere facture de l annee.
+        // Sans cette création prealable, il n'y aurait aucune ligne à verrouiller
+        // pour la toute première facture de l'année.
         verify(compteurs).creerSiAbsent((short) 2026);
     }
 

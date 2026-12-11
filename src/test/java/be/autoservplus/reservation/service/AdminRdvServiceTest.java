@@ -55,8 +55,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests unitaires d {@code AdminRdvService}. Aucun Spring : le domaine est utilise
- * tel quel (Rdv est une entite testable en isolation), seuls le repository, les
+ * Tests unitaires d'{@code AdminRdvService}. Aucun Spring : le domaine est utilisé
+ * tel quel (Rdv est une entité testable en isolation), seuls le repository, les
  * parametres et le service courriel sont mockes.
  */
 @ExtendWith(MockitoExtension.class)
@@ -100,13 +100,13 @@ class AdminRdvServiceTest {
         vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);
     }
 
-    // Rdv frais construit sur DIMANCHE_10H, positionne dans l etat demande par des
-    // transitions successives : le domaine reste seule source de verite pour l etat.
+    // Rdv frais construit sur DIMANCHE_10H, positionne dans l'état demande par des
+    // transitions successives : le domaine reste seule source de vérité pour l'état.
     private Rdv rdvDans(StatutRdv etat) {
         Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont, DIMANCHE_10H,
                 Duration.ofMinutes(30), List.of(vidange), null);
         switch (etat) {
-            case EN_ATTENTE -> { /* etat initial */ }
+            case EN_ATTENTE -> { /* état initial */ }
             case CONFIRME -> rdv.confirmer(rdv.getDebut().minus(Duration.ofDays(1)));
             case REFUSE -> rdv.refuser("motif", MAINTENANT);
             case ANNULE -> rdv.annulerParLeGarage("motif", MAINTENANT);
@@ -117,7 +117,7 @@ class AdminRdvServiceTest {
     }
 
     // Stubbing recurrent : parametres courants sont interroges par detailsPour et par
-    // les methodes de tableau de bord. On retourne les defauts (fuseau Bruxelles).
+    // les méthodes de tableau de bord. On retourne les défauts (fuseau Bruxelles).
     private void stubParametresCourants() {
         when(parametres.courants()).thenReturn(new ParametreAtelier());
     }
@@ -127,7 +127,7 @@ class AdminRdvServiceTest {
     }
 
     // Le fichier iCalendar joint a la confirmation (F38) est produit par un service
-    // dedie, teste ailleurs : ici seul importe qu il soit demande et transmis.
+    // dedie, teste ailleurs : ici seul importe qu'il soit demandé et transmis.
     private void stubAgenda() {
         when(exportAgenda.pourLeCourriel(any(Rdv.class)))
                 .thenReturn(new FichierAgenda("rendez-vous-RDV-2026-0001.ics", "BEGIN:VCALENDAR"));
@@ -226,10 +226,10 @@ class AdminRdvServiceTest {
     }
 
     /**
-     * Le fichier d agenda est un confort, la confirmation est l information. Si le
-     * redacteur iCalendar jette, le courriel doit partir <b>quand meme</b> (sans
-     * piece jointe) et la transition rester acquise. Ce test verrouille cet ordre de
-     * priorite, qu une refactorisation placant la production du fichier hors du bloc
+     * Le fichier d'agenda est un confort, la confirmation est l'information. Si le
+     * redacteur iCalendar jette, le courriel doit partir <b>quand même</b> (sans
+     * pièce jointe) et la transition rester acquise. Ce test verrouille cet ordre de
+     * priorité, qu'une refactorisation plaçant la production du fichier hors du bloc
      * absorbant casserait en silence.
      */
     @Nested
@@ -250,9 +250,9 @@ class AdminRdvServiceTest {
 
             assertThat(resultat.getStatut()).isEqualTo(StatutRdv.CONFIRME);
             verify(rdvs).saveAndFlush(rdv);
-            // isNull() et non any() : c est precisement l absence de piece jointe qui
+            // isNull() et non any() : c'est précisément l'absence de pièce jointe qui
             // distingue ce cas du cas nominal. any() passerait aussi si le fichier
-            // avait ete produit, et le test ne prouverait plus rien.
+            // avait été produit, et le test ne prouverait plus rien.
             verify(courriel).envoyerConfirmationRdv(eq(marie), any(DetailsRdvCourriel.class), isNull());
         }
     }
@@ -347,7 +347,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("refuse un marquage avant l'heure de debut (garde de l'entité)")
         void refuseAvantLeDebut() {
-            // RDV commencant dans 3h : debut > maintenant, donc refus.
+            // RDV commençant dans 3h : debut > maintenant, donc refus.
             Rdv futur = new Rdv("RDV-2026-0002", marie, golf, pont,
                     MAINTENANT.plus(Duration.ofHours(3)), Duration.ofMinutes(30),
                     List.of(vidange), null);
@@ -370,7 +370,7 @@ class AdminRdvServiceTest {
     @DisplayName("marquerAbsent")
     class MarquerAbsent {
 
-        /** RDV CONFIRME dont le creneau s est termine il y a {@code depuis} : fin passee. */
+        /** RDV CONFIRME dont le créneau s'est terminé il y a {@code depuis} : fin passée. */
         private Rdv rdvTermineIlYA(Duration depuis) {
             Duration duree = Duration.ofMinutes(30);
             Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont,
@@ -399,7 +399,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("refuse un marquage avant la fin du creneau (garde de l'entité)")
         void refuseAvantLaFin() {
-            // RDV commence il y a 10 min, fin 20 min dans le futur : creneau en cours.
+            // RDV commence il y a 10 min, fin 20 min dans le futur : créneau en cours.
             Rdv enCours = new Rdv("RDV-2026-0003", marie, golf, pont,
                     MAINTENANT.minus(Duration.ofMinutes(10)), Duration.ofMinutes(30),
                     List.of(vidange), null);
@@ -509,7 +509,7 @@ class AdminRdvServiceTest {
         @DisplayName("peutMarquerAbsent est faux si le creneau n est pas encore ecoule")
         void absentInterditPendantLeCreneau() {
             // RDV commence il y a 10 min, fin 20 min DANS LE FUTUR : debut atteint
-            // (peutMarquerHonore=true) mais creneau pas ecoule (peutMarquerAbsent=false).
+            // (peutMarquerHonore=true) mais créneau pas ecoule (peutMarquerAbsent=false).
             Rdv enCours = new Rdv("RDV-EN-COURS", marie, golf, pont,
                     MAINTENANT.minus(Duration.ofMinutes(10)), Duration.ofMinutes(30),
                     List.of(vidange), null);

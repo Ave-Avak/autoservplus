@@ -64,8 +64,8 @@ class ProfilIT extends SocleIntegration {
     }
 
     /**
-     * Soumission complete. La locale est fixee explicitement : MockMvc est anglophone
-     * par defaut, et un test qui attend un message francais sans le dire verifierait
+     * Soumission complete. La locale est fixée explicitement : MockMvc est anglophone
+     * par défaut, et un test qui attend un message français sans le dire verifierait
      * surtout sa propre configuration.
      */
     private ResultActions enregistrer(
@@ -114,7 +114,7 @@ class ProfilIT extends SocleIntegration {
 
         /**
          * Vide devient {@code null} et non la chaine vide : {@code adresseLisible()} de
-         * la facture teste {@code null}, et une adresse faite d espaces y passerait.
+         * la facture teste {@code null}, et une adresse faite d'espaces y passerait.
          */
         @Test
         @DisplayName("un champ vidé devient nul, pas une chaîne vide")
@@ -144,14 +144,14 @@ class ProfilIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Renseignez la rue")));
 
-            // Le refus porte sur l ensemble : le prenom non plus n est pas enregistre.
+            // Le refus porte sur l'ensemble : le prénom non plus n'est pas enregistre.
             assertThat(relire().getRue()).isNull();
         }
 
         @Test
         @DisplayName("adresse entièrement vide : acceptée")
         void adresseVideAcceptee() throws Exception {
-            // Succes : redirection, et non un rendu direct (Post/Redirect/Get).
+            // Succès : redirection, et non un rendu direct (Post/Redirect/Get).
             enregistrer(null, "fr", "", "", "")
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("/mon-profil"));
@@ -165,12 +165,12 @@ class ProfilIT extends SocleIntegration {
     class LanguePreference {
 
         /**
-         * <b>Le test qui solde F6.</b> Deux moities a distinguer : la langue doit
-         * s appliquer <b>aussitot</b> (sans quoi le membre verrait sa confirmation
-         * dans l ancienne langue et croirait son choix perdu) et elle doit <b>revenir
-         * seule</b> a la connexion suivante. C est l aller-retour de session qui separe
-         * « applique » de « memorise » : la colonne etait deja lue a la connexion, mais
-         * aucun ecran ne l ecrivait, si bien qu elle valait {@code fr} pour tout le
+         * <b>Le test qui solde F6.</b> Deux moities à distinguer : la langue doit
+         * s'appliquer <b>aussitôt</b> (sans quoi le membre verrait sa confirmation
+         * dans l'ancienne langue et croirait son choix perdu) et elle doit <b>revenir
+         * seule</b> a la connexion suivante. C'est l'aller-retour de session qui separe
+         * « applique » de « memorise » : la colonne était déjà lue a la connexion, mais
+         * aucun écran ne l'écrivait, si bien qu'elle valait {@code fr} pour tout le
          * monde.
          */
         @Test
@@ -182,8 +182,8 @@ class ProfilIT extends SocleIntegration {
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("/mon-profil"));
 
-            // 1. appliquee aussitot : la page qui SUIT la redirection est en
-            //    neerlandais, alors que la requete precedente etait en francais.
+            // 1. appliquée aussitôt : la page qui SUIT la redirection est en
+            //    néerlandais, alors que la requête précédente était en français.
             String page = mvc.perform(get("/mon-profil").with(user(email).roles("MEMBRE"))
                             .session(session))
                     .andExpect(status().isOk())
@@ -191,17 +191,17 @@ class ProfilIT extends SocleIntegration {
             assertThat(page).contains("Mijn profiel");
             assertThat(page).contains("lang=\"nl\"");
 
-            // 2. memorisee : la colonne que F6 lisait sans que rien ne l ecrive
+            // 2. memorisee : la colonne que F6 lisait sans que rien ne l'ecrive
             assertThat(relire().getLangue()).isEqualTo(Langue.nl);
 
             // 3. retrouvee a la connexion SUIVANTE, sur une session neuve et avec un
-            //    navigateur qui reclame du francais. C est la moitie que F6 n avait
-            //    pas : la preference est relue sans que le membre redemande rien.
+            //    navigateur qui reclame du français. C'est la moitie que F6 n'avait
+            //    pas : la préférence est relue sans que le membre redemande rien.
             //
             //    La connexion passe par le VRAI formulaire. Les post-processeurs
-            //    d authentification de MockMvc ne publient aucun evenement de
+            //    d'authentification de MockMvc ne publient aucun événement de
             //    connexion, donc LangueApresConnexionHandler ne tournerait pas et le
-            //    test passerait au vert sans rien prouver : piege deja rencontre au
+            //    test passerait au vert sans rien prouver : piege déjà rencontre au
             //    lot F6.
             MockHttpSession nouvelleSession = new MockHttpSession();
             mvc.perform(post("/connexion").with(csrf()).session(nouvelleSession)

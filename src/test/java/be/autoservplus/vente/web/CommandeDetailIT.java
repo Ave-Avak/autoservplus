@@ -43,17 +43,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Detail d une commande passee de bout en bout (F32), sur un PostgreSQL reel.
+ * Détail d'une commande passée de bout en bout (F32), sur un PostgreSQL réel.
  *
- * <p>La commande est fabriquee par la <b>vraie chaine</b> (panier, conversion,
- * paiement, webhook) et non montee a la main : c est ainsi que les lignes portent
- * de vrais prix figes, que le paiement existe reellement et que la facture est
- * emise par son evenement. Un montage direct en base testerait le gabarit, pas
- * l ecran.</p>
+ * <p>La commande est fabriquée par la <b>vraie chaine</b> (panier, conversion,
+ * paiement, webhook) et non montée à la main : c'est ainsi que les lignes portent
+ * de vrais prix figes, que le paiement existe réellement et que la facture est
+ * émise par son événement. Un montage direct en base testerait le gabarit, pas
+ * l'écran.</p>
  *
- * <p>Sans {@code @Transactional} de classe : l emission de facture pend a un
- * {@code AFTER_COMMIT}, elle n arriverait jamais dans une transaction de test
- * rollbackee. D ou des references uniques par test, les donnees restant dans le
+ * <p>Sans {@code @Transactional} de classe : l'émission de facture pend a un
+ * {@code AFTER_COMMIT}, elle n'arriverait jamais dans une transaction de test
+ * rollbackee. D'ou des références uniques par test, les données restant dans le
  * conteneur.</p>
  */
 @SpringBootTest
@@ -103,7 +103,7 @@ class CommandeDetailIT extends SocleIntegration {
         });
     }
 
-    /** Panier converti en commande, pour le membre indique. Rend sa reference. */
+    /** Panier converti en commande, pour le membre indique. Rend sa référence. */
     private UUID commander(String email, Piece piece, int quantite) throws Exception {
         // Une seule commande attend son paiement par client : la précédente du test est soldée.
         CommandesDeTest.solderLesCommandesEnAttente(jdbc, email);
@@ -115,7 +115,7 @@ class CommandeDetailIT extends SocleIntegration {
         return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
-    /** Paie jusqu au webhook confirme : c est le commit qui emet la facture. */
+    /** Paie jusqu'au webhook confirme : c'est le commit qui émet la facture. */
     private void payer(String email, UUID referenceCommande) throws Exception {
         String redirection = mvc.perform(post("/commande/{ref}/payer", referenceCommande)
                         .with(user(email).roles("MEMBRE")).with(csrf()))
@@ -145,7 +145,7 @@ class CommandeDetailIT extends SocleIntegration {
 
         /**
          * La garde du bloc. Un 403 confirmerait a Jean que cette commande existe.
-         * Seul un 404 ne dit rien : meme code qu une reference inventee.
+         * Seul un 404 ne dit rien : même code qu'une référence inventée.
          */
         @Test
         @DisplayName("la commande d'un autre membre remonte en 404, jamais en 403")
@@ -213,8 +213,8 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         /**
-         * RM-30 : le detail doit continuer de concorder avec la facture archivee, qui
-         * est immuable. Un tarif revise apres l achat ne reecrit pas ce qui a ete paye.
+         * RM-30 : le détail doit continuer de concorder avec la facture archivée, qui
+         * est immuable. Un tarif revise après l'achat ne réécrit pas ce qui a été payé.
          */
         @Test
         @DisplayName("les prix restent ceux figes a la commande, meme si le catalogue change")
@@ -259,8 +259,8 @@ class CommandeDetailIT extends SocleIntegration {
             UUID reference = commander(MARIE, piece("Balai", "12.00"), 1);
 
             assertContient(detail(MARIE, reference), "En attente de paiement");
-            // Tant qu aucun paiement n a abouti, aucune section paiement : une case
-            // vide donnerait a croire a une information perdue.
+            // Tant qu'aucun paiement n'a abouti, aucune section paiement : une case
+            // vide donnerait à croire a une information perdue.
             assertNeContientPas(detail(MARIE, reference), "Mode de paiement");
 
             payer(MARIE, reference);
@@ -268,7 +268,7 @@ class CommandeDetailIT extends SocleIntegration {
             String apresPaiement = detail(MARIE, reference);
             assertContient(apresPaiement, "Payée");
             assertContient(apresPaiement, "Mode de paiement");
-            // Le bouchon ne renseigne pas le moyen employe : l ecran dit le paiement en
+            // Le bouchon ne renseigne pas le moyen employe : l'écran dit le paiement en
             // ligne sans inventer de moyen.
             assertContient(apresPaiement, "Paiement en ligne");
         }
@@ -290,7 +290,7 @@ class CommandeDetailIT extends SocleIntegration {
             assertContient(page, "Télécharger la facture");
             // Lien permanent vers le modèle de formulaire de rétractation (CGV, art. 7).
             assertContient(page, "/retractation/formulaire");
-            // Meme calcul d eligibilite que la liste : commande payee, delai en cours.
+            // Même calcul d'éligibilité que la liste : commande payée, délai en cours.
             assertContient(page, "/commandes/" + reference + "/annulation");
         }
 
@@ -304,7 +304,7 @@ class CommandeDetailIT extends SocleIntegration {
             assertNeContientPas(page, "/factures/");
             assertNeContientPas(page, "/annulation");
             assertContient(page, "/commande/" + reference + "/payer");
-            // La ligne d etat vide ne tient plus : une demarche est disponible. La
+            // La ligne d'état vide ne tient plus : une demarche est disponible. La
             // laisser sous un bouton la contredirait mot pour mot.
             assertNeContientPas(page, "Aucun document ni démarche");
         }
@@ -338,11 +338,11 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         /**
-         * Le POST avec jeton, qui part vers la passerelle bouchonnee, est deja
+         * Le POST avec jeton, qui part vers la passerelle bouchonnée, est déjà
          * exerce par {@link CommandeDetailIT#payer} et par
          * {@code ParcoursPaiementSimuleIT.urlDePaiement} : inutile de le redire. Le
-         * refus sans jeton, lui, n etait verifie que sur {@code POST /commande} :
-         * ce bouton place la reprise sur deux ecrans de plus, d ou la garde ici.
+         * refus sans jeton, lui, n'était vérifié que sur {@code POST /commande} :
+         * ce bouton place la reprise sur deux écrans de plus, d'où la garde ici.
          */
         @Test
         @DisplayName("la reprise sans jeton CSRF est rejetee")
@@ -402,9 +402,9 @@ class CommandeDetailIT extends SocleIntegration {
     }
 
     /**
-     * Montant tel que le rend {@code FormatageRdv.euros} : le symbole est separe par
-     * une espace <b>insecable</b>, invisible a la relecture. L ecrire en clair ici
-     * evite un test qui echoue sur un caractere qu on ne voit pas.
+     * Montant tel que le rend {@code FormatageRdv.euros} : le symbole est séparé par
+     * une espace <b>insecable</b>, invisible a la relecture. L'écrire en clair ici
+     * evite un test qui echoue sur un caractère qu'on ne voit pas.
      */
     private static String euros(String montant) {
         return montant + " €";

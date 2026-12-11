@@ -55,11 +55,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests unitaires du routage evenement -> notification (BL-6).
+ * Tests unitaires du routage événement -> notification (BL-6).
  *
- * <p>Les entites sont mockees : ce test ne verifie pas leur comportement, deja couvert
- * ailleurs, mais le <b>choix du libelle et du destinataire</b> a partir de l etat
- * committe, et le fait qu aucune exception ne s echappe.</p>
+ * <p>Les entités sont mockées : ce test ne verifie pas leur comportement, déjà couvert
+ * ailleurs, mais le <b>choix du libellé et du destinataire</b> à partir de l'état
+ * committe, et le fait qu'aucune exception ne s'echappe.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -193,7 +193,7 @@ class NotificationEvenementListenerTest {
         @DisplayName("une intervention terminee notifie son titulaire, quelle que soit l origine")
         void interventionTerminee() {
             // titulaire() couvre les deux origines (F12-b) : rendez-vous honore ou
-            // commande de services payee.
+            // commande de services payée.
             Intervention intervention = mock(Intervention.class);
             when(intervention.titulaire()).thenReturn(marie);
             when(intervention.getNumero()).thenReturn("ITV-2026-0011");

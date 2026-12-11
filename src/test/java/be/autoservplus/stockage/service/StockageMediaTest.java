@@ -18,11 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Fondation upload : la surface la plus exposee du lot.
+ * Fondation upload : la surface la plus exposée du lot.
  *
- * <p>Ce test verifie surtout ce que le stockage doit <b>refuser</b>. Un depot accepte
- * a tort met un fichier arbitraire sur le disque du serveur, et le nom que le client
- * propose ne doit jamais l atteindre.</p>
+ * <p>Ce test verifie surtout ce que le stockage doit <b>refuser</b>. Un dépôt accepte
+ * à tort met un fichier arbitraire sur le disque du serveur, et le nom que le client
+ * propose ne doit jamais l'atteindre.</p>
  */
 @DisplayName("StockageMedia (fondation upload)")
 class StockageMediaTest {
@@ -66,7 +66,7 @@ class StockageMediaTest {
         @DisplayName("enregistre un PNG malgre un Content-Type annonce en JPEG")
         void typeReelPrimeSurLAnnonce() {
             // Le client annonce image/jpeg. Le contenu est un PNG. C'est le contenu
-            // qui doit decider, sinon l'annonce suffirait a faire passer n'importe quoi.
+            // qui doit décider, sinon l'annonce suffirait à faire passer n'importe quoi.
             String chemin = stockage().enregistrer(
                     fichier("mensonge.jpg", corps(EN_TETE_PNG, 64)), "pieces");
 
@@ -208,7 +208,7 @@ class StockageMediaTest {
         @DisplayName("un RIFF qui n est pas du WebP est refuse")
         void riffNonWebp() {
             // RIFF est aussi le conteneur de AVI et WAV : la seule signature RIFF ne
-            // suffit pas a conclure qu'il s'agit d'une image.
+            // suffit pas à conclure qu'il s'agit d'une image.
             byte[] wav = new byte[12];
             System.arraycopy(new byte[]{0x52, 0x49, 0x46, 0x46}, 0, wav, 0, 4);
             System.arraycopy("WAVE".getBytes(StandardCharsets.US_ASCII), 0, wav, 8, 4);
