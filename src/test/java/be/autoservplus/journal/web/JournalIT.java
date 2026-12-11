@@ -38,9 +38,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Journal d'audit de bout en bout (BL-7), sur un PostgreSQL réel.
  *
- * <p>Le risque est concentre dans <b>l'UNION native</b> : elle est assemblee
- * dynamiquement selon le filtre de type, et aucune de ses variantes ne se verifie a la
- * compilation. Le test execute les quatre combinaisons, y compris sur une base sans
+ * <p>Le risque est concentré dans <b>l'UNION native</b> : elle est assemblée
+ * dynamiquement selon le filtre de type, et aucune de ses variantes ne se vérifie à la
+ * compilation. Le test exécute les quatre combinaisons, y compris sur une base sans
  * historique.</p>
  */
 @SpringBootTest
