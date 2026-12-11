@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Verrouille les messages a arguments contre le piege d'apostrophe de
+ * Verrouille les messages à arguments contre le piège d'apostrophe de
  * {@link MessageFormat}.
  *
  * <p>Dans un message qui reçoit des arguments, l'apostrophe n'est pas un caractère
@@ -34,17 +34,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * silencieux : elle disparaît de l'affichage, et elle neutralise les
  * {@code {0}} qui la suivent, qui s'affichent tels quels au lieu d'être remplacés.
  * Seul {@code ''} produit une apostrophe. Le français étant plein d'apostrophes, la
- * faute est facile et ne se voit qu'a l'écran.</p>
+ * faute est facile et ne se voit qu'à l'écran.</p>
  *
- * <p><b>Le controle est comportemental, pas syntaxique.</b> Chaque message est
- * réellement formate, puis on verifie que l'argument fourni figure dans le
- * résultat. Une regle écrite à la main sur le texte finirait par diverger des
+ * <p><b>Le contrôle est comportemental, pas syntaxique.</b> Chaque message est
+ * réellement formaté, puis on vérifie que l'argument fourni figure dans le
+ * résultat. Une règle écrite à la main sur le texte finirait par diverger des
  * règles de {@code MessageFormat}. Ici, c'est {@code MessageFormat} lui-même qui
  * tranche, ce qui rend le test juste par construction.</p>
  *
  * <p>Seuls les messages porteurs d'au moins un argument sont concernés : Spring ne
  * passe par {@code MessageFormat} que lorsqu'il en reçoit
- * ({@code alwaysUseMessageFormat} est a faux par défaut), de sorte qu'une apostrophe
+ * ({@code alwaysUseMessageFormat} est à faux par défaut), de sorte qu'une apostrophe
  * dans un message sans argument est parfaitement licite, et il y en a des
  * centaines.</p>
  */
@@ -69,7 +69,7 @@ class MessagesParametresTest {
         return messages;
     }
 
-    /** Indices d'arguments cites par le message, dans l'ordre. */
+    /** Indices d'arguments cités par le message, dans l'ordre. */
     private static List<Integer> indicesCites(String message) {
         List<Integer> indices = new ArrayList<>();
         Matcher trouve = ARGUMENT.matcher(message);
@@ -133,7 +133,7 @@ class MessagesParametresTest {
     class BalayageComplet {
 
         /**
-         * Le message est formaté pour de vrai, avec une sentinelle par indice cite.
+         * Le message est formaté pour de vrai, avec une sentinelle par indice cité.
          * Si une apostrophe isolée neutralise un {@code {0}}, la sentinelle manque et
          * le cas tombe en nommant la clé fautive.
          *
@@ -182,8 +182,8 @@ class MessagesParametresTest {
          * Les deux messages de l'écran d'ouverture d'un dossier d'atelier (F12)
          * portaient une apostrophe non doublée. Le numéro du dossier ne s'affichait
          * donc pas : l'administrateur lisait « Dossier datelier {0} ouvert. ». Cas
-         * concret conserve à côté du balayage : il montre a quoi ressemblait la panne,
-         * la ou le balayage se contente de l'interdire.
+         * concret conservé à côté du balayage : il montre à quoi ressemblait la panne,
+         * là où le balayage se contente de l'interdire.
          */
         @Test
         @DisplayName("le numero du dossier apparait, et l apostrophe survit")

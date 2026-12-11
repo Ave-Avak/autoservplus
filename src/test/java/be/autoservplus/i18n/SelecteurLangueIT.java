@@ -33,14 +33,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Changement de langue de l'interface, de bout en bout (F6).
  *
- * <p>Chaque cas verifie <b>deux choses ensemble</b> : que les libellés changent, et
+ * <p>Chaque cas vérifie <b>deux choses ensemble</b> : que les libellés changent, et
  * que l'attribut {@code lang} du document change avec eux. Les dissocier laisserait
  * passer exactement le défaut d'origine, un site qui sert du néerlandais en
  * annonçant {@code lang="fr"}, ce qui fait prononcer un texte néerlandais avec la
  * phonetique française par un lecteur d'écran (<b>WCAG 3.1.1</b>).</p>
  *
- * <p>L'en-tête {@code Accept-Language} est fixe a {@code fr} partout ou il n'est pas
- * l'objet du test : sans cela, ces cas dependraient de la langue de la machine de
+ * <p>L'en-tête {@code Accept-Language} est fixé à {@code fr} partout où il n'est pas
+ * l'objet du test : sans cela, ces cas dépendraient de la langue de la machine de
  * build, qui n'est pas le français.</p>
  */
 @SpringBootTest
@@ -79,8 +79,8 @@ class SelecteurLangueIT extends SocleIntegration {
         }
 
         /**
-         * Le choix survit a la page suivante SANS le parametre. C'est ce qui distingue
-         * un vrai sélecteur d'un simple parametre d'URL : sans persistance, le visiteur
+         * Le choix survit à la page suivante SANS le paramètre. C'est ce qui distingue
+         * un vrai sélecteur d'un simple paramètre d'URL : sans persistance, le visiteur
          * repasserait en français au premier lien clique.
          */
         @Test
@@ -125,7 +125,7 @@ class SelecteurLangueIT extends SocleIntegration {
         }
 
         /**
-         * Le lien conserve la chaine de requête de la page courante. Un lien écrit
+         * Le lien conserve la chaîne de requête de la page courante. Un lien écrit
          * « ?lang=nl » sans elle ferait perdre au visiteur sa page de résultats.
          */
         @Test
@@ -153,7 +153,7 @@ class SelecteurLangueIT extends SocleIntegration {
             return email;
         }
 
-        /** Connexion par le VRAI formulaire : c'est l'événement qui declenche la regle. */
+        /** Connexion par le VRAI formulaire : c'est l'événement qui déclenche la règle. */
         private MockHttpSession seConnecter(String email, MockHttpSession session) throws Exception {
             var requete = post("/connexion").param("email", email)
                     .param("password", MOT_DE_PASSE)
@@ -168,8 +168,8 @@ class SelecteurLangueIT extends SocleIntegration {
 
         /**
          * La colonne {@code utilisateur.langue} existait et était déjà lue pour choisir
-         * la langue d'une facture PDF, mais rien ne la reliait a l'interface web. Ce cas
-         * verrouille le branchement : le navigateur reclame du français, et pourtant le
+         * la langue d'une facture PDF, mais rien ne la reliait à l'interface web. Ce cas
+         * verrouille le branchement : le navigateur réclame du français, et pourtant le
          * site s'affiche en néerlandais parce que le profil le dit.
          */
         @Test
@@ -183,10 +183,10 @@ class SelecteurLangueIT extends SocleIntegration {
         }
 
         /**
-         * Le choix exprime avant la connexion survit a la connexion. La protection contre
+         * Le choix exprimé avant la connexion survit à la connexion. La protection contre
          * la fixation de session recopie les attributs, donc l'attribut de langue passe la
-         * migration : quelqu'un qui a clique sur « EN » puis s'est connecté ne doit pas
-         * voir son clic annule par une préférence qu'il n'a jamais renseignée.
+         * migration : quelqu'un qui a cliqué sur « EN » puis s'est connecté ne doit pas
+         * voir son clic annulé par une préférence qu'il n'a jamais renseignée.
          */
         @Test
         @DisplayName("un choix exprime avant la connexion n est pas ecrase par le profil")
@@ -207,10 +207,10 @@ class SelecteurLangueIT extends SocleIntegration {
          * NON-REGRESSION, et la raison d'être du resserrement au seul événement de
          * connexion. {@code utilisateur.langue} vaut {@code fr} par défaut pour tout le
          * monde et aucun écran ne l'écrit : appliquer la préférence à chaque requête
-         * authentifiée revenait à servir du français a tout membre connecte, y compris
-         * celui dont le navigateur reclame du néerlandais et qui n'a jamais rien choisi.
-         * Quatre tests déjà en place l'ont montré. Celui-ci le dit a l'endroit où la
-         * regle est écrite.
+         * authentifiée revenait à servir du français à tout membre connecté, y compris
+         * celui dont le navigateur réclame du néerlandais et qui n'a jamais rien choisi.
+         * Quatre tests déjà en place l'ont montré. Celui-ci le dit à l'endroit où la
+         * règle est écrite.
          */
         @Test
         @DisplayName("hors connexion, l en-tete du navigateur decide encore pour un membre")
