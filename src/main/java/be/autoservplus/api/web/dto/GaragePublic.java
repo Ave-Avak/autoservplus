@@ -6,12 +6,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
 /**
- * Le garage tel que l API publique l expose (BL-8).
+ * Le garage tel que l'API publique l'expose (BL-8).
  *
- * <p><b>Une collection d un seul element.</b> La V1 est mono-tenant : il n existe
- * qu un garage, decrit en configuration. L endpoint rend malgre tout une liste
- * paginee, et non un objet seul. C est le meme contrat que servira la V2
- * multi-tenant, et un client ecrit aujourd hui n aura pas a etre reecrit le jour ou
+ * <p><b>Une collection d'un seul élément.</b> La V1 est mono-tenant : il n'existe
+ * qu'un garage, décrit en configuration. L'endpoint rend malgré tout une liste
+ * paginée, et non un objet seul. C'est le même contrat que servira la V2
+ * multi-tenant, et un client écrit aujourd'hui n'aura pas à être réécrit le jour ou
  * la liste en contiendra plusieurs.</p>
  *
  * <p>L'identifiant est le numéro d'entreprise, chiffres seuls. Il est unique en Belgique,
