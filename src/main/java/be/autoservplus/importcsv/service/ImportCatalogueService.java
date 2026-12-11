@@ -35,30 +35,30 @@ import java.util.Locale;
 /**
  * Import du catalogue depuis un fichier CSV (BL-2).
  *
- * <p><b>Tout ou rien.</b> La methode est transactionnelle et une ligne invalide fait
- * <b>echouer l import entier</b> : un catalogue a moitie importe est pire qu un import
- * refuse, parce que le garage ne sait plus ou il en est et qu un second essai creerait
- * des doublons sur les lignes deja passees. Le rapport enumere <b>toutes</b> les
- * erreurs avant de renvoyer, pour que le garage corrige son fichier en une fois plutot
- * que ligne apres ligne.</p>
+ * <p><b>Tout ou rien.</b> La méthode est transactionnelle et une ligne invalide fait
+ * <b>échouer l'import entier</b> : un catalogue a moitié importe est pire qu'un import
+ * refuse, parce que le garage ne sait plus ou il en est et qu'un second essai créerait
+ * des doublons sur les lignes déjà passées. Le rapport enumere <b>toutes</b> les
+ * erreurs avant de renvoyer, pour que le garage corrige son fichier en une fois plutôt
+ * que ligne après ligne.</p>
  *
- * <p><b>Trouve-ou-cree sur le code.</b> Une ligne dont le code existe deja met a jour
- * l article. Sinon elle le cree. C est ce qui rend l import rejouable : le garage
- * corrige son tableur et le renvoie sans avoir a purger quoi que ce soit.</p>
+ * <p><b>Trouve-ou-crée sur le code.</b> Une ligne dont le code existe déjà met à jour
+ * l'article. Sinon elle le crée. C'est ce qui rend l'import rejouable : le garage
+ * corrige son tableur et le renvoie sans avoir à purger quoi que ce soit.</p>
  *
- * <p><b>En-tete obligatoire.</b> Sans elle, l ordre des colonnes serait implicite et
- * une inversion prix / taux passerait inapercue jusqu a la premiere facture. Les
+ * <p><b>En-tête obligatoire.</b> Sans elle, l'ordre des colonnes serait implicite et
+ * une inversion prix / taux passerait inapercue jusqu'à la première facture. Les
  * colonnes sont donc reconnues par leur nom, et leur ordre est libre.</p>
  *
- * <p>{@code @PreAuthorize} de classe : l import ecrit dans le catalogue, donc dans les
- * prix. La protection d URL {@code /admin/**} filtre deja le role, le service refuse
+ * <p>{@code @PreAuthorize} de classe : l'import écrit dans le catalogue, donc dans les
+ * prix. La protection d'URL {@code /admin/**} filtre déjà le rôle, le service refuse
  * en second.</p>
  */
 @Service
 @PreAuthorize("hasRole('ADMINISTRATEUR')")
 public class ImportCatalogueService {
 
-    /** Colonnes attendues pour les prestations. L ordre dans le fichier est libre. */
+    /** Colonnes attendues pour les prestations. L'ordre dans le fichier est libre. */
     private static final List<String> COLONNES_PRESTATION =
             List.of("categorie", "code", "libelle", "description", "prix_htva", "taux_tva",
                     "duree_minutes");
@@ -126,7 +126,7 @@ public class ImportCatalogueService {
         this.messages = messages;
     }
 
-    /** En-tete a fournir pour un import de prestations, dans l ordre recommande. */
+    /** En-tête à fournir pour un import de prestations, dans l'ordre recommande. */
     public static String enTetePrestations() {
         return String.join(";", COLONNES_PRESTATION);
     }
@@ -187,7 +187,7 @@ public class ImportCatalogueService {
         int misAJour = 0;
         for (int i = 1; i < lignes.size(); i++) {
             List<String> cellules = lignes.get(i);
-            // +1 : l en-tete est la ligne 1 du fichier, la premiere donnee la ligne 2.
+            // +1 : l'en-tête est la ligne 1 du fichier, la première donnée la ligne 2.
             int numeroDansLeFichier = i + 1;
             try {
                 if (traitement.traiter(new Ligne(entete, cellules))) {
@@ -218,15 +218,15 @@ public class ImportCatalogueService {
 
         RapportImport rapport = new RapportImport(crees, misAJour, erreurs);
         if (!rapport.sansErreur()) {
-            // Tout ou rien : la transaction est annulee, les compteurs du rapport ne
-            // decrivent alors que ce qui AURAIT ete fait. Le rapport reste utile : il
+            // Tout ou rien : la transaction est annulée, les compteurs du rapport ne
+            // décrivent alors que ce qui AURAIT été fait. Le rapport reste utile : il
             // dit exactement quelles lignes corriger.
             throw new ImportRefuseException(rapport);
         }
         return rapport;
     }
 
-    /** @return {@code true} si l article a ete cree, {@code false} s il a ete mis a jour */
+    /** @return {@code true} si l'article a été crée, {@code false} s'il a été mis à jour */
     private boolean traiterPrestation(Ligne ligne) {
         var existante = prestations.findByCode(ligne.texteObligatoire("code"));
         DonneesPrestation donnees = new DonneesPrestation(
@@ -300,9 +300,9 @@ public class ImportCatalogueService {
     }
 
     /**
-     * Une ligne de donnees, lue <b>par nom de colonne</b>.
+     * Une ligne de données, lue <b>par nom de colonne</b>.
      *
-     * <p>Les conversions levent un message en francais destine au garage : il lira ce
+     * <p>Les conversions lèvent un message en français destine au garage : il lira ce
      * rapport dans son navigateur, pas une trace technique.</p>
      */
     private record Ligne(List<String> entete, List<String> cellules) {
@@ -394,9 +394,9 @@ public class ImportCatalogueService {
         }
 
         /**
-         * Montant accepte a la virgule comme au point : le fichier vient d un tableur
-         * belge, ou la virgule est le separateur decimal. Refuser la virgule ferait
-         * echouer tout export local reimporte tel quel.
+         * Montant accepté à la virgule comme au point : le fichier vient d'un tableur
+         * belge, ou la virgule est le séparateur décimal. Refuser la virgule ferait
+         * échouer tout export local reimporte tel quel.
          */
         BigDecimal montant(String colonne) {
             String brut = texteObligatoire(colonne).replace(',', '.').replace(" ", "");
@@ -420,8 +420,8 @@ public class ImportCatalogueService {
         }
 
         /**
-         * Taux de TVA controle contre les taux belges admis. Le domaine le reverifiera,
-         * mais l erreur serait alors technique : ici elle nomme la colonne et la ligne.
+         * Taux de TVA contrôlé contre les taux belges admis. Le domaine le revérifiera,
+         * mais l'erreur serait alors technique : ici elle nomme la colonne et la ligne.
          */
         BigDecimal tauxTva(String colonne) {
             BigDecimal taux = montant(colonne);

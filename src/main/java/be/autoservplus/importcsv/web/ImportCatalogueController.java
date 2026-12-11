@@ -21,16 +21,16 @@ import java.io.UncheckedIOException;
 /**
  * Import CSV du catalogue (BL-2), sous {@code /admin/import}.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link ImportCatalogueService} redouble par {@code @PreAuthorize}. CSRF actif sur le
  * POST multipart.</p>
  *
  * <p><b>Pas de POST-redirect-flash ici, contrairement au reste du projet.</b> Le
- * rapport d import peut compter des dizaines de lignes en erreur : le faire transiter
- * par un attribut flash le ferait perdre au moindre rafraichissement, au moment precis
- * ou le garage en a besoin pour corriger son fichier. La page est donc rendue
- * directement, et l import etant idempotent (trouve-ou-cree sur le code), un renvoi du
- * formulaire ne cree pas de doublon.</p>
+ * rapport d'import peut compter des dizaines de lignes en erreur : le faire transiter
+ * par un attribut flash le ferait perdre au moindre rafraîchissement, au moment précis
+ * où le garage en a besoin pour corriger son fichier. La page est donc rendue
+ * directement, et l'import étant idempotent (trouve-ou-crée sur le code), un renvoi du
+ * formulaire ne crée pas de doublon.</p>
  */
 @Controller
 @RequestMapping("/admin/import")
@@ -71,8 +71,8 @@ public class ImportCatalogueController {
                     : imports.importerPrestations(contenu);
             modele.addAttribute("rapport", rapport);
         } catch (ImportRefuseException e) {
-            // Import annule dans son entier : le rapport porte la liste de ce qui doit
-            // etre corrige, c est lui qui est utile a l ecran.
+            // Import annulé dans son entier : le rapport porte la liste de ce qui doit
+            // être corrigé, c'est lui qui est utile à l'écran.
             modele.addAttribute("rapport", e.rapport());
             modele.addAttribute("erreur", msg("admin.import.refuse"));
         } catch (IOException e) {

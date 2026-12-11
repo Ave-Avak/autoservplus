@@ -3,14 +3,14 @@ package be.autoservplus.importcsv.service.dto;
 import java.util.List;
 
 /**
- * Bilan d un import de catalogue (BL-2).
+ * Bilan d'un import de catalogue (BL-2).
  *
- * <p><b>Les trois compteurs sont rendus separement</b>, et non fondus en un « n lignes
- * traitees » : le garage doit distinguer ce qui a ete cree de ce qui a ete mis a jour :
- * un import qui ne cree rien alors qu on l attendait signale une colonne de code mal
- * remplie, ce qu un total unique masquerait.</p>
+ * <p><b>Les trois compteurs sont rendus séparément</b>, et non fondus en un « n lignes
+ * traitées » : le garage doit distinguer ce qui a été crée de ce qui a été mis à jour :
+ * un import qui ne crée rien alors qu'on l'attendait signale une colonne de code mal
+ * remplie, ce qu'un total unique masquerait.</p>
  *
- * @param erreurs une ligne par probleme, numero de ligne du fichier compris
+ * @param erreurs une ligne par problème, numéro de ligne du fichier compris
  */
 public record RapportImport(int crees, int misAJour, List<LigneEnErreur> erreurs) {
 
@@ -23,8 +23,8 @@ public record RapportImport(int crees, int misAJour, List<LigneEnErreur> erreurs
     }
 
     /**
-     * @param ligne numero de la ligne dans le FICHIER, en-tete comprise, pour que le
-     *              garage la retrouve dans son tableur sans avoir a recompter
+     * @param ligne numéro de la ligne dans le FICHIER, en-tête comprise, pour que le
+     *              garage la retrouve dans son tableur sans avoir à recompter
      */
     public record LigneEnErreur(int ligne, String motif) {
     }
