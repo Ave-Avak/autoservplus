@@ -6,7 +6,7 @@ import java.util.Objects;
 /**
  * Courriel rédigé, prêt à partir : texte brut, dans la langue du destinataire.
  *
- * @param type          nom court du message (« verification-adresse »...), seul élément
+ * @param type          nom court du message (« vérification-adresse »...), seul élément
  *                      repris par le journal en cas d'échec, avec l'erreur
  * @param piecesJointes dans l'ordre où le destinataire les lira, éventuellement aucune.
  *                      Une liste et non une pièce unique : la confirmation d'une commande

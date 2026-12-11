@@ -1,30 +1,30 @@
 package be.autoservplus.communication.service;
 
 /**
- * Fichier joint a un courriel transactionnel.
+ * Fichier joint à un courriel transactionnel.
  *
- * <p>Le contenu voyage en <b>octets deja produits</b> : le module
- * {@code communication} ne sait pas fabriquer un calendrier, pas plus qu il ne sait
- * fabriquer une facture. C est ce qui lui evite de dependre du module
- * {@code reservation}, comme {@link DetailsRdvCourriel} lui evite de dependre de
- * l entite {@code Rdv}.</p>
+ * <p>Le contenu voyage en <b>octets déjà produits</b> : le module
+ * {@code communication} ne sait pas fabriquer un calendrier, pas plus qu'il ne sait
+ * fabriquer une facture. C'est ce qui lui évite de dépendre du module
+ * {@code reservation}, comme {@link DetailsRdvCourriel} lui évite de dépendre de
+ * l'entité {@code Rdv}.</p>
  *
- * <p><b>Pourquoi une piece jointe ici, alors que la facture est un lien ?</b> Les
- * deux documents n ont pas la meme nature. Une facture est une piece comptable
- * nominative : la lier oblige a s authentifier pour la lire, et evite qu elle
- * dorme dans la boite aux lettres du destinataire pendant sept ans. Un fichier
- * d agenda n a de valeur qu au moment ou il arrive, il ne contient rien que le
- * membre ne sache deja, et surtout il ne rend service que joint : un lien de
- * telechargement ouvert dans un navigateur de telephone n atteint pas
- * l application de calendrier.</p>
+ * <p><b>Pourquoi une pièce jointe ici, alors que la facture est un lien ?</b> Les
+ * deux documents n'ont pas la même nature. Une facture est une pièce comptable
+ * nominative : la lier oblige à s'authentifier pour la lire, et évite qu'elle
+ * dorme dans la boîte aux lettres du destinataire pendant sept ans. Un fichier
+ * d'agenda n'a de valeur qu'au moment où il arrive, il ne contient rien que le
+ * membre ne sache déjà, et surtout il ne rend service que joint : un lien de
+ * téléchargement ouvert dans un navigateur de téléphone n'atteint pas
+ * l'application de calendrier.</p>
  *
- * @param nomFichier nom propose au destinataire, extension comprise.
- * @param typeMime   type MIME declare (par exemple {@code text/calendar}).
+ * @param nomFichier nom proposé au destinataire, extension comprise.
+ * @param typeMime   type MIME déclaré (par exemple {@code text/calendar}).
  * @param contenu    octets du fichier.
  */
 public record PieceJointeCourriel(String nomFichier, String typeMime, byte[] contenu) {
 
-    /** Taille du fichier, la seule chose qu une implementation de developpement puisse journaliser utilement. */
+    /** Taille du fichier, la seule chose qu'une implémentation de développement puisse journaliser utilement. */
     public int tailleOctets() {
         return contenu == null ? 0 : contenu.length;
     }

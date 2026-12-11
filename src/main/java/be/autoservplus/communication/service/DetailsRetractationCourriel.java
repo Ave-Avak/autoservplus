@@ -5,26 +5,26 @@ import be.autoservplus.identite.domain.Langue;
 import java.time.LocalDate;
 
 /**
- * Elements du courriel annoncant la decision du garage sur une demande de
- * retractation (F30). Chaines plates, deja formatees : meme principe que
- * {@link DetailsConfirmationCommande}, le module communication ne depend ni de la vente
+ * Éléments du courriel annonçant la décision du garage sur une demande de
+ * rétractation (F30). Chaînes plates, déjà formatées : même principe que
+ * {@link DetailsConfirmationCommande}, le module communication ne dépend ni de la vente
  * ni de la facturation.
  *
- * <p>Un seul record pour l acceptation et le refus, {@code acceptee} tranchant : ce
- * sont deux issues du meme dossier, avec le meme destinataire et les memes
- * references. Deux records auraient duplique quatre champs sur cinq.</p>
+ * <p>Un seul record pour l'acceptation et le refus, {@code acceptee} tranchant : ce
+ * sont deux issues du même dossier, avec le même destinataire et les mêmes
+ * références. Deux records auraient duplique quatre champs sur cinq.</p>
  *
  * @param adresseEmail   adresse du membre
- * @param prenom         prenom du membre, pour la salutation
+ * @param prenom         prénom du membre, pour la salutation
  * @param langue         langue du compte, celle du courriel
- * @param numeroCommande numero lisible de la commande concernee (CMD-...)
- * @param montantTvac    montant rembourse, formate en euros TVAC. {@code null} au refus
- * @param acceptee       {@code true} si la retractation est acceptee
- * @param numeroAvoir    numero de la note de credit (AV-...), {@code null} au refus
- * @param motifRefus     constat oppose au membre, {@code null} a l acceptation
- * @param virementLe     jour du virement si le garage a rembourse par virement, apres un refus
+ * @param numeroCommande numéro lisible de la commande concernée (CMD-...)
+ * @param montantTvac    montant remboursé, formaté en euros TVAC. {@code null} au refus
+ * @param acceptee       {@code true} si la rétractation est acceptée
+ * @param numeroAvoir    numéro de la note de crédit (AV-...), {@code null} au refus
+ * @param motifRefus     constat opposé au membre, {@code null} à l'acceptation
+ * @param virementLe     jour du virement si le garage a remboursé par virement, après un refus
  *                       du prestataire (V1003), {@code null} sinon
- * @param accordVirementLe jour de l accord expres du client pour ce virement, {@code null} sinon
+ * @param accordVirementLe jour de l'accord exprès du client pour ce virement, {@code null} sinon
  */
 public record DetailsRetractationCourriel(String adresseEmail,
                                           String prenom,
@@ -37,7 +37,7 @@ public record DetailsRetractationCourriel(String adresseEmail,
                                           LocalDate virementLe,
                                           LocalDate accordVirementLe) {
 
-    /** Decision remboursee par le prestataire, ou refus. */
+    /** Décision remboursée par le prestataire, ou refus. */
     public DetailsRetractationCourriel(String adresseEmail, String prenom, Langue langue,
                                        String numeroCommande, String montantTvac, boolean acceptee,
                                        String numeroAvoir, String motifRefus) {

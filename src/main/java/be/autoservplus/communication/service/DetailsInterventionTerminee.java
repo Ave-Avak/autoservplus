@@ -3,24 +3,24 @@ package be.autoservplus.communication.service;
 import be.autoservplus.identite.domain.Langue;
 
 /**
- * Elements necessaires au courriel de cloture d une intervention (F17) : le membre
- * est invite a venir recuperer son vehicule.
+ * Éléments nécessaires au courriel de cloture d'une intervention (F17) : le membre
+ * est invité à venir récupérer son véhicule.
  *
- * <p>Meme principe que {@link DetailsRdvCourriel} : des chaines deja pretes, pour que
- * le module {@code communication} ne depende pas du module {@code intervention}.
- * Le destinataire arrive lui aussi en chaines plates (adresse, prenom) plutot qu en
- * entite : l appelant est un listener post-commit qui recharge ses donnees dans sa
- * propre transaction, le courriel n a pas a toucher une entite potentiellement lazy.</p>
+ * <p>Même principe que {@link DetailsRdvCourriel} : des chaînes déjà prêtes, pour que
+ * le module {@code communication} ne dépende pas du module {@code intervention}.
+ * Le destinataire arrive lui aussi en chaînes plates (adresse, prénom) plutôt qu'en
+ * entité : l'appelant est un listener post-commit qui recharge ses données dans sa
+ * propre transaction, le courriel n'a pas à toucher une entité potentiellement lazy.</p>
  *
- * @param adresseEmail       adresse du membre proprietaire
- * @param prenom             prenom du membre, pour la salutation
+ * @param adresseEmail       adresse du membre propriétaire
+ * @param prenom             prénom du membre, pour la salutation
  * @param langue             langue du compte, celle du courriel
- * @param numeroIntervention numero lisible de l intervention (INT-...)
- * @param libelleVehicule    marque et modele, tels qu affiches dans le suivi
- * @param immatriculation    plaque du vehicule a recuperer
- * @param cheminDepotAvis    chemin relatif du formulaire de depot d avis (BL-4),
- *                           rendu absolu a la redaction. Le module communication
- *                           ne connait pas les routes du module intervention
+ * @param numeroIntervention numéro lisible de l'intervention (INT-...)
+ * @param libelleVehicule    marque et modèle, tels qu'affiches dans le suivi
+ * @param immatriculation    plaque du véhicule à récupérer
+ * @param cheminDepotAvis    chemin relatif du formulaire de dépôt d'avis (BL-4),
+ *                           rendu absolu à la rédaction. Le module communication
+ *                           ne connaît pas les routes du module intervention
  * @param documentFinDeTravaux document de fin de travaux, joint au courriel, ou {@code null}
  *                           quand il n'a pas pu être composé
  * @param cheminSuivi        chemin relatif du suivi du dossier, où le document se retrouve

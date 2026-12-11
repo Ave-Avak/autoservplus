@@ -12,11 +12,11 @@ import java.util.UUID;
 /**
  * Envoi des courriels transactionnels.
  *
- * <p>Le code metier depend de cette interface, jamais d un fournisseur particulier.
- * {@link CourrielSortant} redige le message dans la langue du destinataire et le fait
- * partir apres la validation de la transaction. Le transport est un reglage : un relais
+ * <p>Le code métier dépend de cette interface, jamais d'un fournisseur particulier.
+ * {@link CourrielSortant} rédige le message dans la langue du destinataire et le fait
+ * partir après la validation de la transaction. Le transport est un reglage : un relais
  * SMTP, obligatoire sous {@code prod}, ou le journal sur les autres profils quand aucun
- * relais n est configure.</p>
+ * relais n'est configuré.</p>
  */
 public interface ServiceCourriel {
 
@@ -25,8 +25,8 @@ public interface ServiceCourriel {
     void envoyerReinitialisationMotDePasse(Utilisateur destinataire, String lienReinitialisation);
 
     /**
-     * Envoye lorsqu une reinitialisation est demandee pour un compte jamais active :
-     * l utilisateur croit avoir oublie son mot de passe alors qu il n a pas termine
+     * Envoye lorsqu'une réinitialisation est demandée pour un compte jamais active :
+     * l'utilisateur croit avoir oublié son mot de passe alors qu'il n'a pas terminé
      * son inscription.
      */
     /**
@@ -38,21 +38,21 @@ public interface ServiceCourriel {
     void envoyerRappelVerification(Utilisateur destinataire, String lienVerification);
 
     /**
-     * Le garage a confirme la demande de rendez-vous du membre.
+     * Le garage a confirmé la demande de rendez-vous du membre.
      *
      * @param agenda fichier iCalendar du rendez-vous (F38), ou {@code null} si sa
-     *               production a echoue. Le courriel part <b>quand meme</b> dans ce
-     *               cas : la confirmation est l information importante, le fichier
-     *               n en est que le confort, et priver le membre de la premiere
-     *               parce que le second manque serait un mauvais echange.
+     *               production a échoué. Le courriel part <b>quand même</b> dans ce
+     *               cas : la confirmation est l'information importante, le fichier
+     *               n'en est que le confort, et priver le membre de la première
+     *               parce que le second manque serait un mauvais échange.
      */
     void envoyerConfirmationRdv(Utilisateur destinataire, DetailsRdvCourriel rdv,
                                 PieceJointeCourriel agenda);
 
-    /** Le garage a refuse la demande de rendez-vous, avec un motif obligatoire. */
+    /** Le garage a refusé la demande de rendez-vous, avec un motif obligatoire. */
     void envoyerRefusRdv(Utilisateur destinataire, DetailsRdvCourriel rdv, String motif);
 
-    /** Le garage annule un rendez-vous deja confirme (panne, imprevu), motif obligatoire. */
+    /** Le garage annule un rendez-vous déjà confirme (panne, imprevu), motif obligatoire. */
     void envoyerAnnulationParLeGarage(Utilisateur destinataire, DetailsRdvCourriel rdv, String motif);
 
     /**
@@ -132,19 +132,19 @@ public interface ServiceCourriel {
                                          String membre, boolean confirme, String cheminDetail);
 
     /**
-     * Le garage a chiffre des travaux qui portent l intervention a plus de 10 % du
-     * devis initial : RM-15 exige l accord expres du membre avant de poursuivre.
-     * C est le canal dedie annonce par RM-16 : le statut percu reste « En cours »,
-     * la demande passe par ce courriel et par l ecran de validation.
+     * Le garage a chiffré des travaux qui portent l'intervention a plus de 10 % du
+     * devis initial : RM-15 exige l'accord exprès du membre avant de poursuivre.
+     * C'est le canal dédié annoncé par RM-16 : le statut perçu reste « En cours »,
+     * la demande passe par ce courriel et par l'écran de validation.
      */
     void envoyerDemandeValidationDepassement(Utilisateur destinataire,
                                              DetailsDepassementCourriel depassement);
 
     /**
-     * L intervention est terminee (F17) : le membre est invite a venir recuperer son
-     * vehicule aux heures d ouverture, et a deposer un avis. Envoye apres commit de
+     * L'intervention est terminée (F17) : le membre est invité à venir récupérer son
+     * véhicule aux heures d'ouverture, et à déposer un avis. Envoye après commit de
      * la transition TERMINEE, jamais pendant : un courriel ne doit pas annoncer un
-     * etat qui pourrait encore etre annule par un rollback.
+     * état qui pourrait encore être annule par un rollback.
      */
     void envoyerInterventionTerminee(DetailsInterventionTerminee details);
 
@@ -163,17 +163,17 @@ public interface ServiceCourriel {
     void envoyerAvisCommandeAuGarage(DetailsCommandeGarage details);
 
     /**
-     * Le garage a tranche une demande de retractation (F30, RM-23), en l acceptant
-     * ou en la refusant. Envoye apres commit de la decision.
+     * Le garage a tranché une demande de rétractation (F30, RM-23), en l'acceptant
+     * ou en la refusant. Envoye après commit de la décision.
      *
-     * <p>Le refus est notifie autant que l acceptation : le professionnel qui oppose
-     * une exception au droit de retractation doit en informer le consommateur, et un
-     * membre laisse sans reponse ne saurait pas que son dossier a ete traite.</p>
+     * <p>Le refus est notifié autant que l'acceptation : le professionnel qui oppose
+     * une exception au droit de rétractation doit en informer le consommateur, et un
+     * membre laisse sans réponse ne saurait pas que son dossier a été traité.</p>
      *
-     * <p>Le message <b>lie</b> vers le telechargement de la note de credit, il n en
-     * attache pas le binaire, meme choix que pour la facture : un PDF en piece
-     * jointe echappe a l authentification, se retrouve dans les sauvegardes de
-     * messagerie du destinataire, et alourdit un envoi que le membre relira peut-etre
+     * <p>Le message <b>lie</b> vers le téléchargement de la note de crédit, il n'en
+     * attache pas le binaire, même choix que pour la facture : un PDF en pièce
+     * jointe échappe à l'authentification, se retrouve dans les sauvegardes de
+     * messagerie du destinataire, et alourdit un envoi que le membre relira peut-être
      * jamais.</p>
      */
     void envoyerDecisionRetractation(DetailsRetractationCourriel details);
@@ -186,65 +186,65 @@ public interface ServiceCourriel {
     void envoyerAccuseRetractation(DetailsAccuseRetractationCourriel details);
 
     /**
-     * Lien de confirmation envoye a la NOUVELLE adresse (CdC 5.2.2). Tant qu il n est
-     * pas suivi, le compte reste joignable a l ancienne : une saisie erronee coute un
-     * courriel perdu, jamais l acces au compte.
+     * Lien de confirmation envoyé à la NOUVELLE adresse (CdC 5.2.2). Tant qu'il n'est
+     * pas suivi, le compte reste joignable à l'ancienne : une saisie erronée coûte un
+     * courriel perdu, jamais l'accès au compte.
      */
     void envoyerConfirmationNouvelleAdresse(DetailsChangementEmailCourriel details,
                                             String lienConfirmation);
 
     /**
-     * Avis envoye a l ANCIENNE adresse, sans lien d action.
+     * Avis envoyé à l'ANCIENNE adresse, sans lien d'action.
      *
-     * <p>C est le seul signal qu une prise de controle laisse au titulaire legitime :
-     * qui detourne un compte commence par en deplacer l adresse, apres quoi la
-     * reinitialisation de mot de passe ne revient plus jamais a la victime. L avis part
-     * des la DEMANDE et non a la bascule, averti apres coup, le titulaire n aurait
+     * <p>C'est le seul signal qu'une prise de contrôle laisse au titulaire légitime :
+     * qui detourne un compte commence par en déplacer l'adresse, après quoi la
+     * réinitialisation de mot de passe ne revient plus jamais à la victime. L'avis part
+     * dès la DEMANDE et non à la bascule, averti après coup, le titulaire n'aurait
      * plus aucun moyen de reprendre la main.</p>
      *
-     * <p>Aucun bouton d annulation n y figure : un lien d annulation dans un courriel
-     * est lui-meme une action non authentifiee, donc une prise supplementaire. Le
-     * message invite a se connecter et a changer de mot de passe, ce qui suppose de
-     * prouver son identite.</p>
+     * <p>Aucun bouton d'annulation n'y figure : un lien d'annulation dans un courriel
+     * est lui-même une action non authentifiée, donc une prise supplémentaire. Le
+     * message invite a se connecter et à changer de mot de passe, ce qui suppose de
+     * prouver son identité.</p>
      */
     void envoyerAvisChangementAdresse(DetailsChangementEmailCourriel details);
 
     /**
-     * Le compte du membre a ete supprime a sa demande (F23, art. 17 RGPD). Envoye
-     * apres commit de l anonymisation.
+     * Le compte du membre a été supprimé à sa demande (F23, art. 17 RGPD). Envoyé
+     * après commit de l'anonymisation.
      *
-     * <p>Adresse et prenom viennent du <b>parametre</b> et non d un rechargement :
-     * apres anonymisation la ligne ne porte plus qu un jeton non routable. Le service
-     * les capture avant l ecrasement et les fait voyager jusqu ici.</p>
+     * <p>Adresse et prénom viennent du <b>paramètre</b> et non d'un rechargement :
+     * après anonymisation la ligne ne porte plus qu'un jeton non routable. Le service
+     * les capture avant l'écrasement et les fait voyager jusqu'ici.</p>
      *
-     * <p>Le message rappelle ce qui a ete conserve et pourquoi : les documents
+     * <p>Le message rappelle ce qui a été conservé et pourquoi : les documents
      * comptables, sept ans, article 60 du Code de la TVA. Une confirmation qui dirait
-     * seulement « tout est efface » serait fausse, et la personne decouvrirait la
+     * seulement « tout est effacé » serait fausse, et la personne découvrirait la
      * conservation au pire moment.</p>
      */
     void envoyerConfirmationSuppressionCompte(DetailsSuppressionCompteCourriel details);
 
     /**
-     * Lien de definition du mot de passe d un administrateur cree au back-office. Le
-     * courriel ne porte JAMAIS de mot de passe : le compte nait sans secret utilisable,
-     * et c est le titulaire qui choisit le sien en suivant le lien.
+     * Lien de définition du mot de passe d'un administrateur créé au back-office. Le
+     * courriel ne porte JAMAIS de mot de passe : le compte naît sans secret utilisable,
+     * et c'est le titulaire qui choisit le sien en suivant le lien.
      */
     void envoyerLienDefinitionMotDePasse(Utilisateur destinataire, String lien);
 
     /**
-     * Le second facteur a echoue cinq fois et le compte est verrouille. Un tel echec
-     * suppose le mot de passe deja connu : le titulaire doit le savoir, pour le changer.
+     * Le second facteur a échoué cinq fois et le compte est verrouillé. Un tel échec
+     * suppose le mot de passe déjà connu : le titulaire doit le savoir, pour le changer.
      */
     void envoyerAvisVerrouillageSecondFacteur(Utilisateur destinataire, Instant jusqua);
 
     /**
-     * Cinq mots de passe incorrects ont verrouille le compte. Contrairement au second
-     * facteur, rien ne prouve que le mot de passe soit connu : l avis informe, et indique
-     * la reinitialisation qui leve le verrou.
+     * Cinq mots de passe incorrects ont verrouillé le compte. Contrairement au second
+     * facteur, rien ne prouve que le mot de passe soit connu : l'avis informe, et indique
+     * la réinitialisation qui lève le verrou.
      */
     void envoyerAvisVerrouillageConnexion(Utilisateur destinataire, Instant jusqua);
 
-    /** Un super-administrateur a reinitialise le second facteur du titulaire. */
+    /** Un super-administrateur a réinitialisé le second facteur du titulaire. */
     void envoyerAvisReinitialisationSecondFacteur(Utilisateur destinataire);
 
     /**
