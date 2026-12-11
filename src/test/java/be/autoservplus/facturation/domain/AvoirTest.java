@@ -60,8 +60,8 @@ class AvoirTest {
         Avoir avoir = Avoir.contrePassant("AV-2026-0001", facture,
                 Avoir.MOTIF_RETRACTATION, CONTRE_PASSATION);
 
-        // Ranger ici une phrase française donnerait une note de crédit française a
-        // un client néerlandophone : le PDF traduit a l'impression.
+        // Ranger ici une phrase française donnerait une note de crédit française à
+        // un client néerlandophone : le PDF traduit à l'impression.
         assertThat(avoir.getMotif()).isEqualTo("RETRACTATION_F30");
     }
 
@@ -69,7 +69,7 @@ class AvoirTest {
     @DisplayName("l'exercice se relit du numero, pas de la date d'emission")
     void exerciceLuDuNumero() {
         // Déduire l'année de date_emission dépendrait du fuseau de conversion et
-        // pourrait basculer d'un exercice a l'autre dans la nuit du 31 décembre.
+        // pourrait basculer d'un exercice à l'autre dans la nuit du 31 décembre.
         assertThat(Avoir.contrePassant("AV-2026-0001", facture, Avoir.MOTIF_RETRACTATION,
                 CONTRE_PASSATION).exercice()).isEqualTo((short) 2026);
         assertThat(Avoir.contrePassant("AV-2027-0113", facture, Avoir.MOTIF_RETRACTATION,

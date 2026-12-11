@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Sans {@code @Transactional} de classe : la facture naît d'un listener
  * AFTER_COMMIT, une transaction englobante rollbackee l'empêcherait d'exister.
- * L'archive pointe sur un répertoire temporaire, injecte par
+ * L'archive pointe sur un répertoire temporaire, injecté par
  * {@code @DynamicPropertySource} : un test ne doit rien écrire dans l'arborescence
  * du projet.</p>
  */
@@ -101,7 +101,7 @@ class TelechargementFactureIT extends SocleIntegration {
         });
     }
 
-    /** Achete et paie une pièce. Retourne la facture émise. */
+    /** Achète et paie une pièce. Retourne la facture émise. */
     private Facture acheterEtPayer() throws Exception {
         Piece piece = transactions.execute(statut -> {
             Piece nouvelle = new Piece(categorie, "IT-DL-" + COMPTEUR.getAndIncrement(),
@@ -170,8 +170,8 @@ class TelechargementFactureIT extends SocleIntegration {
         Facture facture = acheterEtPayer();
         mvc.perform(get("/factures/{ref}/pdf", facture.getReference())).andExpect(status().isOk());
 
-        // Marqueur glisse dans le fichier archive : s'il ressort au second appel,
-        // c'est bien le fichier conserve qui est servi et non un PDF refabrique.
+        // Marqueur glissé dans le fichier archivé : s'il ressort au second appel,
+        // c'est bien le fichier conservé qui est servi et non un PDF refabriqué.
         Path fichier = archive.resolve(cheminEnBase(facture));
         byte[] marque = "%PDF-1.4 archive temoin".getBytes(StandardCharsets.UTF_8);
         Files.write(fichier, marque);

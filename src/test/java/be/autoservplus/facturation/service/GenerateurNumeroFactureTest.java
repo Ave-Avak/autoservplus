@@ -72,7 +72,7 @@ class GenerateurNumeroFactureTest {
 
         generateurAu("2026-08-22T10:00:00Z").prochain();
 
-        // Sans cette création prealable, il n'y aurait aucune ligne à verrouiller
+        // Sans cette création préalable, il n'y aurait aucune ligne à verrouiller
         // pour la toute première facture de l'année.
         verify(compteurs).creerSiAbsent((short) 2026);
     }

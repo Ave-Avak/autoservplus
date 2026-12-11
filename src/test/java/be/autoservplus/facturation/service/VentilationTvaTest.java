@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.tuple;
  *
  * <p>Les lignes sont construites par un vrai panier : leurs montants sortent des
  * mêmes méthodes que ceux de la commande, ce qui rend vérifiable la propriété qui
- * compte, le total des tranches egale au centime les montants factures.</p>
+ * compte, le total des tranches égale au centime les montants facturés.</p>
  */
 @DisplayName("VentilationTva")
 class VentilationTvaTest {

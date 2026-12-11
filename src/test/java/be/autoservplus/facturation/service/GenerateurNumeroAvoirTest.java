@@ -22,7 +22,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Attribution du numéro d'avoir : format, exercice, et ordre création puis verrou.
- * La continuité reelle de la suite se prouve contre une vraie base
+ * La continuité réelle de la suite se prouve contre une vraie base
  * ({@code NumerotationAvoirIT}).
  */
 @ExtendWith(MockitoExtension.class)
@@ -45,8 +45,8 @@ class GenerateurNumeroAvoirTest {
 
         NumeroAvoir numero = generateur("2026-08-25T09:00:00Z").prochain();
 
-        // Sans le prefixe, « 2026-0001 » désignerait à la fois la première facture
-        // et le premier avoir de l'année : les deux suites repartent a 1.
+        // Sans le préfixe, « 2026-0001 » désignerait à la fois la première facture
+        // et le premier avoir de l'année : les deux suites repartent à 1.
         assertThat(numero.valeur()).isEqualTo("AV-2026-0001");
         assertThat(numero.exercice()).isEqualTo((short) 2026);
         assertThat(numero.sequenceAnnuelle()).isEqualTo(1);

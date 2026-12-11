@@ -37,8 +37,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * le test de concurrence exige deux transactions réellement committées, sur deux
  * connexions distinctes. Le nettoyage est donc explicite.</p>
  *
- * <p>Le générateur y est instancie à la main avec une horloge figée : l'exercice
- * comptable est la donnée sous test, il doit être choisi, pas subi. Le bean injecte
+ * <p>Le générateur y est instancié à la main avec une horloge figée : l'exercice
+ * comptable est la donnée sous test, il doit être choisi, pas subi. Le bean injecté
  * sert là où c'est son proxy transactionnel qui est vérifié.</p>
  */
 @SpringBootTest
@@ -64,17 +64,17 @@ class NumerotationFactureIT extends SocleIntegration {
     }
 
     /**
-     * Générateur a horloge choisie. Instancie à la main, donc <b>sans</b> le proxy
-     * transactionnel de Spring : sans effet sur les tests qui suivent, tous executes
-     * dans une transaction explicite. La garde {@code MANDATORY}, elle, se verifie
-     * nécessairement sur le bean injecte.
+     * Générateur à horloge choisie. Instancié à la main, donc <b>sans</b> le proxy
+     * transactionnel de Spring : sans effet sur les tests qui suivent, tous exécutés
+     * dans une transaction explicite. La garde {@code MANDATORY}, elle, se vérifie
+     * nécessairement sur le bean injecté.
      */
     private GenerateurNumeroFacture generateurAu(String instant) {
         return new GenerateurNumeroFacture(compteurs,
                 Clock.fixed(Instant.parse(instant), BRUXELLES), FuseauxDeTest.bruxelles());
     }
 
-    /** Un numéro tire dans sa propre transaction, committée. */
+    /** Un numéro tiré dans sa propre transaction, committée. */
     private String numeroCommite(GenerateurNumeroFacture generateur) {
         return transaction.execute(statut -> generateur.prochain().valeur());
     }
@@ -95,8 +95,8 @@ class NumerotationFactureIT extends SocleIntegration {
         GenerateurNumeroFacture generateur = generateurAu("2026-08-22T10:00:00Z");
         assertThat(numeroCommite(generateur)).isEqualTo("2026-0001");
 
-        // Émission qui echoue après l'attribution du numéro : exactement le
-        // scénario qui, avec une séquence PostgreSQL, perdrait le 0002 a jamais.
+        // Émission qui échoue après l'attribution du numéro : exactement le
+        // scénario qui, avec une séquence PostgreSQL, perdrait le 0002 à jamais.
         assertThatThrownBy(() -> transaction.execute(statut -> {
             generateur.prochain();
             throw new IllegalStateException("echec simule de l emission");

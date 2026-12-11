@@ -39,9 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * WebMvcTest du téléchargement : en-tetes de réponse, identité prise du contexte
+ * WebMvcTest du téléchargement : en-têtes de réponse, identité prise du contexte
  * de sécurité, et 404 sur la facture d'autrui. La politique de cache du PDF est
- * couverte par {@code PdfFactureServiceTest}, la chaine complete par
+ * couverte par {@code PdfFactureServiceTest}, la chaîne complète par
  * {@code TelechargementFactureIT}.
  */
 @WebMvcTest(controllers = FactureController.class,
@@ -83,7 +83,7 @@ class FactureControllerTest {
                         Matchers.containsString("facture-2026-0042.pdf")))
                 .andExpect(header().string("Content-Disposition",
                         Matchers.containsString("attachment")))
-                // Document nominatif : aucun cache partage ne doit le garder.
+                // Document nominatif : aucun cache partagé ne doit le garder.
                 .andExpect(header().string("Cache-Control", "private, no-store"))
                 .andExpect(content().bytes(PDF));
     }
@@ -104,7 +104,7 @@ class FactureControllerTest {
     @Test
     @DisplayName("la facture d'autrui repond 404, et aucun PDF n'est fabrique")
     void factureDAutrui() throws Exception {
-        // 404 et non 403 : un 403 confirmerait a un tiers que ce numéro existe.
+        // 404 et non 403 : un 403 confirmerait à un tiers que ce numéro existe.
         doThrow(new RessourceIntrouvableException("Facture", REF))
                 .when(factures).pourMembre(REF, "marie@exemple.be");
 

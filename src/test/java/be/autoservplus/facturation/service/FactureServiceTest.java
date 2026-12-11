@@ -40,7 +40,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Émission d'une facture de commande (F31) : recopie des montants figes,
+ * Émission d'une facture de commande (F31) : recopie des montants figés,
  * ventilation, idempotence et refus d'une commande non payée. La continuité de la
  * numérotation, elle, se prouve contre une vraie base ({@code NumerotationFactureIT}).
  */
@@ -163,7 +163,7 @@ class FactureServiceTest {
             assertThat(facture.getMontantTvac()).isEqualByComparingTo("48.38");
             // Horodatée par l'horloge injectée, jamais par Instant.now().
             assertThat(facture.getDateEmission()).isEqualTo(MAINTENANT);
-            // Encaissement déjà realise : rien à réclamer, donc pas d'échéance.
+            // Encaissement déjà réalisé : rien à réclamer, donc pas d'échéance.
             assertThat(facture.getDateEcheance()).isNull();
             assertThat(facture.getCheminPdf())
                     .as("Le PDF est fabrique a la premiere demande, pas a l emission")
@@ -219,7 +219,7 @@ class FactureServiceTest {
             assertThat(service.emettrePourCommande(commande.getReference())).isSameAs(existante);
 
             // Le point qui compte : un rejeu ne doit pas bruler un numéro, sinon la
-            // suite légale se troue à chaque webhook redistribue.
+            // suite légale se troue à chaque webhook redistribué.
             verify(numeros, never()).prochain();
             verify(factures, never()).save(any());
         }

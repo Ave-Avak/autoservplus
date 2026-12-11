@@ -61,7 +61,7 @@ class ArchiveComptableTest {
     @Test
     @DisplayName("un fichier disparu de l'archive se signale, il ne casse pas")
     void fichierDisparu() {
-        // Le service regenere alors : mieux vaut un document reconstruit qu'un
+        // Le service régénère alors : mieux vaut un document reconstruit qu'un
         // client sans facture.
         assertThat(archive().lire("2026/2026-9999.pdf")).isEmpty();
     }

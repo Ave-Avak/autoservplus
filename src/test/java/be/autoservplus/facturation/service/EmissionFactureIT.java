@@ -51,11 +51,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Émission de la facture au bout de la chaine reelle : panier, commande, paiement,
+ * Émission de la facture au bout de la chaîne réelle : panier, commande, paiement,
  * webhook, puis la facture, produite par le listener AFTER_COMMIT (F31).
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, comme
- * {@code NotificationInterventionIT} : le contrat teste EST le commit. Une
+ * {@code NotificationInterventionIT} : le contrat testé EST le commit. Une
  * transaction englobante rollbackee empêcherait le listener de se déclencher et ce
  * fichier ne prouverait rien. Conséquence : les données restent en base du conteneur
  * (jetable, un par classe), d'où les références uniques par test.</p>
@@ -116,7 +116,7 @@ class EmissionFactureIT extends SocleIntegration {
         return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
-    /** Paie la commande jusqu'au webhook confirme : c'est le commit qui declenche tout. */
+    /** Paie la commande jusqu'au webhook confirmé : c'est le commit qui déclenche tout. */
     private void payer(UUID referenceCommande) throws Exception {
         notifier(regler(referenceCommande));
     }
@@ -181,7 +181,7 @@ class EmissionFactureIT extends SocleIntegration {
         payer(referenceCommande);
         String numeroInitial = factureDe(referenceCommande).getNumero();
 
-        // Trois rejeux du même webhook, comme un prestataire qui reessaie.
+        // Trois rejeux du même webhook, comme un prestataire qui réessaie.
         String referencePrestataire = referencePrestataireDe(referenceCommande);
         notifier(referencePrestataire);
         notifier(referencePrestataire);
@@ -260,7 +260,7 @@ class EmissionFactureIT extends SocleIntegration {
                 .as("La facture porte le prix encaisse, pas le catalogue du jour")
                 .isEqualByComparingTo("100.00");
         assertThat(facture.getMontantTvac()).isEqualByComparingTo("121.00");
-        // La ligne facturée garde aussi son libellé fige.
+        // La ligne facturée garde aussi son libellé figé.
         assertThat(jdbc.queryForObject("""
                 SELECT l.libelle_fige FROM ligne_panier l
                 JOIN commande c ON c.id = l.commande_id

@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Contenu du PDF, lu dans le PDF lui-même : chaque mention obligatoire d'une
  * facture belge doit s'y retrouver.
  *
- * <p>Le {@code MessageSource} est le vrai, charge des fichiers {@code i18n} livres :
- * un bouchon rendrait le test aveugle a une clé manquante, qui est précisément
+ * <p>Le {@code MessageSource} est le vrai, chargé des fichiers {@code i18n} livrés :
+ * un bouchon rendrait le test aveugle à une clé manquante, qui est précisément
  * l'erreur la plus probable sur un document multilingue.</p>
  */
 @DisplayName("GenerateurPdfFacture")
@@ -58,7 +58,7 @@ class GenerateurPdfFactureTest {
                 "1050", "Ixelles", "Belgique");
     }
 
-    /** Facture a taux mixtes 6 % / 21 %, le cas ou la ventilation devient obligatoire. */
+    /** Facture à taux mixtes 6 % / 21 %, le cas où la ventilation devient obligatoire. */
     private static DocumentFacture factureMultiTaux(Locale locale) {
         List<DocumentFacture.LigneFacture> lignes = List.of(
                 new DocumentFacture.LigneFacture("Plaquettes de frein avant", 1,
@@ -78,9 +78,9 @@ class GenerateurPdfFactureTest {
     }
 
     /**
-     * Texte du PDF, blancs normalises : une cellule etroite renvoie son libellé a la
+     * Texte du PDF, blancs normalisés : une cellule étroite renvoie son libellé à la
      * ligne (« Maatstaf van / heffing »), ce qui n'est pas un défaut du document mais
-     * casserait des assertions litterales.
+     * casserait des assertions littérales.
      */
     private static String texteDu(byte[] pdf) throws IOException {
         PdfReader lecteur = new PdfReader(pdf);
@@ -179,7 +179,7 @@ class GenerateurPdfFactureTest {
         String texte = texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)));
 
         // Ventilation : base imposable et TVA de chaque taux, mention obligatoire
-        // dès qu'une facture melange plusieurs taux.
+        // dès qu'une facture mélange plusieurs taux.
         assertThat(texte).contains("Base imposable");
         assertThat(texte).contains("50,00", "3,00", "100,00", "21,00");
         // Totaux : HTVA, TVA, TVAC.

@@ -106,8 +106,8 @@ class AvoirServiceTest {
         when(avoirs.findByReference(avoir.getReference())).thenReturn(Optional.of(avoir));
 
         assertThat(service.pourMembre(avoir.getReference(), "marie@exemple.be")).isSameAs(avoir);
-        // Confirmer l'existence d'une note de crédit a un tiers lui apprendrait au
-        // passage que son titulaire s'est retracte.
+        // Confirmer l'existence d'une note de crédit à un tiers lui apprendrait au
+        // passage que son titulaire s'est rétracté.
         assertThatThrownBy(() -> service.pourMembre(avoir.getReference(), "jean@exemple.be"))
                 .isInstanceOf(RessourceIntrouvableException.class);
     }

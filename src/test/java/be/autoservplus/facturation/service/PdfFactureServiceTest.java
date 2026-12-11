@@ -38,7 +38,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Politique de cache du PDF : fabrique une fois à la demande, sert l'archive
+ * Politique de cache du PDF : fabriqué une fois à la demande, sert l'archive
  * ensuite. Servir l'archive n'est pas une optimisation : c'est le document remis
  * au client qui doit être reservi, pas ce que le code produirait aujourd'hui.
  */
@@ -115,7 +115,7 @@ class PdfFactureServiceTest {
 
         assertThat(service.pdfDe(facture)).isEqualTo(PDF_ARCHIVE);
 
-        // Le document conserve sept ans doit rester celui qui a été remis : une
+        // Le document conservé sept ans doit rester celui qui a été remis : une
         // évolution du gabarit ne réécrit pas rétroactivement une facture émise.
         verifyNoInteractions(generateur);
         verify(factures, never()).saveAndFlush(any());
