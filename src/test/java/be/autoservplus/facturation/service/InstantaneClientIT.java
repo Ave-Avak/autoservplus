@@ -18,11 +18,13 @@ import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -202,12 +204,12 @@ class InstantaneClientIT extends SocleIntegration {
         Long membre = marie.getId();
         Long idCommande = jdbc.queryForObject("SELECT id FROM commande WHERE reference = ?",
                 Long.class, commande);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("""
+        Assertions.assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO facture (numero, exercice, sequence_annuelle, commande_id, membre_id,
                                      montant_htva, montant_tva, montant_tvac)
                 VALUES ('2099-0001', 2099, 1, ?, ?, 1.00, 0.21, 1.21)
                 """, idCommande, membre))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("client_prenom");
     }
 

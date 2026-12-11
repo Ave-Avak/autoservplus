@@ -2,10 +2,13 @@ package be.autoservplus.messagerie.service;
 
 import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.numerotation.CompteurAnnuel;
+import be.autoservplus.common.numerotation.TypeCompteur;
 import be.autoservplus.common.web.NumeroPage;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.messagerie.domain.Conversation;
 import be.autoservplus.messagerie.domain.RoleExpediteur;
 import be.autoservplus.messagerie.repository.ConversationRepository;
@@ -23,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -52,9 +56,9 @@ public class AdminMessagerieService {
     private final NotificationService notifications;
     private final ServiceCourriel courriels;
     private final Clock horloge;
-    private final be.autoservplus.intervention.repository.InterventionRepository interventions;
+    private final InterventionRepository interventions;
     private final FilDuRendezVous filDuRendezVous;
-    private final be.autoservplus.common.numerotation.CompteurAnnuel compteur;
+    private final CompteurAnnuel compteur;
 
     public AdminMessagerieService(ConversationRepository conversations,
                                   UtilisateurRepository membres,
@@ -63,9 +67,9 @@ public class AdminMessagerieService {
                                   NotificationService notifications,
                                   ServiceCourriel courriels,
                                   Clock horloge,
-                                  be.autoservplus.intervention.repository.InterventionRepository interventions,
+                                  InterventionRepository interventions,
                                   FilDuRendezVous filDuRendezVous,
-                                  be.autoservplus.common.numerotation.CompteurAnnuel compteur) {
+                                  CompteurAnnuel compteur) {
         this.interventions = interventions;
         this.filDuRendezVous = filDuRendezVous;
         this.compteur = compteur;
@@ -111,7 +115,7 @@ public class AdminMessagerieService {
 
     /** Fil du dossier, ou du rendez-vous qui l'a ouvert, pour le lien de sa page. */
     @Transactional(readOnly = true)
-    public java.util.Optional<UUID> filDuDossier(UUID referenceIntervention) {
+    public Optional<UUID> filDuDossier(UUID referenceIntervention) {
         return interventions.findByReference(referenceIntervention)
                 .flatMap(filDuRendezVous::duDossier)
                 .map(Conversation::getReference);
@@ -140,7 +144,7 @@ public class AdminMessagerieService {
             throw new RessourceIntrouvableException("Intervention", referenceIntervention);
         }
         Conversation fil = new Conversation(compteur.prochainNumero(
-                be.autoservplus.common.numerotation.TypeCompteur.FIL), titulaire, dossier, sujet);
+                TypeCompteur.FIL), titulaire, dossier, sujet);
         conversations.save(fil);
         repondre(emailAdministrateur, fil.getReference(), corps);
         return fil.getReference();

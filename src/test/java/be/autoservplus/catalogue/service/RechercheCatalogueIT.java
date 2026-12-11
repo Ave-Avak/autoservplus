@@ -3,6 +3,7 @@ package be.autoservplus.catalogue.service;
 import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.service.dto.ArticleVue;
 import be.autoservplus.support.SocleIntegration;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -122,7 +123,7 @@ class RechercheCatalogueIT extends SocleIntegration {
         assertThat(libelles(page)).containsExactly("Additif zqx 100% synthèse", "Ampoule zqx");
     }
 
-    private static java.util.List<String> libelles(Page<ArticleVue> page) {
+    private static List<String> libelles(Page<ArticleVue> page) {
         return page.getContent().stream().map(ArticleVue::libelle).toList();
     }
 }

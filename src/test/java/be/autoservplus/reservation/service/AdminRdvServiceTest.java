@@ -8,8 +8,10 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.communication.service.DetailsRdvCourriel;
 import be.autoservplus.communication.service.PieceJointeCourriel;
 import be.autoservplus.communication.service.ServiceCourriel;
+import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.reservation.domain.*;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
@@ -22,7 +24,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -70,9 +74,9 @@ class AdminRdvServiceTest {
     @Mock private RdvRepository rdvs;
     @Mock private ParametreAtelierRepository parametres;
     @Mock private ServiceCourriel courriel;
-    @Mock private be.autoservplus.intervention.service.InterventionService interventions;
+    @Mock private InterventionService interventions;
     @Mock private ExportAgendaService exportAgenda;
-    @Mock private org.springframework.context.ApplicationEventPublisher evenements;
+    @Mock private ApplicationEventPublisher evenements;
 
     private Clock horloge;
     private AdminRdvService service;
@@ -86,8 +90,8 @@ class AdminRdvServiceTest {
     void setUp() {
         horloge = Clock.fixed(MAINTENANT, BRUXELLES);
         service = new AdminRdvService(rdvs, parametres, courriel, interventions, exportAgenda, evenements,
-                org.mockito.Mockito.mock(DisponibiliteService.class),
-                org.mockito.Mockito.mock(be.autoservplus.config.IdentiteGarage.class), horloge);
+                Mockito.mock(DisponibiliteService.class),
+                Mockito.mock(IdentiteGarage.class), horloge);
 
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
@@ -316,9 +320,9 @@ class AdminRdvServiceTest {
     class MarquerHonore {
 
         /** RDV CONFIRME commence il y a 2h : debut atteint, honore autorise. */
-        private Rdv rdvCommenceIlYA(java.time.Duration duree) {
+        private Rdv rdvCommenceIlYA(Duration duree) {
             Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont,
-                    MAINTENANT.minus(duree), java.time.Duration.ofMinutes(30),
+                    MAINTENANT.minus(duree), Duration.ofMinutes(30),
                     List.of(vidange), null);
             rdv.confirmer(rdv.getDebut().minus(Duration.ofDays(1)));
             return rdv;
@@ -327,7 +331,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("passe le RDV en HONORE, sauvegarde, NE notifie PAS le membre")
         void honoreSansMail() {
-            Rdv rdv = rdvCommenceIlYA(java.time.Duration.ofHours(2));
+            Rdv rdv = rdvCommenceIlYA(Duration.ofHours(2));
             stubLookup(rdv);
             when(rdvs.saveAndFlush(rdv)).thenReturn(rdv);
 
@@ -345,7 +349,7 @@ class AdminRdvServiceTest {
         void refuseAvantLeDebut() {
             // RDV commencant dans 3h : debut > maintenant, donc refus.
             Rdv futur = new Rdv("RDV-2026-0002", marie, golf, pont,
-                    MAINTENANT.plus(java.time.Duration.ofHours(3)), java.time.Duration.ofMinutes(30),
+                    MAINTENANT.plus(Duration.ofHours(3)), Duration.ofMinutes(30),
                     List.of(vidange), null);
             futur.confirmer(futur.getDebut().minus(Duration.ofDays(1)));
             stubLookup(futur);
@@ -367,8 +371,8 @@ class AdminRdvServiceTest {
     class MarquerAbsent {
 
         /** RDV CONFIRME dont le creneau s est termine il y a {@code depuis} : fin passee. */
-        private Rdv rdvTermineIlYA(java.time.Duration depuis) {
-            java.time.Duration duree = java.time.Duration.ofMinutes(30);
+        private Rdv rdvTermineIlYA(Duration depuis) {
+            Duration duree = Duration.ofMinutes(30);
             Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont,
                     MAINTENANT.minus(depuis).minus(duree), duree,
                     List.of(vidange), null);
@@ -379,7 +383,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("passe le RDV en ABSENT, sauvegarde, NE notifie PAS le membre")
         void absentSansMail() {
-            Rdv rdv = rdvTermineIlYA(java.time.Duration.ofMinutes(15));
+            Rdv rdv = rdvTermineIlYA(Duration.ofMinutes(15));
             stubLookup(rdv);
             when(rdvs.saveAndFlush(rdv)).thenReturn(rdv);
 
@@ -397,7 +401,7 @@ class AdminRdvServiceTest {
         void refuseAvantLaFin() {
             // RDV commence il y a 10 min, fin 20 min dans le futur : creneau en cours.
             Rdv enCours = new Rdv("RDV-2026-0003", marie, golf, pont,
-                    MAINTENANT.minus(java.time.Duration.ofMinutes(10)), java.time.Duration.ofMinutes(30),
+                    MAINTENANT.minus(Duration.ofMinutes(10)), Duration.ofMinutes(30),
                     List.of(vidange), null);
             enCours.confirmer(enCours.getDebut().minus(Duration.ofDays(1)));
             stubLookup(enCours);

@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -84,7 +85,7 @@ class ClotureConcurrenceIT extends SocleIntegration {
         // véhicule, que Hibernate valide alors en entier, plaque comprise.
         Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, "
                         + "modele, motorisation) VALUES (gen_random_uuid(), ?, ?, 'VW', 'Golf', 'DIESEL') "
-                        + "RETURNING id", Long.class, membre, "CLO-" + suffixe.toUpperCase(java.util.Locale.ROOT));
+                        + "RETURNING id", Long.class, membre, "CLO-" + suffixe.toUpperCase(Locale.ROOT));
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 5000) RETURNING reference",
                 UUID.class, "INT-CLO-" + suffixe, vehicule);

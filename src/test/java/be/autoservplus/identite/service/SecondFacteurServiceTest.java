@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -186,7 +187,7 @@ class SecondFacteurServiceTest {
     @DisplayName("un avis de verrouillage qui ne se rédige pas n'annule pas le verrouillage")
     void verrouillageMalgrePanneDeCourriel() {
         enroler(service);
-        org.mockito.Mockito.doThrow(new IllegalStateException("clé de message absente"))
+        Mockito.doThrow(new IllegalStateException("clé de message absente"))
                 .when(courriel).envoyerAvisVerrouillageSecondFacteur(eq(titulaire), any());
         for (int i = 0; i < 4; i++) {
             service.verifier(EMAIL, "000000");

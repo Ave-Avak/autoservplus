@@ -32,9 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,7 +98,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /mes-interventions/{ref} rend la page complete de suivi")
     void pageComplete() throws Exception {
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux prévus")))
                 .andExpect(content().string(containsString("Vidange")))
@@ -106,7 +108,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /mes-interventions/{ref}/statut rend le fragment isole (pas de <html>)")
     void fragmentStatutIsole() throws Exception {
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("badge")))
                 // Le fragment n est pas une page complete : pas de <html> ni de <header>.
@@ -120,11 +122,11 @@ class InterventionTemplatesIT extends SocleIntegration {
         // Amener l intervention en TERMINEE via l API domaine (l orphaned Rdv est
         // conserve, le seul champ qui change est le statut).
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
-        it.terminer(java.time.Instant.parse("2026-12-01T10:00:00Z"), 120_000);
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
+        it.terminer(Instant.parse("2026-12-01T10:00:00Z"), 120_000);
         interventions.saveAndFlush(it);
 
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 // Statut affiche mais pas de trigger de polling : Thymeleaf omet
                 // les attributs a valeur null.
@@ -150,7 +152,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     void entreeDirecteSuivi() throws Exception {
         detacherDuRendezVous();
 
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Vidange")));
     }
@@ -161,7 +163,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         provoquerDepassement();
         detacherDuRendezVous();
 
-        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux supplémentaires à valider")))
                 // 49,00 et 89,00 hors TVA, soit 166,98 à payer, TVA comprise.
@@ -191,7 +193,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         detacherDuRendezVous();
         jdbc.update("UPDATE vehicule SET deleted_at = now() WHERE plaque = '1-ABC-123'");
 
-        int statut = mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        int statut = mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andReturn().getResponse().getStatus();
 
         assertThat(statut).isIn(200, 404);
@@ -217,7 +219,7 @@ class InterventionTemplatesIT extends SocleIntegration {
                 categories.findAll().get(0), "IT-SUIVI-FRE", "Plaquettes avant",
                 new BigDecimal("89.00"), 60));
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         it.ajouterLigneMainOeuvre(plaquettes, BigDecimal.valueOf(1),
                 plaquettes.getPrixHtva(), plaquettes.getTauxTva());
         interventions.saveAndFlush(it);
@@ -228,7 +230,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     void encartValidationDansLeFragment() throws Exception {
         provoquerDepassement();
 
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Validation requise")))
                 .andExpect(content().string(containsString("/validation")))
@@ -242,7 +244,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     void ecranValidation() throws Exception {
         provoquerDepassement();
 
-        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux supplémentaires à valider")))
                 .andExpect(content().string(containsString("Plaquettes avant")))
@@ -263,7 +265,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /validation hors depassement : 404, pas d'ecran de decision vide")
     void ecranValidationHorsDepassement() throws Exception {
-        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(Locale.FRENCH))
                 .andExpect(status().isNotFound());
     }
 
@@ -272,7 +274,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     void ligneEnAttenteHorsSuivi() throws Exception {
         provoquerDepassement();
 
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Vidange")))
                 // Tant que le membre n'a pas repondu, la ligne n'est ni due ni prevue :
@@ -287,7 +289,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @DisplayName("F17 : la chronologie s'affiche en percu, les transitions internes fusionnees (RM-16)")
     void chronologieVisibleEnPercu() throws Exception {
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        java.time.Instant t0 = java.time.Instant.parse("2026-12-01T08:00:00Z");
+        Instant t0 = Instant.parse("2026-12-01T08:00:00Z");
         historiques.save(new HistoriqueStatutIntervention(it, null,
                 StatutIntervention.PLANIFIEE, t0, null, null));
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.PLANIFIEE,
@@ -297,7 +299,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.EN_COURS,
                 StatutIntervention.SUSPENDUE, t0.plusSeconds(7200), null, null));
 
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 // Titre et libelles resolus par le MessageSource (cles i18n, locale fr).
                 .andExpect(content().string(containsString("Chronologie")))
@@ -314,11 +316,11 @@ class InterventionTemplatesIT extends SocleIntegration {
     void statutPercuMasqueLaSuspension() throws Exception {
         // Amener l intervention en SUSPENDUE : PLANIFIEE -> EN_COURS -> SUSPENDUE.
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         it.suspendre();
         interventions.saveAndFlush(it);
 
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 // Le texte affiche est le percu, pas le libelle technique.
                 .andExpect(content().string(containsString(">En cours<")))

@@ -10,6 +10,7 @@ import be.autoservplus.common.exception.RefusTraduit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -81,7 +82,7 @@ class AdminCategorieControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         filtres = new CategorieVueAdmin("P_FILTRES", "Filtres", null, null, null, TypeCategorie.PIECE,
                 Rayon.PIECES_AUTO, (short) 1, true, 3, 2);
     }

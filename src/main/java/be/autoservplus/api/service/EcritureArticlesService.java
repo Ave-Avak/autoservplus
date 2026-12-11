@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Écriture du catalogue des produits par l'API : création, remplacement, retrait.
@@ -150,7 +151,7 @@ public class EcritureArticlesService {
     }
 
     /** Les refus du catalogue qui tiennent au contenu de la requête deviennent des refus d'écriture. */
-    private static Piece ecrire(java.util.function.Supplier<Piece> ecriture) {
+    private static Piece ecrire(Supplier<Piece> ecriture) {
         try {
             return ecriture.get();
         } catch (RessourceIntrouvableException e) {

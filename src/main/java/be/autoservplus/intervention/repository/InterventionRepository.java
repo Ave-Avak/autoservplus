@@ -82,7 +82,7 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
               AND li.ligne_panier_id IN (:lignes)
             ORDER BY i.id
             """, nativeQuery = true)
-    List<Intervention> dossiersPlanifiesDesLignes(@Param("lignes") java.util.Collection<Long> lignes);
+    List<Intervention> dossiersPlanifiesDesLignes(@Param("lignes") Collection<Long> lignes);
 
     boolean existsByRdvId(Long rdvId);
 

@@ -14,7 +14,9 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
+import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.StatutPaiement;
+import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,6 +34,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -65,7 +71,7 @@ class AdminVentesIT extends SocleIntegration {
 
     @Autowired private MockMvc mvc;
 
-    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -74,7 +80,7 @@ class AdminVentesIT extends SocleIntegration {
     @Autowired private PrestatairePaiementFictif prestataireFictif;
     @Autowired private PasswordEncoder encodeur;
     @Autowired private TransactionTemplate transactions;
-    @Autowired private be.autoservplus.vente.repository.CommandeRepository commandes;
+    @Autowired private CommandeRepository commandes;
 
     private Utilisateur membre() {
         String email = "ventes-membre-" + COMPTEUR.getAndIncrement() + "@exemple.be";
@@ -148,17 +154,17 @@ class AdminVentesIT extends SocleIntegration {
     void rechercheSansDate() throws Exception {
         Utilisateur marie = membre();
         String numero = "ANC-" + UUID.randomUUID().toString().substring(0, 12);
-        transactions.executeWithoutResult(statut -> commandes.save(new be.autoservplus.vente.domain.Commande(
+        transactions.executeWithoutResult(statut -> commandes.save(new Commande(
                 numero, utilisateurs.findById(marie.getId()).orElseThrow(), new BigDecimal("10.00"),
                 new BigDecimal("2.10"), new BigDecimal("12.10"),
-                java.time.Instant.now().minus(90, java.time.temporal.ChronoUnit.DAYS))));
+                Instant.now().minus(90, ChronoUnit.DAYS))));
 
         mvc.perform(get("/admin/commandes").param("recherche", numero)
                         .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(numero)));
 
-        String du = java.time.LocalDate.now().minusDays(29).toString();
+        String du = LocalDate.now().minusDays(29).toString();
         mvc.perform(get("/admin/commandes").param("recherche", numero).param("du", du)
                         .with(user(ADMIN).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                 .andExpect(status().isOk())

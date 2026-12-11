@@ -2,6 +2,7 @@ package be.autoservplus.intervention.domain;
 
 import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.common.ReserveAuxTests;
 import be.autoservplus.common.entity.BaseEntity;
@@ -26,7 +27,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Travail effectue sur un vehicule au garage. Peut naitre d un rendez-vous
@@ -446,7 +450,7 @@ public class Intervention extends BaseEntity {
     }
 
     /** Ajoute une piece detachee au dossier. Meme garde que la main d oeuvre (RM-14). */
-    public LigneIntervention ajouterLignePiece(be.autoservplus.catalogue.domain.Piece piece,
+    public LigneIntervention ajouterLignePiece(Piece piece,
                                                int quantite) {
         exigerAjoutEnCours();
         LigneIntervention ligne = new LigneIntervention(this, piece, quantite, true);
@@ -614,13 +618,13 @@ public class Intervention extends BaseEntity {
      * @throws PieceIncluseRefuseeException intervention close, ligne qui ne porte pas de pièces
      *                                      incluses, ou quantité inférieure à un
      */
-    public ChangementPieceIncluse fixerPieceIncluse(LigneIntervention ligne, be.autoservplus.catalogue.domain.Piece piece,
+    public ChangementPieceIncluse fixerPieceIncluse(LigneIntervention ligne, Piece piece,
                                                     int quantite) {
         return exigerLigneModifiable(ligne).fixerPieceIncluse(piece, quantite);
     }
 
     /** @throws PieceIncluseRefuseeException intervention close, ou pièce absente de la ligne */
-    public ChangementPieceIncluse retirerPieceIncluse(LigneIntervention ligne, be.autoservplus.catalogue.domain.Piece piece) {
+    public ChangementPieceIncluse retirerPieceIncluse(LigneIntervention ligne, Piece piece) {
         return exigerLigneModifiable(ligne).retirerPieceIncluse(piece);
     }
 
@@ -734,7 +738,7 @@ public class Intervention extends BaseEntity {
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal sommeHtva(java.util.function.Predicate<LigneIntervention> filtre) {
+    private BigDecimal sommeHtva(Predicate<LigneIntervention> filtre) {
         return lignes.stream()
                 .filter(filtre)
                 .map(LigneIntervention::totalHtva)
@@ -788,9 +792,9 @@ public class Intervention extends BaseEntity {
     }
 
     /** Lignes de commande payées en ligne que ce dossier exécute. */
-    public java.util.Set<Long> lignesDeCommandeExecutees() {
+    public Set<Long> lignesDeCommandeExecutees() {
         return lignes.stream().map(LigneIntervention::getLigneCommandeId)
-                .filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+                .filter(Objects::nonNull).collect(Collectors.toSet());
     }
     public Commande getCommande() { return commande; }
     public Vehicule getVehicule() { return vehicule; }

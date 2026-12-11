@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,7 +21,7 @@ class TableauDeBordTest {
     private static TableauDeBord bord(long reservees, long capacite, BigDecimal caHtva,
                                       BigDecimal avoirsHtva, MontantPeriode commandesPayees) {
         return new TableauDeBord(
-                PeriodeTableau.de("mois", null, null, java.time.LocalDate.of(2026, 8, 15)),
+                PeriodeTableau.de("mois", null, null, LocalDate.of(2026, 8, 15)),
                 new MontantPeriode(caHtva, caHtva, 3),
                 new MontantPeriode(avoirsHtva, avoirsHtva, 1),
                 new MontantPeriode(BigDecimal.ZERO, BigDecimal.ZERO, 0),

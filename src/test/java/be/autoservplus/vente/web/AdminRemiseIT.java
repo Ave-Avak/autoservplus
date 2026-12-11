@@ -27,6 +27,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -34,6 +35,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -132,7 +134,7 @@ class AdminRemiseIT extends SocleIntegration {
         }
     }
 
-    private org.springframework.test.web.servlet.ResultActions saisir(UUID commande, LocalDate jour)
+    private ResultActions saisir(UUID commande, LocalDate jour)
             throws Exception {
         administrateurExiste();
         return mvc.perform(post("/admin/commandes/{ref}/remise", commande)
@@ -162,7 +164,7 @@ class AdminRemiseIT extends SocleIntegration {
         // Trace : une ligne avec l'auteur et l'ancienne valeur (aucune), puis rien de plus
         // pour une date renvoyée inchangée.
         saisir(commande, aujourdhui).andExpect(flash().attributeExists("message"));
-        List<java.util.Map<String, Object>> traces = jdbc.queryForList("""
+        List<Map<String, Object>> traces = jdbc.queryForList("""
                 SELECT h.champ, h.valeur_avant, h.valeur_apres, u.email
                 FROM historique_modification_commande h
                 JOIN commande c ON c.id = h.commande_id

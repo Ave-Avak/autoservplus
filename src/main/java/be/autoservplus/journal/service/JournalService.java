@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.Instant;
@@ -147,7 +148,7 @@ public class JournalService {
                 apres == null || apres.isBlank() ? vide : apres}, langue);
 
         if (EntreeJournal.TYPE_REMBOURSEMENT.equals(type)) {
-            String montant = FormatageRdv.eurosEcran(new java.math.BigDecimal(avant));
+            String montant = FormatageRdv.eurosEcran(new BigDecimal(avant));
             // Sans « champ », le remboursement d'un paiement reçu après annulation par le
             // prestataire. VIREMENT, REFUS et ECHEC viennent de V1003.
             if ("VIREMENT".equals(champ)) {
@@ -162,7 +163,7 @@ public class JournalService {
             return messages.getMessage("admin.journal.remboursement", new Object[]{montant, apres}, langue);
         }
         if (EntreeJournal.TYPE_ENCAISSEMENT.equals(type)) {
-            String montant = FormatageRdv.eurosEcran(new java.math.BigDecimal(avant));
+            String montant = FormatageRdv.eurosEcran(new BigDecimal(avant));
             String moyen = messages.getMessage("encaissement.moyen." + apres, null, langue);
             return "ANNULE".equals(champ)
                     ? messages.getMessage("admin.journal.encaissement-annule", new Object[]{montant, moyen, motif}, langue)

@@ -10,6 +10,7 @@ import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.catalogue.service.dto.ArticleVue;
 import be.autoservplus.catalogue.service.dto.DonneesPiece;
 import be.autoservplus.catalogue.service.dto.DonneesPrestation;
+import be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin;
 import be.autoservplus.catalogue.service.dto.ModificationCatalogueVue;
 import be.autoservplus.catalogue.service.dto.PropositionSuppression;
 import be.autoservplus.identite.domain.TypeUtilisateur;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -122,8 +124,8 @@ class AdminCatalogueServiceIT extends SocleIntegration {
         // @WithMockUser de methode surcharge celui de la classe : le rejet vient du
         // @PreAuthorize(hasRole('ADMINISTRATEUR')) de classe sur AdminCatalogueService.
         assertThatThrownBy(() -> admin.prestationsPourAdmin(
-                        be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin.aucun(),
-                        org.springframework.data.domain.PageRequest.of(0, 1)))
+                        FiltreArticlesAdmin.aucun(),
+                        PageRequest.of(0, 1)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> admin.supprimerDefinitivementPiece(plaquettes.getReference()))
                 .isInstanceOf(AccessDeniedException.class);

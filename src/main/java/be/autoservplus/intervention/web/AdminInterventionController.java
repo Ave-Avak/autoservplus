@@ -19,6 +19,8 @@ import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.intervention.service.ReleveDeCloture;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
+import be.autoservplus.messagerie.service.AdminMessagerieService;
+import be.autoservplus.messagerie.web.dto.FormulaireFil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -56,11 +58,11 @@ public class AdminInterventionController {
     private final InterventionService service;
     private final MessageSource messages;
     private final PagesBackOffice pages;
-    private final be.autoservplus.messagerie.service.AdminMessagerieService echanges;
+    private final AdminMessagerieService echanges;
 
     public AdminInterventionController(InterventionService service, MessageSource messages,
                                        PagesBackOffice pages,
-                                       be.autoservplus.messagerie.service.AdminMessagerieService echanges) {
+                                       AdminMessagerieService echanges) {
         this.echanges = echanges;
         this.service = service;
         this.messages = messages;
@@ -114,7 +116,7 @@ public class AdminInterventionController {
                                  @RequestParam(required = false) String corps,
                                  RedirectAttributes redirection) {
         if (corps == null || corps.isBlank()
-                || corps.length() > be.autoservplus.messagerie.web.dto.FormulaireFil.LONGUEUR_MAXIMALE_CORPS) {
+                || corps.length() > FormulaireFil.LONGUEUR_MAXIMALE_CORPS) {
             redirection.addFlashAttribute("erreur", message("admin.intervention.echange.corps"));
             return "redirect:/admin/interventions/" + reference;
         }

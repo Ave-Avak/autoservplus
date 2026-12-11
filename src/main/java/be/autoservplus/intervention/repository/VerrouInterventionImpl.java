@@ -8,6 +8,8 @@ import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PessimisticLockException;
+import org.hibernate.StaleStateException;
+import org.hibernate.exception.LockAcquisitionException;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Duration;
@@ -77,8 +79,8 @@ class VerrouInterventionImpl implements VerrouIntervention {
                 || echec instanceof PessimisticLockException
                 || echec instanceof OptimisticLockException
                 || echec instanceof org.hibernate.PessimisticLockException
-                || echec instanceof org.hibernate.exception.LockAcquisitionException
-                || echec instanceof org.hibernate.StaleStateException;
+                || echec instanceof LockAcquisitionException
+                || echec instanceof StaleStateException;
     }
 
     /** {@code set_config} plutôt que {@code SET LOCAL} : la valeur passe en paramètre. */

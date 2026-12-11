@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,9 +61,9 @@ class CourrielSortantTest {
     }
 
     private static DetailsAbsenceCourriel absence(boolean choixEnLigne, boolean remboursementPossible,
-                                                  java.time.LocalDate retractationJusquAu) {
+                                                  LocalDate retractationJusquAu) {
         return new DetailsAbsenceCourriel("RDV-2026-0001", DIMANCHE, "Volkswagen Golf (1-ABC-123)", "CMD-2026-0007",
-                java.util.UUID.fromString("0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01"), choixEnLigne, remboursementPossible,
+                UUID.fromString("0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01"), choixEnLigne, remboursementPossible,
                 retractationJusquAu);
     }
 

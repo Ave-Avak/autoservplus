@@ -12,6 +12,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -72,7 +73,7 @@ class LignePanierTest {
                 new BigDecimal("39.98"), new BigDecimal("8.40"), new BigDecimal("48.38"),
                 Instant.parse("2026-09-14T10:00:00Z"));
 
-        assertThatThrownBy(() -> autre.reprendreLignes(java.util.List.of(ligne)))
+        assertThatThrownBy(() -> autre.reprendreLignes(List.of(ligne)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("immuable");
         assertThat(ligne.getCommande()).isSameAs(commande);

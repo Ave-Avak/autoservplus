@@ -13,6 +13,7 @@ import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -43,7 +44,7 @@ import java.util.UUID;
 public record CommandeDetailVue(
         UUID reference,
         String numero,
-        java.time.LocalDateTime date,
+        LocalDateTime date,
         StatutCommande statut,
         List<LigneVue> lignes,
         String totalHtva,
@@ -55,15 +56,15 @@ public record CommandeDetailVue(
         List<TvaParTauxVue> tvaParTaux,
         String totalTvac,
         String methodePaiement,
-        java.time.LocalDateTime datePaiement,
+        LocalDateTime datePaiement,
         StatutPaiement statutPaiement,
         SituationPaiement situation,
         UUID referenceFacture,
         String numeroFacture,
         /** Paiement reçu après l'annulation de la commande (V64), ou {@code null}. */
-        java.time.LocalDateTime recuApresAnnulationLe,
+        LocalDateTime recuApresAnnulationLe,
         /** Remboursement de ce paiement, ou {@code null} tant qu'il est à venir. */
-        java.time.LocalDateTime rembourseApresAnnulationLe,
+        LocalDateTime rembourseApresAnnulationLe,
         /**
          * Langue du contrat et de la facture ({@code fr}, {@code nl} ou {@code en}), celle des
          * libellés figés. L'écran la dit et la pose en attribut {@code lang} sur chaque
@@ -171,8 +172,8 @@ public record CommandeDetailVue(
                 .toList()));
     }
 
-    private static java.time.LocalDateTime local(java.time.Instant instant, ZoneId zone) {
-        return instant == null ? null : java.time.LocalDateTime.ofInstant(instant, zone);
+    private static LocalDateTime local(Instant instant, ZoneId zone) {
+        return instant == null ? null : LocalDateTime.ofInstant(instant, zone);
     }
 
     /**

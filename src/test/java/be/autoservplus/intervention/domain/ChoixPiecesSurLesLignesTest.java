@@ -16,6 +16,7 @@ import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
+import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -153,7 +154,7 @@ class ChoixPiecesSurLesLignesTest {
             LignePanier ligne = panier.ajouterService(vidange, 1, ChoixPieces.APPORTEES_PAR_CLIENT);
 
             assertThatThrownBy(() -> panier.ajouterService(vidange, 1, ChoixPieces.FOURNIES_PAR_GARAGE))
-                    .isInstanceOf(be.autoservplus.vente.domain.PrestationUniqueAuPanierException.class);
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
             assertThat(panier.getLignes()).containsExactly(ligne);
             assertThat(ligne.getPrixUnitaireHtva()).isEqualByComparingTo("39.00");
             assertThat(panier.quantitePour(vidange)).isEqualTo(1);

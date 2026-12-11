@@ -7,6 +7,7 @@ import be.autoservplus.facturation.service.PdfFactureService;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.vente.domain.Commande;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,9 +80,9 @@ class FactureControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.containsString("facture-2026-0042.pdf")))
+                        Matchers.containsString("facture-2026-0042.pdf")))
                 .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.containsString("attachment")))
+                        Matchers.containsString("attachment")))
                 // Document nominatif : aucun cache partage ne doit le garder.
                 .andExpect(header().string("Cache-Control", "private, no-store"))
                 .andExpect(content().bytes(PDF));

@@ -8,6 +8,8 @@ import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.domain.StatutIntervention;
+import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.reservation.domain.*;
 import be.autoservplus.reservation.repository.*;
 import be.autoservplus.reservation.web.dto.RdvVueAdmin;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,7 +83,7 @@ class AdminRdvServiceIT extends SocleIntegration {
     @Autowired private CategorieRepository categories;
     @Autowired private PrestationRepository prestations;
     @Autowired private PosteAtelierRepository postes;
-    @Autowired private be.autoservplus.intervention.repository.InterventionRepository interventions;
+    @Autowired private InterventionRepository interventions;
 
     private Utilisateur marie;
     private Vehicule golf;
@@ -215,7 +218,7 @@ class AdminRdvServiceIT extends SocleIntegration {
         // AdminRdvService, active par @EnableMethodSecurity dans SecuriteConfig charge
         // par @SpringBootTest.
         assertThatThrownBy(() -> service.demandesEnAttente())
-                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
@@ -255,7 +258,7 @@ class AdminRdvServiceIT extends SocleIntegration {
                 .as("Le hook de marquerHonore doit avoir cree l intervention dans la meme transaction")
                 .isPresent();
         assertThat(intervention.get().getStatut())
-                .isEqualTo(be.autoservplus.intervention.domain.StatutIntervention.PLANIFIEE);
+                .isEqualTo(StatutIntervention.PLANIFIEE);
         assertThat(intervention.get().getLignes())
                 .as("Le pre-remplissage doit avoir cree une ligne par prestation du RDV")
                 .hasSize(1);

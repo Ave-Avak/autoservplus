@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.web;
 
+import be.autoservplus.avis.service.AvisService;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.intervention.web.dto.DemandeValidationVue;
@@ -7,6 +8,7 @@ import be.autoservplus.intervention.web.dto.InterventionVueMembre;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -24,6 +26,7 @@ import org.springframework.web.servlet.ViewResolver;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -57,7 +60,7 @@ class InterventionControllerTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private InterventionService service;
     // BL-4 : le controleur demande a AvisService si le lien de depot doit apparaitre.
-    @MockitoBean private be.autoservplus.avis.service.AvisService avis;
+    @MockitoBean private AvisService avis;
 
     @TestConfiguration
     static class SecuriteTest {
@@ -90,12 +93,12 @@ class InterventionControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         vueDemo = new InterventionVueMembre(REF, "INT-2026-0001",
                 "EN_COURS", "statut.percu.en_cours",
                 "VW Golf (1-ABC-123)",
                 "Piece commandee, livraison mardi",
-                java.time.LocalDateTime.of(2026, 9, 14, 9, 0), null,
+                LocalDateTime.of(2026, 9, 14, 9, 0), null,
                 List.of(), "59,29 €", List.of(), false, false);
     }
 

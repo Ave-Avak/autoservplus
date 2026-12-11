@@ -10,6 +10,7 @@ import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.facturation.service.FactureService;
+import be.autoservplus.facturation.service.dto.DocumentFacture;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.intervention.domain.Intervention;
@@ -349,7 +350,7 @@ class PiecesInclusesIT extends SocleIntegration {
                     .setParameter("r", dossier).getSingleResult();
             var facture = factures.factureDe(close).orElseThrow();
             assertThat(factures.lignesDuDocument(facture))
-                    .extracting(be.autoservplus.facturation.service.dto.DocumentFacture.LigneFacture::libelle)
+                    .extracting(DocumentFacture.LigneFacture::libelle)
                     .containsExactly(vidange.getLibelle());
         }
 

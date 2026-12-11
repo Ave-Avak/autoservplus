@@ -20,6 +20,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -64,7 +65,7 @@ class StockClotureConcurrenceIT extends SocleIntegration {
         // véhicule, que Hibernate valide alors en entier, plaque comprise.
         Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, "
                         + "modele, motorisation) VALUES (gen_random_uuid(), ?, ?, 'VW', 'Golf', 'DIESEL') "
-                        + "RETURNING id", Long.class, membre, "STK-" + suffixe.toUpperCase(java.util.Locale.ROOT));
+                        + "RETURNING id", Long.class, membre, "STK-" + suffixe.toUpperCase(Locale.ROOT));
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 1000) RETURNING reference",
                 UUID.class, "INT-STK-" + suffixe, vehicule);

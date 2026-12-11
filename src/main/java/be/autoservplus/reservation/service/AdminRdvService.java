@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -207,7 +208,7 @@ public class AdminRdvService {
      * l exception remonte immediatement sans requete inutile en base.
      */
     /** Dossier d'atelier du rendez-vous, pour le lien de sa page. */
-    public java.util.Optional<InterventionService.DossierDuRendezVous> dossier(UUID reference) {
+    public Optional<InterventionService.DossierDuRendezVous> dossier(UUID reference) {
         return interventions.dossierDuRendezVous(reference);
     }
 

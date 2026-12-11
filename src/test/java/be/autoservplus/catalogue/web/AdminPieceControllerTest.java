@@ -1,6 +1,7 @@
 package be.autoservplus.catalogue.web;
 
 import be.autoservplus.catalogue.domain.Rayon;
+import be.autoservplus.catalogue.domain.Traductions;
 import be.autoservplus.catalogue.service.AdminCatalogueService;
 import be.autoservplus.catalogue.service.DoublonCatalogueException;
 import be.autoservplus.catalogue.service.SuppressionRefuseeException;
@@ -11,6 +12,7 @@ import be.autoservplus.common.web.PagesBackOffice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -90,11 +92,11 @@ class AdminPieceControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         vueFiltre = new ArticleVueAdmin(REF, "F-001", "Filtre à huile", null,
                 "P_FILTRES", "Filtres", new BigDecimal("12.50"), new BigDecimal("15.13"),
                 new BigDecimal("21.00"), null, "Bosch", 8, 2, true,
-                be.autoservplus.catalogue.domain.Traductions.aucune(), null, null, null, Rayon.PIECES_AUTO);
+                Traductions.aucune(), null, null, null, Rayon.PIECES_AUTO);
     }
 
     @Test

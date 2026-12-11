@@ -15,6 +15,7 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.mfa.ChiffrementSecretMfa;
 import be.autoservplus.identite.mfa.Totp;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
@@ -47,6 +48,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
+import com.microsoft.playwright.options.SelectOption;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -67,6 +69,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -89,6 +92,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -176,7 +180,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     @Autowired private RendezVousCommandeService rendezVousCommandes;
     @Autowired private RetractationService retractationsDuMembre;
     @Autowired private AdminRetractationService adminRetractations;
-    @Autowired private be.autoservplus.intervention.service.InterventionService dossiers;
+    @Autowired private InterventionService dossiers;
     @Autowired private ApplicationEventPublisher evenements;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MessageSource messages;
@@ -1363,12 +1367,12 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             ecrire.click();
             page.waitForURL("**/mes-messages/**");
             if (page.url().contains("/nouveau")) {
-                PlaywrightAssertions.assertThat(page.locator("#sujet")).hasValue(java.util.regex.Pattern.compile("^Rendez-vous RDV-.*"));
+                PlaywrightAssertions.assertThat(page.locator("#sujet")).hasValue(Pattern.compile("^Rendez-vous RDV-.*"));
                 assertThat(debordement(page)).as("sujet prérempli").isNull();
                 Navigateur.garder(page, "echange-sujet-prerempli", ETROIT, LARGE);
                 page.locator("#corps").fill("Puis-je déposer la voiture la veille ?");
                 page.locator("#contenu form button[type=submit]").first().click();
-                page.waitForURL(java.util.regex.Pattern.compile(".*/mes-messages/[0-9a-f-]{36}$"));
+                page.waitForURL(Pattern.compile(".*/mes-messages/[0-9a-f-]{36}$"));
             }
             assertThat(debordement(page)).as("fil du rendez-vous").isNull();
             Navigateur.garder(page, "echange-fil-du-rendez-vous", ETROIT, LARGE);
@@ -1897,7 +1901,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 page.navigate("/panier");
                 PlaywrightAssertions.assertThat(page.locator("#contenu form button:has-text('Choisir')")).hasCount(0);
                 page.locator("#contenu select[name=vehicule]").first().selectOption(
-                        new com.microsoft.playwright.options.SelectOption().setLabel(voitureDesCommandesPayees.designation()));
+                        new SelectOption().setLabel(voitureDesCommandesPayees.designation()));
                 PlaywrightAssertions.assertThat(page.locator("#contenu")).containsText(texte("panier.message.vehicule"));
                 assertThat(jdbc.queryForObject("SELECT v.plaque FROM ligne_panier l JOIN vehicule v ON v.id = l.vehicule_id "
                         + "JOIN panier p ON p.id = l.panier_id JOIN utilisateur u ON u.id = p.membre_id WHERE u.email = ?",
@@ -1923,16 +1927,16 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
 
     /** Déroule une action du service sous une identité, dans une transaction. */
     private void enTantQue(String email, String role, Runnable action) {
-        var precedent = org.springframework.security.core.context.SecurityContextHolder.getContext();
-        var contexte = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
-        var roles = List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(role));
-        contexte.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
-                new org.springframework.security.core.userdetails.User(email, "n/a", roles), "n/a", roles));
-        org.springframework.security.core.context.SecurityContextHolder.setContext(contexte);
+        var precedent = SecurityContextHolder.getContext();
+        var contexte = SecurityContextHolder.createEmptyContext();
+        var roles = List.of(new SimpleGrantedAuthority(role));
+        contexte.setAuthentication(new UsernamePasswordAuthenticationToken(
+                new User(email, "n/a", roles), "n/a", roles));
+        SecurityContextHolder.setContext(contexte);
         try {
             transactions.executeWithoutResult(statut -> action.run());
         } finally {
-            org.springframework.security.core.context.SecurityContextHolder.setContext(precedent);
+            SecurityContextHolder.setContext(precedent);
         }
     }
 

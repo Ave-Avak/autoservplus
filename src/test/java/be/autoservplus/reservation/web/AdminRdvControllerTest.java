@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.web.PagesBackOffice;
 import be.autoservplus.common.web.PeriodeFiltre;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -30,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.ViewResolver;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -112,16 +115,16 @@ class AdminRdvControllerTest {
         // sein du meme contexte Spring, et le reset automatique de @MockitoBean
         // peut ne pas nettoyer les invocations enregistrees si un stubbing via
         // when() a laisse une invocation « phantom ».
-        org.mockito.Mockito.reset(adminRdvs);
+        Mockito.reset(adminRdvs);
         vueEnAttente = new RdvVueAdmin(REF, "RDV-2026-0001",
                 "EN_ATTENTE", "10:00", "10:30",
-                java.time.LocalDateTime.of(2026, 9, 13, 10, 0),
-                java.time.LocalDateTime.of(2026, 9, 13, 10, 30),
+                LocalDateTime.of(2026, 9, 13, 10, 0),
+                LocalDateTime.of(2026, 9, 13, 10, 30),
                 "Pont 1",
                 "Marie Dupont", "marie@exemple.be",
                 "VW Golf (1-ABC-123)",
                 List.of("Vidange"),
-                List.of(new be.autoservplus.catalogue.service.dto.PrestationRetenueVue("Vidange", null, false)),
+                List.of(new PrestationRetenueVue("Vidange", null, false)),
                 "49,00 €", null, null,
                 true, true, true, false, false, true, false, null, null);
         rdvMock = mock(Rdv.class);

@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,7 +73,7 @@ class CalculTvaTest {
         assertThat(total).isEqualByComparingTo("113.45").hasScaleOf(2);
         // Le prix hors TVA taxé d'un bloc donnerait 113,44 : un centime sous le taux affiché.
         assertThat(new BigDecimal("62.50").multiply(new BigDecimal("1.5")).multiply(new BigDecimal("1.21"))
-                .setScale(2, java.math.RoundingMode.HALF_UP)).isEqualByComparingTo("113.44");
+                .setScale(2, RoundingMode.HALF_UP)).isEqualByComparingTo("113.44");
     }
 
     @Test

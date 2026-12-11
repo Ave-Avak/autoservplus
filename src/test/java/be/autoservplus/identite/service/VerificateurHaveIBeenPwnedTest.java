@@ -1,5 +1,6 @@
 package be.autoservplus.identite.service;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -87,7 +88,7 @@ class VerificateurHaveIBeenPwnedTest {
     @DisplayName("suffixe absent : mot de passe accepté")
     void suffixeAbsent() {
         avecServeur();
-        serveur.expect(requestTo(org.hamcrest.Matchers.startsWith(
+        serveur.expect(requestTo(Matchers.startsWith(
                         "https://api.pwnedpasswords.com/range/")))
                 .andRespond(withSuccess("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1",
                         MediaType.TEXT_PLAIN));
@@ -104,7 +105,7 @@ class VerificateurHaveIBeenPwnedTest {
     @DisplayName("service en erreur : le mot de passe passe, sans exception")
     void serviceEnPanne() {
         avecServeur();
-        serveur.expect(requestTo(org.hamcrest.Matchers.startsWith(
+        serveur.expect(requestTo(Matchers.startsWith(
                         "https://api.pwnedpasswords.com/range/")))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 

@@ -2,6 +2,8 @@ package be.autoservplus.vente.web;
 
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.time.Instant;
 import java.time.LocalDate;
 import be.autoservplus.reservation.web.dto.JoursReservablesVue;
 import be.autoservplus.vente.service.PrixModifieException;
@@ -47,6 +49,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -175,7 +178,7 @@ public class CommandeController {
         LocalDate jour = valeur == null || valeur.isBlank() ? null : LocalDate.parse(valeur);
         modele.addAttribute("vehicule", vehicule);
         modele.addAttribute("jourChoisi", jour);
-        modele.addAttribute("creneaux", jour == null ? java.util.List.of()
+        modele.addAttribute("creneaux", jour == null ? List.of()
                 : service.creneauxAuRecapitulatif(membre.getUsername(), vehicule, jour, renonciationVi53));
         return "vente/fragments/creneaux-recapitulatif :: liste";
     }
@@ -184,7 +187,7 @@ public class CommandeController {
     public String valider(@AuthenticationPrincipal UserDetails membre,
                           @RequestParam(defaultValue = "false") boolean cgv,
                           @RequestParam(defaultValue = "false") boolean renonciationVi53,
-                          @RequestParam java.util.Map<String, String> parametres,
+                          @RequestParam Map<String, String> parametres,
                           HttpServletRequest requete,
                           Model modele,
                           RedirectAttributes redirection) {
@@ -475,13 +478,13 @@ public class CommandeController {
      * dont la valeur est l'instant de début. Une valeur illisible est ignorée, le véhicule
      * prend alors sa date après le paiement : la commande la contrôle de toute façon.
      */
-    private static java.util.Map<UUID, java.time.Instant> creneauxChoisis(java.util.Map<String, String> parametres) {
-        java.util.Map<UUID, java.time.Instant> creneaux = new java.util.LinkedHashMap<>();
+    private static Map<UUID, Instant> creneauxChoisis(Map<String, String> parametres) {
+        Map<UUID, Instant> creneaux = new LinkedHashMap<>();
         parametres.forEach((nom, valeur) -> {
             if (nom.startsWith("creneau-") && valeur != null && !valeur.isBlank()) {
                 try {
-                    creneaux.put(UUID.fromString(nom.substring("creneau-".length())), java.time.Instant.parse(valeur));
-                } catch (IllegalArgumentException | java.time.format.DateTimeParseException e) {
+                    creneaux.put(UUID.fromString(nom.substring("creneau-".length())), Instant.parse(valeur));
+                } catch (IllegalArgumentException | DateTimeParseException e) {
                     // Valeur bricolée : ignorée, voir le Javadoc.
                 }
             }

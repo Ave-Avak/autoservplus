@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -180,7 +181,7 @@ class MessagerieIT extends SocleIntegration {
                 filDe(marie, "Fil " + i);
             }
 
-            mvc.perform(get("/mes-messages").with(user(marie)).locale(java.util.Locale.FRENCH))
+            mvc.perform(get("/mes-messages").with(user(marie)).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Fil 21")))
                     .andExpect(content().string(not(containsString(">Fil 1<"))))
@@ -354,7 +355,7 @@ class MessagerieIT extends SocleIntegration {
             mvc.perform(get("/mes-messages/compteur").param("actuel", "1").with(user(marie)))
                     .andExpect(status().isNoContent());
             mvc.perform(get("/mes-messages/compteur").param("actuel", "0").with(user(marie))
-                            .locale(java.util.Locale.FRENCH))
+                            .locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("id=\"compteur-messages\"")))
                     .andExpect(content().string(containsString("actuel=1")));

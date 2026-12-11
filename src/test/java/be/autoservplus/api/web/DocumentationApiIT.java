@@ -16,7 +16,9 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.startsWith;
@@ -127,7 +129,7 @@ class DocumentationApiIT extends SocleIntegration {
     void aucunControleurSousLesFichiers() throws Exception {
         List<String> sousLePrefixe = routes.getHandlerMethods().keySet().stream()
                 .map(RequestMappingInfo::getPatternValues)
-                .flatMap(java.util.Set::stream)
+                .flatMap(Set::stream)
                 .filter(route -> route.startsWith("/api/v1/swagger-ui"))
                 .toList();
         assertThat(sousLePrefixe).as("routes de contrôleur sous /api/v1/swagger-ui").isEmpty();
@@ -145,7 +147,7 @@ class DocumentationApiIT extends SocleIntegration {
         JsonNode collection = new ObjectMapper().readTree(
                 Path.of("docs", "api", "autoservplus.postman_collection.json").toFile());
 
-        List<String> appels = new java.util.ArrayList<>();
+        List<String> appels = new ArrayList<>();
         for (JsonNode dossier : collection.get("item")) {
             for (JsonNode requete : dossier.get("item")) {
                 String chemin = "/" + String.join("/", new ObjectMapper().convertValue(

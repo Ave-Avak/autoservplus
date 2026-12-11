@@ -7,6 +7,7 @@ import be.autoservplus.api.service.ClefsApiService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -97,7 +98,7 @@ class ReconnaissanceClefsApiTest {
 
         ReflectionTestUtils.setField(clef, "derniereUtilisation", MAINTENANT.minusSeconds(60));
         reconnaissance.reconnaitre(CLEF);
-        verify(depot, org.mockito.Mockito.times(2)).noterUtilisation(any(), any(), any());
+        verify(depot, Mockito.times(2)).noterUtilisation(any(), any(), any());
     }
 
     @Test

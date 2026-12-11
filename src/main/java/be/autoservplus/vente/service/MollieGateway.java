@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.HttpClientErrorException;
@@ -22,7 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Passerelle Mollie : UNIQUE point de contact avec l'API du prestataire
@@ -256,7 +259,7 @@ public class MollieGateway implements PrestatairePaiement {
     @Override
     public EtatPaiement annuler(String referencePrestataire) {
         PaiementMollie reponse = appeler(() -> {
-            var requete = client.method(org.springframework.http.HttpMethod.DELETE)
+            var requete = client.method(HttpMethod.DELETE)
                     .uri("/payments/{id}", referencePrestataire);
             if (proprietes.exigeContexteOrganisation()) {
                 // Pour cet appel, Mollie lit le mode test dans le corps, pas dans l'URL.
@@ -272,10 +275,10 @@ public class MollieGateway implements PrestatairePaiement {
         return etat(reponse);
     }
 
-    private java.util.Optional<Boolean> modeTestEventuel() {
+    private Optional<Boolean> modeTestEventuel() {
         return proprietes.exigeContexteOrganisation()
-                ? java.util.Optional.of(proprietes.modeTest())
-                : java.util.Optional.empty();
+                ? Optional.of(proprietes.modeTest())
+                : Optional.empty();
     }
 
     /**
@@ -408,7 +411,7 @@ public class MollieGateway implements PrestatairePaiement {
      * ailleurs. Le message est donc journalisable tel quel. C'est l'affichage à
      * l'écran, lui, qui reste interdit.</p>
      */
-    private <T> T appeler(java.util.function.Supplier<T> appel, String operation) {
+    private <T> T appeler(Supplier<T> appel, String operation) {
         try {
             return appel.get();
         } catch (HttpClientErrorException refus) {

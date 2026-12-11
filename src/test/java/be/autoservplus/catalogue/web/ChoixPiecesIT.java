@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -175,7 +176,7 @@ class ChoixPiecesIT extends SocleIntegration {
                             .locale(Locale.FRENCH)
                             .param("vehicule", golf.getReference().toString())
                             .param("prestations", vidange.getReference().toString())
-                            .param("date", creneau.debut().atZone(java.time.ZoneId.of("Europe/Brussels")).toLocalDate().toString())
+                            .param("date", creneau.debut().atZone(ZoneId.of("Europe/Brussels")).toLocalDate().toString())
                             .param("debut", creneau.debut().toString()))
                     .andExpect(status().isOk())
                     .andExpect(model().attributeHasFieldErrorCode("formulaire", champ, "choix-pieces.erreur.manquant"))
@@ -199,7 +200,7 @@ class ChoixPiecesIT extends SocleIntegration {
                             .param("vehicule", golf.getReference().toString())
                             .param("prestations", vidange.getReference().toString(), simple.getReference().toString())
                             .param("choixPieces[" + vidange.getReference() + "]", "APPORTEES_PAR_CLIENT")
-                            .param("date", creneau.debut().atZone(java.time.ZoneId.of("Europe/Brussels")).toLocalDate().toString())
+                            .param("date", creneau.debut().atZone(ZoneId.of("Europe/Brussels")).toLocalDate().toString())
                             .param("debut", creneau.debut().toString()))
                     .andExpect(status().is3xxRedirection());
 

@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -67,7 +68,7 @@ class ProfilIT extends SocleIntegration {
      * par defaut, et un test qui attend un message francais sans le dire verifierait
      * surtout sa propre configuration.
      */
-    private org.springframework.test.web.servlet.ResultActions enregistrer(
+    private ResultActions enregistrer(
             MockHttpSession session, String langue, String rue, String cp, String localite)
             throws Exception {
         var requete = post("/mon-profil").with(user(email).roles("MEMBRE")).with(csrf())

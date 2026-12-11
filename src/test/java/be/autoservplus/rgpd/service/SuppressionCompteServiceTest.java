@@ -1,5 +1,6 @@
 package be.autoservplus.rgpd.service;
 
+import be.autoservplus.avis.repository.AvisRepository;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.devis.repository.DevisRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
@@ -19,6 +20,8 @@ import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.rgpd.repository.EchangesSuppressionRepository;
 import be.autoservplus.rgpd.repository.TracesAuditRepository;
 import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
+import be.autoservplus.vente.domain.Commande;
+import be.autoservplus.vente.repository.CommandeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -29,6 +32,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -68,7 +72,7 @@ class SuppressionCompteServiceTest {
 
     @Mock private UtilisateurRepository utilisateurs;
     @Mock private VehiculeAnonymisationRepository vehicules;
-    @Mock private be.autoservplus.avis.repository.AvisRepository avis;
+    @Mock private AvisRepository avis;
     @Mock private DevisRepository devis;
     @Mock private EchangesSuppressionRepository echanges;
     @Mock private TracesAuditRepository tracesAudit;
@@ -76,7 +80,7 @@ class SuppressionCompteServiceTest {
     @Mock private AbonnementAgendaRepository abonnementsAgenda;
     @Mock private HistoriqueModificationsCompte historiqueCompte;
     @Mock private ApplicationEventPublisher evenements;
-    @Mock private be.autoservplus.vente.repository.CommandeRepository commandes;
+    @Mock private CommandeRepository commandes;
     @Mock private RevocationSessions revocation;
     @Mock private BlocagesSuppressionRepository blocages;
     @Mock private DonneesDuMembreSuppressionRepository donnees;
@@ -141,8 +145,8 @@ class SuppressionCompteServiceTest {
         @DisplayName("prestation payée ni exécutée ni remboursée : refus motivé, rien n'est écrit")
         void prestationPayeeNonExecutee() {
             compteExiste();
-            org.mockito.Mockito.when(commandes.avecPrestationPayeeNonExecutee(any()))
-                    .thenReturn(java.util.List.of(org.mockito.Mockito.mock(be.autoservplus.vente.domain.Commande.class)));
+            Mockito.when(commandes.avecPrestationPayeeNonExecutee(any()))
+                    .thenReturn(List.of(Mockito.mock(Commande.class)));
 
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
                     .isInstanceOf(PrestationPayeeNonExecuteeException.class);
@@ -155,8 +159,8 @@ class SuppressionCompteServiceTest {
         @DisplayName("dossier d'atelier ouvert : refus temporaire, rien n'est écrit")
         void dossierOuvert() {
             compteExiste();
-            org.mockito.Mockito.when(blocages.dossiersOuverts(any()))
-                    .thenReturn(java.util.List.of(org.mockito.Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
+            Mockito.when(blocages.dossiersOuverts(any()))
+                    .thenReturn(List.of(Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
 
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
                     .isInstanceOf(DossierOuvertException.class);
@@ -169,8 +173,8 @@ class SuppressionCompteServiceTest {
         @DisplayName("rétractation non traitée : refus temporaire, rien n'est écrit")
         void retractationEnAttente() {
             compteExiste();
-            org.mockito.Mockito.when(blocages.retractationsEnAttente(any()))
-                    .thenReturn(java.util.List.of(org.mockito.Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
+            Mockito.when(blocages.retractationsEnAttente(any()))
+                    .thenReturn(List.of(Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
 
             assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
                     .isInstanceOf(RetractationEnAttenteException.class);

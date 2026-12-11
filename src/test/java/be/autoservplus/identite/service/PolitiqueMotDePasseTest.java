@@ -102,7 +102,7 @@ class PolitiqueMotDePasseTest {
     void plafondApresNormalisation() {
         // « ㍻ » occupe 3 octets et devient « 平成 », 6 octets : 24 fois, 72 puis 144.
         String saisi = "㍻".repeat(24);
-        assertThat(saisi.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(72);
+        assertThat(saisi.getBytes(StandardCharsets.UTF_8)).hasSize(72);
 
         assertThat(politique.evaluer(saisi)).isEqualTo(Verdict.TROP_LONG);
     }

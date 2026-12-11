@@ -17,6 +17,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Détail d'une commande pour le back-office : toutes ses lignes, pièces et prestations,
@@ -98,7 +99,7 @@ public record CommandeAdminDetail(
                 !pieces.isEmpty(),
                 FormatageRdv.eurosEcran(commande.getMontantHtva()),
                 FormatageRdv.eurosEcran(commande.getMontantTva()),
-                CommandeDetailVue.tvaParTaux(java.util.stream.Stream.concat(pieces.stream(), prestations.stream()).toList()),
+                CommandeDetailVue.tvaParTaux(Stream.concat(pieces.stream(), prestations.stream()).toList()),
                 FormatageRdv.eurosEcran(commande.getMontantTvac()),
                 paiement == null ? null : paiement.getMethode(),
                 paiement == null ? null : local(paiement.getDateFinalisation(), zone),

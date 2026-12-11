@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -517,7 +518,7 @@ class ApiPubliqueIT extends SocleIntegration {
         @DisplayName("la reponse autorise un cache public court")
         void cacheCourt() throws Exception {
             mvc.perform(get("/api/v1/prestations"))
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                    .andExpect(MockMvcResultMatchers
                             .header().string("Cache-Control", containsString("public")));
         }
     }

@@ -59,9 +59,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -298,7 +300,7 @@ class SuppressionCompteIT extends SocleIntegration {
 
         supprimer(marie);
 
-        List<java.util.Map<String, Object>> lignes = jdbc.queryForList("""
+        List<Map<String, Object>> lignes = jdbc.queryForList("""
                 SELECT champ, valeur_avant, valeur_apres, auteur_id, motif, horodatage
                 FROM historique_modification_compte WHERE utilisateur_id = ? ORDER BY champ
                 """, marie.getId());
@@ -673,7 +675,7 @@ class SuppressionCompteIT extends SocleIntegration {
      * fin de chaque requete MockMvc, et les services portent {@code @PreAuthorize}.
      * C est aussi ce qui fait ecrire les colonnes d audit avec la bonne adresse.
      */
-    private <T> T executerEn(String email, java.util.function.Supplier<T> action) {
+    private <T> T executerEn(String email, Supplier<T> action) {
         SecurityContext contexte = SecurityContextHolder.createEmptyContext();
         List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority(MEMBRE));
         contexte.setAuthentication(new UsernamePasswordAuthenticationToken(

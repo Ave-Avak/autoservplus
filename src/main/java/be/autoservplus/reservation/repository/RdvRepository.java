@@ -5,10 +5,12 @@ import be.autoservplus.reservation.domain.StatutRdv;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -18,9 +20,9 @@ import java.util.UUID;
 public interface RdvRepository extends JpaRepository<Rdv, Long> {
 
     /** Verrou du rendez-vous, pris le temps d'un choix qui ne doit pas se faire deux fois. */
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Rdv r WHERE r.id = :id")
-    java.util.Optional<Rdv> verrouillerParId(@Param("id") Long id);
+    Optional<Rdv> verrouillerParId(@Param("id") Long id);
 
     /** Rendez-vous à venir (en attente ou confirmés) qui exécutent au moins une de ces lignes de commande. */
     @Query("""
@@ -29,7 +31,7 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
               AND r.statut IN (be.autoservplus.reservation.domain.StatutRdv.EN_ATTENTE,
                                be.autoservplus.reservation.domain.StatutRdv.CONFIRME)
             """)
-    List<Rdv> aVenirQuiExecutent(@Param("lignes") java.util.Collection<Long> lignes);
+    List<Rdv> aVenirQuiExecutent(@Param("lignes") Collection<Long> lignes);
 
 
     @Query("""

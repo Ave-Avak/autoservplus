@@ -1,6 +1,7 @@
 package be.autoservplus.identite.web;
 
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +46,7 @@ class ConnexionPageExpireeIT extends SocleIntegration {
         mvc.perform(get("/connexion").param("expiree", "").locale(Locale.forLanguageTag("nl")))
                 .andExpect(content().string(containsString("De pagina is verlopen. Meld u opnieuw aan.")));
         mvc.perform(get("/connexion").locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("La page a expiré"))));
+                .andExpect(content().string(Matchers.not(containsString("La page a expiré"))));
     }
 
     @Test

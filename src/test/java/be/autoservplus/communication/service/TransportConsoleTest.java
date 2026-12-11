@@ -3,6 +3,7 @@ package be.autoservplus.communication.service;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +29,7 @@ class TransportConsoleTest {
     @DisplayName("un courriel sans pièce porte une liste vide, jamais nulle, et refuse une pièce nulle")
     void listeDesPieces() {
         assertThat(new Courriel("t", "a@b.be", "A", "s", "c", null).piecesJointes()).isEmpty();
-        java.util.List<PieceJointeCourriel> avecTrou = new java.util.ArrayList<>();
+        List<PieceJointeCourriel> avecTrou = new ArrayList<>();
         avecTrou.add(null);
         assertThatThrownBy(() -> new Courriel("t", "a@b.be", "A", "s", "c", avecTrou))
                 .isInstanceOf(NullPointerException.class);

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalTime;
 import java.util.Objects;
 
@@ -82,7 +83,7 @@ public class PlageOuverture extends BaseEntity {
 
     /** Nombre de creneaux de la duree indiquee que la plage peut contenir. */
     public int nombreDeCreneaux(int dureeMinutes) {
-        long minutes = java.time.Duration.between(heureDebut, heureFin).toMinutes();
+        long minutes = Duration.between(heureDebut, heureFin).toMinutes();
         return (int) (minutes / dureeMinutes);
     }
 

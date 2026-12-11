@@ -11,22 +11,28 @@ import be.autoservplus.communication.service.Courriel;
 import be.autoservplus.communication.service.TransportCourriel;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.AdminRdvService;
+import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.retractation.service.AdminRetractationService;
 import be.autoservplus.retractation.service.RetractationService;
 import be.autoservplus.support.MembresDeTest;
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import be.autoservplus.vente.domain.StatutPaiement;
+import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import be.autoservplus.vente.service.RendezVousCommandeService;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
@@ -36,6 +42,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -49,7 +56,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -57,7 +67,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataAccessException;
 
@@ -109,10 +123,10 @@ class RendezVousCommandeIT extends SocleIntegration {
     @Autowired private RetractationService retractations;
     @Autowired private AdminRdvService adminRdv;
     @Autowired private AdminRetractationService adminRetractations;
-    @Autowired private org.springframework.context.ApplicationEventPublisher evenements;
-    @Autowired private be.autoservplus.vente.service.CommandeService commandeService;
-    @Autowired private be.autoservplus.intervention.service.InterventionService dossiers;
-    @Autowired private be.autoservplus.reservation.service.RdvService rdvService;
+    @Autowired private ApplicationEventPublisher evenements;
+    @Autowired private CommandeService commandeService;
+    @Autowired private InterventionService dossiers;
+    @Autowired private RdvService rdvService;
     /** Espionné, pas remplacé : les courriels partent comme ailleurs, le test compte ceux du client. */
     @MockitoSpyBean private TransportCourriel transport;
 
@@ -199,7 +213,7 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(content().string(containsString("vous devez au garage un montant proportionnel")))
                 .andExpect(content().string(containsString("CDE, art. VI.51, § 3")));
         mvc.perform(get("/commandes/{ref}/annulation", sansDemande).with(marie).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("montant proportionnel"))));
+                .andExpect(content().string(Matchers.not(containsString("montant proportionnel"))));
     }
 
     /** Rendez-vous ordinaire de Marie, sans paiement ni dossier, au premier créneau libre. */
@@ -211,7 +225,7 @@ class RendezVousCommandeIT extends SocleIntegration {
             if (!creneaux.isEmpty()) {
                 String debut = creneaux.get(0).valeur();
                 return executerEn(MARIE, "ROLE_MEMBRE", () -> rdvService.reserver(MARIE, golf, List.of(prestation),
-                        java.time.Instant.parse(debut), null).getReference());
+                        Instant.parse(debut), null).getReference());
             }
         }
         throw new AssertionError("Aucun créneau pour un rendez-vous ordinaire.");
@@ -230,7 +244,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(marie).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Rendez-vous RDV-")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("citez son numéro"))));
+                .andExpect(content().string(Matchers.not(containsString("citez son numéro"))));
         String redirection = mvc.perform(post("/mes-messages/nouveau").with(marie).with(csrf())
                         .param("rendezVous", rdv.toString()).param("sujet", "Rendez-vous à discuter")
                         .param("corps", "Puis-je déposer la voiture la veille ?"))
@@ -245,7 +259,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         // Le fil mène à son rendez-vous, et chaque message porte son heure.
         mvc.perform(get("/mes-messages/{ref}", fil).with(marie).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("/mes-rendez-vous/" + rdv)))
-                .andExpect(content().string(org.hamcrest.Matchers.matchesPattern("(?s).*\\d{4}, \\d{2}:\\d{2}.*")));
+                .andExpect(content().string(Matchers.matchesPattern("(?s).*\\d{4}, \\d{2}:\\d{2}.*")));
         mvc.perform(get("/mes-messages/nouveau").param("rendezVous", rdv.toString()).with(user(JEAN).roles("MEMBRE")))
                 .andExpect(status().isNotFound());
 
@@ -307,7 +321,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         mvc.perform(get("/mes-rendez-vous/{ref}", rdv).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("Payé en ligne")))
                 .andExpect(content().string(containsString("À régler à l&#39;atelier")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Montant estimé TVAC"))));
+                .andExpect(content().string(Matchers.not(containsString("Montant estimé TVAC"))));
         assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
         // La liste des prestations à planifier lit ce dossier et y mène, sous « Toutes » : par
         // défaut, elle ne montre que ce qui reste à planifier (K36).
@@ -367,18 +381,18 @@ class RendezVousCommandeIT extends SocleIntegration {
     void rendezVousHonoreALaCloture() throws Exception {
         UUID commande = commandePayee(prestation("Vidange avancée"), true);
         UUID rdv = planifier(commande);
-        java.sql.Timestamp prevu = jdbc.queryForObject("SELECT debut FROM rdv WHERE reference = ?",
-                java.sql.Timestamp.class, rdv);
+        Timestamp prevu = jdbc.queryForObject("SELECT debut FROM rdv WHERE reference = ?",
+                Timestamp.class, rdv);
         UUID dossier = dossierDuRendezVous(rdv);
 
         executerEn(ADMIN, "ROLE_ADMINISTRATEUR", () -> dossiers.demarrer(dossier, true));
         executerEn(ADMIN, "ROLE_ADMINISTRATEUR",
-                () -> dossiers.terminer(dossier, be.autoservplus.support.RelevesDeTest.complet()));
+                () -> dossiers.terminer(dossier, RelevesDeTest.complet()));
 
         assertThat(jdbc.queryForObject("SELECT statut FROM rdv WHERE reference = ?", String.class, rdv))
                 .isEqualTo("HONORE");
         assertThat(jdbc.queryForObject("SELECT debut_prevu FROM rdv WHERE reference = ?",
-                java.sql.Timestamp.class, rdv)).isEqualTo(prevu);
+                Timestamp.class, rdv)).isEqualTo(prevu);
         assertThat(jdbc.queryForObject("SELECT fin <= now() FROM rdv WHERE reference = ?", Boolean.class, rdv))
                 .isTrue();
         // Le créneau prévu est libéré : le rendez-vous, honoré, n'y est plus, et un autre membre peut le réserver.
@@ -478,7 +492,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         var admin = user(ADMIN).roles("ADMINISTRATEUR");
 
         mvc.perform(get("/admin/commandes/{ref}", commande).with(admin).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
+                .andExpect(content().string(Matchers.not(
                         containsString("/admin/commandes/" + commande + "/annuler"))))
                 .andExpect(content().string(containsString("Des travaux de cette commande sont commencés ou terminés")));
         mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
@@ -536,8 +550,8 @@ class RendezVousCommandeIT extends SocleIntegration {
         assertThat(payer(commande)).isEqualTo("/mes-rendez-vous");
         assertThat(jdbc.queryForList("SELECT r.debut FROM rdv r JOIN rdv_service rs ON rs.rdv_id = r.id "
                 + "JOIN ligne_panier l ON l.id = rs.ligne_panier_id JOIN commande c ON c.id = l.commande_id "
-                + "WHERE c.reference = ?", java.sql.Timestamp.class, commande))
-                .singleElement().satisfies(debut -> assertThat(debut.toInstant()).isEqualTo(java.time.Instant.parse(creneau)));
+                + "WHERE c.reference = ?", Timestamp.class, commande))
+                .singleElement().satisfies(debut -> assertThat(debut.toInstant()).isEqualTo(Instant.parse(creneau)));
         // Le retour après la notification du prestataire ne réserve pas une seconde fois.
         mvc.perform(get("/commande/{ref}/retour", commande).with(user(MARIE).roles("MEMBRE")));
         assertThat(rendezVousQuiExecutent(commande)).isEqualTo(1);
@@ -550,9 +564,9 @@ class RendezVousCommandeIT extends SocleIntegration {
         panierService.ajouterService(MARIE, prestation("Vidange au créneau perdu").getReference(), 1);
         String creneau = premierCreneauAuRecapitulatif(true);
         UUID commande = conclureAvecLeCreneau(true, creneau);
-        java.time.Instant debut = java.time.Instant.parse(creneau);
+        Instant debut = Instant.parse(creneau);
         jdbc.update("INSERT INTO indisponibilite (poste_id, debut, fin, motif) VALUES (NULL, ?, ?, 'Créneau perdu')",
-                java.sql.Timestamp.from(debut), java.sql.Timestamp.from(debut.plus(java.time.Duration.ofHours(3))));
+                Timestamp.from(debut), Timestamp.from(debut.plus(Duration.ofHours(3))));
         try {
             String retour = payer(commande);
 
@@ -565,7 +579,7 @@ class RendezVousCommandeIT extends SocleIntegration {
             assertThat(notificationsSur(commande)).contains("CRENEAU_PRIS_AVEC_RETRACTATION " + jdbc.queryForObject(
                     "SELECT numero FROM commande WHERE reference = ?", String.class, commande));
             LocalDate dernierJour = DelaiRetractation.dernierJour(fuseau.jour(jdbc.queryForObject(
-                    "SELECT date_commande FROM commande WHERE reference = ?", java.sql.Timestamp.class, commande)
+                    "SELECT date_commande FROM commande WHERE reference = ?", Timestamp.class, commande)
                     .toInstant()));
             String jusquAu = "jusqu'au " + dernierJour.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH))
                     + " inclus : rien n'ayant été exécuté, elle vous est remboursée en entier.";
@@ -597,7 +611,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         panierService.ajouterService(MARIE, prestation("Vidange trop tôt").getReference(), 1);
         String tot = premierCreneauAuRecapitulatif(true);
         // Le premier jour avec la demande précède celui sans elle : sans la case, il est refusé.
-        org.junit.jupiter.api.Assumptions.assumeTrue(!premierCreneauAuRecapitulatif(false).equals(tot));
+        Assumptions.assumeTrue(!premierCreneauAuRecapitulatif(false).equals(tot));
         Integer avant = jdbc.queryForObject("SELECT count(*) FROM commande", Integer.class);
 
         mvc.perform(post("/commande").with(user(MARIE).roles("MEMBRE")).with(csrf()).locale(Locale.FRENCH)
@@ -666,7 +680,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         // à venir (K24).
         UUID rdv = planifier(commande);
         String page = mvc.perform(get("/mes-rendez-vous").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Commande " + numero + " :"))))
+                .andExpect(content().string(Matchers.not(containsString("Commande " + numero + " :"))))
                 .andReturn().getResponse().getContentAsString();
         assertThat(page.indexOf("/mes-rendez-vous/" + rdv)).isGreaterThan(page.indexOf("id=\"titre-a-venir\""));
         assertThat(page.indexOf("id=\"titre-a-venir\"")).isPositive();
@@ -729,7 +743,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     void sansRenonciationApresLeDelai() throws Exception {
         UUID commande = commandePayee(prestation("Freins après délai"), false);
         LocalDate conclusion = fuseau.jour(jdbc.queryForObject(
-                "SELECT date_commande FROM commande WHERE reference = ?", java.sql.Timestamp.class, commande)
+                "SELECT date_commande FROM commande WHERE reference = ?", Timestamp.class, commande)
                 .toInstant());
         LocalDate permis = DelaiRetractation.dernierJour(conclusion).plusDays(1);
 
@@ -1042,8 +1056,8 @@ class RendezVousCommandeIT extends SocleIntegration {
         String jour = fuseau.jour(jdbc.queryForObject("""
                 SELECT d.decide_le FROM demande_annulation d JOIN commande c ON c.id = d.commande_id
                 WHERE c.reference = ?
-                """, java.sql.Timestamp.class, commande).toInstant())
-                .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH));
+                """, Timestamp.class, commande).toInstant())
+                .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH));
         assertThat(detail(commande))
                 .contains("Le garage a annulé cette commande le " + jour + ". Motif : Pont élévateur hors service")
                 .contains("a été demandé sur le moyen de paiement utilisé");
@@ -1058,7 +1072,7 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .contains("your bank&#39;s usual processing time");
         // Remboursée, la prestation ne retient plus le compte.
         mvc.perform(get("/supprimer-mon-compte").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/commandes/" + commande))));
+                .andExpect(content().string(Matchers.not(containsString("/commandes/" + commande))));
         // Un second envoi, après le premier, n'a plus rien à annuler : toujours une seule note
         // de crédit et un seul remboursement.
         mvc.perform(post("/admin/commandes/{ref}/annuler", commande).with(admin).with(csrf())
@@ -1088,10 +1102,10 @@ class RendezVousCommandeIT extends SocleIntegration {
     @DisplayName("deux annulations simultanées de la même commande : une seule aboutit, un seul remboursement, une seule note de crédit")
     void annulationsSimultanees() throws Exception {
         UUID commande = commandePayee(prestation("Vidange annulée deux fois"), true);
-        var depart = new java.util.concurrent.CountDownLatch(1);
-        var executeur = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var depart = new CountDownLatch(1);
+        var executeur = Executors.newFixedThreadPool(2);
         try {
-            java.util.concurrent.Callable<String> envoi = () -> {
+            Callable<String> envoi = () -> {
                 depart.await();
                 try {
                     executerEn("admin@autoservplus.be", "ROLE_ADMINISTRATEUR", () -> adminRetractations
@@ -1371,8 +1385,8 @@ class RendezVousCommandeIT extends SocleIntegration {
     void recapitulatifADeuxBornes() throws Exception {
         panierService.ajouterService(MARIE, prestation("Freins annoncés").getReference(), 1);
         LocalDate aujourdhui = fuseau.jour(horloge.instant());
-        java.time.format.DateTimeFormatter format =
-                java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
+        DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
         int engagement = jdbc.queryForObject("SELECT delai_engagement_jours FROM parametre_atelier", Integer.class);
 
         String page = mvc.perform(get("/commande").with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
@@ -1391,7 +1405,7 @@ class RendezVousCommandeIT extends SocleIntegration {
     }
 
     /** Action de service sous une identité posée à la main, dans sa transaction. */
-    private <T> T executerEn(String email, String role, java.util.function.Supplier<T> action) {
+    private <T> T executerEn(String email, String role, Supplier<T> action) {
         SecurityContext precedent = SecurityContextHolder.getContext();
         SecurityContext contexte = SecurityContextHolder.createEmptyContext();
         List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority(role));

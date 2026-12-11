@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -215,7 +216,7 @@ public class Commande extends BaseEntity {
      *                 date après le paiement
      */
     public void reprendreLignes(List<LignePanier> lignes, Map<Long, VehiculeDesigne> vehicules,
-                                Map<Long, java.time.Instant> creneaux) {
+                                Map<Long, Instant> creneaux) {
         // Chaque ligne refige son libellé dans la langue de cette commande : voir rattacherA.
         Objects.requireNonNull(lignes, "lignes");
         Objects.requireNonNull(vehicules, "vehicules");
@@ -237,7 +238,7 @@ public class Commande extends BaseEntity {
      * L'échéance de paiement est passée (RM-21). La commande peut encore attendre le
      * statut définitif d'une tentative ouverte, mais plus en recevoir une nouvelle.
      */
-    public boolean delaiDePaiementDepasse(Instant maintenant, java.time.Duration delai) {
+    public boolean delaiDePaiementDepasse(Instant maintenant, Duration delai) {
         return !maintenant.isBefore(dateCommande.plus(delai));
     }
 

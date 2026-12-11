@@ -5,14 +5,19 @@ import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.PieceRepository;
+import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.reservation.domain.Motorisation;
+import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
+import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import be.autoservplus.vente.repository.PanierRepository;
 import be.autoservplus.vente.web.dto.PanierVue;
 import be.autoservplus.vente.web.dto.TvaParTauxVue;
@@ -48,9 +53,9 @@ class PanierServiceTest {
 
     @Mock private PanierRepository paniers;
     @Mock private PieceRepository pieces;
-    @Mock private be.autoservplus.catalogue.repository.PrestationRepository prestations;
+    @Mock private PrestationRepository prestations;
     @Mock private UtilisateurRepository utilisateurs;
-    @Mock private be.autoservplus.reservation.repository.VehiculeRepository vehicules;
+    @Mock private VehiculeRepository vehicules;
 
     private PanierService service;
 
@@ -314,7 +319,7 @@ class PanierServiceTest {
             ReflectionTestUtils.setField(panier.ajouterService(vidange, 1), "id", 2L);
 
             assertThatThrownBy(() -> service.modifierQuantite(EMAIL, 2L, 3))
-                    .isInstanceOf(be.autoservplus.vente.domain.PrestationUniqueAuPanierException.class);
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
             assertThat(panier.getLignes().get(0).getQuantite()).isEqualTo((short) 1);
             verifyNoInteractions(pieces);
         }
@@ -479,9 +484,9 @@ class PanierServiceTest {
             when(paniers.saveAndFlush(any(Panier.class))).thenAnswer(appel -> appel.getArgument(0));
         }
 
-        private be.autoservplus.reservation.domain.Vehicule vehicule(long id, String plaque) {
-            var vehicule = new be.autoservplus.reservation.domain.Vehicule(marie, plaque, "Renault", "Clio",
-                    be.autoservplus.reservation.domain.Motorisation.ESSENCE);
+        private Vehicule vehicule(long id, String plaque) {
+            var vehicule = new Vehicule(marie, plaque, "Renault", "Clio",
+                    Motorisation.ESSENCE);
             ReflectionTestUtils.setField(vehicule, "id", id);
             return vehicule;
         }
@@ -511,7 +516,7 @@ class PanierServiceTest {
             ReflectionTestUtils.setField(panier.getLignes().get(0), "vehiculeId", 1L);
             service.ajouterService(EMAIL, vidange.getReference(), 1, null);
             assertThatThrownBy(() -> service.ajouterService(EMAIL, vidange.getReference(), 1, null))
-                    .isInstanceOf(be.autoservplus.vente.domain.PrestationUniqueAuPanierException.class);
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
         }
     }
 }

@@ -33,6 +33,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -158,7 +159,7 @@ class PaiementConcurrenceIT extends SocleIntegration {
                         return transaction.execute(statut -> {
                             Commande commande = commandes.findByReference(reference).orElseThrow();
                             return paiements.saveAndFlush(new Paiement(commande,
-                                    commande.getMontantTvac(), java.time.Instant.now()));
+                                    commande.getMontantTvac(), Instant.now()));
                         });
                     } finally {
                         inseree.countDown();

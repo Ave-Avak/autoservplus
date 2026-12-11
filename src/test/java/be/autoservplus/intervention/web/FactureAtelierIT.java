@@ -16,12 +16,17 @@ import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.rgpd.service.ExportDonneesService;
+import be.autoservplus.rgpd.service.SuppressionCompteService;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,13 +39,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -82,9 +95,9 @@ class FactureAtelierIT extends SocleIntegration {
     @Autowired private CommandeService commandes;
     @Autowired private PrestatairePaiementFictif prestataire;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private be.autoservplus.rgpd.service.SuppressionCompteService suppression;
-    @Autowired private org.springframework.security.crypto.password.PasswordEncoder encodeur;
-    @Autowired private be.autoservplus.rgpd.service.ExportDonneesService exportDonnees;
+    @Autowired private SuppressionCompteService suppression;
+    @Autowired private PasswordEncoder encodeur;
+    @Autowired private ExportDonneesService exportDonnees;
 
     private int n;
     private Categorie atelier;
@@ -273,7 +286,7 @@ class FactureAtelierIT extends SocleIntegration {
                         .with(user(marie.getEmail())))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
-        String texte = new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
+        String texte = new PdfTextExtractor(new PdfReader(pdf))
                 .getTextFromPage(1).replaceAll("[ \t\r\n]+", " ");
         assertThat(texte).contains("Plaque : " + golf.getPlaque(), "Numéro de châssis : VF1RFB00X56789012");
         assertThat(texte.replace(" ", "")).contains("Kilométragerelevé:87\u202F654km");
@@ -291,8 +304,8 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(flash().attributeExists("message"));
 
         UUID second = entreeDirecteEnCours(golf);
-        String jour = LocalDate.now(java.time.ZoneId.of("Europe/Brussels"))
-                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String jour = LocalDate.now(ZoneId.of("Europe/Brussels"))
+                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         mvc.perform(post("/admin/interventions/{ref}/terminer", second).with(admin).with(csrf())
                         .locale(Locale.FRENCH).param("kilometrage", "80000"))
                 .andExpect(status().is3xxRedirection())
@@ -325,7 +338,7 @@ class FactureAtelierIT extends SocleIntegration {
         // La trace est celle du garage : le suivi du client ne la montre pas.
         mvc.perform(get("/mes-interventions/{ref}", second).with(user(marie.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("confirmé à la clôture"))));
+                .andExpect(content().string(Matchers.not(containsString("confirmé à la clôture"))));
     }
 
     @Test
@@ -421,7 +434,7 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(redirectedUrl("/admin/interventions/" + dossier));
     }
 
-    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder modification(Utilisateur compte) {
+    private MockHttpServletRequestBuilder modification(Utilisateur compte) {
         return post("/admin/comptes/{ref}/modification", compte.getReference()).with(admin).with(csrf())
                 .param("prenom", "Marie").param("nom", "Dupont").param("rue", "Rue de la Loi")
                 .param("numeroRue", "16").param("codePostal", "1000").param("localite", "Bruxelles")
@@ -475,7 +488,7 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
                 .andReturn().getResponse().getContentAsByteArray();
-        return new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
+        return new PdfTextExtractor(new PdfReader(pdf))
                 .getTextFromPage(1).replaceAll("[ \\t\\r\\n]+", " ");
     }
 
@@ -491,7 +504,7 @@ class FactureAtelierIT extends SocleIntegration {
         // Avant la clôture, il n'y a rien à délivrer, et le suivi ne montre aucun lien.
         mvc.perform(get(route, dossier).with(user(marie.getEmail()))).andExpect(status().isNotFound());
         mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("document-de-cloture.pdf"))));
+                .andExpect(content().string(Matchers.not(containsString("document-de-cloture.pdf"))));
 
         mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(admin).with(csrf())
                         .param("kilometrage", "87654").param("numeroChassis", "VF1RFB00X56789012"))
@@ -537,7 +550,7 @@ class FactureAtelierIT extends SocleIntegration {
         });
 
         // Le dossier ne garde rien de ce qui désigne le véhicule ou dit ses déplacements.
-        java.util.Map<String, Object> releve = jdbc.queryForMap("SELECT plaque_cloture, chassis_cloture, "
+        Map<String, Object> releve = jdbc.queryForMap("SELECT plaque_cloture, chassis_cloture, "
                 + "kilometrage_releve FROM intervention WHERE reference = ?", dossier);
         assertThat(releve).containsEntry("plaque_cloture", null).containsEntry("chassis_cloture", null)
                 .containsEntry("kilometrage_releve", null);
@@ -550,7 +563,7 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("document-de-cloture.pdf"))));
+                .andExpect(content().string(Matchers.not(containsString("document-de-cloture.pdf"))));
     }
 
     @Test
@@ -591,7 +604,7 @@ class FactureAtelierIT extends SocleIntegration {
         String factureAtelier = factureDe(dossier, "reference");
         byte[] pdf = mvc.perform(get("/admin/factures/{ref}/pdf", factureAtelier).with(admin))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        String texte = new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
+        String texte = new PdfTextExtractor(new PdfReader(pdf))
                 .getTextFromPage(1);
         assertThat(texte).contains(factureCommande);
 
@@ -633,7 +646,7 @@ class FactureAtelierIT extends SocleIntegration {
         return dossier;
     }
 
-    private org.springframework.test.web.servlet.ResultActions annuler(UUID dossier, String precision) throws Exception {
+    private ResultActions annuler(UUID dossier, String precision) throws Exception {
         return mvc.perform(post("/admin/interventions/{ref}/facture/annulation", dossier).with(admin).with(csrf())
                 .param("precision", precision).locale(Locale.FRENCH));
     }
@@ -669,15 +682,15 @@ class FactureAtelierIT extends SocleIntegration {
                     .andExpect(content().string(containsString(
                             "Annulée par la note de crédit <span class=\"identifiant\">" + numero + "</span>")))
                     .andExpect(content().string(containsString("/admin/avoirs/" + avoir + "/pdf")))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/facture/annulation"))));
+                    .andExpect(content().string(Matchers.not(containsString("/facture/annulation"))));
             mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString("Annulée par la note de crédit " + numero)))
                     .andExpect(content().string(containsString("/avoirs/" + avoir + "/pdf")))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("au retrait de votre véhicule"))));
+                    .andExpect(content().string(Matchers.not(containsString("au retrait de votre véhicule"))));
 
             byte[] pdf = mvc.perform(get("/avoirs/{ref}/pdf", avoir).with(user(marie.getEmail())))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-            String texte = new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf))
+            String texte = new PdfTextExtractor(new PdfReader(pdf))
                     .getTextFromPage(1).replaceAll("\\s+", " ");
             String numeroIntervention = jdbc.queryForObject("SELECT numero FROM intervention WHERE reference = ?",
                     String.class, dossier);
@@ -699,8 +712,8 @@ class FactureAtelierIT extends SocleIntegration {
             String numeroIntervention = jdbc.queryForObject("SELECT numero FROM intervention WHERE reference = ?",
                     String.class, dossier);
             String ligne = String.join(";", avoirDe(dossier, "numero"),
-                    java.time.LocalDate.now(java.time.ZoneId.of("Europe/Brussels"))
-                            .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                    LocalDate.now(ZoneId.of("Europe/Brussels"))
+                            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
                     "Marie Dupont", factureDe(dossier, "numero"), "", numeroIntervention,
                     "49,00", "10,29", "59,29", "21,00", "Annulation de la facture d'atelier",
                     "Vidange facturée deux fois");
@@ -710,9 +723,9 @@ class FactureAtelierIT extends SocleIntegration {
                             .param("depuis", aujourdHui.minusDays(1).toString())
                             .param("jusqua", aujourdHui.plusDays(1).toString()))
                     .andExpect(status().isOk())
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                    .andExpect(MockMvcResultMatchers.header()
                             .string("Content-Disposition", containsString("avoirs-")))
-                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
             assertThat(csv.lines()).contains(ligne);
         }
@@ -778,13 +791,13 @@ class FactureAtelierIT extends SocleIntegration {
         }
     }
 
-    private org.springframework.test.web.servlet.ResultActions encaisser(UUID dossier, String moyen, LocalDate date)
+    private ResultActions encaisser(UUID dossier, String moyen, LocalDate date)
             throws Exception {
         return mvc.perform(post("/admin/interventions/{ref}/facture/encaissement", dossier).with(admin).with(csrf())
                 .param("moyen", moyen).param("date", date.toString()).locale(Locale.FRENCH));
     }
 
-    private org.springframework.test.web.servlet.ResultActions annulerReglement(UUID dossier, String motif)
+    private ResultActions annulerReglement(UUID dossier, String motif)
             throws Exception {
         return mvc.perform(post("/admin/interventions/{ref}/facture/encaissement/annulation", dossier).with(admin)
                 .with(csrf()).param("motif", motif).locale(Locale.FRENCH));
@@ -792,7 +805,7 @@ class FactureAtelierIT extends SocleIntegration {
 
     /** Jour courant au fuseau du garage, celui que le domaine compare à la date saisie. */
     private static LocalDate aujourdHui() {
-        return LocalDate.now(java.time.ZoneId.of("Europe/Brussels"));
+        return LocalDate.now(ZoneId.of("Europe/Brussels"));
     }
 
     private int encaissementsDe(UUID dossier, boolean annules) {
@@ -827,14 +840,14 @@ class FactureAtelierIT extends SocleIntegration {
 
             assertThat(jdbc.queryForObject("SELECT montant::text FROM encaissement e JOIN facture f ON f.id = e.facture_id "
                     + "WHERE f.numero = ?", String.class, facture)).isEqualTo("59.29");
-            String date = aujourdHui().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            String date = aujourdHui().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
             mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString("Réglée le " + date + " (Terminal de paiement)")))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/facture/encaissement\""))))
+                    .andExpect(content().string(Matchers.not(containsString("/facture/encaissement\""))))
                     .andExpect(content().string(containsString("/facture/encaissement/annulation")));
             mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString("Réglée le " + date)))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("au retrait de votre véhicule"))));
+                    .andExpect(content().string(Matchers.not(containsString("au retrait de votre véhicule"))));
             mvc.perform(get("/admin/journal").with(admin).param("type", "ENCAISSEMENT").locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(facture)))
@@ -846,7 +859,7 @@ class FactureAtelierIT extends SocleIntegration {
         void exportDesFactures() throws Exception {
             UUID dossier = factureAtelierEmise(membre(true));
             String facture = factureDe(dossier, "numero");
-            String jour = aujourdHui().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            String jour = aujourdHui().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
 
             assertThat(ligneDeFacture(facture)).endsWith(";;");
             encaisser(dossier, "TERMINAL", aujourdHui());
@@ -862,7 +875,7 @@ class FactureAtelierIT extends SocleIntegration {
             String csv = mvc.perform(get("/admin/export/factures.csv").with(admin)
                             .param("depuis", jour.minusDays(1).toString()).param("jusqua", jour.plusDays(1).toString()))
                     .andExpect(status().isOk())
-                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(csv.lines().findFirst().orElseThrow()).endsWith(";Date du règlement;Moyen du règlement");
             return csv.lines().filter(l -> l.startsWith(numero + ";")).findFirst().orElseThrow();
         }
@@ -926,7 +939,7 @@ class FactureAtelierIT extends SocleIntegration {
             UUID gratuite = factureAtelierDe(membre(true), "0.00");
             mvc.perform(get("/admin/interventions/{ref}", gratuite).with(admin).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString("Rien à régler")))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/facture/encaissement\""))));
+                    .andExpect(content().string(Matchers.not(containsString("/facture/encaissement\""))));
             encaisser(gratuite, "ESPECES", aujourdHui())
                     .andExpect(flash().attribute("erreur", "Une facture à 0 € n'a rien à régler."));
 

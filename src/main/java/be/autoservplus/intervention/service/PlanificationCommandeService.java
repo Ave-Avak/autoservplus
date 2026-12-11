@@ -3,11 +3,14 @@ package be.autoservplus.intervention.service;
 import be.autoservplus.i18n.LanguesSupportees;
 import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.intervention.service.dto.CommandeAPlanifierVue;
+import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.vente.domain.Commande;
+import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -93,15 +97,15 @@ public class PlanificationCommandeService {
                                 "%s %s (%s)".formatted(v.getMarque(), v.getModele(), v.getPlaque())))
                         .toList(),
                 existante.isPresent(),
-                existante.map(be.autoservplus.intervention.domain.Intervention::getNumero)
+                existante.map(Intervention::getNumero)
                         .orElse(null),
-                existante.map(be.autoservplus.intervention.domain.Intervention::getReference)
+                existante.map(Intervention::getReference)
                         .orElse(null),
                 vehiculeDesLignes(commande),
                 commandes.lignesServiceDe(commande).stream().map(LignePanier::getVehiculeId)
-                        .filter(java.util.Objects::nonNull).distinct().count() > 1,
+                        .filter(Objects::nonNull).distinct().count() > 1,
                 commande.isRenonciationVi53(),
-                be.autoservplus.vente.domain.DelaiRetractation.dernierJour(
+                DelaiRetractation.dernierJour(
                         LocalDateTime.ofInstant(commande.getDateCommande(), zone).toLocalDate()).plusDays(1),
                 commandes.rendezVousQuiExecutent(commande).stream()
                         .map(r -> new CommandeAPlanifierVue.ObjetLie(r.getReference(), r.getNumero(),
@@ -132,14 +136,14 @@ public class PlanificationCommandeService {
      * s'ouvre sur lui, sans le redemander au garage (le client l'a choisi). Nul si une ligne n'a
      * pas de véhicule, ou si elles en désignent plusieurs.
      */
-    private java.util.UUID vehiculeDesLignes(Commande commande) {
+    private UUID vehiculeDesLignes(Commande commande) {
         var ids = commandes.lignesServiceDe(commande).stream().map(LignePanier::getVehiculeId).distinct().toList();
         if (ids.size() != 1 || ids.get(0) == null) {
             return null;
         }
         return vehicules.findByMembre(commande.getMembre().getEmail()).stream()
                 .filter(v -> v.getId().equals(ids.get(0)))
-                .map(be.autoservplus.reservation.domain.Vehicule::getReference)
+                .map(Vehicule::getReference)
                 .findFirst().orElse(null);
     }
 }

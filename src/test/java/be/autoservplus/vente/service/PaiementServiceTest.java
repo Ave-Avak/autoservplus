@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -31,6 +32,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -213,7 +215,7 @@ class PaiementServiceTest {
         when(commandes.findByReference(commande.getReference())).thenReturn(Optional.of(commande));
         when(commandes.verrouillerParId(10L)).thenReturn(Optional.of(commande));
         when(paiements.findByCommandeAndStatutIn(eq(commande), any()))
-                .thenAnswer(inv -> java.util.Arrays.stream(ouvertes)
+                .thenAnswer(inv -> Arrays.stream(ouvertes)
                         .filter(p -> p.getStatut() == StatutPaiement.INITIE
                                 || p.getStatut() == StatutPaiement.EN_COURS)
                         .toList());
@@ -536,7 +538,7 @@ class PaiementServiceTest {
             assertThat(plaquettes.getQuantiteStock()).isEqualTo(10);
             verify(evenements).publishEvent(new PaiementApresAnnulationEvent(
                     paiement.getReference(), commande.getReference()));
-            verify(evenements, org.mockito.Mockito.never()).publishEvent(any(CommandePayeeEvent.class));
+            verify(evenements, Mockito.never()).publishEvent(any(CommandePayeeEvent.class));
         }
 
         @Test
@@ -570,7 +572,7 @@ class PaiementServiceTest {
             IssueRelecture rejeu = service.traiterNotification("tr_fictif_0001");
 
             assertThat(rejeu.effet()).isEqualTo(IssueRelecture.Effet.DEJA_TRAITE);
-            verify(evenements, org.mockito.Mockito.times(1))
+            verify(evenements, Mockito.times(1))
                     .publishEvent(any(PaiementApresAnnulationEvent.class));
         }
 

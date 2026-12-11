@@ -9,6 +9,7 @@ import be.autoservplus.vente.web.dto.PanierVue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -75,7 +76,7 @@ class PanierControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
     }
 
     @Test

@@ -44,6 +44,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -234,7 +235,7 @@ class PagesErreurIT extends SocleIntegration {
             return mvc().perform(get("/error").with(user("membre@exemple.be").roles("MEMBRE"))
                             .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, statut)
                             .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/quelque-part")
-                            .accept(MediaType.TEXT_HTML).locale(java.util.Locale.FRENCH))
+                            .accept(MediaType.TEXT_HTML).locale(Locale.FRENCH))
                     .andReturn().getResponse().getContentAsString();
         }
 

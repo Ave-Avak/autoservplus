@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
 
@@ -78,7 +79,7 @@ class ParametreAtelierTest {
     @DisplayName("refuse un fuseau inconnu")
     void refuseUnFuseauInconnu() {
         assertThatThrownBy(() -> parametres().modifier("Mars/Olympus", 30, 10, 24, 60, 24, false, 3))
-                .isInstanceOf(java.time.DateTimeException.class);
+                .isInstanceOf(DateTimeException.class);
     }
 
     @Test

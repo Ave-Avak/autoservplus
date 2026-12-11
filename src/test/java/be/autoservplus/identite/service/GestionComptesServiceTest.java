@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Field;
@@ -143,7 +144,7 @@ class GestionComptesServiceTest {
             verify(revocation).revoquer(membre.getEmail());
 
             service.reactiver(ref(membre));
-            verify(revocation, org.mockito.Mockito.times(1)).revoquer(membre.getEmail());
+            verify(revocation, Mockito.times(1)).revoquer(membre.getEmail());
         }
 
         @Test

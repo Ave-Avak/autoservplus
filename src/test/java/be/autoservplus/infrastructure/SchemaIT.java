@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -321,7 +322,7 @@ class SchemaIT extends SocleIntegration {
         // ... et le montant, lui, reste intouchable.
         assertThat(jdbc.queryForObject(
                 "SELECT montant_tvac FROM facture WHERE id = ?",
-                java.math.BigDecimal.class, factureId)).isEqualByComparingTo("12.10");
+                BigDecimal.class, factureId)).isEqualByComparingTo("12.10");
         // Le trigger leve un RAISE EXCEPTION plpgsql (SQLSTATE P0001), que Spring ne
         // classe pas en violation d integrite comme un CHECK : c est le message qui
         // fait foi, et il vient bien de fn_facture_immuable.
@@ -490,16 +491,16 @@ class SchemaIT extends SocleIntegration {
                         + "(?, ?, 'Plaquettes', 1, 89.00, 21.00, 'FORFAIT')",
                 interventionId, serviceId, interventionId, serviceId);
 
-        java.math.BigDecimal devis = jdbc.queryForObject(
+        BigDecimal devis = jdbc.queryForObject(
                 "SELECT montant_devis_htva FROM intervention WHERE id = ?",
-                java.math.BigDecimal.class, interventionId);
-        java.math.BigDecimal sommeHt = jdbc.queryForObject(
+                BigDecimal.class, interventionId);
+        BigDecimal sommeHt = jdbc.queryForObject(
                 "SELECT SUM(prix_unitaire_htva * quantite) FROM ligne_intervention WHERE intervention_id = ?",
-                java.math.BigDecimal.class, interventionId);
-        java.math.BigDecimal sommeTvac = jdbc.queryForObject(
+                BigDecimal.class, interventionId);
+        BigDecimal sommeTvac = jdbc.queryForObject(
                 "SELECT SUM(prix_unitaire_htva * quantite * (1 + taux_tva / 100)) "
                         + "FROM ligne_intervention WHERE intervention_id = ?",
-                java.math.BigDecimal.class, interventionId);
+                BigDecimal.class, interventionId);
 
         assertThat(devis).isEqualByComparingTo(sommeHt);
         assertThat(devis)

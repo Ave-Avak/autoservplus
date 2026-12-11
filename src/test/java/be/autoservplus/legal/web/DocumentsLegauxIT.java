@@ -2,6 +2,7 @@ package be.autoservplus.legal.web;
 
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.DelaiRetractation;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -66,11 +67,11 @@ class DocumentsLegauxIT extends SocleIntegration {
         void brouillonAnnonce(String adresse) throws Exception {
             mvc.perform(get(adresse).with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("Document provisoire")))
+                            Matchers.containsString("Document provisoire")))
                     // Aucune clause ne porte plus de passage entre crochets : le bandeau
                     // n'annonce plus de texte à compléter.
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
-                            org.hamcrest.Matchers.containsString("entre crochets"))));
+                    .andExpect(content().string(Matchers.not(
+                            Matchers.containsString("entre crochets"))));
         }
     }
 
@@ -90,20 +91,20 @@ class DocumentsLegauxIT extends SocleIntegration {
         void identiteDepuisLaConfiguration() throws Exception {
             mvc.perform(get("/mentions-legales").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("BE0123456789")))
+                            Matchers.containsString("BE0123456789")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("0123.456.789")));
+                            Matchers.containsString("0123.456.789")));
         }
 
         @Test
         @DisplayName("les mentions légales portent la forme juridique et la mention RPM d'une société")
         void formeJuridiqueEtRpm() throws Exception {
             mvc.perform(get("/mentions-legales").with(anonymous()).header("Accept-Language", "nl"))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("Rechtsvorm")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("SRL")))
+                    .andExpect(content().string(Matchers.containsString("Rechtsvorm")))
+                    .andExpect(content().string(Matchers.containsString("SRL")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("Rechtspersonenregister")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("RPM Bruxelles")));
+                            Matchers.containsString("Rechtspersonenregister")))
+                    .andExpect(content().string(Matchers.containsString("RPM Bruxelles")));
         }
 
         /**
@@ -117,9 +118,9 @@ class DocumentsLegauxIT extends SocleIntegration {
         void registrePartageAvecLExport() throws Exception {
             mvc.perform(get("/confidentialite").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("article 6.1.b RGPD")))
+                            Matchers.containsString("article 6.1.b RGPD")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("Mollie B.V.")));
+                            Matchers.containsString("Mollie B.V.")));
         }
 
         /**
@@ -133,7 +134,7 @@ class DocumentsLegauxIT extends SocleIntegration {
         @DisplayName("le delai de retractation affiche est celui de la regle")
         void delaiAlignesSurLaRegle() throws Exception {
             mvc.perform(get("/cgv").with(anonymous()).header("Accept-Language", "fr"))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                    .andExpect(content().string(Matchers.containsString(
                             "expire " + DelaiRetractation.JOURS + " jours après le jour")));
         }
 
@@ -158,8 +159,8 @@ class DocumentsLegauxIT extends SocleIntegration {
             mvc.perform(get(adresse).with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.not(
-                                    org.hamcrest.Matchers.containsString("COMPLÉTER"))));
+                            Matchers.not(
+                                    Matchers.containsString("COMPLÉTER"))));
         }
 
         /**
@@ -177,7 +178,7 @@ class DocumentsLegauxIT extends SocleIntegration {
         void banniereBrouillonMaintenue(String adresse) throws Exception {
             mvc.perform(get(adresse).with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("avis-brouillon")));
+                            Matchers.containsString("avis-brouillon")));
         }
 
         /**
@@ -220,11 +221,11 @@ class DocumentsLegauxIT extends SocleIntegration {
             mvc.perform(get("/cgv").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("CGV-2026-05")))
+                            Matchers.containsString("CGV-2026-05")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("/documents/cgv/CGV-2026-05")))
+                            Matchers.containsString("/documents/cgv/CGV-2026-05")))
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("conservées sept ans")));
+                            Matchers.containsString("conservées sept ans")));
         }
 
         @Test
@@ -237,7 +238,7 @@ class DocumentsLegauxIT extends SocleIntegration {
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("conservées sept ans")));
+                            Matchers.containsString("conservées sept ans")));
         }
 
         /**
@@ -254,11 +255,11 @@ class DocumentsLegauxIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(
                             // Texte archive de CGV-2026-01, publie avant la regle typographique.
-                            org.hamcrest.Matchers.containsString("Article 9 \u2014 Facture")))
+                            Matchers.containsString("Article 9 \u2014 Facture")))
                     // Le delai substitue prouve que le gel est passe par MessageFormat et
                     // non par une recopie du fichier brut, ou il resterait « {0} ».
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("délai de 14 jours")));
+                            Matchers.containsString("délai de 14 jours")));
         }
 
         @Test
@@ -284,8 +285,8 @@ class DocumentsLegauxIT extends SocleIntegration {
             mvc.perform(get("/documents/cookies/COOKIES-2026-02").with(anonymous())
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
-                            org.hamcrest.Matchers.containsString("identite-garage"))));
+                    .andExpect(content().string(Matchers.not(
+                            Matchers.containsString("identite-garage"))));
         }
 
         @Test
@@ -295,7 +296,7 @@ class DocumentsLegauxIT extends SocleIntegration {
                             .header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            org.hamcrest.Matchers.containsString("perdre mon droit de rétractation")));
+                            Matchers.containsString("perdre mon droit de rétractation")));
         }
 
         @ParameterizedTest(name = "{0} repond 404")

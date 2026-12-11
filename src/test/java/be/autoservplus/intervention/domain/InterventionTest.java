@@ -19,7 +19,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -411,7 +413,7 @@ class InterventionTest {
         @Test
         @DisplayName("percuLabel couvre les 6 statuts techniques sur 4 valeurs percues")
         void projectionSurQuatreValeurs() {
-            java.util.Set<String> percus = new java.util.HashSet<>();
+            Set<String> percus = new HashSet<>();
             for (StatutIntervention s : StatutIntervention.values()) {
                 percus.add(s.percuLabel());
             }

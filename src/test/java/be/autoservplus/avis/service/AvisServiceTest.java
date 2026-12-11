@@ -13,6 +13,7 @@ import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.notification.service.NotificationService;
 import be.autoservplus.reservation.domain.ParametreAtelier;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -84,7 +86,7 @@ class AvisServiceTest {
         Utilisateur proprietaire = emailProprietaire.equals(MARIE) ? marie
                 : new Utilisateur(emailProprietaire, "$2a$12$h", "Martin", "Paul",
                         TypeUtilisateur.MEMBRE);
-        Intervention intervention = org.mockito.Mockito.mock(Intervention.class);
+        Intervention intervention = Mockito.mock(Intervention.class);
         when(intervention.titulaire()).thenReturn(proprietaire);
         when(intervention.getStatut()).thenReturn(statut);
         when(intervention.getNumero()).thenReturn("ITV-2026-0011");
@@ -186,7 +188,7 @@ class AvisServiceTest {
             assertThat(depose.getNote()).isEqualTo((short) 5);
             assertThat(depose.getMembre()).isEqualTo(marie);
             verify(notifications).deposer(patron, TypeNotification.AVIS_DEPOSE,
-                    be.autoservplus.notification.domain.CibleNotification.intervention(REFERENCE), "ITV-2026-0011");
+                    CibleNotification.intervention(REFERENCE), "ITV-2026-0011");
         }
 
         @Test

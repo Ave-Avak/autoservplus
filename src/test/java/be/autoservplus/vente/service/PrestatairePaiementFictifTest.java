@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -71,7 +73,7 @@ class PrestatairePaiementFictifTest {
     @DisplayName("le remboursement refuse toujours une reference inconnue")
     void remboursementReferenceInconnue() {
         assertThatThrownBy(() -> new PrestatairePaiementFictif().rembourser(
-                new DemandeRemboursement("tr_inconnu", new java.math.BigDecimal("80.21"), "EUR",
+                new DemandeRemboursement("tr_inconnu", new BigDecimal("80.21"), "EUR",
                         "remboursement-x")))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -128,8 +130,8 @@ class PrestatairePaiementFictifTest {
     void referencesUniquesAuRedemarrage() {
         // L'ancien compteur repartait de 1 à chaque instance : la première référence du
         // second démarrage était celle du premier, déjà en base.
-        java.util.Set<String> paiements = new java.util.HashSet<>();
-        java.util.Set<String> remboursementsAccordes = new java.util.HashSet<>();
+        Set<String> paiements = new HashSet<>();
+        Set<String> remboursementsAccordes = new HashSet<>();
         for (int demarrage = 0; demarrage < 2; demarrage++) {
             PrestatairePaiementFictif fictif = new PrestatairePaiementFictif();
             for (int i = 0; i < 500; i++) {

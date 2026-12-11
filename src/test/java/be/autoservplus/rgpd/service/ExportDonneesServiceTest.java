@@ -59,6 +59,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -343,7 +344,7 @@ class ExportDonneesServiceTest {
                             null, LocalDate.of(2026, 11, 29), true));
             // Le record n'a aucune composante pour l'empreinte : rien à masquer après coup.
             assertThat(ExportDonnees.AbonnementAgendaExport.class.getRecordComponents())
-                    .extracting(java.lang.reflect.RecordComponent::getName)
+                    .extracting(RecordComponent::getName)
                     .containsExactly("creeLe", "revoqueLe", "dernierAccesLe", "actif");
         }
 

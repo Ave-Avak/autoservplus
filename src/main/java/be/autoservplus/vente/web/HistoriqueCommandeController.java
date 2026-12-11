@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Historique des commandes du membre connecté et détail de chacune d'elles, point
@@ -68,7 +69,7 @@ public class HistoriqueCommandeController {
         String email = membre.getUsername();
         Map<UUID, FactureVue> parCommande = factures.facturesDuMembre(email).stream()
                 .filter(facture -> facture.referenceCommande() != null)
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         FactureVue::referenceCommande, Function.identity()));
 
         List<CommandeHistoriqueVue> lignes = commandes.historiqueDuMembre(email).stream()

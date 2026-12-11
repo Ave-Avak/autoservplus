@@ -6,6 +6,7 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.HistoriqueStatutUtilisateurRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -13,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -48,7 +51,7 @@ class AdminComptesIT extends SocleIntegration {
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private HistoriqueStatutUtilisateurRepository historique;
     @Autowired private PasswordEncoder encodeur;
-    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
 
     private Utilisateur membre;
     private Utilisateur admin;
@@ -74,7 +77,7 @@ class AdminComptesIT extends SocleIntegration {
         return utilisateurs.findById(u.getId()).orElseThrow();
     }
 
-    private org.springframework.test.web.servlet.ResultActions suspendre(
+    private ResultActions suspendre(
             Utilisateur auteur, Utilisateur cible, String motif) throws Exception {
         return mvc.perform(post("/admin/comptes/{ref}/suspendre", cible.getReference())
                 .with(user(auteur.getEmail()).roles(auteur.getTypeUtilisateur().name()))
@@ -135,7 +138,7 @@ class AdminComptesIT extends SocleIntegration {
             mvc.perform(get("/admin/comptes/{ref}", membre.getReference())
                             .with(user(admin.getEmail()).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString("20/11/2026 10:05")))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("2026-11-20T09:05"))));
+                    .andExpect(content().string(Matchers.not(containsString("2026-11-20T09:05"))));
         }
 
         @Test
@@ -185,7 +188,7 @@ class AdminComptesIT extends SocleIntegration {
                             .with(user(admin.getEmail()).roles("ADMINISTRATEUR"))
                             .locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                    .andExpect(content().string(Matchers.not(
                             containsString(membre.getEmail()))));
         }
 
@@ -197,7 +200,7 @@ class AdminComptesIT extends SocleIntegration {
                             .with(user(chef.getEmail()).roles("SUPER_ADMINISTRATEUR"))
                             .locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                    .andExpect(content().string(Matchers.not(
                             containsString(chef.getEmail()))));
         }
     }

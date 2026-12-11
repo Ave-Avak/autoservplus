@@ -12,6 +12,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -249,7 +250,7 @@ class GenerateurPdfFactureTest {
                 new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
                         new BigDecimal("97.50"), new BigDecimal("20.48")))),
                 new BigDecimal("97.50"), new BigDecimal("20.48"), new BigDecimal("117.98"),
-                Locale.FRENCH, "INT-2026-0012", java.time.LocalDate.of(2026, 11, 24),
+                Locale.FRENCH, "INT-2026-0012", LocalDate.of(2026, 11, 24),
                 "2026-0042", Instant.parse("2026-10-02T10:00:00Z"));
 
         String texte = texteDu(generateur.engendrer(atelier));
@@ -306,7 +307,7 @@ class GenerateurPdfFactureTest {
                 new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
                         new BigDecimal("97.50"), new BigDecimal("20.48")))),
                 new BigDecimal("97.50"), new BigDecimal("20.48"), new BigDecimal("117.98"),
-                langue, "INT-2026-0013", java.time.LocalDate.of(2026, 11, 24), null, null, vehicule);
+                langue, "INT-2026-0013", LocalDate.of(2026, 11, 24), null, null, vehicule);
     }
 
     @Test

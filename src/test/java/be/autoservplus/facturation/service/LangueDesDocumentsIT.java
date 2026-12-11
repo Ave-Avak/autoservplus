@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -43,8 +44,8 @@ class LangueDesDocumentsIT extends ParcoursLangueDesDocuments {
         assertThat(texteDeLaFacture(commande)).contains("Oliefilter", "Joint de bouchon").doesNotContain("Filtre à huile");
         assertThat(ligne(commande, "Oliefilter"))
                 .as("le prix et le taux restent ceux de l'ajout au panier")
-                .containsEntry("prix_unitaire_htva", new java.math.BigDecimal("12.40"))
-                .containsEntry("taux_tva", new java.math.BigDecimal("21.00"));
+                .containsEntry("prix_unitaire_htva", new BigDecimal("12.40"))
+                .containsEntry("taux_tva", new BigDecimal("21.00"));
     }
 
     @Test

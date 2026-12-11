@@ -207,7 +207,7 @@ public class AvisService {
      * normale en demonstration (base sans administrateur) : on journalise sans lever,
      * un avis depose ne doit pas echouer faute de lecteur.
      */
-    private void prevenirLeGarage(String numeroIntervention, java.util.UUID referenceIntervention) {
+    private void prevenirLeGarage(String numeroIntervention, UUID referenceIntervention) {
         List<Utilisateur> administrateurs = membres.findByTypeUtilisateurAndStatut(
                 TypeUtilisateur.ADMINISTRATEUR, StatutUtilisateur.ACTIF);
         if (administrateurs.isEmpty()) {

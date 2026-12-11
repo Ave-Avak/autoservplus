@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -287,14 +288,14 @@ public class Rdv extends BaseEntity {
         }
         this.debutPrevu = debut;
         this.finPrevue = fin;
-        this.debut = debutReel.isBefore(finReelle) ? debutReel : finReelle.minus(java.time.Duration.between(debutPrevu, finPrevue));
+        this.debut = debutReel.isBefore(finReelle) ? debutReel : finReelle.minus(Duration.between(debutPrevu, finPrevue));
         this.fin = finReelle;
         this.statut = StatutRdv.HONORE;
     }
 
     /** Créneau prévu d'un rendez-vous honoré à la clôture, vide pour tout autre rendez-vous. */
-    public java.util.Optional<Instant> getDebutPrevu() {
-        return java.util.Optional.ofNullable(debutPrevu);
+    public Optional<Instant> getDebutPrevu() {
+        return Optional.ofNullable(debutPrevu);
     }
 
     /** Le rendez-vous exécute au moins une prestation payée en ligne avec une commande. */

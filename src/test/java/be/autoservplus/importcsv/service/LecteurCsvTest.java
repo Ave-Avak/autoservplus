@@ -1,5 +1,6 @@
 package be.autoservplus.importcsv.service;
 
+import be.autoservplus.comptabilite.service.RedacteurCsv;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,7 +48,7 @@ class LecteurCsvTest {
     @Test
     @DisplayName("relit ce que RedacteurCsv ecrit")
     void allerRetour() {
-        String ecrit = new be.autoservplus.comptabilite.service.RedacteurCsv("code", "libelle")
+        String ecrit = new RedacteurCsv("code", "libelle")
                 .ligne("VID", "Vidange; complete")
                 .texte();
 

@@ -30,9 +30,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -270,7 +272,7 @@ public class RetractationService {
         }
         // Depuis que le rendez-vous fixé ouvre son dossier, les prestations s'exécutent dans
         // des dossiers nés du rendez-vous : chaque ligne doit l'être dans un dossier terminé.
-        java.util.Set<Long> executees = new java.util.HashSet<>();
+        Set<Long> executees = new HashSet<>();
         interventions.dossiersDeLaCommande(commande.getId()).stream()
                 .filter(it -> it.getStatut() == StatutIntervention.TERMINEE)
                 .forEach(it -> executees.addAll(it.lignesDeCommandeExecutees()));

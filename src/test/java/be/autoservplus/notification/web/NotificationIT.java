@@ -3,12 +3,14 @@ package be.autoservplus.notification.web;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.Notification;
 import be.autoservplus.notification.domain.StatutNotification;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.notification.repository.NotificationRepository;
 import be.autoservplus.notification.service.NotificationService;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -16,12 +18,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +68,7 @@ class NotificationIT extends SocleIntegration {
 
     @Autowired private MockMvc mvc;
 
-    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private NotificationRepository notifications;
     @Autowired private NotificationService service;
@@ -120,11 +129,11 @@ class NotificationIT extends SocleIntegration {
 
             // La date porte l'heure, dans le fuseau du garage : deux avis du même jour se
             // distinguent, et l'ordre des événements se lit.
-            String heure = java.time.LocalDateTime.ofInstant(jdbc.queryForObject(
-                            "SELECT date_envoi FROM notification WHERE corps = 'RDV-2026-0101'", java.sql.Timestamp.class)
-                    .toInstant(), java.time.ZoneId.of("Europe/Brussels"))
-                    .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-            mvc.perform(get("/mes-notifications").with(user(marie)).locale(java.util.Locale.FRENCH))
+            String heure = LocalDateTime.ofInstant(jdbc.queryForObject(
+                            "SELECT date_envoi FROM notification WHERE corps = 'RDV-2026-0101'", Timestamp.class)
+                    .toInstant(), ZoneId.of("Europe/Brussels"))
+                    .format(DateTimeFormatter.ofPattern("HH:mm"));
+            mvc.perform(get("/mes-notifications").with(user(marie)).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString(", " + heure + "<")));
         }
 
@@ -146,9 +155,9 @@ class NotificationIT extends SocleIntegration {
         @Test
         @DisplayName("le titre mène à la page de l'objet, et l'ouvrir marque la notification lue")
         void ouvrirMeneALObjetEtMarqueLue() throws Exception {
-            java.util.UUID rdv = java.util.UUID.randomUUID();
+            UUID rdv = UUID.randomUUID();
             service.deposer(charger(marie), TypeNotification.RDV_CONFIRME,
-                    be.autoservplus.notification.domain.CibleNotification.rendezVous(rdv), "RDV-2026-0201");
+                    CibleNotification.rendezVous(rdv), "RDV-2026-0201");
             Notification sienne = notifications.findByMembreOrderByDateEnvoiDescIdDesc(charger(marie)).getFirst();
 
             mvc.perform(get("/mes-notifications").with(user(marie)))
@@ -166,14 +175,14 @@ class NotificationIT extends SocleIntegration {
             String patron = "patron" + COMPTEUR.getAndIncrement() + "@exemple.be";
             utilisateurs.save(new Utilisateur(patron, "$2a$12$abcdefghijklmnopqrstuv", "Test", "Patron",
                     TypeUtilisateur.ADMINISTRATEUR));
-            java.util.UUID commande = java.util.UUID.randomUUID();
+            UUID commande = UUID.randomUUID();
             service.deposer(charger(marie), TypeNotification.COMMANDE_ANNULEE_PAR_LE_GARAGE,
-                    be.autoservplus.notification.domain.CibleNotification.commande(commande),
+                    CibleNotification.commande(commande),
                     "CMD-2026-0301", "Pièce plus fabriquée.", "AV-2026-0009");
             service.deposer(charger(patron), TypeNotification.COMMANDE_A_PREPARER,
-                    be.autoservplus.notification.domain.CibleNotification.commande(commande), "CMD-2026-0301");
+                    CibleNotification.commande(commande), "CMD-2026-0301");
 
-            mvc.perform(get("/mes-notifications").with(user(marie)).locale(java.util.Locale.FRENCH))
+            mvc.perform(get("/mes-notifications").with(user(marie)).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString(
                             "Le garage a annulé votre commande CMD-2026-0301 et vous rembourse. "
                                     + "Note de crédit : AV-2026-0009. Motif : Pièce plus fabriquée.")));
@@ -189,7 +198,7 @@ class NotificationIT extends SocleIntegration {
             Notification ancienne = deposerPour(marie, "RDV-2026-0202");
 
             mvc.perform(get("/mes-notifications").with(user(marie)))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                    .andExpect(content().string(Matchers.not(
                             containsString("/mes-notifications/" + ancienne.getId() + "/ouvrir"))));
             mvc.perform(get("/mes-notifications/{id}/ouvrir", ancienne.getId()).with(user(marie)))
                     .andExpect(redirectedUrl("/mes-notifications"));

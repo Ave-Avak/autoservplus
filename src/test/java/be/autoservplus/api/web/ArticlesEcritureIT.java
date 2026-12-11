@@ -7,6 +7,7 @@ import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.support.SocleIntegration;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -116,7 +117,7 @@ class ArticlesEcritureIT extends SocleIntegration {
                 .andExpect(jsonPath("$.quantiteStock").doesNotExist())
                 .andReturn();
         String adresse = cree.getResponse().getHeader("Location");
-        assertThat(adresse).isEqualTo(com.jayway.jsonpath.JsonPath.<String>read(
+        assertThat(adresse).isEqualTo(JsonPath.<String>read(
                 cree.getResponse().getContentAsString(), "$._links.self.href"));
 
         String chemin = adresse.substring(adresse.indexOf("/api/"));

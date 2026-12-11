@@ -53,6 +53,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -541,7 +542,7 @@ class RetractationIT extends SocleIntegration {
      * chaque appel independant de ce qui le precede, et permet d exercer les deux
      * roles dans un meme test.</p>
      */
-    private <T> T executerEn(String email, String role, java.util.function.Supplier<T> action) {
+    private <T> T executerEn(String email, String role, Supplier<T> action) {
         SecurityContext contexte = SecurityContextHolder.createEmptyContext();
         List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority(role));
         contexte.setAuthentication(new UsernamePasswordAuthenticationToken(

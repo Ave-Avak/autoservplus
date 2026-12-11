@@ -2,6 +2,7 @@ package be.autoservplus.importcsv.service;
 
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.TauxTvaBelge;
 import be.autoservplus.catalogue.domain.Traductions;
 import be.autoservplus.catalogue.domain.UnitePrestation;
 import be.autoservplus.catalogue.repository.PieceRepository;
@@ -424,7 +425,7 @@ public class ImportCatalogueService {
          */
         BigDecimal tauxTva(String colonne) {
             BigDecimal taux = montant(colonne);
-            if (!be.autoservplus.catalogue.domain.TauxTvaBelge.estAdmis(taux)) {
+            if (!TauxTvaBelge.estAdmis(taux)) {
                 throw new IllegalArgumentException(
                         "Colonne « " + colonne + " » : taux « " + taux.toPlainString()
                                 + " » non admis au catalogue (6, 12 ou 21).");

@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.support.GaragesDeTest;
@@ -41,6 +42,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -72,7 +74,7 @@ class CommandeServiceTest {
     @Mock private ConsentementRepository consentements;
     @Mock private GenerateurNumeroCommande numeros;
     @Mock private VersionsDocumentsService versionsDocuments;
-    @Mock private be.autoservplus.reservation.repository.VehiculeRepository vehicules;
+    @Mock private VehiculeRepository vehicules;
     @Mock private FenetreExecution fenetres;
     @Mock private RetenueCreneauService retenues;
 
@@ -111,7 +113,7 @@ class CommandeServiceTest {
         // L'identifiant est celui que la base attribuerait : la preuve s'y rattache.
         when(commandes.saveAndFlush(any(Commande.class))).thenAnswer(inv -> {
             Commande enregistree = inv.getArgument(0);
-            org.springframework.test.util.ReflectionTestUtils.setField(enregistree, "id", 42L);
+            ReflectionTestUtils.setField(enregistree, "id", 42L);
             return enregistree;
         });
         // Depuis F24 la version figee sur la preuve est resolue en base et non lue sur une
@@ -167,7 +169,7 @@ class CommandeServiceTest {
             when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
             when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf));
             FenetreExecution.Fenetre fenetre = new FenetreExecution.Fenetre(
-                    java.time.LocalDate.of(2026, 9, 15), java.time.LocalDate.of(2026, 10, 14));
+                    LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14));
             when(fenetres.siConclueAujourdhui(true)).thenReturn(fenetre);
             when(fenetres.creneauExiste(fenetre, 60)).thenReturn(true);
             conversionPossible();
@@ -301,7 +303,7 @@ class CommandeServiceTest {
             when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
             when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf));
             FenetreExecution.Fenetre fenetre = new FenetreExecution.Fenetre(
-                    java.time.LocalDate.of(2026, 9, 15), java.time.LocalDate.of(2026, 10, 14));
+                    LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14));
             when(fenetres.siConclueAujourdhui(true)).thenReturn(fenetre);
             when(fenetres.creneauExiste(fenetre, 60)).thenReturn(false);
 

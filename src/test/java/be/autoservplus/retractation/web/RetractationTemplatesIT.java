@@ -8,6 +8,7 @@ import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.repository.CommandeRepository;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.web.servlet.FlashMap;
 import org.springframework.web.util.HtmlUtils;
 import org.springframework.transaction.annotation.Transactional;
@@ -138,7 +140,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("1000 caractères")))
                 .andExpect(content().string(containsString("/annulation/verification")));
 
-        org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
+        Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
     }
 
     @Test
@@ -161,7 +163,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Confirmer la rétractation")))
                 .andExpect(content().string(containsString("piece non compatible")));
-        org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
+        Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
 
         mvc.perform(post("/commandes/{ref}/annulation/verification", commande.getReference())
                         .with(csrf()).locale(Locale.of("nl")))
@@ -197,11 +199,11 @@ class RetractationTemplatesIT extends SocleIntegration {
                         .param("motif", "piece non compatible"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commandes"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .andExpect(MockMvcResultMatchers
                         .flash().attribute("message", containsString("marie@exemple.be")))
                 .andReturn();
 
-        org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).hasSize(1);
+        Assertions.assertThat(demandes.historiqueDe(commande)).hasSize(1);
         // La redirection suivie : le message posé en flash doit être rendu par la liste,
         // pas seulement transmis. Un test arrêté à la redirection passait sans qu'il le soit.
         suivre(confirmation, "alert alert-success");
@@ -227,7 +229,7 @@ class RetractationTemplatesIT extends SocleIntegration {
     private void suivre(MvcResult redirection, String classe) throws Exception {
         FlashMap flash = redirection.getFlashMap();
         String texte = (String) flash.getOrDefault("message", flash.get("erreur"));
-        org.assertj.core.api.Assertions.assertThat(texte).isNotBlank();
+        Assertions.assertThat(texte).isNotBlank();
         mvc.perform(get(redirection.getResponse().getRedirectedUrl()).flashAttrs(flash)
                         .locale(Locale.FRENCH))
                 .andExpect(status().isOk())

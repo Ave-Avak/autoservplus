@@ -1,6 +1,7 @@
 package be.autoservplus.intervention.service.dto;
 
 import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -30,7 +31,7 @@ public record CommandeAPlanifierVue(
         /** Les prestations portent sur plusieurs véhicules : un rendez-vous par véhicule, pas de dossier unique. */
         boolean plusieursVehicules,
         boolean renonciationVi53,
-        java.time.LocalDate executionPermiseLe,
+        LocalDate executionPermiseLe,
         List<ObjetLie> rendezVous,
         List<ObjetLie> dossiers,
         /** Une prestation attend encore son rendez-vous : la liste le dit et mène à la commande. */

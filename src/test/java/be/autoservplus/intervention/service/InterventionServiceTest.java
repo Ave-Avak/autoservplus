@@ -3,6 +3,8 @@ package be.autoservplus.intervention.service;
 import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.intervention.repository.LigneInterventionRepository;
 import be.autoservplus.catalogue.domain.Categorie;
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.facturation.domain.Avoir;
 import be.autoservplus.facturation.domain.Facture;
@@ -38,14 +40,18 @@ import be.autoservplus.reservation.domain.PosteAtelier;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
+import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.vente.domain.Commande;
+import be.autoservplus.vente.repository.CommandeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -56,6 +62,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -87,8 +95,8 @@ class InterventionServiceTest {
     @Mock private FactureService factures;
     @Mock private AvoirService avoirs;
     @Mock private EncaissementService encaissements;
-    @Mock private be.autoservplus.vente.repository.CommandeRepository commandes;
-    @Mock private be.autoservplus.reservation.repository.VehiculeRepository vehicules;
+    @Mock private CommandeRepository commandes;
+    @Mock private VehiculeRepository vehicules;
     @Mock private ParametreAtelierRepository parametres;
     @Mock private AuteurCourant auteurCourant;
     @Mock private AuditorAware<String> auditeur;
@@ -110,11 +118,11 @@ class InterventionServiceTest {
     void setUp() {
         horloge = Clock.fixed(MAINTENANT, BRUXELLES);
         // La ligne nouvelle est enregistrée telle quelle, comme le fait persist.
-        org.mockito.Mockito.lenient().when(lignes.save(any())).thenAnswer(appel -> appel.getArgument(0));
+        Mockito.lenient().when(lignes.save(any())).thenAnswer(appel -> appel.getArgument(0));
         // La clôture lit par le verrou du dépôt : il rend ce que la lecture préparée par le test
         // rend, comme le dépôt réel rend la même ligne, verrouillée. Lenient parce que la plupart
         // des cas ne clôturent pas.
-        org.mockito.Mockito.lenient().when(interventions.verrouiller(any()))
+        Mockito.lenient().when(interventions.verrouiller(any()))
                 .thenAnswer(appel -> interventions.findByReference(appel.getArgument(0)));
         service = new InterventionService(interventions, lignes, historiques, prestations, pieces, factures, avoirs, encaissements,
                 commandes, vehicules, parametres,
@@ -285,7 +293,7 @@ class InterventionServiceTest {
 
             assertThatThrownBy(() -> service.ajouterLigneMainOeuvre(it.getReference(), vidange.getReference(),
                     BigDecimal.ONE, null))
-                    .isInstanceOfSatisfying(be.autoservplus.catalogue.domain.ChoixPiecesRefuseException.class,
+                    .isInstanceOfSatisfying(ChoixPiecesRefuseException.class,
                             refus -> assertThat(refus.getCleMessage()).isEqualTo("choix-pieces.erreur.manquant"));
             assertThat(it.getLignes()).hasSize(lignesAvant);
             verify(interventions, never()).saveAndFlush(any());
@@ -298,7 +306,7 @@ class InterventionServiceTest {
             Prestation sansChoix = prestationA("20.00");
 
             LigneIntervention ligne = service.ajouterLigneMainOeuvre(it.getReference(), sansChoix.getReference(),
-                    BigDecimal.ONE, be.autoservplus.catalogue.domain.ChoixPieces.APPORTEES_PAR_CLIENT);
+                    BigDecimal.ONE, ChoixPieces.APPORTEES_PAR_CLIENT);
 
             assertThat(ligne.getChoixPieces()).isEmpty();
             assertThat(ligne.getPrixUnitaireHtva()).isEqualByComparingTo("20.00");
@@ -665,7 +673,7 @@ class InterventionServiceTest {
 
             ArgumentCaptor<HistoriqueStatutIntervention> captor =
                     ArgumentCaptor.forClass(HistoriqueStatutIntervention.class);
-            verify(historiques, org.mockito.Mockito.times(2)).save(captor.capture());
+            verify(historiques, Mockito.times(2)).save(captor.capture());
             assertThat(captor.getAllValues().get(0).getStatutApres())
                     .isEqualTo(StatutIntervention.ATTENTE_VALIDATION_MEMBRE);
             assertThat(captor.getAllValues().get(1).getStatutAvant())
@@ -735,7 +743,7 @@ class InterventionServiceTest {
                             StatutIntervention.TERMINEE);
             assertThat(vue.chronologie().get(0).horodatage())
                     .as("La date arrive à l'heure de l'atelier, fuseau appliqué")
-                    .isEqualTo(java.time.LocalDateTime.of(2026, 9, 14, 11, 0));
+                    .isEqualTo(LocalDateTime.of(2026, 9, 14, 11, 0));
         }
 
         @Test
@@ -772,7 +780,7 @@ class InterventionServiceTest {
             service.terminer(it.getReference(), RelevesDeTest.complet());
 
             verify(evenements).publishEvent(new InterventionTermineeEvent(it.getReference()));
-            org.mockito.Mockito.verifyNoMoreInteractions(evenements);
+            Mockito.verifyNoMoreInteractions(evenements);
         }
 
         @Test
@@ -785,7 +793,7 @@ class InterventionServiceTest {
             service.reprendre(it.getReference());
             service.annuler(it.getReference());
 
-            org.mockito.Mockito.verifyNoInteractions(evenements);
+            Mockito.verifyNoInteractions(evenements);
         }
 
         @Test
@@ -798,7 +806,7 @@ class InterventionServiceTest {
             assertThatThrownBy(() -> service.terminer(it.getReference(), RelevesDeTest.complet()))
                     .isInstanceOf(IllegalStateException.class);
 
-            org.mockito.Mockito.verifyNoInteractions(evenements);
+            Mockito.verifyNoInteractions(evenements);
         }
     }
 
@@ -831,7 +839,7 @@ class InterventionServiceTest {
         void factureEmise() {
             Intervention it = enCours();
             doReturn(it).when(interventions).saveAndFlush(it);
-            Facture facture = org.mockito.Mockito.mock(Facture.class);
+            Facture facture = Mockito.mock(Facture.class);
             when(facture.getNumero()).thenReturn("2026-0050");
             when(factures.emettrePourIntervention(it, marie)).thenReturn(Optional.of(facture));
 
@@ -956,7 +964,7 @@ class InterventionServiceTest {
                         assertThat(refus.getCleMessage()).isEqualTo("admin.intervention.erreur.releve-inferieur");
                         assertThat(refus.attendUneConfirmation()).isTrue();
                         assertThat(refus.getDernierKilometrage()).isEqualTo(200_000);
-                        assertThat(refus.getDernierReleveLe()).isEqualTo(java.time.LocalDate.of(2026, 11, 12));
+                        assertThat(refus.getDernierReleveLe()).isEqualTo(LocalDate.of(2026, 11, 12));
                     });
 
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
@@ -1039,8 +1047,8 @@ class InterventionServiceTest {
                     .isEqualTo("admin.intervention.erreur.sans-facture-a-annuler");
             verifyNoInteractions(avoirs);
 
-            Facture facture = org.mockito.Mockito.mock(Facture.class);
-            Avoir avoir = org.mockito.Mockito.mock(Avoir.class);
+            Facture facture = Mockito.mock(Facture.class);
+            Avoir avoir = Mockito.mock(Avoir.class);
             when(avoir.getNumero()).thenReturn("AV-2026-0003");
             when(factures.factureDe(it)).thenReturn(Optional.of(facture));
             when(avoirs.annulerFactureAtelier(facture, "Erreur")).thenReturn(avoir);
@@ -1101,7 +1109,7 @@ class InterventionServiceTest {
             ClotureIntervention cloture = service.terminer(it.getReference(), RelevesDeTest.complet());
 
             verify(pieces).retirerAuPlus(7L, 3, null);
-            verify(pieces, never()).retirerAuPlus(eq(3L), org.mockito.ArgumentMatchers.anyInt(), any());
+            verify(pieces, never()).retirerAuPlus(eq(3L), ArgumentMatchers.anyInt(), any());
             assertThat(cloture.numero()).isEqualTo("INT-2026-0001");
             assertThat(cloture.piecesRameneesAZero()).isEmpty();
         }

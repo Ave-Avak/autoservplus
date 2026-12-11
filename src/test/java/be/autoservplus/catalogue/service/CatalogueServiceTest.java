@@ -11,6 +11,7 @@ import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.data.domain.Page;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,7 @@ class CatalogueServiceTest {
         @Test
         @DisplayName("interroge le dépôt avec un motif par mot, en minuscules, encadré de jokers")
         void nettoieLeTerme() {
-            when(prestations.rechercher(eq(List.of("%vidange%", "%", "%", "%", "%")), eq("nl"), any())).thenReturn(org.springframework.data.domain.Page.empty());
+            when(prestations.rechercher(eq(List.of("%vidange%", "%", "%", "%", "%")), eq("nl"), any())).thenReturn(Page.empty());
             // Sans contexte Spring, la langue hors requête serait celle de la machine : le
             // test fixe celle de la requête, que le service transmet pour le tri.
             LocaleContextHolder.setLocale(Locale.forLanguageTag("nl-BE"));

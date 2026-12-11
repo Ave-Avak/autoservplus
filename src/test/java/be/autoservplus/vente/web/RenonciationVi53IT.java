@@ -13,6 +13,8 @@ import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.ConfirmationCommande;
 import be.autoservplus.vente.service.PanierService;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -24,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -244,10 +247,10 @@ class RenonciationVi53IT extends SocleIntegration {
 
         @Autowired private ConfirmationCommande confirmation;
 
-        private String texte(byte[] document) throws java.io.IOException {
-            com.lowagie.text.pdf.PdfReader lecteur = new com.lowagie.text.pdf.PdfReader(document);
-            com.lowagie.text.pdf.parser.PdfTextExtractor extracteur =
-                    new com.lowagie.text.pdf.parser.PdfTextExtractor(lecteur);
+        private String texte(byte[] document) throws IOException {
+            PdfReader lecteur = new PdfReader(document);
+            PdfTextExtractor extracteur =
+                    new PdfTextExtractor(lecteur);
             StringBuilder texte = new StringBuilder();
             for (int page = 1; page <= lecteur.getNumberOfPages(); page++) {
                 texte.append(extracteur.getTextFromPage(page)).append('\n');

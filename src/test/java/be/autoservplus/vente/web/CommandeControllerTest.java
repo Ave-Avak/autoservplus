@@ -1,7 +1,10 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.vente.service.FenetreExecution;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.UneCommandeEnAttente;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.service.CgvNonAccepteesException;
@@ -11,15 +14,18 @@ import be.autoservplus.vente.service.PaiementImpossibleException;
 import be.autoservplus.vente.service.PaiementService;
 import be.autoservplus.vente.service.PrestataireIndisponibleException;
 import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.PanierVideException;
 import be.autoservplus.vente.service.StockInsuffisantException;
 import be.autoservplus.vente.web.dto.ConfirmationCommandeVue;
 import be.autoservplus.vente.web.dto.PanierVue;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -36,7 +42,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.ViewResolver;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,10 +82,10 @@ class CommandeControllerTest {
     @MockitoBean private CommandeService service;
     @MockitoBean private PanierService paniers;
     @MockitoBean private PaiementService paiements;
-    @MockitoBean private be.autoservplus.vente.service.RendezVousCommandeService rendezVous;
+    @MockitoBean private RendezVousCommandeService rendezVous;
     @MockitoBean private VersionsDocumentsService versionsDocuments;
-    @MockitoBean private be.autoservplus.vente.service.FenetreExecution fenetres;
-    @MockitoBean private be.autoservplus.common.temps.FuseauGarage fuseau;
+    @MockitoBean private FenetreExecution fenetres;
+    @MockitoBean private FuseauGarage fuseau;
     @MockitoBean private UneCommandeEnAttente commandeEnAttente;
 
     @TestConfiguration
@@ -100,7 +111,7 @@ class CommandeControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service, paniers, paiements);
+        Mockito.reset(service, paniers, paiements);
         panierNonVide = new PanierVue(List.of(), 5, "70,01 €", "10,20 €", List.of(), "80,21 €",
                 false, false, false, true, false);
     }
@@ -134,8 +145,8 @@ class CommandeControllerTest {
     @DisplayName("commande créée, prestataire en panne : repli sur la confirmation avec le message, la commande reste payable")
     void commandePrestataireEnPanne() throws Exception {
         doReturn(new ConfirmationCommandeVue(REF, "CMD-2026-0001", "80,21 €", SituationPaiement.A_PAYER, true))
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
-        org.mockito.Mockito.doThrow(new be.autoservplus.vente.service.PrestataireIndisponibleException("panne"))
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", Map.of());
+        Mockito.doThrow(new PrestataireIndisponibleException("panne"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
         mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
@@ -148,9 +159,9 @@ class CommandeControllerTest {
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("second envoi d'un double clic : mène au paiement de la commande tout juste conclue, sans en créer une autre")
     void doubleClic() throws Exception {
-        doThrow(new be.autoservplus.vente.service.PanierVideException())
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
-        doReturn(java.util.Optional.of(REF)).when(service).commandeToutJusteConclue("marie@exemple.be");
+        doThrow(new PanierVideException())
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", Map.of());
+        doReturn(Optional.of(REF)).when(service).commandeToutJusteConclue("marie@exemple.be");
         doReturn(DepartPaiement.vers("https://paiement.exemple/tr_1"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
@@ -163,7 +174,7 @@ class CommandeControllerTest {
     @DisplayName("POST avec CGV cochées : délégation (identité, case, IP) puis départ direct vers le paiement (K16)")
     void validationNominale() throws Exception {
         doReturn(new ConfirmationCommandeVue(REF, "CMD-2026-0001", "80,21 €", SituationPaiement.A_PAYER, true))
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", Map.of());
         doReturn(DepartPaiement.vers("https://paiement.exemple/tr_1"))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
@@ -171,7 +182,7 @@ class CommandeControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("https://paiement.exemple/tr_1"));
 
-        verify(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
+        verify(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", Map.of());
     }
 
     @Test
@@ -179,7 +190,7 @@ class CommandeControllerTest {
     @DisplayName("POST sans case CGV : le serveur refuse, recapitulatif reaffiche avec l'erreur CGV")
     void validationSansCgv() throws Exception {
         doThrow(new CgvNonAccepteesException())
-                .when(service).passerCommande("marie@exemple.be", false, false, "127.0.0.1", java.util.Map.of());
+                .when(service).passerCommande("marie@exemple.be", false, false, "127.0.0.1", Map.of());
         doReturn(panierNonVide).when(paniers).panierDuMembre("marie@exemple.be");
 
         mvc.perform(post("/commande").with(csrf()))
@@ -193,7 +204,7 @@ class CommandeControllerTest {
     @DisplayName("stock insuffisant a la conversion : recapitulatif reaffiche, message cote lignes")
     void validationStockInsuffisant() throws Exception {
         doThrow(new StockInsuffisantException("Plaquettes avant", 2, 1))
-                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", java.util.Map.of());
+                .when(service).passerCommande("marie@exemple.be", true, false, "127.0.0.1", Map.of());
         doReturn(panierNonVide).when(paniers).panierDuMembre("marie@exemple.be");
 
         mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
@@ -217,8 +228,8 @@ class CommandeControllerTest {
                 .andExpect(flash().attributeExists("erreur"))
                 // Le detail technique ne doit pas atterrir a l ecran.
                 .andExpect(flash().attribute("erreur",
-                        org.hamcrest.Matchers.not(
-                                org.hamcrest.Matchers.containsString("detail technique"))));
+                        Matchers.not(
+                                Matchers.containsString("detail technique"))));
 
         // ... mais il doit atterrir dans le journal. Les deux moities comptent
         // ensemble : ecran muet SANS trace, c est le defaut constate en repetition,
@@ -354,19 +365,19 @@ class CommandeControllerTest {
 
         // En français quelle que soit la langue de la machine : le texte est contrôlé.
         var resultat = mvc.perform(post("/commande/{ref}/payer", REF).with(csrf())
-                        .locale(java.util.Locale.FRENCH))
+                        .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
                 // Le message est resolu, jamais la cle brute a l'ecran.
-                .andExpect(flash().attribute(attribut, org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.notNullValue(),
-                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(cle)),
+                .andExpect(flash().attribute(attribut, Matchers.allOf(
+                        Matchers.notNullValue(),
+                        Matchers.not(Matchers.containsString(cle)),
                         // Le refus ne dit plus de ne pas payer à côté d'un bouton pour payer.
-                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("seconde fois")))));
+                        Matchers.not(Matchers.containsString("seconde fois")))));
         if (refus) {
             resultat.andExpect(flash().attribute("paiementRefuse", true));
         } else {
-            resultat.andExpect(flash().attribute("paiementRefuse", org.hamcrest.Matchers.nullValue()));
+            resultat.andExpect(flash().attribute("paiementRefuse", Matchers.nullValue()));
         }
     }
 
@@ -375,16 +386,16 @@ class CommandeControllerTest {
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("POST /payer, tentative restée ouverte : le refus donne l'heure du garage et ce qui suit")
     void payerTentativeOuverteAvecHeure(boolean avantEcheance, String suite) throws Exception {
-        java.time.Instant expiration = java.time.Instant.parse("2026-12-03T23:22:17Z");
-        doReturn(java.time.LocalDateTime.of(2026, 12, 4, 0, 22, 17)).when(fuseau).heureLocale(expiration);
+        Instant expiration = Instant.parse("2026-12-03T23:22:17Z");
+        doReturn(LocalDateTime.of(2026, 12, 4, 0, 22, 17)).when(fuseau).heureLocale(expiration);
         doReturn(DepartPaiement.tentativeOuverte(expiration, avantEcheance))
                 .when(paiements).initierPaiement(REF, "marie@exemple.be");
 
-        mvc.perform(post("/commande/{ref}/payer", REF).with(csrf()).locale(java.util.Locale.FRENCH))
+        mvc.perform(post("/commande/{ref}/payer", REF).with(csrf()).locale(Locale.FRENCH))
                 .andExpect(redirectedUrl("/commande/" + REF + "/confirmation"))
-                .andExpect(flash().attribute("erreur", org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.containsString("00:22"),
-                        org.hamcrest.Matchers.containsString(suite))))
+                .andExpect(flash().attribute("erreur", Matchers.allOf(
+                        Matchers.containsString("00:22"),
+                        Matchers.containsString(suite))))
                 .andExpect(flash().attribute("paiementRefuse", true));
     }
 

@@ -6,6 +6,7 @@ import be.autoservplus.vente.domain.LignePanier;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Ventilation de la TVA par taux, mention obligatoire d'une facture belge dès lors
@@ -75,7 +76,7 @@ public record VentilationTva(List<TrancheTva> tranches) {
         return totalHtva().add(totalTva());
     }
 
-    private BigDecimal somme(java.util.function.Function<TrancheTva, BigDecimal> montant) {
+    private BigDecimal somme(Function<TrancheTva, BigDecimal> montant) {
         return tranches.stream().map(montant).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

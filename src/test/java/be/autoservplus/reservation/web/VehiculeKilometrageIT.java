@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -65,6 +66,6 @@ class VehiculeKilometrageIT extends SocleIntegration {
     }
 
     private static int compter(String texte, String motif) {
-        return texte.split(java.util.regex.Pattern.quote(motif), -1).length - 1;
+        return texte.split(Pattern.quote(motif), -1).length - 1;
     }
 }

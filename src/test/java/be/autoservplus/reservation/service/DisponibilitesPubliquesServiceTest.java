@@ -12,6 +12,7 @@ import be.autoservplus.reservation.service.dto.DisponibilitesPubliques;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -71,7 +72,7 @@ class DisponibilitesPubliquesServiceTest {
         if (!active) {
             prestation.desactiver();
         }
-        Prestation espionne = org.mockito.Mockito.spy(prestation);
+        Prestation espionne = Mockito.spy(prestation);
         when(espionne.estALHeure()).thenReturn(aLHeure);
         UUID reference = UUID.randomUUID();
         when(prestations.findByReference(reference)).thenReturn(Optional.of(espionne));

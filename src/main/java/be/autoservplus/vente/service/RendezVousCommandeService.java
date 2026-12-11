@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -191,7 +192,7 @@ public class RendezVousCommandeService {
         return commandes.historiqueDuMembre(email).stream()
                 .filter(c -> c.getStatut() == StatutCommande.PAYEE)
                 .filter(c -> !commandes.lignesAPlanifier(c.getId()).isEmpty())
-                .sorted(java.util.Comparator.comparing(Commande::getDateCommande).reversed())
+                .sorted(Comparator.comparing(Commande::getDateCommande).reversed())
                 .map(c -> new CommandeAPlanifier(c.getReference(), c.getNumero(),
                         aPlanifier(c).groupes().stream().anyMatch(GroupeAPlanifier::choixEnLigne)))
                 .toList();

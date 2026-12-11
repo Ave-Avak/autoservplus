@@ -9,6 +9,7 @@ import be.autoservplus.facturation.service.AvoirService;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
@@ -71,7 +72,7 @@ class AdminRetractationServiceTest {
     @Mock private UtilisateurRepository utilisateurs;
     @Mock private ApplicationEventPublisher evenements;
     @Mock private RendezVousCommandeService rendezVous;
-    @Mock private be.autoservplus.intervention.service.InterventionService dossiers;
+    @Mock private InterventionService dossiers;
 
     private AdminRetractationService service;
 

@@ -7,6 +7,8 @@ import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.domain.TypeEntiteCatalogue;
+import be.autoservplus.catalogue.domain.UnitePrestation;
+import be.autoservplus.catalogue.domain.UnitePrestationFixeeException;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.CategorieRepository.OccupationCategorie;
 import be.autoservplus.catalogue.service.dto.CategorieVueAdmin;
@@ -312,11 +314,11 @@ class AdminCatalogueServiceTest {
             assertThatThrownBy(() -> service.modifierPrestation(prestation.getReference(),
                     new DonneesPrestation("ENTRETIEN", "VID", "Vidange modifiée", null,
                             new BigDecimal("75.00"), new BigDecimal("21.00"), 60, true, null,
-                            be.autoservplus.catalogue.domain.UnitePrestation.HEURE)))
-                    .isInstanceOf(be.autoservplus.catalogue.domain.UnitePrestationFixeeException.class);
+                            UnitePrestation.HEURE)))
+                    .isInstanceOf(UnitePrestationFixeeException.class);
 
             assertThat(prestation.getLibelle()).isEqualTo("Vidange");
-            assertThat(prestation.getUnite()).isEqualTo(be.autoservplus.catalogue.domain.UnitePrestation.FORFAIT);
+            assertThat(prestation.getUnite()).isEqualTo(UnitePrestation.FORFAIT);
         }
 
         @Test

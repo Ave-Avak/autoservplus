@@ -18,6 +18,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -77,7 +78,7 @@ class ChangementEmailIT extends SocleIntegration {
         return utilisateurs.findByEmail(adresse).orElseThrow();
     }
 
-    private org.springframework.test.web.servlet.ResultActions demander(String nouvelle,
+    private ResultActions demander(String nouvelle,
                                                                        String motDePasse)
             throws Exception {
         return mvc.perform(post("/mon-profil/adresse")

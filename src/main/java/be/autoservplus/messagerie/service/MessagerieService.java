@@ -18,7 +18,9 @@ import be.autoservplus.messagerie.repository.ConversationRepository;
 import be.autoservplus.messagerie.service.dto.ConversationVue;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.notification.service.NotificationService;
+import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
+import be.autoservplus.reservation.repository.RdvRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -30,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -74,7 +77,7 @@ public class MessagerieService {
     private final ConversationMapper mapper;
     private final CompteurAnnuel compteur;
     private final Clock horloge;
-    private final be.autoservplus.reservation.repository.RdvRepository rendezVous;
+    private final RdvRepository rendezVous;
     private final FilDuRendezVous filDuRendezVous;
 
     public MessagerieService(ConversationRepository conversations,
@@ -86,7 +89,7 @@ public class MessagerieService {
                              ConversationMapper mapper,
                              CompteurAnnuel compteur,
                              Clock horloge,
-                             be.autoservplus.reservation.repository.RdvRepository rendezVous,
+                             RdvRepository rendezVous,
                              FilDuRendezVous filDuRendezVous) {
         this.rendezVous = rendezVous;
         this.filDuRendezVous = filDuRendezVous;
@@ -170,7 +173,7 @@ public class MessagerieService {
      *
      * @param fil fil déjà ouvert pour ce rendez-vous ou son dossier, que le même bouton rouvre
      */
-    public record RendezVousDuFil(UUID reference, String numero, java.time.LocalDateTime debut, String vehicule,
+    public record RendezVousDuFil(UUID reference, String numero, LocalDateTime debut, String vehicule,
                                   UUID fil) {
     }
 
@@ -185,7 +188,7 @@ public class MessagerieService {
         UUID fil = filDuRendezVous.duRendezVous(rdv, interventions.findByRdvId(rdv.getId()))
                 .map(Conversation::getReference).orElse(null);
         return new RendezVousDuFil(rdv.getReference(), rdv.getNumero(),
-                java.time.LocalDateTime.ofInstant(rdv.getDebut(), parametres.courants().zone()),
+                LocalDateTime.ofInstant(rdv.getDebut(), parametres.courants().zone()),
                 rdv.getVehicule().designation(), fil);
     }
 
@@ -217,7 +220,7 @@ public class MessagerieService {
         return fil.getReference();
     }
 
-    private be.autoservplus.reservation.domain.Rdv rdvDuMembre(String email, UUID referenceRdv) {
+    private Rdv rdvDuMembre(String email, UUID referenceRdv) {
         return rendezVous.findByReference(referenceRdv)
                 .filter(r -> r.getMembre().getEmail().equals(email))
                 .orElseThrow(() -> new RessourceIntrouvableException("Rdv", referenceRdv));
@@ -276,7 +279,7 @@ public class MessagerieService {
         notifierLesAdministrateurs(fil.getNumero(), fil.getReference());
     }
 
-    private void notifierLesAdministrateurs(String numeroFil, java.util.UUID referenceFil) {
+    private void notifierLesAdministrateurs(String numeroFil, UUID referenceFil) {
         List<Utilisateur> administrateurs = membres.findByTypeUtilisateurAndStatut(
                 TypeUtilisateur.ADMINISTRATEUR, StatutUtilisateur.ACTIF);
         if (administrateurs.isEmpty()) {

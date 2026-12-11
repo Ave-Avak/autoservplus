@@ -17,10 +17,14 @@ import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.PrestatairePaiementFictif;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +33,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -76,7 +81,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
     @Autowired private PanierService panierService;
     @Autowired private CommandeRepository commandes;
     @Autowired private PaiementRepository paiements;
-    @Autowired private be.autoservplus.vente.service.PrestatairePaiementFictif prestataireFictif;
+    @Autowired private PrestatairePaiementFictif prestataireFictif;
     @Autowired private JdbcTemplate jdbc;
 
     private Piece filtre;
@@ -216,7 +221,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         mvc.perform(post("/commande/{ref}/payer", reference).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + reference + "/confirmation"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .andExpect(MockMvcResultMatchers
                         .flash().attributeExists("erreur"));
 
         assertThat(tentativesDe(reference)).isEqualTo(1);
@@ -224,8 +229,8 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
                 .isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
     }
 
-    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
-    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
             "fr | Un paiement de cette commande est en cours de traitement chez le prestataire | Paiement en cours de traitement",
             "nl | Een betaling van deze bestelling wordt bij de betaaldienst verwerkt | Betaling in verwerking",
             "en | A payment for this order is being processed by the payment provider | Payment being processed"
@@ -237,28 +242,28 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         mvc.perform(post(urlPaiement).with(csrf()).param("issue", "ATTENTE"))
                 .andExpect(status().is3xxRedirection());
         mvc.perform(get("/commande/{ref}/retour", reference))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .andExpect(MockMvcResultMatchers
                         .flash().attributeCount(0));
 
         mvc.perform(get("/commande/{ref}/confirmation", reference).param("lang", langue))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(phrase)))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
+                .andExpect(content().string(Matchers.not(
                         containsString("/commande/" + reference + "/payer"))));
         mvc.perform(get("/commandes").param("lang", langue))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(mention)))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
+                .andExpect(content().string(Matchers.not(
                         containsString("/commande/" + reference + "/payer"))));
         mvc.perform(get("/commandes/{ref}", reference).param("lang", langue))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(phrase)))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
+                .andExpect(content().string(Matchers.not(
                         containsString("/commande/" + reference + "/payer"))));
     }
 
-    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
-    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
             "fr | Votre paiement a échoué. Vous pouvez réessayer. | Paiement échoué | Réessayer le paiement",
             "nl | Uw betaling is mislukt. U kunt het opnieuw proberen. | Betaling mislukt | Betaling opnieuw proberen",
             "en | Your payment failed. You can try again. | Payment failed | Retry payment"
@@ -312,7 +317,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         mvc.perform(post("/commande/{ref}/payer", reference).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + reference + "/confirmation"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .andExpect(MockMvcResultMatchers
                         .flash().attributeExists("succes"));
 
         assertThat(commandes.findByReference(reference).orElseThrow().getStatut())
@@ -394,7 +399,7 @@ class ParcoursPaiementSimuleIT extends SocleIntegration {
         mvc.perform(get("/commande/{ref}/confirmation", reference))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
-                        org.hamcrest.Matchers.not(containsString("/payer"))));
+                        Matchers.not(containsString("/payer"))));
     }
 
     @Test

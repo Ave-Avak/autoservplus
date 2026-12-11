@@ -1,13 +1,18 @@
 package be.autoservplus.retractation.service;
 
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.communication.service.DetailsAccuseRetractationCourriel;
+import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.reservation.domain.ParametreAtelier;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.vente.domain.Commande;
+import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,8 +20,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -56,9 +64,9 @@ class RetractationServiceTest {
     @Mock private ParametreAtelierRepository parametres;
     @Mock private CommandeRepository commandes;
     @Mock private DemandeAnnulationRepository demandes;
-    @Mock private be.autoservplus.intervention.repository.InterventionRepository interventionsRepo;
-    @Mock private be.autoservplus.communication.service.ServiceCourriel courriel;
-    @Mock private org.springframework.context.ApplicationEventPublisher evenements;
+    @Mock private InterventionRepository interventionsRepo;
+    @Mock private ServiceCourriel courriel;
+    @Mock private ApplicationEventPublisher evenements;
 
     private RetractationService service;
 
@@ -114,8 +122,8 @@ class RetractationServiceTest {
 
             service.demander("marie@exemple.be", commande.getReference(), "trop cher");
 
-            var accuse = org.mockito.ArgumentCaptor.forClass(
-                    be.autoservplus.communication.service.DetailsAccuseRetractationCourriel.class);
+            var accuse = ArgumentCaptor.forClass(
+                    DetailsAccuseRetractationCourriel.class);
             verify(courriel).envoyerAccuseRetractation(accuse.capture());
             assertThat(accuse.getValue().adresseEmail()).isEqualTo("marie@exemple.be");
             assertThat(accuse.getValue().nomMembre()).isEqualTo("Marie Dupont");
@@ -170,8 +178,8 @@ class RetractationServiceTest {
     /** La commande porte une prestation : son délai se calcule depuis la conclusion. */
     private void commandeDePrestations(Commande commande) {
         when(commandes.lignesServiceDe(commande)).thenReturn(List.of(
-                org.mockito.Mockito.mock(be.autoservplus.vente.domain.LignePanier.class)));
-        when(parametres.courants()).thenReturn(new be.autoservplus.reservation.domain.ParametreAtelier());
+                Mockito.mock(LignePanier.class)));
+        when(parametres.courants()).thenReturn(new ParametreAtelier());
     }
 
     /** Prestation commandée à l'instant donné, payée dans la foulée. */
@@ -189,10 +197,10 @@ class RetractationServiceTest {
     private boolean demandeAcceptee(Commande commande, String instant) {
         RetractationService aLInstant = new RetractationService(commandes, demandes, interventionsRepo,
                 courriel, parametres, evenements, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
-        org.mockito.Mockito.lenient()
+        Mockito.lenient()
                 .when(demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE))
                 .thenReturn(false);
-        org.mockito.Mockito.lenient().when(demandes.save(any(DemandeAnnulation.class)))
+        Mockito.lenient().when(demandes.save(any(DemandeAnnulation.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         try {
             aLInstant.demander("marie@exemple.be", commande.getReference(), null);
@@ -329,10 +337,10 @@ class RetractationServiceTest {
             Commande commande = commandePayeeIlYA(30);
             commandeExiste(commande);
             // Les lignes de prestation ne sont plus lues : la présence de pièces décide.
-            org.mockito.Mockito.lenient().when(commandes.lignesServiceDe(commande)).thenReturn(List.of(
-                    org.mockito.Mockito.mock(be.autoservplus.vente.domain.LignePanier.class)));
+            Mockito.lenient().when(commandes.lignesServiceDe(commande)).thenReturn(List.of(
+                    Mockito.mock(LignePanier.class)));
             when(commandes.lignesDe(commande)).thenReturn(List.of(
-                    org.mockito.Mockito.mock(be.autoservplus.vente.domain.LignePanier.class)));
+                    Mockito.mock(LignePanier.class)));
             when(demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE))
                     .thenReturn(false);
             when(demandes.save(any(DemandeAnnulation.class)))

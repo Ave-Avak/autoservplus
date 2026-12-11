@@ -8,12 +8,15 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.match.MockRestRequestMatchers;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -80,7 +83,7 @@ class MollieGatewayTest {
         @DisplayName("un jeton d organisation transmet profileId et testmode")
         void jetonOrganisation() {
             serveur.expect(requestTo(API + "/payments"))
-                    .andExpect(method(org.springframework.http.HttpMethod.POST))
+                    .andExpect(method(HttpMethod.POST))
                     // Sans profileId, Mollie refuse : un jeton d organisation ne
                     // designe aucun profil de site.
                     .andExpect(jsonPath("$.profileId").value("pfl_demo"))
@@ -293,7 +296,7 @@ class MollieGatewayTest {
             assertThat(etat.statut()).isEqualTo(StatutPaiement.INITIE);
             assertThat(etat.urlPaiement()).isNull();
             assertThat(etat.annulable()).isFalse();
-            assertThat(etat.expireLe()).isEqualTo(java.time.Instant.parse("2026-12-03T23:22:17Z"));
+            assertThat(etat.expireLe()).isEqualTo(Instant.parse("2026-12-03T23:22:17Z"));
         }
 
         @Test
@@ -393,7 +396,7 @@ class MollieGatewayTest {
         @DisplayName("un jeton d'organisation annule par DELETE, le mode test dans le corps")
         void annulationJetonOrganisation() {
             serveur.expect(requestTo(API + "/payments/tr_reel1"))
-                    .andExpect(method(org.springframework.http.HttpMethod.DELETE))
+                    .andExpect(method(HttpMethod.DELETE))
                     .andExpect(jsonPath("$.testmode").value(true))
                     .andRespond(withSuccess(paiementJson("canceled"), MediaType.APPLICATION_JSON));
 
@@ -408,8 +411,8 @@ class MollieGatewayTest {
         @DisplayName("une clé API annule par DELETE sans corps")
         void annulationCleApi() {
             serveur.expect(requestTo(API + "/payments/tr_reel1"))
-                    .andExpect(method(org.springframework.http.HttpMethod.DELETE))
-                    .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers
+                    .andExpect(method(HttpMethod.DELETE))
+                    .andExpect(MockRestRequestMatchers
                             .content().string(""))
                     .andRespond(withSuccess(paiementJson("canceled"), MediaType.APPLICATION_JSON));
 
@@ -446,7 +449,7 @@ class MollieGatewayTest {
         @DisplayName("le Refund porte la cle derivee du paiement et pas de profileId")
         void refund() {
             serveur.expect(requestTo(API + "/payments/tr_reel1/refunds"))
-                    .andExpect(method(org.springframework.http.HttpMethod.POST))
+                    .andExpect(method(HttpMethod.POST))
                     .andExpect(jsonPath("$.amount.value").value("80.21"))
                     .andExpect(jsonPath("$.testmode").value(true))
                     // Le Refund se rattache au paiement d origine, qui porte deja son

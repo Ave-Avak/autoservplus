@@ -29,6 +29,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -140,7 +141,7 @@ class NotificationInterventionIT extends SocleIntegration {
         assertThat(details.documentFinDeTravaux().typeMime()).isEqualTo("application/pdf");
         assertThat(details.documentFinDeTravaux().nomFichier()).endsWith(".pdf");
         assertThat(new String(details.documentFinDeTravaux().contenu(), 0, 4,
-                java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+                StandardCharsets.US_ASCII)).isEqualTo("%PDF");
         assertThat(details.cheminSuivi()).isEqualTo("/mes-interventions/" + ref);
         assertThat(interventions.findByReference(ref).orElseThrow().getStatut())
                 .isEqualTo(StatutIntervention.TERMINEE);

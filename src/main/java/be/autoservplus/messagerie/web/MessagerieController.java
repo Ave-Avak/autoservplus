@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
@@ -75,7 +76,7 @@ public class MessagerieController {
             }
             if (formulaire.getSujet() == null || formulaire.getSujet().isBlank()) {
                 formulaire.setSujet(msg("messagerie.sujet.rendez-vous", rdv.numero(),
-                        rdv.debut().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")), rdv.vehicule()));
+                        rdv.debut().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), rdv.vehicule()));
             }
         }
         modele.addAttribute("titre", msg("messagerie.nouveau.titre"));

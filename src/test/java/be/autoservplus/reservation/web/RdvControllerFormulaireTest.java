@@ -4,6 +4,7 @@ import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
+import org.hamcrest.Matchers;
 import org.springframework.validation.BindingResult;
 import be.autoservplus.reservation.service.AdresseRequisePourReserverException;
 import be.autoservplus.reservation.service.LimiteDemandesEnAttenteException;
@@ -14,6 +15,7 @@ import be.autoservplus.reservation.service.VehiculeService;
 import be.autoservplus.reservation.web.dto.RdvForm;
 import be.autoservplus.reservation.web.dto.VehiculeVue;
 import be.autoservplus.reservation.service.dto.ConditionsReservation;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -78,7 +81,7 @@ class RdvControllerFormulaireTest {
     @MockitoBean private RdvService rdvs;
     @MockitoBean private VehiculeService vehicules;
     @MockitoBean private ExportAgendaService agendas;
-    @MockitoBean private be.autoservplus.vente.service.RendezVousCommandeService commandesAPlanifier;
+    @MockitoBean private RendezVousCommandeService commandesAPlanifier;
 
     @BeforeEach
     void confirmationAutomatique() {
@@ -109,7 +112,7 @@ class RdvControllerFormulaireTest {
                 .andExpect(content().string(containsString("value=\"2026-09-15\" checked")))
                 .andExpect(content().string(containsString("value=\"2026-09-17\"")))
                 .andExpect(content().string(containsString("Prochaine disponibilité")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("type=\"date\""))));
+                .andExpect(content().string(Matchers.not(containsString("type=\"date\""))));
     }
 
     @Test
@@ -123,7 +126,7 @@ class RdvControllerFormulaireTest {
         mvc.perform(get("/mes-rendez-vous/nouveau").param("prestation", vidange.toString()))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("formulaire",
-                        org.hamcrest.Matchers.hasProperty("prestations", org.hamcrest.Matchers.contains(vidange))));
+                        Matchers.hasProperty("prestations", Matchers.contains(vidange))));
     }
 
     @Test
@@ -136,7 +139,7 @@ class RdvControllerFormulaireTest {
         mvc.perform(get("/mes-rendez-vous/nouveau").param("prestation", "pas-une-reference"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("formulaire",
-                        org.hamcrest.Matchers.hasProperty("prestations", org.hamcrest.Matchers.empty())));
+                        Matchers.hasProperty("prestations", Matchers.empty())));
     }
 
     // --- routage des refus metier vers les champs du formulaire -----------------------
@@ -157,7 +160,7 @@ class RdvControllerFormulaireTest {
                         "DIESEL", (short) 2020, 100000, null, "VW Golf (1-ABC-123)")));
     }
 
-    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+    private MockHttpServletRequestBuilder
             postReservation() {
         return post("/mes-rendez-vous/nouveau").with(csrf())
                 .param("vehicule", UUID.randomUUID().toString())

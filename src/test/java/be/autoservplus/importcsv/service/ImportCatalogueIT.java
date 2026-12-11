@@ -4,6 +4,7 @@ import be.autoservplus.catalogue.domain.Traductions;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.importcsv.service.dto.RapportImport;
 import be.autoservplus.support.SocleIntegration;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -293,7 +294,7 @@ class ImportCatalogueIT extends SocleIntegration {
                     .extracting(e -> ((ImportRefuseException) e).rapport())
                     .extracting(RapportImport::erreurs);
 
-            erreur.asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+            erreur.asInstanceOf(InstanceOfAssertFactories.LIST)
                     .hasSize(1)
                     .first()
                     .hasToString("LigneEnErreur[ligne=2, motif=Colonne « taux_tva » : "

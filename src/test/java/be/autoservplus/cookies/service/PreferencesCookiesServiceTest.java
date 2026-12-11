@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
@@ -72,7 +73,7 @@ class PreferencesCookiesServiceTest {
 
     private List<Consentement> preuvesEcrites() {
         ArgumentCaptor<Consentement> capture = ArgumentCaptor.forClass(Consentement.class);
-        verify(consentements, org.mockito.Mockito.atLeastOnce()).save(capture.capture());
+        verify(consentements, Mockito.atLeastOnce()).save(capture.capture());
         return capture.getAllValues();
     }
 

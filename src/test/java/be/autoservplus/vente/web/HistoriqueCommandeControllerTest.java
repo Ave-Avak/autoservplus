@@ -12,6 +12,7 @@ import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.web.dto.CommandeHistoriqueVue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -63,7 +65,7 @@ class HistoriqueCommandeControllerTest {
     @MockitoBean private RendezVousCommandeService rendezVous;
 
     private static CommandeHistoriqueVue ligne(UUID reference, String numero, StatutCommande statut) {
-        return new CommandeHistoriqueVue(reference, numero, java.time.LocalDateTime.of(2026, 8, 22, 10, 0), "48,38 €",
+        return new CommandeHistoriqueVue(reference, numero, LocalDateTime.of(2026, 8, 22, 10, 0), "48,38 €",
                 statut, SituationPaiement.de(statut, null), null, null);
     }
 
@@ -111,9 +113,9 @@ class HistoriqueCommandeControllerTest {
 
         // Jamais un identifiant de requete : sans cela, changer un parametre dans
         // l URL suffirait a lire l historique de n importe qui.
-        org.mockito.Mockito.verify(commandes).historiqueDuMembre("marie@exemple.be");
-        org.mockito.Mockito.verify(factures).facturesDuMembre("marie@exemple.be");
-        org.mockito.Mockito.verify(retractations).etatsDuMembre("marie@exemple.be");
+        Mockito.verify(commandes).historiqueDuMembre("marie@exemple.be");
+        Mockito.verify(factures).facturesDuMembre("marie@exemple.be");
+        Mockito.verify(retractations).etatsDuMembre("marie@exemple.be");
     }
 
     @Test

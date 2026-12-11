@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -118,7 +119,7 @@ class TableauDeBordIT extends SocleIntegration {
                 indicateurs.nouveauxClients(DEBUT, FIN);
                 indicateurs.commandesPayees(DEBUT, FIN);
                 indicateurs.chiffreAffaireParCategorie(DEBUT, FIN, "en");
-                indicateurs.chiffreAffaireParJour(DEBUT, FIN, java.time.ZoneId.of("Europe/Brussels"));
+                indicateurs.chiffreAffaireParJour(DEBUT, FIN, ZoneId.of("Europe/Brussels"));
             }).doesNotThrowAnyException();
         }
 

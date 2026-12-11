@@ -2,7 +2,9 @@ package be.autoservplus.reservation.domain;
 
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.PrestationALHeureRefuseeException;
 import be.autoservplus.catalogue.domain.TypeCategorie;
+import be.autoservplus.catalogue.domain.UnitePrestation;
 import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
@@ -74,10 +76,10 @@ class RdvTest {
         @DisplayName("refuse une prestation à l'heure, qui ne se réserve pas (Q-H-36)")
         void refusePrestationALHeure() {
             Prestation mainDOeuvre = new Prestation(entretien, "MO", "Main-d'œuvre",
-                    new BigDecimal("65.00"), 60, be.autoservplus.catalogue.domain.UnitePrestation.HEURE);
+                    new BigDecimal("65.00"), 60, UnitePrestation.HEURE);
 
             assertThatThrownBy(() -> rdvDe(vidange, mainDOeuvre))
-                    .isInstanceOf(be.autoservplus.catalogue.domain.PrestationALHeureRefuseeException.class);
+                    .isInstanceOf(PrestationALHeureRefuseeException.class);
         }
 
         @Test

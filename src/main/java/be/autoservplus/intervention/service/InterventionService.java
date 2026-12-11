@@ -42,6 +42,7 @@ import be.autoservplus.intervention.web.dto.DemandeValidationVue;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
 import be.autoservplus.intervention.web.dto.InterventionVueMembre;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
@@ -60,6 +61,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -78,6 +80,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Gestion administrative des interventions : creation depuis un RDV honore
@@ -181,15 +184,15 @@ public class InterventionService {
      * fixe son rendez-vous, ou de la réservation au paiement, hors de toute session. Le
      * rendez-vous a été contrôlé par l'appelant, et rien n'est rendu à l'écran.</p>
      */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY)
     @PreAuthorize("permitAll()")
     public Intervention ouvrirPourLeRendezVousPaye(Rdv rdv) {
         Optional<Intervention> existant = interventions.findByRdvId(rdv.getId());
         if (existant.isPresent()) {
             return existant.get();
         }
-        java.util.Set<Long> lignesDuRdv = rdv.getLignes().stream().map(l -> l.getLigneCommandeId())
-                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        Set<Long> lignesDuRdv = rdv.getLignes().stream().map(l -> l.getLigneCommandeId())
+                .filter(Objects::nonNull).collect(Collectors.toSet());
         if (!lignesDuRdv.isEmpty()) {
             for (Intervention ancien : interventions.dossiersPlanifiesDesLignes(lignesDuRdv)) {
                 if (!RENDEZ_VOUS_TOMBES.contains(ancien.getRdv().getStatut())) {
@@ -221,11 +224,11 @@ public class InterventionService {
     }
 
     /** Rendez-vous tombés avant les travaux : leur dossier planifié suit le suivant. */
-    private static final java.util.Set<be.autoservplus.reservation.domain.StatutRdv> RENDEZ_VOUS_TOMBES =
-            java.util.EnumSet.of(be.autoservplus.reservation.domain.StatutRdv.ANNULE,
-                    be.autoservplus.reservation.domain.StatutRdv.REFUSE,
-                    be.autoservplus.reservation.domain.StatutRdv.EXPIRE,
-                    be.autoservplus.reservation.domain.StatutRdv.ABSENT);
+    private static final Set<StatutRdv> RENDEZ_VOUS_TOMBES =
+            EnumSet.of(StatutRdv.ANNULE,
+                    StatutRdv.REFUSE,
+                    StatutRdv.EXPIRE,
+                    StatutRdv.ABSENT);
 
     // --- creation depuis un RDV (idempotente) -----------------------------------------
 
@@ -479,7 +482,7 @@ public class InterventionService {
      * Facture d'atelier vue par le titulaire, au suivi de son intervention (Q-H-48). Même
      * contrôle d'appartenance que le suivi : une intervention d'autrui répond 404.
      */
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public Optional<FactureAtelierVue> factureAtelierDuMembre(UUID reference, String email) {
         return factures.factureDe(chargerPourMembre(reference, email)).map(this::vueFacture);
     }
@@ -499,7 +502,7 @@ public class InterventionService {
      * Même question pour le suivi du titulaire, avec le même contrôle d'appartenance que le
      * suivi : une intervention d'autrui répond 404.
      */
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public boolean documentDeClotureDuMembre(UUID reference, String email) {
         return chargerPourMembre(reference, email).porteSonDocumentDeCloture();
     }
@@ -668,7 +671,7 @@ public class InterventionService {
      *
      * @return le nombre de dossiers annulés
      */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY)
     public int annulerLesDossiersPlanifiesDeLaCommande(Long commandeId) {
         int annules = 0;
         for (Intervention it : interventions.dossiersPlanifiesDeLaCommande(commandeId)) {
@@ -930,7 +933,7 @@ public class InterventionService {
      * {@link RessourceIntrouvableException} (404, meme code qu une reference
      * inconnue) pour ne pas confirmer l existence de la reference.
      */
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public InterventionVueMembre interventionDuMembre(UUID reference, String email) {
         Intervention it = chargerPourMembre(reference, email);
         // La chronologie (F17) est chargee ici, dans la transaction readOnly, et
@@ -944,7 +947,7 @@ public class InterventionService {
      * Vérifie que le membre est le titulaire de l'intervention, pour un appelant qui sert
      * une ressource rattachée (photo). Même réponse qu'une référence inconnue sinon.
      */
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public void exigerTitulaire(UUID reference, String email) {
         chargerPourMembre(reference, email);
     }
@@ -955,7 +958,7 @@ public class InterventionService {
      * Detail du depassement soumis au membre. Refuse si aucune reponse n est attendue :
      * on ne presente pas un ecran de decision sur une intervention qui n a rien demande.
      */
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public DemandeValidationVue demandeValidation(UUID reference, String email) {
         Intervention it = chargerPourMembre(reference, email);
         if (it.getStatut() != StatutIntervention.ATTENTE_VALIDATION_MEMBRE) {
@@ -965,7 +968,7 @@ public class InterventionService {
     }
 
     @Transactional
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public Intervention validerDepassement(UUID reference, String email) {
         Intervention it = chargerPourMembre(reference, email);
         StatutIntervention avant = it.getStatut();
@@ -975,7 +978,7 @@ public class InterventionService {
     }
 
     @Transactional
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public Intervention refuserDepassement(UUID reference, String email) {
         Intervention it = chargerPourMembre(reference, email);
         StatutIntervention avant = it.getStatut();
@@ -1014,7 +1017,7 @@ public class InterventionService {
      * Renvoie la reference de l intervention si elle existe et appartient au membre,
      * sinon {@link RessourceIntrouvableException} (404).
      */
-    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public UUID referenceParRdvDuMembre(UUID rdvReference, String email) {
         Intervention it = interventions.findByRdvReference(rdvReference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Intervention pour RDV", rdvReference));

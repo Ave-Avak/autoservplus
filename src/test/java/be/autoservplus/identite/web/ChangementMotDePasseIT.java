@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -99,7 +100,7 @@ class ChangementMotDePasseIT extends SocleIntegration {
     void succes() throws Exception {
         MockHttpSession session = new MockHttpSession();
         String idAvant = session.getId();
-        User principal = new User(membre.getEmail(), "x", java.util.List.of());
+        User principal = new User(membre.getEmail(), "x", List.of());
         registre.registerNewSession("autre-navigateur-" + membre.getId(), principal);
 
         changer(session, ACTUEL, NOUVEAU, NOUVEAU).andExpect(redirectedUrl("/mon-profil"));

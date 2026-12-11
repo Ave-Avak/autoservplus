@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.context.support.StaticMessageSource;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -114,10 +118,10 @@ class AnonymisationUtilisateurTest {
         // nomComplet() compose pour le back-office, et la cle i18n que resolvent les
         // documents. Ce test interdit qu elles s ecartent l une de l autre.
         Properties fr = new Properties();
-        try (var flux = new java.io.InputStreamReader(
-                java.nio.file.Files.newInputStream(
-                        java.nio.file.Path.of("src/main/resources/i18n/messages.properties")),
-                java.nio.charset.StandardCharsets.UTF_8)) {
+        try (var flux = new InputStreamReader(
+                Files.newInputStream(
+                        Path.of("src/main/resources/i18n/messages.properties")),
+                StandardCharsets.UTF_8)) {
             fr.load(flux);
         }
 

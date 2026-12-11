@@ -43,6 +43,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -175,7 +177,7 @@ class AvisRendezVousIT extends SocleIntegration {
         verify(courriel).envoyerAccuseRdvConfirme(any(), argThat(d -> d.numero().equals(rdv.getNumero())),
                 argThat(piece -> piece != null && piece.nomFichier().endsWith(".ics")
                         && piece.typeMime().equals("text/calendar")
-                        && new String(piece.contenu(), java.nio.charset.StandardCharsets.UTF_8).contains("BEGIN:VEVENT")));
+                        && new String(piece.contenu(), StandardCharsets.UTF_8).contains("BEGIN:VEVENT")));
         verify(courriel, never()).envoyerAccuseDemandeRdv(any(), any(), any());
         verify(courriel).envoyerAvisNouvelleDemandeAuGarage(any(), any(), eq(true), any());
     }
@@ -273,7 +275,7 @@ class AvisRendezVousIT extends SocleIntegration {
     void relanceAMiDelai() {
         Rdv rdv = enAttente("RDV-AVI-0201", MAINTENANT.plus(Duration.ofDays(5)), MAINTENANT.plus(Duration.ofHours(2)));
         // Demande faite il y a quatre heures : l'attente commence avec elle.
-        java.sql.Timestamp ilYAQuatreHeures = java.sql.Timestamp.from(MAINTENANT.minus(Duration.ofHours(4)));
+        Timestamp ilYAQuatreHeures = Timestamp.from(MAINTENANT.minus(Duration.ofHours(4)));
         jdbc.update("UPDATE rdv SET created_at = ?, en_attente_depuis = ? WHERE id = ?",
                 ilYAQuatreHeures, ilYAQuatreHeures, rdv.getId());
 

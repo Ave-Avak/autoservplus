@@ -29,9 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -88,7 +90,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /admin/interventions rend la liste sans erreur de template")
     void listeInterventions() throws Exception {
-        mvc.perform(get("/admin/interventions").locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/admin/interventions").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<h1>Interventions</h1>")))
                 // Le numéro du dossier mène au dossier (règle 10 des écrans).
@@ -98,7 +100,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("liste : une intervention née d'un rendez-vous en donne le numéro, pas « Entrée directe »")
     void origineRendezVous() throws Exception {
-        mvc.perform(get("/admin/interventions").locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/admin/interventions").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("RDV : <span class=\"identifiant\">RDV-INT-0001</span>")))
                 .andExpect(content().string(not(containsString("Entrée directe"))));
@@ -111,7 +113,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
         jdbc.update("UPDATE intervention SET rdv_id = NULL WHERE reference = ?", reference);
         entites.clear();
 
-        mvc.perform(get("/admin/interventions").locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/admin/interventions").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Entrée directe")))
                 .andExpect(content().string(containsString("Marie Dupont")))
@@ -121,7 +123,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /admin/interventions/{ref} rend le detail avec les lignes pre-remplies")
     void detailIntervention() throws Exception {
-        mvc.perform(get("/admin/interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/admin/interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("marie@exemple.be")))
                 .andExpect(content().string(containsString("Vidange")))
@@ -136,7 +138,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("PLANIFIEE : pas de formulaire d'ajout de ligne, mais l'explication (RM-14)")
     void ajoutDeLigneMasqueEnPlanifiee() throws Exception {
-        mvc.perform(get("/admin/interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/admin/interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Ajouter une prestation"))))
                 .andExpect(content().string(containsString(
@@ -149,10 +151,10 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
     @DisplayName("EN_COURS : le formulaire d'ajout de ligne apparait")
     void ajoutDeLigneVisibleEnCours() throws Exception {
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         interventions.saveAndFlush(it);
 
-        mvc.perform(get("/admin/interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/admin/interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ajouter une prestation")))
                 .andExpect(content().string(not(containsString(

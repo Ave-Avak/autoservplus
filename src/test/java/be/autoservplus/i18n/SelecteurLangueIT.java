@@ -91,7 +91,7 @@ class SelecteurLangueIT extends SocleIntegration {
                     .andReturn().getRequest().getSession();
 
             mvc.perform(get("/mentions-legales").session(
-                                    (org.springframework.mock.web.MockHttpSession) session)
+                                    (MockHttpSession) session)
                             .with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(content().string(containsString("Wettelijke vermeldingen")))
                     .andExpect(content().string(containsString("<html lang=\"nl\"")));

@@ -258,7 +258,7 @@ public interface CommandeRepository extends JpaRepository<Commande, Long>, Comma
 
     /** Commandes de ces lignes payées en ligne, en pratique une seule. */
     @Query("SELECT DISTINCT lp.commande FROM LignePanier lp WHERE lp.id IN :lignes")
-    List<Commande> commandesDesLignes(@Param("lignes") java.util.Collection<Long> lignes);
+    List<Commande> commandesDesLignes(@Param("lignes") Collection<Long> lignes);
 
     /** Rendez-vous qui exécutent au moins une ligne de la commande, du plus ancien au plus récent. */
     @Query("""

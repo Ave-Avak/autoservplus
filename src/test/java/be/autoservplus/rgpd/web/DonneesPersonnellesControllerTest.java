@@ -4,9 +4,11 @@ import be.autoservplus.rgpd.service.ExportDonneesService;
 import be.autoservplus.rgpd.service.ExportTropRecentException;
 import be.autoservplus.rgpd.service.ReauthentificationEchoueeException;
 import be.autoservplus.rgpd.service.dto.FichierExport;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -79,7 +81,7 @@ class DonneesPersonnellesControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         Locale.setDefault(Locale.FRANCE);
     }
 
@@ -108,7 +110,7 @@ class DonneesPersonnellesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("exportPossible", false))
                 .andExpect(model().attribute("message",
-                        org.hamcrest.Matchers.containsString("3 h 12 min")));
+                        Matchers.containsString("3 h 12 min")));
     }
 
     @Test
@@ -124,9 +126,9 @@ class DonneesPersonnellesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/zip"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        org.hamcrest.Matchers.containsString("attachment")))
+                        Matchers.containsString("attachment")))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        org.hamcrest.Matchers.containsString("mes-donnees-2026-08-22.zip")))
+                        Matchers.containsString("mes-donnees-2026-08-22.zip")))
                 .andExpect(content().bytes(contenu));
 
         // L'identite vient du contexte de securite, jamais d'un parametre.
@@ -164,7 +166,7 @@ class DonneesPersonnellesControllerTest {
         mvc.perform(get("/mes-donnees").locale(Locale.FRANCE).param("erreur", "limite"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("erreur",
-                        org.hamcrest.Matchers.containsString("23 h 5 min")));
+                        Matchers.containsString("23 h 5 min")));
     }
 
     @Test

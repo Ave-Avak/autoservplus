@@ -6,6 +6,7 @@ import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
+import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.*;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -281,7 +283,7 @@ class RdvServiceIT extends SocleIntegration {
     void refuseLeVehiculeDAutrui() {
         assertThatThrownBy(() -> service.reserver("paul@exemple.be", golf.getReference(),
                 List.of(vidange.getReference()), dimanche10h, null))
-                .isInstanceOf(be.autoservplus.common.exception.RessourceIntrouvableException.class);
+                .isInstanceOf(RessourceIntrouvableException.class);
     }
 
     @Test
@@ -295,7 +297,7 @@ class RdvServiceIT extends SocleIntegration {
         assertThat(service.prestationPreselectionnee(vidange.getReference().toString()))
                 .contains(vidange.getReference());
         assertThat(service.prestationPreselectionnee(retiree.getReference().toString())).isEmpty();
-        assertThat(service.prestationPreselectionnee(java.util.UUID.randomUUID().toString())).isEmpty();
+        assertThat(service.prestationPreselectionnee(UUID.randomUUID().toString())).isEmpty();
         assertThat(service.prestationPreselectionnee("pas-une-reference")).isEmpty();
         assertThat(service.prestationPreselectionnee(null)).isEmpty();
     }

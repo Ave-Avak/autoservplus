@@ -46,6 +46,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -274,7 +275,7 @@ class RdvConcurrenceIT extends SocleIntegration {
 
     // --- outillage ---------------------------------------------------------------------
 
-    private UUID demande(java.time.LocalDateTime debutLocal) {
+    private UUID demande(LocalDateTime debutLocal) {
         Instant debut = debutLocal.atZone(BRUXELLES).toInstant();
         return reservations.reserver(marie.getEmail(), golf.getReference(),
                 List.of(vidange.getReference()), debut, null).getReference();

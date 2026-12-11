@@ -5,9 +5,12 @@ import be.autoservplus.communication.service.DetailsConfirmationCommande;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.repository.CommandeRepository;
+import be.autoservplus.vente.repository.PaiementRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +41,7 @@ class NotificationPaiementListenerTest {
     @Mock private CommandeRepository commandes;
     @Mock private ServiceCourriel courriel;
     @Mock private ConfirmationCommande confirmation;
-    @Mock private be.autoservplus.vente.repository.PaiementRepository paiements;
+    @Mock private PaiementRepository paiements;
 
     private NotificationPaiementListener listener;
     private Commande commande;
@@ -82,7 +85,7 @@ class NotificationPaiementListenerTest {
     @Test
     @DisplayName("paiement reçu après annulation : un avis au membre, un avis au garage")
     void avisDuPaiementApresAnnulation() {
-        be.autoservplus.vente.domain.Paiement paiement = new be.autoservplus.vente.domain.Paiement(
+        Paiement paiement = new Paiement(
                 commande, commande.getMontantTvac(), Instant.parse("2026-09-14T09:00:00Z"));
         when(paiements.findByReference(paiement.getReference())).thenReturn(Optional.of(paiement));
         doThrow(new RuntimeException("SMTP indisponible"))
@@ -92,23 +95,23 @@ class NotificationPaiementListenerTest {
                 paiement.getReference(), commande.getReference()))).doesNotThrowAnyException();
 
         verify(courriel).envoyerAvisPaiementApresAnnulation(commande.getMembre(),
-                "CMD-2026-0001", be.autoservplus.reservation.service.support.FormatageRdv.euros(commande.getMontantTvac()));
+                "CMD-2026-0001", FormatageRdv.euros(commande.getMontantTvac()));
         // L'échec du premier envoi n'empêche pas le second.
-        verify(courriel).envoyerAvisPaiementARembourserAuGarage("CMD-2026-0001", be.autoservplus.reservation.service.support.FormatageRdv.euros(commande.getMontantTvac()),
+        verify(courriel).envoyerAvisPaiementARembourserAuGarage("CMD-2026-0001", FormatageRdv.euros(commande.getMontantTvac()),
                 commande.getMembre().nomComplet());
     }
 
     @Test
     @DisplayName("remboursement après annulation : le membre est prévenu, un paiement introuvable est avalé")
     void avisDuRemboursement() {
-        be.autoservplus.vente.domain.Paiement paiement = new be.autoservplus.vente.domain.Paiement(
+        Paiement paiement = new Paiement(
                 commande, commande.getMontantTvac(), Instant.parse("2026-09-14T09:00:00Z"));
         when(paiements.findByReference(paiement.getReference())).thenReturn(Optional.of(paiement));
 
         listener.surRemboursementApresAnnulation(
                 new RemboursementApresAnnulationEvent(paiement.getReference()));
         verify(courriel).envoyerAvisRemboursementApresAnnulation(commande.getMembre(),
-                "CMD-2026-0001", be.autoservplus.reservation.service.support.FormatageRdv.euros(commande.getMontantTvac()));
+                "CMD-2026-0001", FormatageRdv.euros(commande.getMontantTvac()));
 
         UUID inconnu = UUID.randomUUID();
         when(paiements.findByReference(inconnu)).thenReturn(Optional.empty());

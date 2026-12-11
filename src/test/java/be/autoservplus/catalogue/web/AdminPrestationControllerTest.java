@@ -1,5 +1,7 @@
 package be.autoservplus.catalogue.web;
 
+import be.autoservplus.catalogue.domain.Traductions;
+import be.autoservplus.catalogue.domain.UnitePrestationFixeeException;
 import be.autoservplus.catalogue.service.AdminCatalogueService;
 import be.autoservplus.catalogue.service.DoublonCatalogueException;
 import be.autoservplus.catalogue.service.SuppressionRefuseeException;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -89,11 +92,11 @@ class AdminPrestationControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         vueVidange = new ArticleVueAdmin(REF, "VID", "Vidange", "Huile et filtre",
                 "ENTRETIEN", "Entretien", new BigDecimal("75.00"), new BigDecimal("90.75"),
                 new BigDecimal("21.00"), 60, null, null, null, true,
-                be.autoservplus.catalogue.domain.Traductions.aucune(), "FORFAIT", null, null, null);
+                Traductions.aucune(), "FORFAIT", null, null, null);
     }
 
     @Nested
@@ -257,7 +260,7 @@ class AdminPrestationControllerTest {
         @WithMockUser(roles = "ADMINISTRATEUR")
         @DisplayName("une unité changée est refusée sous le champ, le formulaire revient (V72)")
         void uniteChangeeRefusee() throws Exception {
-            doThrow(new be.autoservplus.catalogue.domain.UnitePrestationFixeeException("VID"))
+            doThrow(new UnitePrestationFixeeException("VID"))
                     .when(service).modifierPrestation(eq(REF), any());
 
             mvc.perform(post("/admin/catalogue/prestations/{ref}/modifier", REF).with(csrf())

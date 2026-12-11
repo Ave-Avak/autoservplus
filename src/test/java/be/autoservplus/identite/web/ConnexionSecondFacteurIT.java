@@ -9,6 +9,7 @@ import be.autoservplus.identite.mfa.Totp;
 import be.autoservplus.identite.repository.EvenementSecuriteCompteRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -131,8 +132,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         // Route publique LUE : l en-tete ne la traite pas comme une connexion.
         mvc.perform(get("/").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("href=\"/mon-compte\""))));
+                .andExpect(content().string(Matchers.not(
+                        Matchers.containsString("href=\"/mon-compte\""))));
 
         // Le contexte anonyme n a pas ete enregistre : l etape se reprend et aboutit.
         MvcResult fin = saisirCode(session, codeCourant(SECRET));
@@ -162,7 +163,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
             mvc.perform(get("/mon-profil/securite").locale(langue)
                             .with(user(membre.getEmail()).roles("MEMBRE")))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString(attendu)));
+                    .andExpect(content().string(Matchers.containsString(attendu)));
         }
     }
 
@@ -335,7 +336,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
                 .contains("Identifiants incorrects ou connexion temporairement bloquée.");
         var sessionApres = juste.getRequest().getSession(false);
         assertThat(sessionApres == null || sessionApres.getAttribute(
-                org.springframework.security.web.context.HttpSessionSecurityContextRepository
+                HttpSessionSecurityContextRepository
                         .SPRING_SECURITY_CONTEXT_KEY) == null).isTrue();
     }
 
@@ -363,8 +364,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
 
         mvc.perform(get("/connexion/etape/enrolement").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("<svg")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("one-time-code")));
+                .andExpect(content().string(Matchers.containsString("<svg")))
+                .andExpect(content().string(Matchers.containsString("one-time-code")));
         mvc.perform(get("/admin/comptes").session(session)).andExpect(redirectedUrl(EtapeConnexion.PREFIXE));
 
         Utilisateur enAttente = relire(admin);
@@ -466,9 +467,9 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
 
         MockHttpSession session = session(connecter(admin, MOT_DE_PASSE));
         mvc.perform(get("/connexion/etape/second-facteur").session(session).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("autocomplete=\"off\"")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.matchesRegex(REPLI_OUVERT))));
+                .andExpect(content().string(Matchers.containsString("autocomplete=\"off\"")))
+                .andExpect(content().string(Matchers.not(
+                        Matchers.matchesRegex(REPLI_OUVERT))));
 
         MvcResult refus = mvc.perform(post("/connexion/etape/second-facteur").session(session).with(csrf())
                 .locale(Locale.FRENCH).param("mode", "secours").param("code", "ZZZZ-ZZZZ")).andReturn();

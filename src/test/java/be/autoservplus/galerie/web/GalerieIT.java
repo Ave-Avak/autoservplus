@@ -8,6 +8,7 @@ import be.autoservplus.stockage.service.TypeFichierRefuseException;
 import be.autoservplus.support.SocleIntegration;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -199,7 +200,7 @@ class GalerieIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Content-Type", "image/jpeg"))
                     .andExpect(header().string("Cache-Control",
-                            org.hamcrest.Matchers.containsString("max-age")));
+                            Matchers.containsString("max-age")));
         }
 
         @Test

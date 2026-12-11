@@ -212,7 +212,7 @@ class CourrielSmtpIT extends SocleIntegration {
         String email = adresse();
 
         transport.transmettre(new Courriel("essai-pieces", email, "Marie", "Deux documents",
-                "Deux documents joints.", java.util.List.of(
+                "Deux documents joints.", List.of(
                         new PieceJointeCourriel("cgv.pdf", "application/pdf", "%PDF-1.4 a".getBytes()),
                         new PieceJointeCourriel("formulaire.pdf", "application/pdf",
                                 "%PDF-1.4 b".getBytes()))));

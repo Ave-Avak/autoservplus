@@ -22,6 +22,7 @@ import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -320,7 +321,7 @@ class EmissionFactureIT extends SocleIntegration {
             Facture relue = factures.findByReference(facture.getReference()).orElseThrow();
             assertThat(factureService.ventilationDe(relue).tranches())
                     .extracting(v -> v.taux().toPlainString(), v -> v.montantTva().toPlainString())
-                    .containsExactly(org.assertj.core.groups.Tuple.tuple("21", "10.29"));
+                    .containsExactly(Tuple.tuple("21", "10.29"));
             assertThat(factureService.lignesDuDocument(relue))
                     .singleElement()
                     .satisfies(ligne -> assertThat(ligne.toString()).contains("Vidange de test").contains("49.00"));
@@ -330,11 +331,11 @@ class EmissionFactureIT extends SocleIntegration {
                 .andExpect(content().string(containsString("Vidange de test")));
     }
 
-    private static org.assertj.core.groups.Tuple tuple6() {
-        return org.assertj.core.groups.Tuple.tuple("6", "3.00");
+    private static Tuple tuple6() {
+        return Tuple.tuple("6", "3.00");
     }
 
-    private static org.assertj.core.groups.Tuple tuple21() {
-        return org.assertj.core.groups.Tuple.tuple("21", "21.00");
+    private static Tuple tuple21() {
+        return Tuple.tuple("21", "21.00");
     }
 }

@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -172,7 +173,7 @@ class TelechargementFactureIT extends SocleIntegration {
         // Marqueur glisse dans le fichier archive : s il ressort au second appel,
         // c est bien le fichier conserve qui est servi et non un PDF refabrique.
         Path fichier = archive.resolve(cheminEnBase(facture));
-        byte[] marque = "%PDF-1.4 archive temoin".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] marque = "%PDF-1.4 archive temoin".getBytes(StandardCharsets.UTF_8);
         Files.write(fichier, marque);
 
         byte[] servi = mvc.perform(get("/factures/{ref}/pdf", facture.getReference()))

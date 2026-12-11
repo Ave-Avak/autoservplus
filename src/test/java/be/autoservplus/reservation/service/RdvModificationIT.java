@@ -26,6 +26,7 @@ import be.autoservplus.reservation.repository.PosteAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -54,6 +56,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -203,7 +206,7 @@ class RdvModificationIT extends SocleIntegration {
         // passée depuis longtemps.
         Instant ilYADixJours = MAINTENANT.minus(Duration.ofDays(10));
         jdbc.update("UPDATE rdv SET created_at = ?, en_attente_depuis = ? WHERE id = ?",
-                java.sql.Timestamp.from(ilYADixJours), java.sql.Timestamp.from(ilYADixJours), rdv.getId());
+                Timestamp.from(ilYADixJours), Timestamp.from(ilYADixJours), rdv.getId());
 
         reservations.modifier(rdv.getReference(), marie.getEmail(), le(30, 14, 0), rdv.getVersion());
 
@@ -213,7 +216,7 @@ class RdvModificationIT extends SocleIntegration {
                 .doesNotContain(rdv.getReference());
         assertThat(jdbc.queryForObject("""
                 SELECT created_at + (echeance_reponse - created_at) / 2 <= ? FROM rdv WHERE id = ?""",
-                Boolean.class, java.sql.Timestamp.from(MAINTENANT), rdv.getId()))
+                Boolean.class, Timestamp.from(MAINTENANT), rdv.getId()))
                 .as("mesurée depuis la création, la relance serait partie")
                 .isTrue();
         Instant miDelai = MAINTENANT.plus(Duration.between(MAINTENANT, relu.getEcheanceReponse()).dividedBy(2));
@@ -350,11 +353,11 @@ class RdvModificationIT extends SocleIntegration {
                         .param("date", "2026-09-29").param("lang", "nl")
                         .with(user(marie.getEmail())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Afspraak " + rdv.getNumero() + " verplaatsen")))
+                .andExpect(content().string(Matchers.containsString("Afspraak " + rdv.getNumero() + " verplaatsen")))
                 // Jour et mois dans la langue de l'interface, pas en français.
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                .andExpect(content().string(Matchers.containsString(
                         "Huidig tijdslot: dinsdag 29 september 2026, van 10:00 tot 11:00.")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                .andExpect(content().string(Matchers.containsString(
                         "name=\"version\" value=\"" + rdv.getVersion() + "\"")));
 
         mvc.perform(post("/mes-rendez-vous/{ref}/modifier", rdv.getReference())
@@ -397,7 +400,7 @@ class RdvModificationIT extends SocleIntegration {
     }
 
     @SafeVarargs
-    private List<Object> enMemeTemps(java.util.concurrent.Callable<?>... actions) throws Exception {
+    private List<Object> enMemeTemps(Callable<?>... actions) throws Exception {
         CountDownLatch depart = new CountDownLatch(1);
         ExecutorService fils = Executors.newFixedThreadPool(actions.length);
         try {

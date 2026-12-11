@@ -2,6 +2,7 @@ package be.autoservplus.api.securite;
 
 import be.autoservplus.api.domain.PorteeClefApi;
 import be.autoservplus.common.debit.PlafondDepasseException;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -59,7 +60,7 @@ class QuotaClefsApiTest {
 
         assertThatThrownBy(() -> quota.consommer(clef))
                 .isInstanceOfSatisfying(PlafondDepasseException.class, refus ->
-                        org.assertj.core.api.Assertions.assertThat(refus.secondesAvantNouvelEssai()).isBetween(1L, 60L));
+                        Assertions.assertThat(refus.secondesAvantNouvelEssai()).isBetween(1L, 60L));
 
         horloge.avancer(Duration.ofMinutes(1));
         assertThatCode(() -> quota.consommer(clef)).doesNotThrowAnyException();

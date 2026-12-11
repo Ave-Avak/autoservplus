@@ -1,11 +1,13 @@
 package be.autoservplus.intervention.service;
 
 import be.autoservplus.vente.repository.CommandeRepository;
+import be.autoservplus.common.ReserveAuxTests;
 import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.DelaiRetractation;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -40,7 +42,7 @@ public class ExecutionPendantRetractation {
     private final Clock horloge;
     private final CommandeRepository commandes;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public ExecutionPendantRetractation(FuseauGarage fuseau, Clock horloge, CommandeRepository commandes) {
         this.fuseau = fuseau;
         this.horloge = horloge;
@@ -48,7 +50,7 @@ public class ExecutionPendantRetractation {
     }
 
     /** Sans dépôt des commandes : seuls les dossiers nés d'une commande sont reconnus. */
-    @be.autoservplus.common.ReserveAuxTests
+    @ReserveAuxTests
     public ExecutionPendantRetractation(FuseauGarage fuseau, Clock horloge) {
         this(fuseau, horloge, null);
     }

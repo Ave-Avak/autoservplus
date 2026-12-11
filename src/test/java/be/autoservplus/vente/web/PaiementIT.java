@@ -31,7 +31,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,7 +70,7 @@ class PaiementIT extends SocleIntegration {
     @Autowired private PaiementRepository paiements;
     @Autowired private PrestatairePaiementFictif prestataireFictif;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private jakarta.persistence.EntityManager entites;
+    @Autowired private EntityManager entites;
 
     private Piece plaquettes;
     private Piece ampoule;
@@ -128,12 +130,12 @@ class PaiementIT extends SocleIntegration {
         prestataireFictif.programmerPanneALaCreation(true);
         try {
             String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true")
-                            .locale(java.util.Locale.FRENCH))
+                            .locale(Locale.FRENCH))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrlPattern("/commande/*/confirmation"))
                     .andExpect(flash().attributeExists("erreur"))
                     .andReturn().getResponse().getRedirectedUrl();
-            mvc.perform(get(redirection).locale(java.util.Locale.FRENCH))
+            mvc.perform(get(redirection).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Procéder au paiement")));
         } finally {
@@ -254,7 +256,7 @@ class PaiementIT extends SocleIntegration {
 
         // En français quelle que soit la langue de la machine : le texte du refus est lu.
         MvcResult refus = mvc.perform(post("/commande/{ref}/payer", referenceCommande).with(csrf())
-                        .locale(java.util.Locale.FRENCH))
+                        .locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commande/" + referenceCommande + "/confirmation"))
                 .andExpect(flash().attribute("paiementRefuse", true))
@@ -262,7 +264,7 @@ class PaiementIT extends SocleIntegration {
 
         // La page qui suit dit le refus et ne propose plus de payer.
         String page = mvc.perform(get("/commande/{ref}/confirmation", referenceCommande)
-                        .locale(java.util.Locale.FRENCH)
+                        .locale(Locale.FRENCH)
                         .flashAttrs(refus.getFlashMap()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

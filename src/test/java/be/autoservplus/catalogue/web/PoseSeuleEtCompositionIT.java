@@ -12,6 +12,7 @@ import be.autoservplus.importcsv.service.ImportCatalogueService;
 import be.autoservplus.importcsv.service.ImportRefuseException;
 import be.autoservplus.support.SocleIntegration;
 import jakarta.persistence.EntityManager;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -374,7 +375,7 @@ class PoseSeuleEtCompositionIT extends SocleIntegration {
 
             mvc.perform(get("/services/{ref}", vidange.getReference()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                    .andExpect(content().string(Matchers.not(
                             containsString("Si vous apportez vos pièces"))));
         }
 

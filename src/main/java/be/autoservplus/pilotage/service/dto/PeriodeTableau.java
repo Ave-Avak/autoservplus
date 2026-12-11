@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Période du tableau de bord (A25), bornes comprises, en jours de l'atelier.
@@ -28,7 +29,7 @@ public record PeriodeTableau(LocalDate du, LocalDate au, Raccourci raccourci) {
 
         /** Valeur portée par l'adresse : {@code ?periode=semaine}. */
         public String code() {
-            return name().toLowerCase(java.util.Locale.ROOT);
+            return name().toLowerCase(Locale.ROOT);
         }
 
         static Raccourci lu(String code) {

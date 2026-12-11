@@ -16,6 +16,7 @@ import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.reservation.domain.RetenueCreneau;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
@@ -35,6 +36,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -398,7 +400,7 @@ public class CommandeService {
                 .collect(Collectors.toMap(Vehicule::getId, Function.identity()));
         return dureesParVehicule(panier).keySet().stream()
                 .map(parc::get)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .map(v -> new VehiculeARendezVous(v.getReference(), v.designation()))
                 .toList();
     }
@@ -442,8 +444,8 @@ public class CommandeService {
      * donné, dans la fenêtre que fixe la case VI.53. Rien pour un véhicule hors du panier.
      */
     @Transactional(readOnly = true)
-    public List<be.autoservplus.reservation.web.dto.CreneauVue> creneauxAuRecapitulatif(
-            String email, UUID vehicule, java.time.LocalDate jour, boolean renonciationVi53) {
+    public List<CreneauVue> creneauxAuRecapitulatif(
+            String email, UUID vehicule, LocalDate jour, boolean renonciationVi53) {
         Panier panier = paniers.findByMembreEmail(email).orElse(null);
         if (panier == null || !panier.estPanierDeServices() || vehicule == null) {
             return List.of();

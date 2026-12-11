@@ -3,12 +3,14 @@ package be.autoservplus.rgpd.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -126,7 +128,7 @@ class RegistreExportsRecentsTest {
 
     @SuppressWarnings("unchecked")
     private int tailleInterne() {
-        return ((java.util.Map<String, Instant>) org.springframework.test.util.ReflectionTestUtils
+        return ((Map<String, Instant>) ReflectionTestUtils
                 .getField(registre, "derniersExports")).size();
     }
 

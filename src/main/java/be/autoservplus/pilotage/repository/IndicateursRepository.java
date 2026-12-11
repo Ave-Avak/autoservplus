@@ -9,6 +9,7 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -372,7 +373,7 @@ public class IndicateursRepository {
                 .getResultList();
         Map<LocalDate, BigDecimal> parJour = new LinkedHashMap<>();
         for (Object[] ligne : lignes) {
-            LocalDate jour = ligne[0] instanceof LocalDate date ? date : ((java.sql.Date) ligne[0]).toLocalDate();
+            LocalDate jour = ligne[0] instanceof LocalDate date ? date : ((Date) ligne[0]).toLocalDate();
             parJour.put(jour, (BigDecimal) ligne[1]);
         }
         return parJour;

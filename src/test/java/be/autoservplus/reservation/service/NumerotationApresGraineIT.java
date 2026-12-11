@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -111,7 +112,7 @@ class NumerotationApresGraineIT extends SocleIntegration {
         var prestation = jdbc.queryForMap("SELECT unite, prix_htva, duree_minutes, actif FROM service "
                 + "WHERE code = 'MAIN_OEUVRE_HEURE'");
         assertThat(prestation.get("unite")).isEqualTo("HEURE");
-        assertThat((java.math.BigDecimal) prestation.get("prix_htva")).isEqualByComparingTo("65.00");
+        assertThat((BigDecimal) prestation.get("prix_htva")).isEqualByComparingTo("65.00");
         assertThat(prestation.get("duree_minutes")).isEqualTo(60);
         assertThat(prestation.get("actif")).isEqualTo(true);
     }

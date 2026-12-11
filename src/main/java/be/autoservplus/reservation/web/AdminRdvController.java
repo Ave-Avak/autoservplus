@@ -38,6 +38,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Actions administratives sur les rendez-vous depuis l espace garage.
@@ -294,7 +296,7 @@ public class AdminRdvController {
     }
 
     private String appliquerTransition(UUID reference, String retour, RedirectAttributes redirection,
-                                       java.util.function.Supplier<Rdv> action,
+                                       Supplier<Rdv> action,
                                        String cleSucces) {
         Locale langue = LocaleContextHolder.getLocale();
         try {
@@ -309,7 +311,7 @@ public class AdminRdvController {
     }
 
     private String appliquerTransitionAvecMotif(UUID reference, RedirectAttributes redirection,
-                                                java.util.function.Function<String, Rdv> action,
+                                                Function<String, Rdv> action,
                                                 String motif,
                                                 String cleSucces) {
         Locale langue = LocaleContextHolder.getLocale();

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.MessageSource;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -53,7 +54,7 @@ class PdfFactureServiceTest {
     @Mock private FactureService factureService;
     @Mock private GenerateurPdfFacture generateur;
     @Mock private ArchiveComptable archive;
-    @Mock private org.springframework.context.MessageSource messages;
+    @Mock private MessageSource messages;
 
     private PdfFactureService service;
 

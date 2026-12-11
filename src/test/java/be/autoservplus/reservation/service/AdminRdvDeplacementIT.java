@@ -24,6 +24,7 @@ import be.autoservplus.reservation.repository.PosteAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -241,7 +242,7 @@ class AdminRdvDeplacementIT extends SocleIntegration {
         mvc.perform(get("/admin/rendez-vous/{ref}/modifier", rdv.getReference()).param("lang", "nl")
                         .with(user("admin@garage.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                .andExpect(content().string(Matchers.containsString(
                         "Huidig tijdslot: zaterdag 19 september 2026, van 10:00 tot 11:00, Marie Dupont.")));
 
         mvc.perform(get("/admin/rendez-vous/{ref}/modifier", rdv.getReference())
@@ -251,7 +252,7 @@ class AdminRdvDeplacementIT extends SocleIntegration {
         mvc.perform(get("/admin/rendez-vous/{ref}/modifier", rdv.getReference()).param("lang", "fr")
                         .with(user("admin@garage.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                .andExpect(content().string(Matchers.containsString(
                         "Déplacer le rendez-vous " + rdv.getNumero())));
 
         mvc.perform(post("/admin/rendez-vous/{ref}/modifier", rdv.getReference())
@@ -291,12 +292,12 @@ class AdminRdvDeplacementIT extends SocleIntegration {
         mvc.perform(get("/admin/rendez-vous").param("lang", "fr")
                         .with(user("admin@garage.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Rendez-vous un jour férié")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(toussaint.getNumero())));
+                .andExpect(content().string(Matchers.containsString("Rendez-vous un jour férié")))
+                .andExpect(content().string(Matchers.containsString(toussaint.getNumero())));
         mvc.perform(get("/admin/rendez-vous/agenda").param("du", "2026-11-01").param("au", "2026-11-02")
                         .param("lang", "fr").with(user("admin@garage.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Jour férié")));
+                .andExpect(content().string(Matchers.containsString("Jour férié")));
     }
 
     // --- outillage ---------------------------------------------------------------------

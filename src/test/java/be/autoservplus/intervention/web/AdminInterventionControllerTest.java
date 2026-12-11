@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.web;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.web.PagesBackOffice;
@@ -9,10 +10,12 @@ import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.intervention.service.ReleveDeCloture;
 import be.autoservplus.intervention.service.dto.ClotureIntervention;
 import be.autoservplus.intervention.web.dto.InterventionVueAdmin;
+import be.autoservplus.messagerie.service.AdminMessagerieService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -29,7 +32,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.ViewResolver;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -69,7 +74,7 @@ class AdminInterventionControllerTest {
 
     @Autowired private MockMvc mvc;
     @MockitoBean private InterventionService service;
-    @MockitoBean private be.autoservplus.messagerie.service.AdminMessagerieService echanges;
+    @MockitoBean private AdminMessagerieService echanges;
 
     @TestConfiguration
     static class SecuriteTest {
@@ -97,7 +102,7 @@ class AdminInterventionControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         vueDemo = new InterventionVueAdmin(REF, "INT-2026-0001",
                 "PLANIFIEE",
                 "RDV-2026-0001",
@@ -216,11 +221,11 @@ class AdminInterventionControllerTest {
             when(refus.getCleMessage()).thenReturn("admin.intervention.erreur.releve-inferieur");
             when(refus.attendUneConfirmation()).thenReturn(true);
             when(refus.getDernierKilometrage()).thenReturn(987);
-            when(refus.getDernierReleveLe()).thenReturn(java.time.LocalDate.of(2026, 11, 12));
+            when(refus.getDernierReleveLe()).thenReturn(LocalDate.of(2026, 11, 12));
             doThrow(refus).when(service).terminer(eq(REF), any());
 
             mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf())
-                            .locale(java.util.Locale.FRENCH)
+                            .locale(Locale.FRENCH)
                             .param("kilometrage", "900").param("numeroChassis", "WVWZZZ1KZAW000001"))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(flash().attribute("erreur", containsString("dernier relevé de 987 km du 12/11/2026")))
@@ -247,14 +252,14 @@ class AdminInterventionControllerTest {
         @DisplayName("kilométrage qui n'est pas un nombre : refus avec sa phrase, la saisie revient au formulaire")
         void kilometrageInvalide() throws Exception {
             mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf())
-                            .locale(java.util.Locale.FRENCH)
+                            .locale(Locale.FRENCH)
                             .param("kilometrage", "beaucoup").param("numeroChassis", "WVWZZZ1KZAW000001"))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(flash().attribute("erreur", containsString("nombre entier")))
                     .andExpect(flash().attribute("kilometrageSaisi", "beaucoup"))
                     .andExpect(flash().attribute("chassisSaisi", "WVWZZZ1KZAW000001"));
 
-            verify(service, org.mockito.Mockito.never()).terminer(any(), any());
+            verify(service, Mockito.never()).terminer(any(), any());
         }
 
         @Test
@@ -263,7 +268,7 @@ class AdminInterventionControllerTest {
         void clotureSansPlancher() throws Exception {
             doReturn(new ClotureIntervention("INT-2026-0001", List.of())).when(service).terminer(eq(REF), any());
 
-            mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf()).locale(java.util.Locale.FRENCH))
+            mvc.perform(post("/admin/interventions/{ref}/terminer", REF).with(csrf()).locale(Locale.FRENCH))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(flash().attribute("message", containsString("INT-2026-0001")))
                     .andExpect(flash().attribute("message", not(containsString("stock"))));
@@ -331,7 +336,7 @@ class AdminInterventionControllerTest {
                     .andExpect(status().is3xxRedirection());
 
             verify(service).ajouterLigneMainOeuvre(REF, prestation, BigDecimal.valueOf(2),
-                    be.autoservplus.catalogue.domain.ChoixPieces.APPORTEES_PAR_CLIENT);
+                    ChoixPieces.APPORTEES_PAR_CLIENT);
         }
 
         @Test

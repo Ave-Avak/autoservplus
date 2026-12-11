@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -186,9 +187,9 @@ public class Notification extends BaseEntity {
     }
 
     /** Objet de la notification, vide pour une notification sans lien. */
-    public java.util.Optional<CibleNotification> cible() {
-        return cibleType == null ? java.util.Optional.empty()
-                : java.util.Optional.of(new CibleNotification(cibleType, cibleReference));
+    public Optional<CibleNotification> cible() {
+        return cibleType == null ? Optional.empty()
+                : Optional.of(new CibleNotification(cibleType, cibleReference));
     }
     public StatutNotification getStatut() { return statut; }
     public CanalNotification getCanal() { return canal; }

@@ -1,7 +1,9 @@
 package be.autoservplus.identite.service;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -41,7 +43,7 @@ class VerificateurTurnstileTest {
     @DisplayName("réponse success=true : jeton accepté")
     void succes() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
+        serveur.expect(method(HttpMethod.POST))
                 .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 
         assertThat(verificateur.jetonValide(JETON, "203.0.113.9")).isTrue();
@@ -55,7 +57,7 @@ class VerificateurTurnstileTest {
     @DisplayName("réponse success=false : jeton refusé")
     void refus() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
+        serveur.expect(method(HttpMethod.POST))
                 .andRespond(withSuccess(
                         "{\"success\":false,\"error-codes\":[\"invalid-input-response\"]}",
                         MediaType.APPLICATION_JSON));
@@ -67,10 +69,10 @@ class VerificateurTurnstileTest {
     @DisplayName("le secret et le jeton sont transmis, l'IP aussi quand elle est connue")
     void corpsDeLaRequete() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
-                .andExpect(content().string(org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.containsString("secret=" + SECRET),
-                        org.hamcrest.Matchers.containsString("remoteip=203.0.113.9"))))
+        serveur.expect(method(HttpMethod.POST))
+                .andExpect(content().string(Matchers.allOf(
+                        Matchers.containsString("secret=" + SECRET),
+                        Matchers.containsString("remoteip=203.0.113.9"))))
                 .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 
         verificateur.jetonValide(JETON, "203.0.113.9");
@@ -87,7 +89,7 @@ class VerificateurTurnstileTest {
     @DisplayName("Cloudflare injoignable : la soumission passe")
     void panneAccepte() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
+        serveur.expect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.BAD_GATEWAY));
 
         assertThat(verificateur.jetonValide(JETON, null)).isTrue();

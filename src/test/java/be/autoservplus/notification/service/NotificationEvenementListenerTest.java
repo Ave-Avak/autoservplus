@@ -1,5 +1,6 @@
 package be.autoservplus.notification.service;
 
+import be.autoservplus.facturation.domain.Avoir;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.intervention.domain.Intervention;
@@ -16,6 +17,7 @@ import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
+import be.autoservplus.retractation.domain.OrigineAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.retractation.service.DecisionRetractationEvent;
@@ -24,6 +26,7 @@ import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.CommandePayeeEvent;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -35,6 +38,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.UnexpectedRollbackException;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -69,8 +74,8 @@ class NotificationEvenementListenerTest {
     @Mock private InterventionRepository interventions;
     @Mock private DemandeAnnulationRepository demandes;
     @Mock private PaiementRepository paiements;
-    @Mock private be.autoservplus.vente.service.RendezVousCommandeService rendezVousCommande;
-    @Mock private org.springframework.transaction.PlatformTransactionManager transactions;
+    @Mock private RendezVousCommandeService rendezVousCommande;
+    @Mock private PlatformTransactionManager transactions;
 
     private NotificationEvenementListener listener;
     private Utilisateur marie;
@@ -154,7 +159,7 @@ class NotificationEvenementListenerTest {
             when(rdv.getMembre()).thenReturn(marie);
             when(rdv.getNumero()).thenReturn("RDV-2026-0008");
             when(rdvs.findByReference(REFERENCE)).thenReturn(Optional.of(rdv));
-            doThrow(new org.springframework.transaction.UnexpectedRollbackException("validation refusée"))
+            doThrow(new UnexpectedRollbackException("validation refusée"))
                     .when(transactions).commit(any());
 
             assertThatCode(() -> listener.surStatutRdv(new RdvStatutModifieEvent(REFERENCE)))
@@ -288,12 +293,12 @@ class NotificationEvenementListenerTest {
                 "GARAGE, COMMANDE_ANNULEE_PAR_LE_GARAGE"
         })
         @DisplayName("une annulation validée nomme son auteur : rétractation du membre ou annulation par le garage, avec son motif")
-        void annulationValidee(be.autoservplus.retractation.domain.OrigineAnnulation origine, TypeNotification attendu) {
+        void annulationValidee(OrigineAnnulation origine, TypeNotification attendu) {
             Commande commande = mock(Commande.class);
             when(commande.getMembre()).thenReturn(marie);
             when(commande.getNumero()).thenReturn("CMD-2026-0010");
             when(commande.getReference()).thenReturn(REFERENCE);
-            var avoir = mock(be.autoservplus.facturation.domain.Avoir.class);
+            var avoir = mock(Avoir.class);
             when(avoir.getNumero()).thenReturn("AV-2026-0004");
             DemandeAnnulation demande = mock(DemandeAnnulation.class);
             when(demande.getCommande()).thenReturn(commande);

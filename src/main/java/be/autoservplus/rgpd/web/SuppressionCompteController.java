@@ -10,6 +10,7 @@ import be.autoservplus.rgpd.service.ReauthentificationEchoueeException;
 import be.autoservplus.rgpd.service.SuppressionCompteService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.Authentication;
@@ -131,18 +132,18 @@ public class SuppressionCompteController {
         return "rgpd/compte-supprime";
     }
 
-    private java.util.Optional<String> messageErreur(String code) {
+    private Optional<String> messageErreur(String code) {
         return switch (code == null ? "" : code) {
-            case ERREUR_MOT_DE_PASSE -> java.util.Optional.of(msg("suppression.erreur.mot-de-passe"));
-            case ERREUR_CONFIRMATION -> java.util.Optional.of(msg("suppression.erreur.confirmation"));
-            case ERREUR_IMPOSSIBLE -> java.util.Optional.of(msg("suppression.erreur.impossible"));
-            case ERREUR_PRESTATION_PAYEE -> java.util.Optional.of(msg("suppression.erreur.prestation-payee"));
-            case ERREUR_DOSSIER_OUVERT -> java.util.Optional.of(msg("suppression.erreur.dossier-ouvert"));
-            case ERREUR_RETRACTATION_EN_ATTENTE -> java.util.Optional.of(msg("suppression.erreur.retractation-en-attente"));
-            case ERREUR_REMBOURSEMENT_DU -> java.util.Optional.of(msg("suppression.erreur.remboursement-du"));
+            case ERREUR_MOT_DE_PASSE -> Optional.of(msg("suppression.erreur.mot-de-passe"));
+            case ERREUR_CONFIRMATION -> Optional.of(msg("suppression.erreur.confirmation"));
+            case ERREUR_IMPOSSIBLE -> Optional.of(msg("suppression.erreur.impossible"));
+            case ERREUR_PRESTATION_PAYEE -> Optional.of(msg("suppression.erreur.prestation-payee"));
+            case ERREUR_DOSSIER_OUVERT -> Optional.of(msg("suppression.erreur.dossier-ouvert"));
+            case ERREUR_RETRACTATION_EN_ATTENTE -> Optional.of(msg("suppression.erreur.retractation-en-attente"));
+            case ERREUR_REMBOURSEMENT_DU -> Optional.of(msg("suppression.erreur.remboursement-du"));
             // Un code inconnu (l'URL est modifiable à la main) ne produit aucun
             // message plutôt qu'une page en erreur.
-            default -> java.util.Optional.empty();
+            default -> Optional.empty();
         };
     }
 

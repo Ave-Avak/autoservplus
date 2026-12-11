@@ -14,6 +14,7 @@ import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -410,10 +411,10 @@ class CommandeDetailIT extends SocleIntegration {
     }
 
     private static void assertContient(String page, String attendu) {
-        org.assertj.core.api.Assertions.assertThat(page).contains(attendu);
+        Assertions.assertThat(page).contains(attendu);
     }
 
     private static void assertNeContientPas(String page, String interdit) {
-        org.assertj.core.api.Assertions.assertThat(page).doesNotContain(interdit);
+        Assertions.assertThat(page).doesNotContain(interdit);
     }
 }
