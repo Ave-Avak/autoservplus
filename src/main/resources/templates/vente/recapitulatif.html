@@ -71,8 +71,8 @@
             <tr>
                 <th scope="col" th:text="#{panier.colonne.article}">Article</th>
                 <th scope="col" class="text-end" th:text="#{panier.colonne.quantite}">Quantité</th>
-                <th scope="col" class="text-end" th:text="#{panier.colonne.prix-unitaire}">Prix unitaire TVAC</th>
-                <th scope="col" class="text-end" th:text="#{panier.colonne.total-tvac}">Total TVAC</th>
+                <th scope="col" class="text-end" th:text="#{panier.colonne.prix-unitaire}">Prix unitaire TVA comprise</th>
+                <th scope="col" class="text-end" th:text="#{panier.colonne.total-tvac}">Total TVA comprise</th>
             </tr>
             </thead>
             <tbody>
@@ -102,7 +102,7 @@
                 <td class="text-end chiffres" th:text="${t.montant()}">13,92 €</td>
             </tr>
             <tr class="tableau-site__total">
-                <th scope="row" colspan="3" class="text-end" th:text="#{panier.total.tvac}">Total TVAC</th>
+                <th scope="row" colspan="3" class="text-end" th:text="#{panier.total.tvac}">Total TVA comprise</th>
                 <td class="text-end chiffres"><strong th:text="${panier.totalTvac()}">80,21 €</strong></td>
             </tr>
             </tfoot>

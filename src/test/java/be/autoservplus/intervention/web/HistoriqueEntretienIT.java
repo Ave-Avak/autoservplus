@@ -152,7 +152,7 @@ class HistoriqueEntretienIT extends SocleIntegration {
         void totalTvacSaufAnnulee() throws Exception {
             mvc.perform(get("/mes-vehicules/{ref}/historique", golf).with(marie()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Total TVAC")))
+                    .andExpect(content().string(containsString("Total TVA comprise")))
                     .andExpect(content().string(containsString("59,29")));
 
             Intervention it = interventions.findByReference(intervention).orElseThrow();

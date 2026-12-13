@@ -89,7 +89,7 @@ class PanierTemplatesIT extends SocleIntegration {
         mvc.perform(get("/panier").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Mon panier")))
-                .andExpect(content().string(containsString("Prix unitaire TVAC")))
+                .andExpect(content().string(containsString("Prix unitaire TVA comprise")))
                 // Ligne ampoule : 10,61 l'unité, 31,83 les trois.
                 .andExpect(content().string(containsString("10,61")))
                 .andExpect(content().string(containsString("31,83")))
@@ -107,7 +107,7 @@ class PanierTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("1,80")))
                 .andExpect(content().string(containsString("TVA 21 %")))
                 .andExpect(content().string(containsString("8,40")))
-                .andExpect(content().string(containsString("Total TVAC")))
+                .andExpect(content().string(containsString("Total TVA comprise")))
                 .andExpect(content().string(containsString("80,21")))
                 // Compteur d'en-tête : 5 articles.
                 .andExpect(content().string(containsString("Panier (5)")));

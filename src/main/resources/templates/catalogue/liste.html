@@ -52,7 +52,7 @@
                th:text="#{catalogue.taux-horaire(${taux.libelle()},
                          ${#numbers.formatDecimal(taux.prixTvac(), 1, 'DEFAULT', 2, 'DEFAULT')},
                          ${#numbers.formatDecimal(taux.prixHtva(), 1, 'DEFAULT', 2, 'DEFAULT')})}"
-               th:lang="${taux.langueLibelle()}">Main-d'œuvre : 78,65 € TVAC de l'heure, soit 65,00 € HTVA.</p>
+               th:lang="${taux.langueLibelle()}">Main-d'œuvre : 78,65 € TVA comprise de l'heure, soit 65,00 € hors TVA.</p>
 
             <p th:if="${articles.isEmpty()}" class="catalogue__vide" th:text="#{catalogue.vide}">
                 Aucun élément dans cette catégorie pour le moment.</p>

@@ -203,8 +203,8 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Votre facture")))
                 .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")))
-                .andExpect(content().string(containsString(">Total TVAC</th>")))
-                .andExpect(content().string(not(containsString("Total TVAC estimé"))));
+                .andExpect(content().string(containsString(">Total TVA comprise</th>")))
+                .andExpect(content().string(not(containsString("Total estimé TVA comprise"))));
         // Ouverte dans le navigateur, côté client comme côté garage, sous son nom de fichier.
         mvc.perform(get("/factures/{ref}/pdf", referenceFacture).with(user(marie.getEmail())))
                 .andExpect(status().isOk())
@@ -476,8 +476,8 @@ class FactureAtelierIT extends SocleIntegration {
         // au membre de venir, comme le courriel de fin de travaux.
         mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(">Total TVAC</th>")))
-                .andExpect(content().string(not(containsString("Total TVAC estimé"))))
+                .andExpect(content().string(containsString(">Total TVA comprise</th>")))
+                .andExpect(content().string(not(containsString("Total estimé TVA comprise"))))
                 .andExpect(content().string(containsString("Vous pouvez venir le récupérer aux heures")))
                 .andExpect(content().string(containsString("Retour à mes rendez-vous")));
         // Aucune facture d'atelier, et pourtant un document : pour ce travail payé d'avance,
@@ -622,9 +622,9 @@ class FactureAtelierIT extends SocleIntegration {
         // la facture d'atelier ne porte que l'ajout, son montant seul tromperait.
         mvc.perform(get("/mes-interventions/{ref}", dossier).with(user(marie.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(">Total TVAC</th>")))
+                .andExpect(content().string(containsString(">Total TVA comprise</th>")))
                 .andExpect(content().string(containsString("60,50")))
-                .andExpect(content().string(not(containsString("Total TVAC estimé"))));
+                .andExpect(content().string(not(containsString("Total estimé TVA comprise"))));
     }
 
     @Test

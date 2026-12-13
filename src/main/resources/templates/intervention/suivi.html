@@ -157,7 +157,7 @@
             <!--/* Avant la facture, le total est une estimation sur les lignes du dossier. */-->
             <tfoot>
                 <tr th:if="${facture == null and intervention.statut() != 'TERMINEE'}">
-                    <th scope="row" th:text="#{intervention.suivi.total}">Total TVAC estimé</th>
+                    <th scope="row" th:text="#{intervention.suivi.total}">Total estimé TVA comprise</th>
                     <td class="text-end chiffres fw-bold" th:text="${intervention.totalTvac()}">59,29 €</td>
                 </tr>
                 <!--/* Dossier clos ou facture émise : le total n'est plus une estimation. Quand la
@@ -167,7 +167,7 @@
                      toutes les lignes qu'il additionne. */-->
                 <tr th:if="${facture != null or intervention.statut() == 'TERMINEE'}"
                     th:with="payeesEnLigne=${!#lists.isEmpty(intervention.lignes().?[payeeEnLigne()])}">
-                    <th scope="row" th:text="#{intervention.suivi.total-facture}">Total TVAC</th>
+                    <th scope="row" th:text="#{intervention.suivi.total-facture}">Total TVA comprise</th>
                     <td class="text-end chiffres fw-bold"
                         th:text="${facture == null or payeesEnLigne} ? ${intervention.totalTvac()} : ${facture.montantTvac()}">59,29 €</td>
                 </tr>
@@ -181,7 +181,7 @@
         <h2 id="titre-facture-atelier" class="titre-section" th:text="#{intervention.facture.titre}">Votre facture</h2>
         <p class="suivi__facture-ligne">
             <span th:text="#{intervention.facture.resume(${facture.numero()}, ${facture.montantTvac()})}">
-                Facture 2026-0042, 117,98 € TVAC</span>
+                Facture 2026-0042, 117,98 € TVA comprise</span>
             <span th:unless="${facture.estAnnulee() or facture.estReglee()}" class="badge statut-suivi" data-etat="attente"
                   th:text="#{${facture.cleStatut()}}">À régler</span>
             <span th:if="${facture.estReglee() and !facture.estAnnulee()}" class="badge statut-suivi" data-etat="terminee"

@@ -191,7 +191,7 @@ class CommandeDetailIT extends SocleIntegration {
             assertContient(page, "Plaquettes de frein avant");
             assertContient(page, "Articles commandés");
             // Le membre lit des prix taxe comprise : 20,00 à 21 %, soit 24,20 l'unité.
-            assertContient(page, "Prix unitaire TVAC");
+            assertContient(page, "Prix unitaire TVA comprise");
             assertContient(page, euros("24,20"));   // prix unitaire TVAC
             assertContient(page, euros("72,60"));   // total de la ligne : 3 x 24,20
             assertNeContientPas(page, "Prix unitaire HTVA");
@@ -206,7 +206,7 @@ class CommandeDetailIT extends SocleIntegration {
 
             assertContient(page, "Total HTVA");
             assertContient(page, "TVA 21 %");
-            assertContient(page, "Total TVAC");
+            assertContient(page, "Total TVA comprise");
             assertContient(page, euros("20,00"));   // HTVA : 2 x 10,00
             assertContient(page, euros("4,20"));    // TVA à 21 %
             assertContient(page, euros("24,20"));   // TVAC

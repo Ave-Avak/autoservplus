@@ -29,7 +29,7 @@
             <dd><span th:text="${paiement.client()}">Marie Dupont</span>, <span th:text="${paiement.email()}">marie@exemple.be</span></dd>
         </div>
         <div>
-            <dt th:text="#{commandes.colonne.montant}">Montant TVAC</dt>
+            <dt th:text="#{admin.ventes.colonne.montant}">Montant TVAC</dt>
             <dd th:text="${paiement.montant()}">48,38 €</dd>
         </div>
         <div th:if="${paiement.recuLe() != null}">

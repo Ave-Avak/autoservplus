@@ -21,7 +21,7 @@
     </p>
     <p th:text="${r.vehicule()}">VW Golf (1-ABC-123)</p>
     <p th:text="${#strings.listJoin(r.prestations(), ', ')}">Vidange, Plaquettes</p>
-    <p th:text="${r.montantTvac()}">49,00 €</p>
+    <p th:text="#{admin.rdv.carte.montant(${r.montantTvac()})}">49,00 € TVAC</p>
     <p th:if="${r.commentaire()}" class="texte-info">
         <em th:text="${r.commentaire()}">Bruit au freinage</em>
     </p>

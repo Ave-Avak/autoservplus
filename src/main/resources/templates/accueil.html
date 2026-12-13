@@ -77,7 +77,7 @@
                     <span th:text="#{accueil.garantie.note.texte(${syntheseAvis.nombre()})}">25 avis de clients, après intervention</span>
                 </li>
                 <li>
-                    <strong th:text="#{accueil.garantie.prix.titre}">Prix TVAC</strong>
+                    <strong th:text="#{accueil.garantie.prix.titre}">Prix TVA comprise</strong>
                     <span th:text="#{accueil.garantie.prix.texte}">Affichés avant toute réservation</span>
                 </li>
                 <li>
@@ -123,7 +123,7 @@
                     </p>
                     <p class="tarif__prix">
                         <strong class="chiffres" th:text="${#numbers.formatDecimal(prestation.prixTvac(), 1, 'DEFAULT', 2, 'DEFAULT')} + ' €'">83,49 €</strong>
-                        <span th:text="#{accueil.tarifs.tvac}">TVAC</span>
+                        <span th:text="#{accueil.tarifs.tvac}">TVA comprise</span>
                     </p>
                     </div>
                 </li>

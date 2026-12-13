@@ -341,7 +341,7 @@ class CourrielSortantTest {
                         + "Registre des personnes morales : RPM Bruxelles\n"
                         + "Numéro de TVA : BE0123456789\nTéléphone : +32 2 000 00 00\n"
                         + "Courriel : atelier@exemple.be")
-                .contains("Filtre à huile, quantité 2 : 21,78 € TVAC, TVA 21 %")
+                .contains("Filtre à huile, quantité 2 : 21,78 € TVA comprise, TVA 21 %")
                 .contains("Total hors TVA : 66,29 €\nTVA : 13,92 €\nTotal TVA comprise : 80,21 €")
                 .contains("Les pièces sont à retirer au garage, à l'adresse ci-dessus.")
                 .doesNotContain("ne réserve pas de créneau")

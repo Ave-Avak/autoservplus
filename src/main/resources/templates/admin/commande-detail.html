@@ -152,7 +152,7 @@
                 <th scope="col" th:text="#{commande.detail.colonne.quantite}">Quantité</th>
                 <th scope="col" th:text="#{commande.detail.colonne.prix-unitaire}">Prix unitaire HTVA</th>
                 <th scope="col" th:text="#{commande.detail.colonne.taux}">TVA</th>
-                <th scope="col" th:text="#{commande.detail.colonne.total-tvac}">Total TVAC</th>
+                <th scope="col" th:text="#{admin.ventes.colonne.total-ligne}">Total TVAC</th>
             </tr>
             </thead>
             <tbody>
@@ -181,7 +181,7 @@
             <dt th:text="#{commande.detail.total-tva}">TVA</dt>
             <dd th:text="${commande.totalTva()}">8,40 €</dd>
         </th:block>
-        <dt th:text="#{commande.detail.total-tvac}">Total TVAC</dt>
+        <dt th:text="#{admin.ventes.total-tvac}">Total TVAC</dt>
         <dd th:text="${commande.totalTvac()}">48,38 €</dd>
     </dl>
 

@@ -145,7 +145,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Récapitulatif de commande")))
                 // RM-30 : chaque ligne porte son prix unitaire et son total taxe comprise.
-                .andExpect(content().string(containsString("Prix unitaire TVAC")))
+                .andExpect(content().string(containsString("Prix unitaire TVA comprise")))
                 .andExpect(content().string(containsString("10,61")))
                 .andExpect(content().string(containsString("31,83")))
                 .andExpect(content().string(containsString("24,19")))
@@ -160,7 +160,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("1,80")))
                 .andExpect(content().string(containsString("TVA 21 %")))
                 .andExpect(content().string(containsString("8,40")))
-                .andExpect(content().string(containsString("Total TVAC")))
+                .andExpect(content().string(containsString("Total TVA comprise")))
                 .andExpect(content().string(containsString("80,21")))
                 // Art. VI.45 CDE : la formule exacte, pas « Valider » ni « Payer ».
                 .andExpect(content().string(containsString("Commande avec obligation de paiement")))

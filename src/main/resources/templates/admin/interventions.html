@@ -74,7 +74,7 @@
             <p th:if="${i.rdvNumero() == null and i.commandeNumero() == null}">
                 <em th:text="#{admin.interventions.entree-directe}">Entrée directe</em>
             </p>
-            <p th:text="#{admin.interventions.total(${i.totalTvac()})}">Total : 49,00 €</p>
+            <p th:text="#{admin.interventions.total(${i.totalTvac()})}">Total TVAC : 49,00 €</p>
 
             <div class="carte-actions">
                 <a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}"

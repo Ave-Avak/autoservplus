@@ -238,7 +238,7 @@ class PrestationALHeureIT extends SocleIntegration {
             assertThat(liste.select(".carte-article a[href$=" + mainDOeuvre.getReference() + "]")).isEmpty();
             assertThat(liste.select(".carte-article a[href$=" + vidange.getReference() + "]")).hasSize(1);
             assertThat(liste.select(".catalogue__taux").text())
-                    .contains(mainDOeuvre.getLibelle() + " : 78,65 € TVAC de l'heure, soit 65,00 € HTVA");
+                    .contains(mainDOeuvre.getLibelle() + " : 78,65 € TVA comprise de l'heure, soit 65,00 € hors TVA");
         }
 
         @Test

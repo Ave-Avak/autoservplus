@@ -321,7 +321,7 @@ class RendezVousCommandeIT extends SocleIntegration {
         mvc.perform(get("/mes-rendez-vous/{ref}", rdv).with(user(MARIE).roles("MEMBRE")).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("Payé en ligne")))
                 .andExpect(content().string(containsString("À régler à l&#39;atelier")))
-                .andExpect(content().string(Matchers.not(containsString("Montant estimé TVAC"))));
+                .andExpect(content().string(Matchers.not(containsString("Montant estimé TVA comprise"))));
         assertThat(statutDuDossier(dossier)).isEqualTo("PLANIFIEE");
         // La liste des prestations à planifier lit ce dossier et y mène, sous « Toutes » : par
         // défaut, elle ne montre que ce qui reste à planifier (K36).
