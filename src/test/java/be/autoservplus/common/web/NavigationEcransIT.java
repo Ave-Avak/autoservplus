@@ -654,6 +654,24 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
+         * Le back-office mène à « Mon compte » par sa barre latérale. La liste des
+         * interventions ajoutait en bas de page « Retour à mon compte », qui sortait du
+         * back-office au milieu d'une tâche.
+         */
+        @Test
+        @DisplayName("back-office : aucun lien vers « Mon compte » dans le contenu des pages")
+        void aucunRetourAuCompteDansLeBackOffice() throws Exception {
+            for (Role role : List.of(Role.ADMINISTRATEUR, Role.SUPER_ADMINISTRATEUR)) {
+                List<String> ecrans = ecransOuvertsA(role).stream().filter(e -> e.startsWith("/admin")).toList();
+                assertThat(ecrans).as(role.name()).contains("/admin/interventions");
+                for (String ecran : ecrans) {
+                    Document page = Jsoup.parse(ouvrir(ecran, role).getContentAsString());
+                    assertThat(page.select("main a[href=/mon-compte]")).as(role + ", " + ecran).isEmpty();
+                }
+            }
+        }
+
+        /**
          * L'administrateur ne commande pas (CdC 8.4) et lit ses messages au back-office.
          * Il reçoit en revanche des notifications (avis déposés, messages reçus).
          * Le super-administrateur n'en reçoit aucune, l'exploitant n'étant pas le garage :
