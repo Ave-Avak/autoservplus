@@ -428,10 +428,12 @@ class RetractationIT extends SocleIntegration {
                         + echeance + " (CDE, art. VI.50).</p>")
                 .contains("Pour une pièce, le remboursement peut attendre la réception du bien");
 
-        // Quinze jours plus tard, la demande toujours en attente : l'échéance est passée.
-        jdbc.update("UPDATE demande_annulation SET date_demande = date_demande - interval '15 days' WHERE reference = ?",
+        // Vingt jours plus tard, la demande toujours en attente : l'échéance est passée. Quinze ne
+        // suffisaient pas un dimanche ou un lundi, l'échéance tombée un week-end étant reportée
+        // au jour ouvrable suivant.
+        jdbc.update("UPDATE demande_annulation SET date_demande = date_demande - interval '20 days' WHERE reference = ?",
                 demande.getReference());
-        String passee = enToutesLettres(DelaiRetractation.dernierJourDuRemboursement(demandeLe.minusDays(15)));
+        String passee = enToutesLettres(DelaiRetractation.dernierJourDuRemboursement(demandeLe.minusDays(20)));
         page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
                         .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
         // Commande de pièces : l'échéance passée dit quoi vérifier, pas un retard. La liste porte
