@@ -87,8 +87,9 @@ public class AdminFacturationController {
         modele.addAttribute("recherche", recherche);
     }
 
+    /** Facture ou note de crédit ouverte dans le navigateur, sous le nom proposé à l'enregistrement. */
     private static ResponseEntity<byte[]> document(byte[] pdf, String nomDeFichier) {
-        ContentDisposition disposition = ContentDisposition.attachment()
+        ContentDisposition disposition = ContentDisposition.inline()
                 .filename(nomDeFichier, StandardCharsets.UTF_8)
                 .build();
         return ResponseEntity.ok()

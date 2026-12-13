@@ -62,6 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -69,6 +70,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -203,11 +205,16 @@ class FactureAtelierIT extends SocleIntegration {
                 .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")))
                 .andExpect(content().string(containsString(">Total TVAC</th>")))
                 .andExpect(content().string(not(containsString("Total TVAC estimé"))));
+        // Ouverte dans le navigateur, côté client comme côté garage, sous son nom de fichier.
         mvc.perform(get("/factures/{ref}/pdf", referenceFacture).with(user(marie.getEmail())))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("application/pdf"));
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", startsWith("inline;")))
+                .andExpect(header().string("Content-Disposition", containsString("filename=")));
         mvc.perform(get("/admin/factures/{ref}/pdf", referenceFacture).with(admin))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", startsWith("inline;")))
+                .andExpect(header().string("Content-Disposition", containsString("filename=")));
     }
 
     @Test
@@ -487,6 +494,8 @@ class FactureAtelierIT extends SocleIntegration {
                         .with(user(titulaire.getEmail())))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", startsWith("inline;")))
+                .andExpect(header().string("Content-Disposition", containsString(".pdf")))
                 .andReturn().getResponse().getContentAsByteArray();
         return new PdfTextExtractor(new PdfReader(pdf))
                 .getTextFromPage(1).replaceAll("[ \\t\\r\\n]+", " ");
@@ -516,7 +525,8 @@ class FactureAtelierIT extends SocleIntegration {
         mvc.perform(get(route, dossier).with(user(paul.getEmail()))).andExpect(status().isNotFound());
         mvc.perform(get("/admin/interventions/{ref}/document-de-cloture.pdf", dossier).with(admin))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("application/pdf"));
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", startsWith("inline;")));
         mvc.perform(get("/admin/interventions/{ref}/document-de-cloture.pdf", dossier)
                         .with(user(marie.getEmail())))
                 .andExpect(status().isForbidden());
@@ -689,7 +699,13 @@ class FactureAtelierIT extends SocleIntegration {
                     .andExpect(content().string(Matchers.not(containsString("au retrait de votre véhicule"))));
 
             byte[] pdf = mvc.perform(get("/avoirs/{ref}/pdf", avoir).with(user(marie.getEmail())))
-                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Disposition", startsWith("inline;")))
+                    .andExpect(header().string("Content-Disposition", containsString("filename=")))
+                    .andReturn().getResponse().getContentAsByteArray();
+            mvc.perform(get("/admin/avoirs/{ref}/pdf", avoir).with(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Disposition", startsWith("inline;")));
             String texte = new PdfTextExtractor(new PdfReader(pdf))
                     .getTextFromPage(1).replaceAll("\\s+", " ");
             String numeroIntervention = jdbc.queryForObject("SELECT numero FROM intervention WHERE reference = ?",

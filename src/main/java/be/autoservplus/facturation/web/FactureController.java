@@ -52,10 +52,10 @@ public class FactureController {
                                               @PathVariable UUID reference) {
         Facture facture = factures.pourMembre(reference, membre.getUsername());
         byte[] document = pdf.pdfDe(facture);
-        // attachment : le navigateur propose l'enregistrement plutôt que d'ouvrir le
-        // document dans la page. Nom de fichier encodé en UTF-8 (ContentDisposition
-        // s'en charge) pour les clients qui n'acceptent pas l'ASCII seul.
-        ContentDisposition disposition = ContentDisposition.attachment()
+        // inline : le navigateur ouvre la facture, que le membre relit avant de l'enregistrer.
+        // Le nom de fichier reste celui proposé à l'enregistrement, encodé en UTF-8
+        // (ContentDisposition s'en charge) pour les clients qui n'acceptent pas l'ASCII seul.
+        ContentDisposition disposition = ContentDisposition.inline()
                 .filename(pdf.nomDeFichier(facture), StandardCharsets.UTF_8)
                 .build();
         return ResponseEntity.ok()

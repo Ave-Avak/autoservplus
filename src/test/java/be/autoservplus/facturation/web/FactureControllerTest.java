@@ -69,7 +69,7 @@ class FactureControllerTest {
     }
 
     @Test
-    @DisplayName("sert le PDF en piece jointe, nommee d'apres le numero de facture")
+    @DisplayName("ouvre le PDF dans le navigateur, nomme d'apres le numero de facture")
     void sertLePdf() throws Exception {
         Facture facture = facture();
         doReturn(facture).when(factures).pourMembre(REF, "marie@exemple.be");
@@ -82,7 +82,7 @@ class FactureControllerTest {
                 .andExpect(header().string("Content-Disposition",
                         Matchers.containsString("facture-2026-0042.pdf")))
                 .andExpect(header().string("Content-Disposition",
-                        Matchers.containsString("attachment")))
+                        Matchers.startsWith("inline;")))
                 // Document nominatif : aucun cache partagé ne doit le garder.
                 .andExpect(header().string("Cache-Control", "private, no-store"))
                 .andExpect(content().bytes(PDF));

@@ -46,8 +46,9 @@ public class DocumentClotureController {
         return servir(documents.pourLeGarage(reference));
     }
 
+    /** Ouvert dans le navigateur, sous le nom proposé à l'enregistrement. */
     private static ResponseEntity<byte[]> servir(DocumentRemis document) {
-        ContentDisposition disposition = ContentDisposition.attachment()
+        ContentDisposition disposition = ContentDisposition.inline()
                 .filename(document.nomFichier(), StandardCharsets.UTF_8)
                 .build();
         return ResponseEntity.ok()
