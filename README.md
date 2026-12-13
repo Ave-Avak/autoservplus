@@ -258,7 +258,7 @@ src/main/java/be/autoservplus/
 └── config/          sécurité, horloge, propriétés
 
 src/main/resources/db/
-├── migration/       schéma et données de référence, toujours appliqués (V1 à V90 et ses sous-versions, puis V993, V997 et V1000 à V1004, sans V34)
+├── migration/       schéma et données de référence, toujours appliqués (V1 à V90 et ses sous-versions, puis V993, V997 et V1000 à V1006, sans V34)
 └── demo/            jeu de démonstration, appliqué sous le profil `demo` seulement (V897 à V999_1)
 ```
 

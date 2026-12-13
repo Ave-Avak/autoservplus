@@ -567,13 +567,13 @@ durée de chaque étape.
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
    l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
-   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1004, migrations du
+   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1006, migrations du
    schéma. Le journal se termine par la version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1004
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1006
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0
@@ -632,7 +632,7 @@ aucune poussée ne la redéploie avant ou pendant la bascule, et la fusion dans 
 
 1. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
 2. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
-3. Contrôles d'après bascule : dernière version 1004, aucun échec Flyway, requêtes de contrôle.
+3. Contrôles d'après bascule : dernière version 1006, aucun échec Flyway, requêtes de contrôle.
 4. Connexion de chaque compte du README sur l'instance, second facteur compris.
 5. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
    d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. La page
