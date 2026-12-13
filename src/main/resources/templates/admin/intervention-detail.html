@@ -38,8 +38,8 @@
     </th:block>
 
     <p>
-        <span th:class="'badge badge-' + ${#strings.toLowerCase(intervention.statut())}"
-              th:text="#{'admin.historique.statut.' + ${intervention.statut()}}">Planifiée</span>
+        <span th:replace="~{fragments/statut :: badge(${intervention.statut()}, #{'admin.historique.statut.' + ${intervention.statut()}})}">
+            Planifiée</span>
     </p>
 
     <dl class="vehicule-details">

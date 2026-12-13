@@ -894,6 +894,69 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /** Familles d'états du badge de statut, comme _statut.scss les colore. */
+    private static final Map<String, String> FAMILLES_DE_STATUT = Map.ofEntries(
+            Map.entry("EN_ATTENTE", "attente"), Map.entry("EN_ATTENTE_PAIEMENT", "attente"),
+            Map.entry("ATTENTE", "attente"), Map.entry("ATTENTE_VALIDATION_MEMBRE", "attente"),
+            Map.entry("SUSPENDUE", "attente"),
+            Map.entry("CONFIRME", "actif"), Map.entry("PLANIFIEE", "actif"), Map.entry("EN_COURS", "actif"),
+            Map.entry("PAYEE", "actif"),
+            Map.entry("HONORE", "fait"), Map.entry("TERMINEE", "fait"));
+
+    /**
+     * Un seul badge de statut : sur les cartes de « Mes rendez-vous », toujours sous la date,
+     * à gauche, et une même couleur par famille d'états, au site comme au back-office
+     * (rendez-vous, interventions, commandes).
+     */
+    @Test
+    @DisplayName("badge de statut : sous la date sur les cartes, une couleur par famille au site et au back-office")
+    void badgesDeStatut() {
+        Map<String, Set<String>> fondsParStatut = new TreeMap<>();
+        navigateur.parcourir("badges-membre", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mes-rendez-vous");
+            Locator cartes = page.locator("li.carte-rdv:has(.carte-rdv__quand)");
+            assertThat(cartes.count()).as("rendez-vous semés").isPositive();
+            for (int i = 0; i < cartes.count(); i++) {
+                var date = cartes.nth(i).locator(".carte-rdv__quand").boundingBox();
+                var badge = cartes.nth(i).locator(".badge-statut").boundingBox();
+                assertThat(badge.y).as("badge sous la date").isGreaterThanOrEqualTo(date.y + date.height - 0.5);
+                assertThat(badge.x).as("badge à gauche, sous la date").isCloseTo(date.x, within(1.0));
+            }
+            releverLesFonds(page, fondsParStatut);
+            Navigateur.garder(page, "badges-mes-rendez-vous", ETROIT, LARGE);
+        });
+        navigateur.parcourir("badges-garage", LARGE, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            // La liste des rendez-vous ne montre que ceux à traiter : selon le jour, elle peut
+            // n'en avoir aucun. Les badges sont comptés sur les trois écrans ensemble.
+            int badges = 0;
+            for (String ecran : List.of("/admin/rendez-vous", "/admin/interventions", "/admin/commandes")) {
+                page.navigate(ecran);
+                badges += page.locator(".badge-statut").count();
+                releverLesFonds(page, fondsParStatut);
+                Navigateur.garder(page, "badges" + ecran.replace('/', '-'));
+            }
+            assertThat(badges).as("badges du back-office").isPositive();
+        });
+        Map<String, Set<String>> fondsParFamille = new TreeMap<>();
+        fondsParStatut.forEach((statut, fonds) -> fondsParFamille
+                .computeIfAbsent(FAMILLES_DE_STATUT.getOrDefault(statut, "clos"), famille -> new TreeSet<>())
+                .addAll(fonds));
+        assertThat(fondsParFamille).as("statuts relevés : " + fondsParStatut).hasSizeGreaterThan(1)
+                .allSatisfy((famille, fonds) -> assertThat(fonds).as("fond de la famille " + famille).hasSize(1));
+        assertThat(fondsParFamille.values().stream().flatMap(Set::stream).distinct().count())
+                .as("une couleur par famille").isEqualTo(fondsParFamille.size());
+    }
+
+    private static void releverLesFonds(Page page, Map<String, Set<String>> fondsParStatut) {
+        @SuppressWarnings("unchecked")
+        List<List<String>> badges = (List<List<String>>) page.evaluate("""
+                () => [...document.querySelectorAll('.badge-statut')]
+                        .map(b => [b.dataset.statut, getComputedStyle(b).backgroundColor])""");
+        badges.forEach(b -> fondsParStatut.computeIfAbsent(b.get(0), statut -> new TreeSet<>()).add(b.get(1)));
+    }
+
     /** À 320 px, les heures d'un jour ne laissent aucune heure seule sur sa ligne. */
     @Test
     @DisplayName("créneaux de l'accueil à 320 px : aucune heure seule sur sa ligne")

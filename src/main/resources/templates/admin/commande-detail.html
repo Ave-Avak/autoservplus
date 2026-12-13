@@ -24,7 +24,8 @@
         <dt th:text="#{admin.ventes.colonne.date}">Date</dt>
         <dd th:text="${#temporals.format(commande.date(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</dd>
         <dt th:text="#{admin.ventes.colonne.statut}">Statut</dt>
-        <dd th:text="#{'commande.statut.' + ${commande.statut()}}">Payée</dd>
+        <dd><span th:replace="~{fragments/statut :: badge(${commande.statut()}, #{'commande.statut.' + ${commande.statut()}})}">
+            Payée</span></dd>
         <dt th:text="#{admin.ventes.colonne.client}">Client</dt>
         <dd>
             <a th:href="@{/admin/comptes/{ref}(ref=${commande.referenceMembre()})}" th:text="${commande.client()}">Marie Dupont</a>

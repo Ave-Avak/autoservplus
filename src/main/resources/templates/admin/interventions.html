@@ -43,8 +43,8 @@
     <ul class="grille-articles" th:unless="${interventions.isEmpty()}">
         <li class="carte" th:each="i : ${interventions}">
             <p class="carte-categorie">
-                <span th:class="'badge badge-' + ${#strings.toLowerCase(i.statut())}"
-                      th:text="#{'admin.historique.statut.' + ${i.statut()}}">Planifiée</span>
+                <span th:replace="~{fragments/statut :: badge(${i.statut()}, #{'admin.historique.statut.' + ${i.statut()}})}">
+                    Planifiée</span>
             </p>
             <h2><a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}" th:utext="${identifiants.html(i.numero())}">INT-2026-0001</a></h2>
             <p>

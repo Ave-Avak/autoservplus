@@ -6,8 +6,8 @@
 <!--/* Contenu d'une carte de rendez-vous, commun aux trois sections de l'écran de traitement. */-->
 <th:block th:fragment="carte(r)">
     <p class="carte-categorie">
-        <span th:class="'badge badge-' + ${#strings.toLowerCase(r.statut())}"
-              th:text="${r.origineAnnulation() != null} ? #{'rdv.annulation.' + ${r.origineAnnulation()}} : #{'rdv.statut.' + ${r.statut()}}">En attente</span>
+        <span th:replace="~{fragments/statut :: badge(${r.statut()}, ${r.origineAnnulation() != null} ? #{'rdv.annulation.' + ${r.origineAnnulation()}} : #{'rdv.statut.' + ${r.statut()}})}">
+            En attente</span>
     </p>
     <h3><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:text="${r.numero()}"
            th:aria-label="#{admin.rdv.action.detail.aria(${r.numero()})}">RDV-2026-0001</a></h3>

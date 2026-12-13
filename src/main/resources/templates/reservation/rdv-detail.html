@@ -15,8 +15,8 @@
 
     <div class="page-membre__tete">
         <h1 class="page-membre__titre" th:utext="${identifiants.html(#messages.msg('rdv.detail.titre', rdv.numero()))}">Rendez-vous RDV-2026-0001</h1>
-        <span class="badge statut-rdv" th:data-statut="${rdv.statut()}"
-              th:text="#{'rdv.membre.statut.' + ${rdv.statut()}}">En attente de confirmation</span>
+        <span th:replace="~{fragments/statut :: badge(${rdv.statut()}, #{'rdv.membre.statut.' + ${rdv.statut()}})}">
+            En attente de confirmation</span>
     </div>
 
     <div class="alert alert-success" th:if="${message}" role="status" th:text="${message}">Message</div>

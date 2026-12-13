@@ -69,7 +69,8 @@
                 <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:utext="${identifiants.html(c.numero())}">CMD-2026-0001</a></td>
                 <td th:text="${#temporals.format(c.date(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                 <td><span th:text="${c.client()}">Marie Dupont</span><br><span th:text="${c.email()}">marie@exemple.be</span></td>
-                <td th:text="#{'commande.statut.' + ${c.statut()}}">Payée</td>
+                <td><span th:replace="~{fragments/statut :: badge(${c.statut()}, #{'commande.statut.' + ${c.statut()}})}">
+                    Payée</span></td>
                 <td th:text="${c.totalTvac()}">48,38 €</td>
             </tr>
             </tbody>
