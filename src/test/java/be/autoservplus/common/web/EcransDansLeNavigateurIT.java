@@ -946,6 +946,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 }
             });
             page.navigate("/mes-rendez-vous/nouveau");
+            ouvrirLaSectionDe(page, prestation.getReference());
             Response jours = page.waitForResponse(
                     reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/jours"),
                     () -> page.locator("#p-" + prestation.getReference()).check());
@@ -966,6 +967,92 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             }
             assertThat(erreurs).as("erreurs de script ou de politique de sécurité").isEmpty();
         });
+    }
+
+    /**
+     * Attend la fin de l'animation d'une section repliable : pendant qu'elle dure, Bootstrap
+     * ignore un nouvel appui sur le bouton.
+     */
+    private static void finDuMouvement(Locator section) {
+        section.evaluate("s => new Promise(fin => { const voir = () => s.classList.contains('collapsing')"
+                + " ? requestAnimationFrame(voir) : fin(); voir(); })");
+    }
+
+    /** Ouvre, d'un clic sur son bouton, la section repliable qui contient la prestation. */
+    private static void ouvrirLaSectionDe(Page page, UUID reference) {
+        page.locator(".accordion-item:has(#p-" + reference + ") .accordion-button").click();
+        page.locator("#p-" + reference).waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
+    }
+
+    /**
+     * Sections repliables du formulaire de rendez-vous : la prestation arrivée par son lien est
+     * visible et cochée dans la seule section ouverte, une section s'ouvre et se referme au
+     * clavier, et cocher une case met à jour le compte du bouton et le résumé, sans script
+     * ajouté ni erreur de politique de sécurité.
+     */
+    @Test
+    @DisplayName("réservation : sections repliables ouvertes sur le choix, au clavier, sans violation, à 320 et 1280 px")
+    void sectionsRepliablesDuFormulaire() {
+        for (int largeur : List.of(ETROIT, LARGE)) {
+            navigateur.parcourir("sections-repliables-" + largeur, largeur, session(Role.MEMBRE), contexte -> {
+                Page page = contexte.newPage();
+                List<String> erreurs = new ArrayList<>();
+                page.onPageError(erreur -> erreurs.add(erreur));
+                page.onConsoleMessage(message -> {
+                    if ("error".equals(message.type())) {
+                        erreurs.add(message.text());
+                    }
+                });
+                String adresse = "/mes-rendez-vous/nouveau?prestation=" + prestation.getReference();
+                page.navigate(adresse);
+                String choisie = "#p-" + prestation.getReference();
+                PlaywrightAssertions.assertThat(page.locator(choisie)).isVisible();
+                PlaywrightAssertions.assertThat(page.locator(choisie)).isChecked();
+                Locator boutonChoisi = page.locator(".accordion-item:has(" + choisie + ") .accordion-button");
+                PlaywrightAssertions.assertThat(boutonChoisi).hasAttribute("aria-expanded", "true");
+                PlaywrightAssertions.assertThat(boutonChoisi).containsText(texte("rdv.formulaire.categorie.choisies", 1));
+                Locator autres = page.locator(".categories-prestations .accordion-item:not(:has(" + choisie + "))");
+                assertThat(autres.count()).as("autres catégories").isPositive();
+                assertThat(page.locator(".categories-prestations .accordion-collapse.show").count())
+                        .as("seule la section de la prestation choisie est ouverte").isEqualTo(1);
+                assertThat(controlerLaPageAffichee(page, adresse, largeur, Role.MEMBRE, true))
+                        .as("formulaire replié, " + largeur + " px").isEmpty();
+                Navigateur.garder(page, "point-2-formulaire-replie");
+
+                // Au clavier : Entrée ouvre la section, Espace la referme puis la rouvre.
+                Locator bouton = autres.first().locator(".accordion-button");
+                Locator section = page.locator("#" + bouton.getAttribute("aria-controls"));
+                bouton.focus();
+                page.keyboard().press("Enter");
+                finDuMouvement(section);
+                PlaywrightAssertions.assertThat(bouton).hasAttribute("aria-expanded", "true");
+                PlaywrightAssertions.assertThat(section).isVisible();
+                page.keyboard().press("Space");
+                finDuMouvement(section);
+                PlaywrightAssertions.assertThat(bouton).hasAttribute("aria-expanded", "false");
+                PlaywrightAssertions.assertThat(section).isHidden();
+                page.keyboard().press("Space");
+                finDuMouvement(section);
+                PlaywrightAssertions.assertThat(bouton).hasAttribute("aria-expanded", "true");
+                PlaywrightAssertions.assertThat(section).isVisible();
+                assertThat(page.evaluate("() => document.activeElement.getAttribute('aria-controls')"))
+                        .as("le focus reste sur le bouton").isEqualTo(bouton.getAttribute("aria-controls"));
+
+                // Cocher une case de la section ouverte : son compte et le résumé suivent.
+                Locator autreCase = section.locator("input[name=prestations]").first();
+                page.waitForResponse(reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/jours"),
+                        autreCase::check);
+                PlaywrightAssertions.assertThat(bouton).containsText(texte("rdv.formulaire.categorie.choisies", 1));
+                PlaywrightAssertions.assertThat(page.locator(".resume-choix li")).hasCount(2);
+                // Le choix des pièces n'apparaît qu'avec la prestation cochée.
+                assertThat(page.locator(".prestation-rdv:has(> .form-check > input:not(:checked)) > .choix-pieces:visible").count())
+                        .as("choix des pièces d'une prestation non cochée").isZero();
+                assertThat(controlerLaPageAffichee(page, adresse, largeur, Role.MEMBRE, true))
+                        .as("deux sections ouvertes, " + largeur + " px").isEmpty();
+                Navigateur.garder(page, "point-2-deux-sections-ouvertes");
+                assertThat(erreurs).as("erreurs de script ou de politique de sécurité").isEmpty();
+            });
+        }
     }
 
     @Test
@@ -1836,6 +1923,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     Page page = contexte.newPage();
 
                     page.navigate("/mes-rendez-vous/nouveau");
+                    ouvrirLaSectionDe(page, prestation.getReference());
                     page.waitForResponse(reponse -> reponse.url().contains("/mes-rendez-vous/nouveau/jours"),
                             () -> page.locator("#p-" + prestation.getReference()).check());
                     page.locator("#creneaux input[name=debut]").first().waitFor(

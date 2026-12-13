@@ -103,9 +103,26 @@
             <p role="alert" id="prestations-erreur" class="texte-erreur" th:if="${#fields.hasErrors('prestations')}"
                th:errors="*{prestations}">Erreur</p>
 
-            <div th:each="entree : ${prestationsParCategorie}" class="groupe-prestations">
-                <h2 class="groupe-prestations__titre" th:text="${entree.key.libelle()}" th:lang="${entree.key.langueLibelle()}">Entretien</h2>
-                <ul class="groupe-prestations__liste">
+            <!--/* Une section repliable par catégorie : trente prestations à plat repoussaient le
+                 choix de la date à plus de 9 000 px sur un téléphone. Plusieurs sections restent
+                 ouvertes ensemble (pas de data-bs-parent), et le serveur ouvre celles qui
+                 contiennent une case cochée, dont la prestation arrivée par son lien et celles
+                 d'un formulaire revenu en erreur : un choix fait n'est jamais caché. */-->
+            <div class="accordion categories-prestations">
+            <div th:each="entree : ${prestationsParCategorie}" class="accordion-item"
+                 th:with="code=${entree.key.code()}, section='categorie-' + ${entree.key.code()},
+                          ouverte=${choisies.dans(entree.key.code()) > 0}">
+                <h2 class="accordion-header">
+                    <button type="button" data-bs-toggle="collapse"
+                            th:class="${ouverte} ? 'accordion-button' : 'accordion-button collapsed'"
+                            th:data-bs-target="'#' + ${section}" th:aria-controls="${section}"
+                            th:aria-expanded="${ouverte} ? 'true' : 'false'">
+                        <span class="groupe-prestations__titre" th:text="${entree.key.libelle()}" th:lang="${entree.key.langueLibelle()}">Entretien</span>
+                        <span th:replace="~{reservation/fragments/compte-categorie :: compte(${code}, ${choisies.dans(code)}, false)}"></span>
+                    </button>
+                </h2>
+                <div th:id="${section}" th:class="${ouverte} ? 'accordion-collapse collapse show' : 'accordion-collapse collapse'">
+                <ul class="groupe-prestations__liste accordion-body">
                     <li class="prestation-rdv" th:each="p : ${entree.value}">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="prestations"
@@ -130,6 +147,8 @@
                         </th:block>
                     </li>
                 </ul>
+                </div>
+            </div>
             </div>
         </fieldset>
 
@@ -150,6 +169,14 @@
                  hx-target="this"
                  hx-swap="innerHTML">
               <div th:fragment="jours" th:remove="tag">
+                <!--/* Ce que le membre a coché, repris avant le choix du jour : les sections
+                     refermées ne le montrent plus. */-->
+                <div class="resume-choix" th:unless="${aucunePrestation or #lists.isEmpty(choisies.liste())}">
+                    <p class="resume-choix__titre" th:text="#{rdv.formulaire.choisies}">Vous avez choisi :</p>
+                    <ul class="resume-choix__liste">
+                        <li th:each="p : ${choisies.liste()}" th:text="${p.libelle()}" th:lang="${p.langueLibelle()}">Vidange</li>
+                    </ul>
+                </div>
                 <p class="aide" th:if="${aucunePrestation}" th:text="#{rdv.creneaux.aucune-prestation}">
                     Cochez au moins une prestation pour voir les heures disponibles.</p>
                 <!--/* La condition entoure l'inclusion : posée sur le même élément, elle passait après

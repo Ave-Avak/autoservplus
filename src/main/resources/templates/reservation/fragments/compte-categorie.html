@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Nombre de cases cochées d'une section du formulaire de réservation, dans son bouton. Rendu
+     avec la page, puis remplacé hors bande à chaque case cochée ou décochée, dans la réponse
+     qui recharge les jours. Vide quand rien n'est coché. */-->
+<span th:fragment="compte(code, nombre, horsBande)" class="groupe-prestations__compte"
+      th:id="'compte-' + ${code}" th:hx-swap-oob="${horsBande} ? 'true' : null"
+      th:text="${nombre > 0} ? #{rdv.formulaire.categorie.choisies(${nombre})} : ''"></span>
+
+</body>
+</html>

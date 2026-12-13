@@ -16,6 +16,7 @@ import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.reservation.service.VehiculeService;
 import be.autoservplus.reservation.service.dto.FichierAgenda;
 import be.autoservplus.reservation.web.dto.ModificationRdvForm;
+import be.autoservplus.reservation.web.dto.PrestationsChoisiesVue;
 import be.autoservplus.reservation.web.dto.RdvForm;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -117,6 +118,9 @@ public class RdvController {
                 LocaleContextHolder.getLocale());
         modele.addAttribute("aucunePrestation", aucune);
         modele.addAttribute("jours", jours);
+        // Le résumé du choix et le nombre de cases cochées de chaque section, ce dernier posé
+        // hors bande dans le bouton de la section : aucun script de plus que HTMX.
+        modele.addAttribute("choisies", PrestationsChoisiesVue.de(rdvs.prestationsProposees(), prestations));
         // Les heures du jour coché partent avec la liste, posées hors bande dans #créneaux.
         modele.addAttribute("creneaux", aucune || jours.jourChoisi() == null ? List.of()
                 : rdvs.creneauxPour(jours.jourChoisi(), prestations));
@@ -360,7 +364,9 @@ public class RdvController {
     private String retourFormulaire(UserDetails membre, RdvForm formulaire, Model modele) {
         modele.addAttribute("formulaire", formulaire);
         modele.addAttribute("vehicules", vehicules.vuesDuMembre(membre.getUsername()));
-        modele.addAttribute("prestationsParCategorie", rdvs.prestationsProposees());
+        var offre = rdvs.prestationsProposees();
+        modele.addAttribute("prestationsParCategorie", offre);
+        modele.addAttribute("choisies", PrestationsChoisiesVue.de(offre, formulaire.getPrestations()));
         modele.addAttribute("dateMin", rdvs.premierJourReservable());
         modele.addAttribute("dateMax", rdvs.dernierJourReservable());
         modele.addAttribute("conditions", rdvs.conditions());

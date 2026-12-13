@@ -3,13 +3,16 @@
 <body>
 
 <!--/* Réponse HTMX au changement des prestations d'une réservation (K14) : le contenu de #jours,
-     et les heures du jour coché, posées hors bande dans #creneaux. Une seule requête : la liste
-     et les heures ne se contredisent jamais. */-->
+     et les heures du jour coché, posées hors bande dans #creneaux, avec le nombre de cases cochées
+     de chaque section. Une seule requête : la liste et les heures ne se contredisent jamais. */-->
 <th:block th:fragment="reservation">
     <th:block th:replace="~{reservation/rdv-formulaire :: jours}"></th:block>
     <div id="creneaux" hx-swap-oob="innerHTML">
         <div th:replace="~{reservation/fragments/creneaux :: liste}"></div>
     </div>
+    <th:block th:each="compte : ${choisies.parCategorie()}">
+        <span th:replace="~{reservation/fragments/compte-categorie :: compte(${compte.key}, ${compte.value}, true)}"></span>
+    </th:block>
 </th:block>
 
 </body>

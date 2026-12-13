@@ -1,10 +1,15 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.catalogue.service.dto.ArticleVue;
+import be.autoservplus.catalogue.service.dto.CategorieVue;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import org.hamcrest.Matchers;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.springframework.validation.BindingResult;
 import be.autoservplus.reservation.service.AdresseRequisePourReserverException;
 import be.autoservplus.reservation.service.LimiteDemandesEnAttenteException;
@@ -29,7 +34,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -148,6 +155,105 @@ class RdvControllerFormulaireTest {
     // branche est testée contre le rendu réel du template, préfixe [RM-xx] banni.
 
     /** Stubs nécessaires au re-rendu du formulaire après un refus (retourFormulaire). */
+    /** Deux catégories : la vidange en entretien, les plaquettes au freinage. */
+    private static Map<CategorieVue, List<ArticleVue>> deuxCategories(UUID vidange, UUID plaquettes) {
+        Map<CategorieVue, List<ArticleVue>> offre = new LinkedHashMap<>();
+        offre.put(new CategorieVue("ENTRETIEN", "Entretien courant", null), List.of(prestation(vidange, "Vidange")));
+        offre.put(new CategorieVue("FREINAGE", "Freinage", null), List.of(prestation(plaquettes, "Plaquettes avant")));
+        return offre;
+    }
+
+    private static ArticleVue prestation(UUID reference, String libelle) {
+        return new ArticleVue(reference, "P-" + libelle, libelle, null, "Entretien",
+                new BigDecimal("49.00"), new BigDecimal("59.29"), 30, null, true);
+    }
+
+    @Test
+    @DisplayName("sections repliables : seule celle de la prestation arrivée par son lien est ouverte, avec son compte")
+    @WithMockUser(username = "membre@exemple.be")
+    void sectionDeLaPrestationChoisieOuverte() throws Exception {
+        UUID vidange = UUID.randomUUID();
+        UUID plaquettes = UUID.randomUUID();
+        stubsFormulaire();
+        when(rdvs.prestationsProposees()).thenReturn(deuxCategories(vidange, plaquettes));
+        when(rdvs.prestationPreselectionnee(vidange.toString())).thenReturn(Optional.of(vidange));
+        when(rdvs.joursReservablesPour(List.of(vidange))).thenReturn(List.of(LocalDate.of(2026, 9, 15)));
+
+        Document page = Jsoup.parse(mvc.perform(get("/mes-rendez-vous/nouveau")
+                        .param("prestation", vidange.toString()).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        Element entretien = page.selectFirst("button[aria-controls=categorie-ENTRETIEN]");
+        assertThat(entretien).isNotNull();
+        assertThat(entretien.attr("aria-expanded")).isEqualTo("true");
+        assertThat(entretien.attr("data-bs-toggle")).isEqualTo("collapse");
+        assertThat(entretien.attr("data-bs-target")).isEqualTo("#categorie-ENTRETIEN");
+        assertThat(entretien.hasClass("collapsed")).isFalse();
+        assertThat(entretien.parent().tagName()).isEqualTo("h2");
+        assertThat(entretien.text()).isEqualTo("Entretien courant 1 choisie");
+        assertThat(page.getElementById("categorie-ENTRETIEN").classNames()).contains("collapse", "show");
+        assertThat(page.selectFirst("#categorie-ENTRETIEN #p-" + vidange).hasAttr("checked")).isTrue();
+
+        Element freinage = page.selectFirst("button[aria-controls=categorie-FREINAGE]");
+        assertThat(freinage.attr("aria-expanded")).isEqualTo("false");
+        assertThat(freinage.hasClass("collapsed")).isTrue();
+        assertThat(freinage.text()).isEqualTo("Freinage");
+        assertThat(page.getElementById("categorie-FREINAGE").classNames()).contains("collapse").doesNotContain("show");
+        // Variante toujours ouverte : ouvrir une section ne referme pas les autres.
+        assertThat(page.select(".categories-prestations [data-bs-parent]")).isEmpty();
+
+        assertThat(page.select(".resume-choix li")).extracting(Element::text).containsExactly("Vidange");
+    }
+
+    @Test
+    @DisplayName("sections repliables : un formulaire refusé rouvre les sections des cases cochées")
+    @WithMockUser(username = "membre@exemple.be")
+    void sectionsRouvertesApresUneErreur() throws Exception {
+        UUID vidange = UUID.randomUUID();
+        UUID plaquettes = UUID.randomUUID();
+        stubsFormulaire();
+        when(rdvs.prestationsProposees()).thenReturn(deuxCategories(vidange, plaquettes));
+
+        // Sans véhicule ni heure : le formulaire revient en erreur, les deux cases cochées.
+        Document page = Jsoup.parse(mvc.perform(post("/mes-rendez-vous/nouveau").with(csrf())
+                        .param("prestations", vidange.toString(), plaquettes.toString())
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(page.select(".categories-prestations button.accordion-button"))
+                .allSatisfy(bouton -> assertThat(bouton.attr("aria-expanded")).isEqualTo("true"));
+        assertThat(page.select(".categories-prestations .accordion-collapse"))
+                .allSatisfy(section -> assertThat(section.classNames()).contains("show"));
+        assertThat(page.select(".resume-choix li")).extracting(Element::text)
+                .containsExactly("Vidange", "Plaquettes avant");
+    }
+
+    @Test
+    @DisplayName("sections repliables : cocher une case renvoie le résumé et le compte de chaque section, hors bande")
+    @WithMockUser(username = "membre@exemple.be")
+    void compteRenvoyeHorsBande() throws Exception {
+        UUID vidange = UUID.randomUUID();
+        UUID plaquettes = UUID.randomUUID();
+        when(rdvs.prestationsProposees()).thenReturn(deuxCategories(vidange, plaquettes));
+        when(rdvs.joursReservablesPour(List.of(plaquettes))).thenReturn(List.of(LocalDate.of(2026, 9, 15)));
+        when(rdvs.creneauxPour(any(), any())).thenReturn(List.of());
+
+        Document fragment = Jsoup.parseBodyFragment(mvc.perform(get("/mes-rendez-vous/nouveau/jours")
+                        .param("prestations", plaquettes.toString()).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        Element freinage = fragment.getElementById("compte-FREINAGE");
+        assertThat(freinage.attr("hx-swap-oob")).isEqualTo("true");
+        assertThat(freinage.text()).isEqualTo("1 choisie");
+        Element entretien = fragment.getElementById("compte-ENTRETIEN");
+        assertThat(entretien.attr("hx-swap-oob")).isEqualTo("true");
+        assertThat(entretien.text()).isEmpty();
+        assertThat(fragment.select(".resume-choix li")).extracting(Element::text).containsExactly("Plaquettes avant");
+    }
+
     private void stubsFormulaire() {
         when(rdvs.premierJourReservable()).thenReturn(LocalDate.of(2026, 9, 15));
         when(rdvs.dernierJourReservable()).thenReturn(LocalDate.of(2026, 11, 14));

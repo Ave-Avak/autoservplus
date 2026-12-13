@@ -6,8 +6,52 @@
   max-width: 48rem;
 }
 
-.groupe-prestations {
+// Sections repliables des catégories (Accordion de Bootstrap). Le bouton porte le libellé et
+// le nombre de cases cochées : une section refermée dit encore ce qu'elle contient de choisi.
+.categories-prestations {
   margin-bottom: 1rem;
+}
+
+.groupe-prestations__titre {
+  font-weight: 600;
+}
+
+.groupe-prestations__compte {
+  margin-inline-start: .75rem;
+  color: $gray-700;
+  font-size: .9375rem;
+  white-space: nowrap;
+}
+
+// La liste remet à zéro ses marges plus bas : celles du corps de la section sont reposées.
+.groupe-prestations__liste.accordion-body {
+  padding: 0 1.25rem;
+}
+
+// Sans script, Bootstrap ne peut rien ouvrir : toutes les sections restent dépliées et le
+// formulaire se remplit comme avant.
+@media (scripting: none) {
+  .categories-prestations .collapse:not(.show) {
+    display: block;
+  }
+
+  .categories-prestations .accordion-button::after {
+    display: none;
+  }
+}
+
+.resume-choix {
+  margin-bottom: 1rem;
+}
+
+.resume-choix__titre {
+  margin-bottom: .25rem;
+  font-weight: 600;
+}
+
+.resume-choix__liste {
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
 
 .groupe-prestations__titre {
@@ -40,6 +84,11 @@
 
   .choix-pieces {
     margin: .5rem 0 .25rem 1.75rem;
+  }
+
+  // Le choix des pièces ne compte que pour une prestation cochée : il n'apparaît qu'avec elle.
+  &:has(> .form-check > .form-check-input:not(:checked)) > .choix-pieces {
+    display: none;
   }
 }
 

@@ -119,14 +119,14 @@ class RendezVousMultilingueIT extends SocleIntegration {
         String neerlandais = pageDuMembre("/mes-rendez-vous/nouveau", "nl");
         assertThat(neerlandais).contains("<span class=\"prestation-rdv__nom\">Olie verversen van de test</span>")
                 .contains("<span class=\"prestation-rdv__nom\" lang=\"fr\">Géométrie du test</span>")
-                .contains(">Testonderhoud</h2>");
+                .contains("<span class=\"groupe-prestations__titre\">Testonderhoud</span>");
 
         String anglais = pageDuMembre("/mes-rendez-vous/nouveau", "en");
         assertThat(anglais).contains("<span class=\"prestation-rdv__nom\" lang=\"fr\">Vidange du test</span>")
-                .contains("<h2 class=\"groupe-prestations__titre\" lang=\"fr\">Entretien du test</h2>");
+                .contains("<span class=\"groupe-prestations__titre\" lang=\"fr\">Entretien du test</span>");
 
         assertThat(pageDuMembre("/mes-rendez-vous/nouveau", "fr"))
-                .contains("<span class=\"prestation-rdv__nom\">Vidange du test</span>").contains("<h2 class=\"groupe-prestations__titre\">Entretien du test</h2>");
+                .contains("<span class=\"prestation-rdv__nom\">Vidange du test</span>").contains("<span class=\"groupe-prestations__titre\">Entretien du test</span>");
     }
 
     @Test

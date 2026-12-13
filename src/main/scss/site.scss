@@ -8,9 +8,10 @@
 // modules que les gabarits emploient ou emploieront en I3 (formulaires, tableaux,
 // pagination, alertes, fenêtre de confirmation). La feuille complète bloquait le premier
 // rendu sur un téléphone : 248 Ko, dont la plus grande part jamais appliquée (Lighthouse
-// du 2026-11-26). Écartés : groupes de boutons, cartes, accordéon, fil d'Ariane, barres de
+// du 2026-11-26). Écartés : groupes de boutons, cartes, fil d'Ariane, barres de
 // progression, listes, notifications, infobulles, carrousel, indicateurs de chargement,
-// espaces réservés. Un module se rajoute ici le jour où un gabarit l'emploie.
+// espaces réservés. Un module se rajoute ici le jour où un gabarit l'emploie, comme
+// l'accordéon pour les catégories du formulaire de rendez-vous.
 
 @import "theme";
 @import "icones";
@@ -35,6 +36,7 @@
 @import "dropdown";
 @import "nav";
 @import "navbar";
+@import "accordion";
 @import "pagination";
 @import "badge";
 @import "alert";
