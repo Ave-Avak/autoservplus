@@ -1078,6 +1078,30 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Les champs « Du » et « Au » du tableau de bord ont la largeur d'une date et de son
+     * calendrier : ils prenaient toute la colonne, près de 860 px à 1280 px. La date reste
+     * entière dans le champ.
+     */
+    @ParameterizedTest(name = "{0} px")
+    @ValueSource(ints = {ETROIT, LARGE})
+    @DisplayName("tableau de bord : champs de période à la largeur d'une date")
+    void periodeDuTableauDeBord(int largeur) {
+        navigateur.parcourir("periode-tableau-de-bord-" + largeur, largeur, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin");
+            for (String champ : List.of("#du", "#au")) {
+                Locator date = page.locator(".filtre-periode " + champ);
+                date.fill(LocalDate.now(horloge).toString());
+                double largeurDuChamp = date.boundingBox().width;
+                assertThat(largeurDuChamp).as("largeur de %s à %d px", champ, largeur).isLessThanOrEqualTo(11 * 16.0);
+                assertThat(largeurDuChamp).as("date entière dans %s", champ).isGreaterThanOrEqualTo(8 * 16.0);
+            }
+            assertThat(debordement(page)).as("tableau de bord à %d px", largeur).isNull();
+            Navigateur.garder(page, "periode-tableau-de-bord");
+        });
+    }
+
     /** Attend que la fenêtre ait cessé de défiler depuis quelques images. */
     private static final String DEFILEMENT_ARRETE = """
             () => new Promise(fin => { let y = -1, n = 0;

@@ -23,6 +23,12 @@ $offcanvas-horizontal-width: 18rem;
 @import "offcanvas";
 @import "close";
 
+// Champs de période (tableau de bord, journal, listes) : la largeur d'une date et de son
+// calendrier, au lieu de toute la colonne.
+.filtre-periode input[type="date"] {
+  max-width: 11rem;
+}
+
 // L'en-tête sert de barre du haut sous lg (marque et bouton du tiroir), de barre latérale
 // au-dessus.
 .entete-back-office > nav {
