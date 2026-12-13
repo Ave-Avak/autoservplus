@@ -622,30 +622,33 @@ complète, sur base vierge, avec la sauvegarde et les contrôles ci-dessus.
 
 #### Journée du samedi 12 décembre 2026
 
-Avant la bascule, sur l'instance du jury : courriels réels par Brevo avec un expéditeur vérifié
-(`SMTP_HOTE`, `SMTP_IDENTIFIANT`, `SMTP_SECRET`, `COURRIEL_EXPEDITEUR`), clés Turnstile émises
-par Cloudflare pour l'adresse de cette instance (`TURNSTILE_CLE_SITE`, `TURNSTILE_CLE_SECRETE`,
-de la même paire), volume monté sur `/data` (`FACTURES_ARCHIVE=/data/factures`,
-`MEDIAS_RACINE=/data/uploads`), mise en veille de Railway désactivée du 12 au 16 décembre,
-`DB_POOL_MAX` réglé sur l'offre PostgreSQL. Liste complète en partie F.
+Avant la bascule, sur l'instance du jury : clés Turnstile émises par Cloudflare pour l'adresse
+de cette instance (`TURNSTILE_CLE_SITE`, `TURNSTILE_CLE_SECRETE`, de la même paire),
+`DB_POOL_MAX` réglé sur l'offre PostgreSQL. Courriels, base, volume et mise en veille sont
+décrits plus bas, dans « Instance du jury sur Railway ». Liste complète des variables en partie F.
 
-1. Verify complet vert sur la tête de la branche, puis fusion dans `main`.
-2. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
-3. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
-4. Contrôles d'après bascule : dernière version 1004, aucun échec Flyway, requêtes de contrôle.
-5. Connexion de chaque compte du README de `main` sur l'instance, second facteur compris.
-6. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
+L'instance suit la branche `groupe/i-vitrine-demonstration`, déploiement automatique coupé :
+aucune poussée ne la redéploie avant ou pendant la bascule, et la fusion dans `main` vient après.
+
+1. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
+2. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
+3. Contrôles d'après bascule : dernière version 1004, aucun échec Flyway, requêtes de contrôle.
+4. Connexion de chaque compte du README sur l'instance, second facteur compris.
+5. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
    d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. La page
    d'inscription montre le widget Turnstile, et une inscription aboutit : une clé de site sans
    sa clé secrète, ou émise pour une autre adresse, se voit ici et pas ailleurs. Puis un
    courriel réel : une demande de réinitialisation du mot de passe vers une boîte que l'on
    consulte, reçue en moins de cinq minutes, hors du dossier des indésirables, le lien ouvrant
-   la page de l'instance. Si le courriel arrive dans les indésirables, vérifier les
-   enregistrements SPF, DKIM et DMARC du domaine de l'expéditeur avant d'aller plus loin.
-7. Redéploiement de contrôle : les PDF et les photos sont toujours servis, preuve que le
+   la page de l'instance.
+6. Redéploiement de contrôle : les PDF et les photos sont toujours servis, preuve que le
    volume `/data` est monté.
-8. Tag `v1.1.0` et dump régénéré.
-9. Retrait de la clé SSH Railway et des deux fichiers de connexion, ci-dessous.
+7. Commits de documentation (dump régénéré, README, ce guide), sans changement de code.
+8. Fusion dans `main`. Le dernier verify complet porte sur `aaac101`. Les commits suivants ne
+   changent que des commentaires et des documents, et les classes compilées sont identiques
+   octet pour octet, ce que `javap` prouve commit par commit.
+9. Tag `v1.1.0` et archive `.zip` faite sur ce tag.
+10. Retrait de la clé SSH Railway et des deux fichiers de connexion, ci-dessous.
 
 Après la dernière bascule de la démonstration (celle du jury), retirer la clé du compte
 Railway et effacer les deux fichiers de connexion :
@@ -654,6 +657,33 @@ Railway et effacer les deux fichiers de connexion :
 railway ssh keys remove
 rm ./ssh_config_railway ./known_hosts_railway
 ```
+
+#### Instance du jury sur Railway, état au 12 décembre 2026
+
+Ce qui a changé sur l'instance le 12 décembre 2026, sans aucune valeur secrète : les variables
+sont nommées ici, leurs valeurs vivent dans Railway seulement.
+
+- Offre Railway passée de Hobby à Pro le 12 décembre. Hobby bloque le SMTP sortant (ports
+  25, 465, 587 et 2525) : chaque envoi finissait en `SocketTimeoutException` au bout des 5 s
+  de `SMTP_DELAI_CONNEXION`. Retour prévu en Hobby après l'oral. Le relais repasse alors au
+  journal, en retirant `SMTP_HOTE`.
+- Courriels par le relais SMTP de Gmail, `smtp.gmail.com`, port 587, STARTTLS, authentifié par
+  un mot de passe d'application (`SMTP_HOTE`, `SMTP_PORT`, `SMTP_IDENTIFIANT`, `SMTP_SECRET`,
+  `COURRIEL_EXPEDITEUR`). C'est un réglage de démonstration : Brevo reste le relais prévu
+  pour une production réelle (section « Courriels »).
+- Base sur un nouveau service PostgreSQL 16, `Postgres-cJj9`, la version du développement et
+  des tests. `DB_URL`, `DB_USER` et `DB_PASSWORD` sont des références Railway aux variables
+  de ce service, jamais des valeurs recopiées.
+- Volume monté sur `/data` dans le service de l'application (`FACTURES_ARCHIVE=/data/factures`,
+  `MEDIAS_RACINE=/data/uploads`), avec `RAILWAY_RUN_UID=0`. Railway monte ses volumes au nom
+  de root, et le compte sans privilège de l'image (`autoserv`, `Dockerfile`) ne pourrait pas y
+  écrire. L'application tourne donc sous root sur cette instance, écart limité à la
+  démonstration. Preuve du 12 décembre : les factures 2026-0407 et 2026-0408 ont survécu à un
+  redéploiement.
+- Mise en veille coupée sur l'application et sur `Postgres-cJj9`.
+- Point de retour : l'ancien service PostgreSQL (PostgreSQL 18), intact et en veille. Pour
+  revenir, remettre `DB_URL`, `DB_USER` et `DB_PASSWORD` sur ses références, puis redéployer
+  `a941c10`.
 
 ### Sauvegarder
 
@@ -919,10 +949,11 @@ mémoire, et la base ne les atteint pas.
 Elles sont énumérées ici pour être opposables, non pour être découvertes en
 démonstration.
 
-- Aucun courriel n'est délivré à un vrai destinataire tant que Brevo n'est pas activé.
-  L'application remet ses courriels à tout relais SMTP, mais l'activation de Brevo
-  attend un domaine authentifié (section « Courriels »). D'ici là, la production n'a
-  pas de relais, et un serveur de démonstration écrit ses courriels au journal ou les
+- Brevo n'est pas activé. L'application remet ses courriels à tout relais SMTP, mais
+  l'activation de Brevo attend un domaine authentifié (section « Courriels »). D'ici là,
+  la production n'a pas de relais. L'instance du jury délivre ses courriels par le relais
+  de Gmail depuis le 12 décembre 2026, sous l'offre Pro de Railway (« Instance du jury sur
+  Railway »). Un autre serveur de démonstration écrit ses courriels au journal ou les
   remet à Mailtrap.
 
 - Mollie fonctionne en mode test sur le serveur de démonstration, sous `demo` :
