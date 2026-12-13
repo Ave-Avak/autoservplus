@@ -1150,6 +1150,15 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                                 return avant(document.getElementById('titre-admin-intervention-detail'))
                                     && avant(document.querySelector("form[action$='/lignes/piece']")); }""");
                 assertThat(ordre).as("clôture après les lignes et les formulaires d'ajout").isEqualTo(true);
+                Locator champs = page.locator(".ligne-incluses input[type=number], .ligne-incluses select");
+                assertThat(champs.count()).as("quantité de la pièce incluse, puis pièce et quantité de l'ajout")
+                        .isEqualTo(3);
+                for (int i = 0; i < champs.count(); i++) {
+                    assertThat(champs.nth(i).boundingBox().height).as("hauteur du champ %d à %d px", i, largeur)
+                            .isGreaterThanOrEqualTo(24.0);
+                }
+                PlaywrightAssertions.assertThat(page.locator(".ligne-incluses li > span").first())
+                        .hasText(incluse.getLibelle());
                 assertThat(controlerLaPageAffichee(page, "/admin/interventions/" + dossier, largeur,
                         Role.ADMINISTRATEUR, true)).as("fiche d'intervention à %d px", largeur).isEmpty();
                 Navigateur.garder(page, "fiche-intervention-en-cours");

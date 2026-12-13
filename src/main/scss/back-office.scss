@@ -15,6 +15,17 @@ $offcanvas-color: $white;
 $offcanvas-border-color: rgba($white, .25);
 $offcanvas-horizontal-width: 18rem;
 
+// Champs compacts de Bootstrap (form-control-sm, form-select-sm). Leurs valeurs par défaut
+// lisent des variables de :root, absentes ici : celles des champs d'autoservplus.css les
+// remplacent, pour qu'un champ compact ait la bordure et le fond des autres.
+$input-bg: var(--blanc);
+$input-color: inherit;
+$input-border-color: var(--gris-200);
+$border-width: 1px;
+$input-btn-border-width: $border-width;
+$input-border-radius: var(--rayon);
+$input-border-radius-sm: var(--rayon);
+
 @import "functions";
 @import "variables";
 @import "variables-dark";
@@ -22,6 +33,34 @@ $offcanvas-horizontal-width: 18rem;
 @import "mixins";
 @import "offcanvas";
 @import "close";
+@import "forms/form-control";
+@import "forms/form-select";
+
+// Bootstrap retire le contour au :focus des champs et compte sur une ombre que le thème
+// retire : l'anneau commun d'autoservplus.css est redonné au clavier (WCAG 2.4.7).
+.form-control:focus-visible,
+.form-select:focus-visible {
+  outline: 2px solid var(--gris-900);
+  outline-offset: 0;
+  box-shadow: 0 0 0 .25rem var(--blanc);
+}
+
+// Pièces incluses d'une ligne de forfait : champs compacts sur la ligne de leur bouton, et
+// non en bloc sur toute la largeur comme le veut form-control. 31 px de haut, au-dessus
+// des 24 px du critère WCAG 2.5.8 (taille de la cible).
+.ligne-incluses {
+  .form-control-sm,
+  .form-select-sm {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+
+  .form-control-sm.champ-court {
+    width: 5rem;
+  }
+}
 
 // Champs de période (tableau de bord, journal, listes) : la largeur d'une date et de son
 // calendrier, au lieu de toute la colonne.

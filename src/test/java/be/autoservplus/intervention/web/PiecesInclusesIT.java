@@ -24,6 +24,8 @@ import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import jakarta.persistence.EntityManager;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -306,17 +308,32 @@ class PiecesInclusesIT extends SocleIntegration {
             assertThat(incluses(dossier)).contains(huile.getLibelle() + ":5");
         }
 
+        /**
+         * La quantité se lit une fois, dans le champ qui la modifie : la page affichait
+         * « Huile : 5 » puis un champ valant 5. Champs compacts de Bootstrap, que le
+         * navigateur mesure à 24 px de haut au moins (EcransDansLeNavigateurIT).
+         */
         @Test
-        @DisplayName("le détail montre les pièces incluses et leurs formulaires")
+        @DisplayName("le détail montre les pièces incluses et leurs formulaires, la quantité une seule fois")
         void detail() throws Exception {
             UUID dossier = interventionEnCours();
             ajouterForfait(dossier, null);
 
-            mvc.perform(get("/admin/interventions/{ref}", dossier).locale(Locale.FRENCH))
+            String html = mvc.perform(get("/admin/interventions/{ref}", dossier).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Pièces incluses, non facturées")))
-                    .andExpect(content().string(containsString(huile.getLibelle() + " : 5")))
-                    .andExpect(content().string(containsString("Ajouter une pièce incluse")));
+                    .andExpect(content().string(containsString("Ajouter une pièce incluse")))
+                    .andReturn().getResponse().getContentAsString();
+
+            Element incluse = Jsoup.parse(html).select(".ligne-incluses li").stream()
+                    .filter(li -> li.text().startsWith(huile.getLibelle())).findFirst().orElseThrow();
+            assertThat(incluse.selectFirst("span").text()).isEqualTo(huile.getLibelle());
+            Element quantite = incluse.selectFirst("input[name=quantite]");
+            assertThat(quantite.val()).isEqualTo("5");
+            assertThat(quantite.classNames()).contains("form-control", "form-control-sm");
+            Element ajout = Jsoup.parse(html).selectFirst(".ligne-incluses form:has(select[name=piece])");
+            assertThat(ajout.selectFirst("select").classNames()).contains("form-select", "form-select-sm");
+            assertThat(ajout.selectFirst("input[name=quantite]").classNames()).contains("form-control", "form-control-sm");
         }
     }
 
