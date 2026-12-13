@@ -5,6 +5,7 @@
     <title th:text="#{suppression.titre} + ' | ' + ${garageSite.enseigne()}">Supprimer mon compte | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
 </head>
 <body>
 
@@ -87,8 +88,11 @@
     <form th:if="${blocages.aucun()}" th:action="@{/supprimer-mon-compte}" method="post" novalidate>
         <div class="champ-site">
             <label class="form-label" for="motDePasse" th:text="#{suppression.champ.mot-de-passe}">Mot de passe</label>
-            <input class="form-control" type="password" id="motDePasse" name="motDePasse" required
-                   autocomplete="current-password" aria-describedby="aide-mot-de-passe">
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="motDePasse" name="motDePasse" required
+                       autocomplete="current-password" aria-describedby="aide-mot-de-passe">
+                <button th:replace="~{fragments/mot-de-passe :: bouton('motDePasse')}"></button>
+            </div>
             <p id="aide-mot-de-passe" class="form-text" th:text="#{suppression.aide.mot-de-passe}">
                 Votre mot de passe est redemandé : une session ouverte ne suffit pas.
             </p>

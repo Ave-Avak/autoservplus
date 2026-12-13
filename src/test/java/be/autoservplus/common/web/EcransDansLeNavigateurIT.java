@@ -726,6 +726,86 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    static Stream<Arguments> champsDeMotDePasse() {
+        return Stream.of(ETROIT, LARGE).flatMap(largeur -> Stream.of(
+                Arguments.of(Role.ANONYME, "/connexion", "password", largeur),
+                Arguments.of(Role.ANONYME, "/inscription", "motDePasse", largeur),
+                Arguments.of(Role.MEMBRE, "/mon-profil/mot-de-passe", "actuel", largeur)));
+    }
+
+    /**
+     * Bouton « Afficher » des champs de mot de passe, sur le modèle du GOV.UK Design System :
+     * il montre la saisie puis la cache, son libellé et son nom accessible suivent, et le
+     * champ repasse en type="password" à l'envoi du formulaire. axe-core ne relève aucune
+     * violation, de tout niveau, champ masqué comme affiché.
+     */
+    @ParameterizedTest(name = "{1} à {3} px")
+    @MethodSource("champsDeMotDePasse")
+    @DisplayName("mot de passe : afficher, masquer, type remis à l'envoi, aucune violation axe")
+    void motDePasseAfficheOuMasque(Role role, String ecran, String champ, int largeur) {
+        navigateur.parcourir("mot-de-passe-" + champ + "-" + largeur, largeur, session(role), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate(ecran);
+            Locator saisie = page.locator("#" + champ);
+            Locator bouton = page.locator(".bouton-mot-de-passe[aria-controls='" + champ + "']");
+            assertThat(bouton.isVisible()).as("bouton révélé par le script").isTrue();
+            assertThat(bouton.getAttribute("type")).isEqualTo("button");
+            assertThat(saisie.getAttribute("type")).isEqualTo("password");
+            assertThat(bouton.textContent().strip()).isEqualTo(texte("mot-de-passe.afficher"));
+            assertThat(bouton.getAttribute("aria-label")).isEqualTo(texte("mot-de-passe.afficher.aria"));
+            assertThat(violationsAxe(page)).as("champ masqué").isEmpty();
+            assertThat(bouton.boundingBox().y).as("bouton sur la ligne du champ")
+                    .isLessThan(saisie.boundingBox().y + saisie.boundingBox().height);
+
+            saisie.fill("phrase saisie pour le test");
+            bouton.click();
+            assertThat(saisie.getAttribute("type")).isEqualTo("text");
+            assertThat(saisie.inputValue()).isEqualTo("phrase saisie pour le test");
+            assertThat(bouton.textContent().strip()).isEqualTo(texte("mot-de-passe.masquer"));
+            assertThat(bouton.getAttribute("aria-label")).isEqualTo(texte("mot-de-passe.masquer.aria"));
+            assertThat(violationsAxe(page)).as("champ affiché").isEmpty();
+            assertThat(debordement(page)).isNull();
+            Navigateur.garder(page, "mot-de-passe-affiche" + ecran.replace('/', '-'));
+
+            bouton.click();
+            assertThat(saisie.getAttribute("type")).isEqualTo("password");
+            assertThat(bouton.textContent().strip()).isEqualTo(texte("mot-de-passe.afficher"));
+
+            // Envoi sans la validation du navigateur, qui arrêterait le formulaire sur un
+            // autre champ vide avant l'événement submit. L'écouteur du test, posé après celui
+            // de la page, lit le type du champ puis annule l'envoi.
+            bouton.click();
+            page.evaluate("""
+                    id => { const champ = document.getElementById(id);
+                            champ.form.addEventListener('submit', e => { window.typeALEnvoi = champ.type; e.preventDefault(); });
+                            champ.form.noValidate = true;
+                            champ.form.requestSubmit(); }""", champ);
+            assertThat(page.evaluate("() => window.typeALEnvoi")).as("type à l'envoi").isEqualTo("password");
+            assertThat(bouton.textContent().strip()).isEqualTo(texte("mot-de-passe.afficher"));
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/connexion", "/inscription"})
+    @DisplayName("sans script, le champ de mot de passe reste ordinaire et aucun bouton n'est affiché")
+    void motDePasseSansScript(String ecran) {
+        navigateur.parcourir("mot-de-passe-sans-script", ETROIT, null, false, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate(ecran);
+            Locator boutons = page.locator(".bouton-mot-de-passe");
+            assertThat(boutons.count()).isEqualTo(page.locator("input[type=password]").count()).isPositive();
+            for (int i = 0; i < boutons.count(); i++) {
+                assertThat(boutons.nth(i).isVisible()).isFalse();
+            }
+            assertThat(debordement(page)).isNull();
+        });
+    }
+
+    private static List<String> violationsAxe(Page page) {
+        return new AxeBuilder(page).withTags(ETIQUETTES_WCAG).analyze().getViolations().stream()
+                .map(violation -> violation.getId() + " " + cibles(violation)).toList();
+    }
+
     /**
      * Heures des prochains créneaux de l'accueil : du texte, ni lien ni apparence de bouton
      * (fond, bordure), puisque le formulaire ne reçoit pas l'heure choisie.

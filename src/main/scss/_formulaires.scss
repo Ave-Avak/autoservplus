@@ -48,6 +48,27 @@
   font-weight: 600;
 }
 
+// Champ de mot de passe et son bouton « Afficher » (fragments/mot-de-passe), côte à côte.
+// Le champ garde au moins 10 rem : à 320 px, les deux tiennent sur une ligne, et le bouton
+// passe dessous seulement si la place manque encore (zoom, police agrandie).
+.champ-mot-de-passe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  .form-control {
+    flex: 1 1 10rem;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+// Largeur fixe : le bouton ne change pas de taille quand « Afficher » devient « Masquer ».
+.bouton-mot-de-passe {
+  flex: none;
+  min-width: 6.5rem;
+}
+
 // Bouton principal en fin de formulaire, aligné à gauche, l'action secondaire à côté.
 .actions-formulaire {
   display: flex;

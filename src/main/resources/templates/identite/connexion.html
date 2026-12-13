@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="#{connexion.titre} + ' | ' + ${garageSite.enseigne()}">Connexion | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
 </head>
 <body>
 
@@ -57,7 +58,10 @@
 
         <div class="champ-site">
             <label class="form-label" for="password" th:text="#{connexion.mot-de-passe}">Mot de passe</label>
-            <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
+                <button th:replace="~{fragments/mot-de-passe :: bouton('password')}"></button>
+            </div>
         </div>
 
         <div th:replace="~{fragments/antibot :: turnstile(${cleTurnstile})}"></div>

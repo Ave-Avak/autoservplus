@@ -5,6 +5,7 @@
     <title th:text="#{mot-de-passe-changement.titre} + ' | ' + ${garageSite.enseigne()}">Changer mon mot de passe | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
 </head>
 <body>
 
@@ -22,18 +23,24 @@
 
         <div class="champ-site">
             <label class="form-label" for="actuel" th:text="#{mot-de-passe-changement.actuel}">Mot de passe actuel</label>
-            <input class="form-control" type="password" id="actuel" name="actuel" autocomplete="current-password" required
-                   th:attr="aria-invalid=${#fields.hasErrors('actuel')} ? 'true' : null,
-                            aria-describedby=${#fields.hasErrors('actuel')} ? 'erreur-actuel' : null">
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="actuel" name="actuel" autocomplete="current-password" required
+                       th:attr="aria-invalid=${#fields.hasErrors('actuel')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('actuel')} ? 'erreur-actuel' : null">
+                <button th:replace="~{fragments/mot-de-passe :: bouton('actuel')}"></button>
+            </div>
             <p role="alert" class="texte-erreur" id="erreur-actuel" th:if="${#fields.hasErrors('actuel')}"
                th:errors="*{actuel}"></p>
         </div>
 
         <div class="champ-site">
             <label class="form-label" for="motDePasse" th:text="#{mot-de-passe-a-definir.nouveau}">Nouveau mot de passe</label>
-            <input class="form-control" type="password" id="motDePasse" name="motDePasse" autocomplete="new-password" required
-                   th:attr="aria-invalid=${#fields.hasErrors('motDePasse')} ? 'true' : null,
-                            aria-describedby=${#fields.hasErrors('motDePasse')} ? 'aide-mdp erreur-mdp' : 'aide-mdp'">
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="motDePasse" name="motDePasse" autocomplete="new-password" required
+                       th:attr="aria-invalid=${#fields.hasErrors('motDePasse')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('motDePasse')} ? 'aide-mdp erreur-mdp' : 'aide-mdp'">
+                <button th:replace="~{fragments/mot-de-passe :: bouton('motDePasse')}"></button>
+            </div>
             <p id="aide-mdp" class="form-text" th:text="#{validation.motDePasse.aide}">
                 Au moins 15 caractères. Une phrase que vous seul connaissez convient, espaces compris.</p>
             <p role="alert" class="texte-erreur" id="erreur-mdp" th:if="${#fields.hasErrors('motDePasse')}"
@@ -42,9 +49,12 @@
 
         <div class="champ-site">
             <label class="form-label" for="confirmation" th:text="#{mot-de-passe-a-definir.confirmation}">Confirmez le mot de passe</label>
-            <input class="form-control" type="password" id="confirmation" name="confirmation" autocomplete="new-password" required
-                   th:attr="aria-invalid=${#fields.hasErrors('confirmation')} ? 'true' : null,
-                            aria-describedby=${#fields.hasErrors('confirmation')} ? 'erreur-confirmation' : null">
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="confirmation" name="confirmation" autocomplete="new-password" required
+                       th:attr="aria-invalid=${#fields.hasErrors('confirmation')} ? 'true' : null,
+                                aria-describedby=${#fields.hasErrors('confirmation')} ? 'erreur-confirmation' : null">
+                <button th:replace="~{fragments/mot-de-passe :: bouton('confirmation')}"></button>
+            </div>
             <p role="alert" class="texte-erreur" id="erreur-confirmation" th:if="${#fields.hasErrors('confirmation')}"
                th:errors="*{confirmation}"></p>
         </div>

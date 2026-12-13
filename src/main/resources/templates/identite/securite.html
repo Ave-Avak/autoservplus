@@ -5,6 +5,7 @@
     <title th:text="#{securite.titre} + ' | ' + ${garageSite.enseigne()}">Sécurité du compte | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
 </head>
 <body>
 
@@ -37,7 +38,10 @@
         <form th:action="@{/mon-profil/securite/codes}" method="post">
             <div class="champ-site">
                 <label class="form-label" for="mdp-codes" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                <input class="form-control" type="password" id="mdp-codes" name="motDePasse" autocomplete="current-password" required>
+                <div class="champ-mot-de-passe">
+                    <input class="form-control" type="password" id="mdp-codes" name="motDePasse" autocomplete="current-password" required>
+                    <button th:replace="~{fragments/mot-de-passe :: bouton('mdp-codes')}"></button>
+                </div>
             </div>
             <div class="champ-site">
                 <label class="form-label" for="code-codes" th:text="#{securite.code}">Code de vérification</label>
@@ -54,8 +58,11 @@
                 <input type="hidden" name="mode" value="secours">
                 <div class="champ-site">
                     <label class="form-label" for="mdp-codes-secours" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                    <input class="form-control" type="password" id="mdp-codes-secours" name="motDePasse"
-                           autocomplete="current-password" required>
+                    <div class="champ-mot-de-passe">
+                        <input class="form-control" type="password" id="mdp-codes-secours" name="motDePasse"
+                               autocomplete="current-password" required>
+                        <button th:replace="~{fragments/mot-de-passe :: bouton('mdp-codes-secours')}"></button>
+                    </div>
                 </div>
                 <div class="champ-site">
                     <label class="form-label" for="secours-codes" th:text="#{securite.secours.champ}">Code de secours</label>
@@ -76,7 +83,10 @@
             <form th:action="@{/mon-profil/securite/desactivation}" method="post">
                 <div class="champ-site">
                     <label class="form-label" for="mdp-retrait" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                    <input class="form-control" type="password" id="mdp-retrait" name="motDePasse" autocomplete="current-password" required>
+                    <div class="champ-mot-de-passe">
+                        <input class="form-control" type="password" id="mdp-retrait" name="motDePasse" autocomplete="current-password" required>
+                        <button th:replace="~{fragments/mot-de-passe :: bouton('mdp-retrait')}"></button>
+                    </div>
                 </div>
                 <div class="champ-site">
                     <label class="form-label" for="code-retrait" th:text="#{securite.code}">Code de vérification</label>
@@ -91,8 +101,11 @@
                     <input type="hidden" name="mode" value="secours">
                     <div class="champ-site">
                         <label class="form-label" for="mdp-retrait-secours" th:text="#{securite.mot-de-passe}">Votre mot de passe</label>
-                        <input class="form-control" type="password" id="mdp-retrait-secours" name="motDePasse"
-                               autocomplete="current-password" required>
+                        <div class="champ-mot-de-passe">
+                            <input class="form-control" type="password" id="mdp-retrait-secours" name="motDePasse"
+                                   autocomplete="current-password" required>
+                            <button th:replace="~{fragments/mot-de-passe :: bouton('mdp-retrait-secours')}"></button>
+                        </div>
                     </div>
                     <div class="champ-site">
                         <label class="form-label" for="secours-retrait" th:text="#{securite.secours.champ}">Code de secours</label>

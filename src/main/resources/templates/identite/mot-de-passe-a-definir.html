@@ -5,6 +5,7 @@
     <title th:text="#{mot-de-passe-a-definir.titre} + ' | ' + ${garageSite.enseigne()}">Choisissez votre mot de passe | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
 </head>
 <body>
 
@@ -22,8 +23,11 @@
 
         <div class="champ-site">
             <label class="form-label" for="motDePasse" th:text="#{mot-de-passe-a-definir.nouveau}">Nouveau mot de passe</label>
-            <input class="form-control" type="password" id="motDePasse" name="motDePasse"
-                   autocomplete="new-password" required aria-describedby="aide-mdp" autofocus>
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="motDePasse" name="motDePasse"
+                       autocomplete="new-password" required aria-describedby="aide-mdp" autofocus>
+                <button th:replace="~{fragments/mot-de-passe :: bouton('motDePasse')}"></button>
+            </div>
             <p id="aide-mdp" class="form-text" th:text="#{validation.motDePasse.aide}">
                 Au moins 15 caractères. Une phrase que vous seul connaissez convient, espaces compris.</p>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('motDePasse')}" th:errors="*{motDePasse}"></p>
@@ -31,8 +35,11 @@
 
         <div class="champ-site">
             <label class="form-label" for="confirmation" th:text="#{mot-de-passe-a-definir.confirmation}">Confirmez le mot de passe</label>
-            <input class="form-control" type="password" id="confirmation" name="confirmation"
-                   autocomplete="new-password" required>
+            <div class="champ-mot-de-passe">
+                <input class="form-control" type="password" id="confirmation" name="confirmation"
+                       autocomplete="new-password" required>
+                <button th:replace="~{fragments/mot-de-passe :: bouton('confirmation')}"></button>
+            </div>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('confirmation')}" th:errors="*{confirmation}"></p>
         </div>
 

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <title th:text="#{inscription.titre} + ' | ' + ${garageSite.enseigne()}">Créer un compte | Bielle Bleue</title>
   <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+  <script th:replace="~{fragments/mot-de-passe :: script}"></script>
 </head>
 <body>
 
@@ -50,19 +51,25 @@
     <div class="champ-site">
       <label class="form-label" for="motDePasse" th:text="#{inscription.motDePasse}">Mot de passe</label>
       <p id="aide-mot-de-passe" class="form-text mt-0 mb-2" th:text="#{validation.motDePasse.aide}">Au moins 15 caractères. Une phrase que vous seul connaissez convient, espaces compris.</p>
-      <input class="form-control" th:errorclass="is-invalid" type="password" id="motDePasse" th:field="*{motDePasse}"
-             th:aria-invalid="${#fields.hasErrors('motDePasse')} ? 'true'"
-             autocomplete="new-password" minlength="15" required
-             th:aria-describedby="${#fields.hasErrors('motDePasse')} ? 'aide-mot-de-passe erreur-mot-de-passe' : 'aide-mot-de-passe'">
+      <div class="champ-mot-de-passe">
+          <input class="form-control" th:errorclass="is-invalid" type="password" id="motDePasse" th:field="*{motDePasse}"
+                 th:aria-invalid="${#fields.hasErrors('motDePasse')} ? 'true'"
+                 autocomplete="new-password" minlength="15" required
+                 th:aria-describedby="${#fields.hasErrors('motDePasse')} ? 'aide-mot-de-passe erreur-mot-de-passe' : 'aide-mot-de-passe'">
+          <button th:replace="~{fragments/mot-de-passe :: bouton('motDePasse')}"></button>
+      </div>
       <p id="erreur-mot-de-passe" role="alert" class="invalid-feedback" th:if="${#fields.hasErrors('motDePasse')}" th:errors="*{motDePasse}"></p>
     </div>
 
     <div class="champ-site">
       <label class="form-label" for="confirmationMotDePasse" th:text="#{inscription.confirmation}">Confirmez le mot de passe</label>
-      <input class="form-control" th:errorclass="is-invalid" type="password" id="confirmationMotDePasse" th:field="*{confirmationMotDePasse}"
-             th:aria-invalid="${#fields.hasErrors('confirmationMotDePasse')} ? 'true'"
-             autocomplete="new-password" required
-             th:aria-describedby="${#fields.hasErrors('confirmationMotDePasse')} ? 'erreur-confirmation'">
+      <div class="champ-mot-de-passe">
+          <input class="form-control" th:errorclass="is-invalid" type="password" id="confirmationMotDePasse" th:field="*{confirmationMotDePasse}"
+                 th:aria-invalid="${#fields.hasErrors('confirmationMotDePasse')} ? 'true'"
+                 autocomplete="new-password" required
+                 th:aria-describedby="${#fields.hasErrors('confirmationMotDePasse')} ? 'erreur-confirmation'">
+          <button th:replace="~{fragments/mot-de-passe :: bouton('confirmationMotDePasse')}"></button>
+      </div>
       <p id="erreur-confirmation" role="alert" class="invalid-feedback" th:if="${#fields.hasErrors('confirmationMotDePasse')}"
          th:errors="*{confirmationMotDePasse}"></p>
     </div>
