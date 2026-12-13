@@ -254,6 +254,11 @@ class RetractationTemplatesIT extends SocleIntegration {
                 // Le montant est sur le bouton : l'administrateur voit ce qu'il engage.
                 .andExpect(content().string(containsString("48,38")))
                 .andExpect(content().string(containsString("Refuser")))
+                // Demande du jour : « Depuis aujourd'hui », jamais « Depuis 0 jour ».
+                .andExpect(content().string(containsString("Depuis aujourd")))
+                .andExpect(content().string(not(containsString("Depuis 0"))))
+                // Commande sans pièce : aucune consigne sur l'état d'une pièce.
+                .andExpect(content().string(not(containsString("de la pièce avant de valider"))))
                 .andExpect(content().string(not(containsString("??admin.retractations"))));
     }
 

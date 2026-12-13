@@ -30,8 +30,9 @@
                 <!--/* Le compteur de jours est la mention utile : le garage doit
                      rembourser dans les 14 jours de la demande. */-->
                 <span th:class="${d.urgent()} ? 'badge badge-alerte' : 'badge badge-en_attente'"
-                      th:text="#{admin.retractations.depuis(${d.joursDepuisLaDemande()})}">
-                    Depuis 3 jour(s)
+                      th:text="${d.joursDepuisLaDemande() == 0} ? #{admin.retractations.depuis-aujourdhui}
+                              : #{admin.retractations.depuis(${d.joursDepuisLaDemande()})}">
+                    Depuis 3 jours
                 </span>
             </p>
             <h2><a th:href="@{/admin/commandes/{ref}(ref=${d.referenceCommande()})}" th:utext="${identifiants.html(d.numeroCommande())}">CMD-2026-0001</a></h2>
@@ -82,8 +83,9 @@
             </th:block>
 
             <!--/* Le constat physique (pièce montée, déballée, abîmée) n'est pas
-                 automatisable : c'est ici que l'atelier tranche. */-->
-            <p class="texte-info" th:text="#{admin.retractations.consigne}">
+                 automatisable : c'est ici que l'atelier tranche. Une commande de prestations
+                 n'a pas de pièce à examiner. */-->
+            <p class="texte-info" th:if="${d.commandeDePieces()}" th:text="#{admin.retractations.consigne}">
                 Vérifiez l'état de la pièce avant de valider.
             </p>
 
