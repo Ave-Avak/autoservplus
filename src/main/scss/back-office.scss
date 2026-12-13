@@ -134,6 +134,13 @@ $offcanvas-horizontal-width: 18rem;
     display: none;
   }
 
+  // Tant que le bandeau des cookies attend une réponse, il couvre le bas de la fenêtre : la
+  // barre réserve sa hauteur, comme le pied du site, pour que ses derniers liens restent
+  // visibles une fois la barre défilée.
+  body:has(.bandeau-cookies) .entete-back-office {
+    padding-bottom: 10rem;
+  }
+
   .menu-tiroir .offcanvas-body {
     flex-direction: column;
     padding-top: 1.5rem;

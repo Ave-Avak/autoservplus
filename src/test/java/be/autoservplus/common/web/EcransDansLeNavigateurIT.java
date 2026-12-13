@@ -977,6 +977,27 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     .as("back-office à 1280 px").isEmpty();
             page.evaluate("() => window.scrollTo(0, 0)");
             Navigateur.garder(page, "point-13-back-office-" + role);
+
+            // La barre défile seule quand la fenêtre est trop basse : son bas reste atteignable,
+            // « Comptes du back-office » compris pour le super-administrateur.
+            barre.evaluate("b => { b.scrollTop = b.scrollHeight; }");
+            PlaywrightAssertions.assertThat(barre.locator(".menu-compte a[href='/mon-compte']")).isInViewport();
+            // Le bandeau des cookies, en attente de réponse, ne recouvre pas le dernier lien.
+            Locator dernier = barre.locator(".selecteur-langue a").last();
+            var cadreDernier = dernier.boundingBox();
+            Object atteint = page.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y);"
+                    + " return !!e && !!e.closest('header.entete-back-office'); }",
+                    List.of(cadreDernier.x + cadreDernier.width / 2, cadreDernier.y + cadreDernier.height / 2));
+            assertThat(atteint).as("dernier lien de la barre visible au-dessus du bandeau des cookies").isEqualTo(true);
+            if (role == Role.SUPER_ADMINISTRATEUR) {
+                PlaywrightAssertions.assertThat(barre.locator(comptes)).isInViewport();
+                PlaywrightAssertions.assertThat(barre.locator(comptes)).hasText(texte("admin.nav.administrateurs"));
+            }
+            String dossier = System.getProperty(Navigateur.PROPRIETE_CAPTURES);
+            if (dossier != null && !dossier.isBlank()) {
+                page.screenshot(new Page.ScreenshotOptions().setPath(Path.of(dossier,
+                        "point-13-barre-defilee-" + Navigateur.nomDeFichier(role.name()) + "-1280.png")));
+            }
         });
         navigateur.parcourir("tiroir-back-office-" + role, ETROIT, session(role), contexte -> {
             Page page = contexte.newPage();
