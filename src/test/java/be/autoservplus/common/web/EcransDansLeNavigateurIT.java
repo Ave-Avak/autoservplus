@@ -150,7 +150,16 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     private static final Set<String> IMPACTS_BLOQUANTS = Set.of("critical", "serious");
 
     /**
-     * Règles hors des étiquettes wcag2a et wcag2aa, jouées en plus et bloquantes quel que
+     * Étiquettes des règles axe-core jouées sur chaque écran : WCAG 2.0, 2.1 et 2.2, niveaux A
+     * et AA. wcag22aa ajoute la taille des cibles (2.5.8), et wcag21aa la saisie automatique
+     * et l'orientation : avec wcag2a et wcag2aa seules, aucune des deux versions n'était
+     * contrôlée.
+     */
+    private static final List<String> ETIQUETTES_WCAG =
+            List.of("wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa");
+
+    /**
+     * Règles hors des étiquettes WCAG, jouées en plus et bloquantes quel que
      * soit leur niveau. landmark-unique : chaque conteneur défilant est une région nommée,
      * et deux régions de même nom sur une page font deux repères qu'un lecteur d'écran
      * ne distingue pas.
@@ -392,7 +401,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         // deux passes d'axe-core. 768 px rend la même que 1280 px.
         if (accessibilite && largeur != MOYEN) {
             List<Rule> violations = new ArrayList<>(
-                    new AxeBuilder(page).withTags(List.of("wcag2a", "wcag2aa")).analyze().getViolations());
+                    new AxeBuilder(page).withTags(ETIQUETTES_WCAG).analyze().getViolations());
             violations.addAll(new AxeBuilder(page).withRules(REGLES_EN_PLUS).analyze().getViolations());
             for (Rule violation : violations) {
                 String regle = violation.getId() + " (" + violation.getImpact() + ") : " + violation.getHelp();
@@ -2497,7 +2506,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
      */
     private void ecrireLeRapportDAccessibilite() throws IOException {
         StringBuilder rapport = new StringBuilder("# Violations axe-core non bloquantes\n\n")
-                .append("Règles wcag2a et wcag2aa. Les violations critical et serious font échouer la build ")
+                .append("Règles " + String.join(", ", ETIQUETTES_WCAG) + ". Les violations critical et serious font échouer la build ")
                 .append("et ne figurent pas ici.\n\n");
         if (violationsMineures.isEmpty()) {
             rapport.append("Aucune.\n");
