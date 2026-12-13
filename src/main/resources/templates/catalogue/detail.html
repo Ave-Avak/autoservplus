@@ -66,7 +66,10 @@
                         <dt th:text="#{catalogue.fiche.marque}">Marque</dt>
                         <dd th:text="${article.marque()}">Marque</dd>
                     </div>
-                    <div>
+                    <!--/* Le code d'une prestation est interne au garage (FILTRE_AIR) et ne dit
+                         rien au client. Celui d'une pièce est la référence du fabricant, utile
+                         pour la reconnaître. */-->
+                    <div th:if="${typeArticle == 'piece'}">
                         <dt th:text="#{catalogue.fiche.reference}">Référence</dt>
                         <dd class="chiffres" th:text="${article.code()}">REF-001</dd>
                     </div>
