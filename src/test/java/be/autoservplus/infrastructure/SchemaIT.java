@@ -40,6 +40,33 @@ class SchemaIT extends SocleIntegration {
     @Autowired
     private UtilisateurRepository utilisateurs;
 
+    /**
+     * Toute clé étrangère d'une seule colonne est la première colonne d'un index (V1006), sauf
+     * les auteurs des historiques, qu'aucune requête ne lit et qu'aucune suppression physique
+     * ne parcourt : la migration le justifie. Une clé ajoutée sans index fait échouer ce test.
+     */
+    @Test
+    @DisplayName("chaque clé étrangère a son index, hors auteurs des historiques")
+    void clesEtrangeresIndexees() {
+        List<String> sansIndex = jdbc.queryForList("""
+                SELECT c.conrelid::regclass || '.' || a.attname
+                FROM pg_constraint c
+                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1
+                  AND NOT EXISTS (SELECT 1 FROM pg_index i
+                                  WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1])
+                ORDER BY 1""", String.class);
+
+        assertThat(sansIndex).containsExactlyInAnyOrder(
+                "historique_statut_intervention.auteur_id",
+                "historique_modification_catalogue.auteur_id",
+                "historique_statut_utilisateur.auteur_id",
+                "evenement_securite_compte.auteur_id",
+                "historique_modification_compte.auteur_id",
+                "historique_modification_commande.auteur_id",
+                "historique_piece_incluse.auteur_id");
+    }
+
     @Test
     @DisplayName("les séquences remplacées sont déclarées inutilisées, avec ce qui les remplace")
     void sequencesInutiliseesCommentees() {
