@@ -287,7 +287,7 @@ class CommandeDetailIT extends SocleIntegration {
             String page = detail(MARIE, reference);
 
             assertContient(page, "/factures/");
-            assertContient(page, "Télécharger la facture");
+            assertContient(page, "Voir la facture");
             // Lien permanent vers le modèle de formulaire de rétractation (CGV, art. 7).
             assertContient(page, "/retractation/formulaire");
             // Même calcul d'éligibilité que la liste : commande payée, délai en cours.

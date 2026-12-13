@@ -369,7 +369,7 @@ class FactureAtelierIT extends SocleIntegration {
         mvc.perform(get("/mes-documents").with(user(marie.getEmail())).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/factures/" + referenceFacture + "/pdf")))
-                .andExpect(content().string(containsString("Télécharger la facture " + numeroFacture)))
+                .andExpect(content().string(containsString("Voir la facture " + numeroFacture)))
                 .andExpect(content().string(containsString("/mes-interventions/" + dossier + "?depuis=documents")))
                 // Le document de fin de travaux du dossier clos se télécharge d'ici aussi.
                 .andExpect(content().string(containsString(

@@ -90,7 +90,7 @@ class HistoriqueCommandeTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString(
                         "/factures/" + facture.getReference() + "/pdf")))
                 .andExpect(content().string(containsString(
-                        "Télécharger la facture " + facture.getNumero())));
+                        "Voir la facture " + facture.getNumero() + " (PDF)")));
     }
 
     @Test
