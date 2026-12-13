@@ -2,13 +2,13 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{verification.renvoi.titre} + ' | ' + ${garageSite.enseigne()}">Renvoyer l'e-mail de vérification | Bielle Bleue</title>
+    <title th:text="#{verification.renvoi.titre} + ' | ' + ${garageSite.enseigne()}">Renvoyer le courriel de vérification | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 <th:block th:replace="~{fragments/site :: entete}"></th:block>
 <main id="contenu" class="container page-formulaire" tabindex="-1">
-    <h1 class="page-formulaire__titre" th:text="#{verification.renvoi.titre}">Renvoyer l'e-mail de vérification</h1>
+    <h1 class="page-formulaire__titre" th:text="#{verification.renvoi.titre}">Renvoyer le courriel de vérification</h1>
     <p th:text="#{verification.renvoi.intro}">Votre compte n'est actif qu'une fois votre adresse confirmée.</p>
 
     <form th:action="@{/inscription/renvoyer-verification}" method="post">
