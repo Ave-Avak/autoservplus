@@ -10,10 +10,10 @@ Application web monolithique, mono-tenant, destinée à un seul garage.
 | Domaine | Technologie |
 |---|---|
 | Langage | Java 21 (Temurin) |
-| Cadre applicatif | Spring Boot 3.5.3 (Web, Data JPA, Security, Validation, Actuator) |
+| Cadre applicatif | Spring Boot 3.5.16 (Web, Data JPA, Security, Validation, Actuator) |
 | Base de données | PostgreSQL 16, migrations Flyway |
-| Vues | Thymeleaf, HTMX, CSS écrit pour le projet (pas de Bootstrap) |
-| Documents PDF | OpenPDF 2.0.3 |
+| Vues | Thymeleaf, HTMX, Bootstrap 5.3.9 compilé au build (feuille du site), `css/autoservplus.css` pour les écrans pas encore migrés |
+| Documents PDF | OpenPDF 2.0.5 |
 | Internationalisation | FR / NL / EN |
 | Tests | JUnit 5, Mockito, Testcontainers |
 
@@ -63,8 +63,8 @@ L'application écoute sur <http://localhost:8080>.
 
 Le profil `demo` charge quinze mois d'activité d'un garage, sur deux exercices, qui
 couvrent tous les parcours : 116 clients, 135 véhicules, 456 rendez-vous dans leurs sept
-statuts, 384 dossiers d'atelier dans leurs six états, 477 factures et 29 notes de crédit,
-141 commandes en ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
+statuts, 384 dossiers d'atelier, 478 factures et 29 notes de crédit, 142 commandes en
+ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
 est tirée du rang de la ligne, sans hasard, et toute date est relative au jour du
 déploiement. Ce jeu de données de démonstration (seed data) suppose une base vierge :
 une démonstration se rebascule selon
@@ -146,26 +146,27 @@ d'audit du back-office, signée par le début de la clé.
 
 ## Restaurer la base de démonstration
 
-> Le dump publié date d'avant V36 et ne démarre plus selon la procédure ci-dessous.
-> Sans le profil `demo`, Flyway refuse les migrations V36 et suivantes, de numéro inférieur à
-> les données de démonstration V900 qu'il porte déjà. Seul le profil `demo` les accepte hors ordre, si bien
-> qu'une base de démonstration persistante n'a pas à être remise à zéro quand une
-> migration s'ajoute. Le dump sera régénéré au gel du code par
-> [`docs/regenerer-dump.sh`](docs/regenerer-dump.sh). D'ici là, employer la commande de
-> démarrage ci-dessus.
-
-Cette procédure remplace la commande précédente, sans passer par Maven ni Flyway :
+[`docs/dump_autoservplus.sql`](docs/dump_autoservplus.sql) contient le schéma et le jeu
+de démonstration de la version 1.1.0, produits le 13 décembre 2026 sur une base vierge
+sous le profil `demo`. Il se restaure sans Maven ni Flyway, puis l'application démarre
+sous le profil `demo`, avec la clé maître définie comme à tout démarrage :
 
 ```bash
 docker compose up -d
 docker exec -i autoservplus-db psql -U autoservplus -d autoservplus < docs/dump_autoservplus.sql
-./mvnw spring-boot:run
+export MFA_CLE_MAITRE='<valeur conservée>'
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-Le dump contient le schéma et les données. L'application démarre ensuite sans le profil
-`demo`, les migrations étant déjà enregistrées. L'en-tête de
-[`docs/dump_autoservplus.sql`](docs/dump_autoservplus.sql) détaille la procédure et ses
-limites.
+Flyway valide les migrations déjà enregistrées et n'en rejoue aucune. Sans le profil
+`demo`, l'application refuse de démarrer : les migrations du jeu (`db/demo`) sont en base
+mais hors du chemin de Flyway, et leur numéro est inférieur à celui des dernières
+migrations de schéma (section « Structure »).
+
+Le dump fige les dates au jour où il a été produit. Restauré plus tard, il montre des
+rendez-vous confirmés déjà passés. Pour un jeu aux dates du jour, la base vierge sous le
+profil `demo` reste la voie à suivre (section « Démarrage »). L'en-tête du dump détaille
+la procédure et ses limites.
 
 ## Déploiement
 
@@ -184,6 +185,10 @@ derrière un tunnel Cloudflare, et à déployer sur un serveur. Seule la variabl
 change. La procédure complète figure dans [`docs/deploiement.md`](docs/deploiement.md) :
 chargement du jeu de démonstration, mise en service sur un serveur Hetzner, sauvegardes
 et limites connues.
+
+L'instance de démonstration remise au jury délivre réellement ses courriels depuis le
+12 décembre 2026, par un relais SMTP réglé dans ses variables d'environnement. Sans relais,
+le profil `demo` écrit les courriels au journal.
 
 ## Tests
 
