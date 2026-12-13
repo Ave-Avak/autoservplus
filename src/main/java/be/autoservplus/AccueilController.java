@@ -4,7 +4,9 @@ import be.autoservplus.avis.service.AvisService;
 import be.autoservplus.catalogue.service.dto.ArticleVue;
 import be.autoservplus.catalogue.web.DonneesStructurees;
 import be.autoservplus.config.IdentiteGarage;
+import be.autoservplus.facturation.service.EspaceDocumentsService;
 import be.autoservplus.galerie.service.GalerieService;
+import be.autoservplus.reservation.service.RdvService;
 import be.autoservplus.vitrine.service.AccueilService;
 import be.autoservplus.vitrine.service.HorairesOuvertureService;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,10 +34,15 @@ public class AccueilController {
     private final IdentiteGarage garage;
     private final GalerieService galerie;
     private final String urlPublique;
+    private final RdvService rdvs;
+    private final EspaceDocumentsService documents;
 
     public AccueilController(MessageSource messages, AccueilService accueil, AvisService avis,
                              HorairesOuvertureService horaires, IdentiteGarage garage, GalerieService galerie,
-                             @Value("${autoservplus.url-publique}") String urlPublique) {
+                             @Value("${autoservplus.url-publique}") String urlPublique,
+                             RdvService rdvs, EspaceDocumentsService documents) {
+        this.rdvs = rdvs;
+        this.documents = documents;
         this.messages = messages;
         this.accueil = accueil;
         this.avis = avis;
@@ -67,6 +74,11 @@ public class AccueilController {
         modele.addAttribute("titre",
                 messages.getMessage("compte.titre", null, LocaleContextHolder.getLocale()));
         modele.addAttribute("email", membre.getUsername());
+        // Bloc « À venir » : le prochain rendez-vous demandé ou confirmé, et le dossier
+        // d'atelier encore ouvert. Un administrateur n'en a aucun, le bloc ne s'affiche pas.
+        modele.addAttribute("prochainRdv",
+                rdvs.rendezVousDuMembre(membre.getUsername()).aVenir().stream().findFirst().orElse(null));
+        modele.addAttribute("dossierOuvert", documents.dossierOuvert(membre.getUsername()).orElse(null));
         return "mon-compte";
     }
 }

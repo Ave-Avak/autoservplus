@@ -854,6 +854,46 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * « Mon compte » ouvre sur ce qui attend le membre : le prochain rendez-vous demandé ou
+     * confirmé et son dossier encore ouvert à l'atelier, avant les cartes, chacun vers sa
+     * page. Un administrateur, qui n'a ni l'un ni l'autre, n'a pas de bloc vide.
+     */
+    @Test
+    @DisplayName("« Mon compte » : bloc « À venir » en tête, rendez-vous et dossier ouvert, absent sans objet")
+    void aVenirDansMonCompte() {
+        Vehicule voiture = vehicules.save(new Vehicule(comptes.get(Role.MEMBRE), "1-NAV-011", "Renault", "Clio",
+                Motorisation.ESSENCE));
+        jdbc.update("INSERT INTO intervention (numero, vehicule_id, statut, montant_devis_htva) "
+                + "VALUES ('INT-NAV-0011', ?, 'PLANIFIEE', 120.00)", voiture.getId());
+        UUID prochain = rdvService.rendezVousDuMembre(comptes.get(Role.MEMBRE).getEmail()).aVenir().getFirst()
+                .reference();
+        for (int largeur : List.of(ETROIT, LARGE)) {
+            navigateur.parcourir("a-venir-" + largeur, largeur, session(Role.MEMBRE), contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/mon-compte");
+                Locator bloc = page.locator("section.a-venir");
+                PlaywrightAssertions.assertThat(bloc).isVisible();
+                assertThat(page.evaluate("""
+                        () => !!(document.querySelector('section.a-venir')
+                            .compareDocumentPosition(document.querySelector('.grille-compte'))
+                            & Node.DOCUMENT_POSITION_FOLLOWING)""")).as("bloc avant les cartes").isEqualTo(true);
+                assertThat(bloc.locator("a").first().getAttribute("href")).isEqualTo("/mes-rendez-vous/" + prochain);
+                String dossier = bloc.locator("a[href^='/mes-interventions/']").getAttribute("href")
+                        .substring("/mes-interventions/".length());
+                assertThat(jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?::uuid",
+                        String.class, dossier)).isNotIn("TERMINEE", "ANNULEE");
+                assertThat(controlerLaPageAffichee(page, "/mon-compte", largeur, Role.MEMBRE, true)).isEmpty();
+                Navigateur.garder(page, "mon-compte-a-venir");
+            });
+        }
+        navigateur.parcourir("a-venir-administrateur", LARGE, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mon-compte");
+            assertThat(page.locator("section.a-venir").count()).isZero();
+        });
+    }
+
     /** À 320 px, les heures d'un jour ne laissent aucune heure seule sur sa ligne. */
     @Test
     @DisplayName("créneaux de l'accueil à 320 px : aucune heure seule sur sa ligne")

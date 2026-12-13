@@ -11,6 +11,49 @@
   }
 }
 
+// Bloc « À venir » en tête du compte : une ligne par objet, le lien d'abord, puis le
+// moment ou le véhicule, puis l'état.
+.a-venir {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid $gray-200;
+  border-left: 4px solid $marine;
+  border-radius: $border-radius;
+  background: $white;
+}
+
+.a-venir__titre {
+  margin-bottom: .75rem;
+  font-size: 1.25rem;
+}
+
+.a-venir__liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .75rem;
+  }
+
+  > li + li {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid $gray-200;
+  }
+
+  a {
+    font-weight: 600;
+  }
+}
+
+.a-venir__detail {
+  color: $gray-700;
+}
+
 // Tableau du compte : une carte par fonction, toute la carte est le lien.
 .grille-compte {
   display: grid;

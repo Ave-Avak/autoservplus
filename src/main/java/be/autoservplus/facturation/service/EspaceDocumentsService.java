@@ -9,6 +9,7 @@ import be.autoservplus.facturation.service.dto.EspaceDocumentsVue.AvoirDuMembre;
 import be.autoservplus.facturation.service.dto.EspaceDocumentsVue.DossierDuMembre;
 import be.autoservplus.facturation.service.dto.EspaceDocumentsVue.FactureDuMembre;
 import be.autoservplus.intervention.domain.Intervention;
+import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.service.support.FormatageRdv;
@@ -20,10 +21,14 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -69,7 +74,7 @@ public class EspaceDocumentsService {
                         LocalDate.ofInstant(a.getDateEmission(), zone), a.getFacture().getNumero(),
                         FormatageRdv.eurosEcran(a.getMontantTvac())))
                 .toList();
-        List<DossierDuMembre> sesDossiers = dossiers(email, zone);
+        List<DossierDuMembre> sesDossiers = dossiers(email, zone, dossier -> true);
 
         TreeSet<Integer> annees = new TreeSet<>(Comparator.reverseOrder());
         sesFactures.forEach(f -> annees.add(f.dateEmission().getYear()));
@@ -97,10 +102,11 @@ public class EspaceDocumentsService {
      * Le véhicule se lit dans la ligne SQL et non par l'entité : un véhicule retiré du
      * parc reste affiché avec ses dossiers.
      */
-    private List<DossierDuMembre> dossiers(String email, ZoneId zone) {
+    private List<DossierDuMembre> dossiers(String email, ZoneId zone, Predicate<Intervention> retenu) {
         Map<Long, Object[]> vehicules = interventions.dossiersDuTitulaire(email).stream()
                 .collect(Collectors.toMap(l -> ((Number) l[0]).longValue(), Function.identity()));
         return interventions.findAllById(vehicules.keySet()).stream()
+                .filter(retenu)
                 .sorted(Comparator.comparing(Intervention::dateDeReference).reversed())
                 .map(i -> {
                     Object[] ligne = vehicules.get(i.getId());
@@ -111,6 +117,19 @@ public class EspaceDocumentsService {
                 })
                 .toList();
     }
+
+    /**
+     * Dossier d'atelier encore ouvert du membre, le plus récent : planifié, en cours, suspendu
+     * ou en attente de sa réponse. Vide quand tous sont terminés ou annulés. Il ouvre le bloc
+     * « À venir » de « Mon compte ».
+     */
+    public Optional<DossierDuMembre> dossierOuvert(String email) {
+        return dossiers(email, parametres.courants().zone(),
+                dossier -> !CLOS.contains(dossier.getStatut())).stream().findFirst();
+    }
+
+    private static final Set<StatutIntervention> CLOS = EnumSet.of(StatutIntervention.TERMINEE,
+            StatutIntervention.ANNULEE);
 
     private static <T> List<T> filtrer(List<T> documents, Function<T, LocalDate> date, Integer annee) {
         return annee == null ? documents

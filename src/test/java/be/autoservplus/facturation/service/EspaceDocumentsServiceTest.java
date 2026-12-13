@@ -135,6 +135,26 @@ class EspaceDocumentsServiceTest {
         return avoir;
     }
 
+    @Test
+    @DisplayName("« À venir » : le dossier ouvert le plus récent, aucun quand tous sont clos")
+    void dossierOuvert() {
+        Intervention termine = intervention(1L, "INT-2026-0001", "2026-11-30T09:00:00Z");
+        Intervention suspendu = intervention(2L, "INT-2026-0002", "2026-11-10T09:00:00Z");
+        when(suspendu.getStatut()).thenReturn(StatutIntervention.SUSPENDUE);
+        Intervention enAttente = intervention(3L, "INT-2026-0003", "2026-11-20T09:00:00Z");
+        when(enAttente.getStatut()).thenReturn(StatutIntervention.ATTENTE_VALIDATION_MEMBRE);
+        when(interventions.dossiersDuTitulaire(EMAIL)).thenReturn(List.<Object[]>of(
+                new Object[]{1L, "1-ABC-123", "Volkswagen", "Golf"}, new Object[]{2L, "1-ABC-123", "Volkswagen", "Golf"},
+                new Object[]{3L, "1-ABC-123", "Volkswagen", "Golf"}));
+        when(interventions.findAllById(anyIterable())).thenReturn(List.of(termine, suspendu, enAttente));
+
+        assertThat(service.dossierOuvert(EMAIL)).get()
+                .extracting(EspaceDocumentsVue.DossierDuMembre::numero).isEqualTo("INT-2026-0003");
+
+        when(interventions.findAllById(anyIterable())).thenReturn(List.of(termine));
+        assertThat(service.dossierOuvert(EMAIL)).isEmpty();
+    }
+
     private static Intervention intervention(Long id, String numero, String reference) {
         Intervention dossier = mock(Intervention.class);
         when(dossier.getId()).thenReturn(id);

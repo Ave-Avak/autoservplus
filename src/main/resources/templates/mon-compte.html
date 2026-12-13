@@ -11,6 +11,29 @@
 <main id="contenu" class="container page-membre" tabindex="-1">
     <h1 class="page-membre__titre" th:text="#{compte.titre}">Mon compte</h1>
     <p class="page-formulaire__intro mt-1" th:text="#{compte.connecte(${email})}">Connecté en tant que adresse@exemple.be.</p>
+    <!--/* Ce qui attend le membre, avant les cartes : le prochain rendez-vous demandé ou
+         confirmé et le dossier encore ouvert à l'atelier, chacun mène à sa page. Sans l'un
+         ni l'autre, le bloc n'existe pas : aucun cadre vide. */-->
+    <section class="a-venir" th:if="${prochainRdv != null or dossierOuvert != null}" aria-labelledby="titre-a-venir">
+        <h2 id="titre-a-venir" class="a-venir__titre" th:text="#{compte.a-venir.titre}">À venir</h2>
+        <ul class="a-venir__liste">
+            <li th:if="${prochainRdv != null}" th:with="r=${prochainRdv}">
+                <a th:href="@{/mes-rendez-vous/{ref}(ref=${r.reference()})}"
+                   th:text="#{compte.a-venir.rdv(${r.numero()})}">Rendez-vous RDV-2026-0042</a>
+                <span class="a-venir__detail"
+                      th:text="#{compte.a-venir.quand(${#strings.capitalize(#temporals.format(r.jour(), 'EEEE d MMMM'))}, ${r.heureDebut()}, ${r.vehicule()})}">
+                    Mardi 15 décembre à 08:30, VW Golf (1-ABC-123)</span>
+                <span class="badge statut-rdv" th:data-statut="${r.statut()}"
+                      th:text="#{'rdv.membre.statut.' + ${r.statut()}}">Confirmé</span>
+            </li>
+            <li th:if="${dossierOuvert != null}" th:with="d=${dossierOuvert}">
+                <a th:href="@{/mes-interventions/{ref}(ref=${d.reference()})}"
+                   th:text="#{documents.origine.intervention(${d.numero()})}">Intervention INT-2026-0107</a>
+                <span class="a-venir__detail" th:text="${d.vehicule()}">VW Golf (1-ABC-123)</span>
+                <span th:text="#{${d.cleStatut()}}">En cours</span>
+            </li>
+        </ul>
+    </section>
 
     <!--/* Les fonctions du compte d'abord, les droits sur les données ensuite, à part : on
          ne supprime pas son compte par erreur en cherchant ses factures (Baymard, comptes
