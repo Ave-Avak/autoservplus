@@ -45,6 +45,13 @@ $input-border-radius-sm: var(--rayon);
   box-shadow: 0 0 0 .25rem var(--blanc);
 }
 
+// Lien déjà visité : la couleur des autres liens du contenu. Le violet d'autoservplus.css
+// aide le client à retrouver une page lue, le garage repasse sans cesse par les mêmes
+// fiches et y lisait un état qui n'en est pas un. Même sélecteur, chargé après.
+:where(main a:not([class])):visited {
+  color: var(--bleu-marine);
+}
+
 // Pièces incluses d'une ligne de forfait : champs compacts sur la ligne de leur bouton, et
 // non en bloc sur toute la largeur comme le veut form-control. 31 px de haut, au-dessus
 // des 24 px du critère WCAG 2.5.8 (taille de la cible).
