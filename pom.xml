@@ -202,9 +202,9 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- Feuille du site et script de Bootstrap, produits dans target/classes avant
-                 la copie des ressources. Un programme Java d'un seul fichier, lancé avec
-                 le classpath de test, qui porte le compilateur et le webjar. -->
+            <!-- Feuilles du site et du back-office, et script de Bootstrap, produits dans
+                 target/classes avant la copie des ressources. Un programme Java d'un seul
+                 fichier, lancé avec le classpath de test, qui porte le compilateur et le webjar. -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -228,6 +228,8 @@
                                 <argument>${bootstrap.version}</argument>
                                 <argument>${project.build.directory}/bootstrap-scss</argument>
                                 <argument>${project.build.outputDirectory}/static/js/bootstrap.bundle.min.js</argument>
+                                <argument>${project.basedir}/src/main/scss/back-office.scss</argument>
+                                <argument>${project.build.outputDirectory}/static/css/back-office.css</argument>
                             </arguments>
                         </configuration>
                     </execution>

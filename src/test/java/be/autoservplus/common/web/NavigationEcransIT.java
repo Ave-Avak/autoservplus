@@ -676,12 +676,12 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * Motif « Disclosure Navigation » : le bouton naît caché et replié, il désigne le
-         * panneau qui porte les liens, et le script qui le révèle est externe. Le rendu
-         * replié lui-même relève du navigateur ({@code lot/tests-navigateur}).
+         * Tiroir de Bootstrap sur le site comme au back-office : le bouton désigne le panneau
+         * qui porte les liens, et le script est externe. Le rendu replié lui-même relève du
+         * navigateur ({@code lot/tests-navigateur}).
          */
         @Test
-        @DisplayName("menu repliable : bouton caché sans script, lié au panneau des liens, script externe")
+        @DisplayName("menu repliable : tiroir lié au panneau des liens, script externe")
         void menuRepliable() throws Exception {
             for (Role role : Role.values()) {
                 Document page = Jsoup.parse(ouvrir(PAGES_ARRIVEE.get(role), role).getContentAsString());
@@ -692,18 +692,13 @@ class NavigationEcransIT extends SocleIntegration {
                 Element panneau = page.getElementById(bouton.attr("aria-controls"));
                 assertThat(panneau).as("panneau désigné par aria-controls").isNotNull();
                 assertThat(panneau.select("a[href=/mon-compte], a[href=/connexion]")).as(role.name()).isNotEmpty();
-                if (page.selectFirst("header.entete-site") != null) {
-                    // Gabarit du site : tiroir de Bootstrap, script servi par l'application.
-                    // Sans script, la feuille déplie le menu et cache le bouton (scripting:
-                    // none), ce que le passage sans script vérifie dans le navigateur.
-                    assertThat(bouton.attr("data-bs-toggle")).isEqualTo("offcanvas");
-                    assertThat(panneau.hasClass("offcanvas-lg")).isTrue();
-                    assertThat(page.select("head script[src=/js/bootstrap.bundle.min.js]")).hasSize(1);
-                } else {
-                    assertThat(bouton.hasAttr("hidden")).as("caché tant que le script ne l'a pas révélé").isTrue();
-                    assertThat(bouton.attr("aria-expanded")).isEqualTo("false");
-                    assertThat(page.select("header script[src=/js/menu.js]")).hasSize(1);
-                }
+                // Site et back-office : tiroir de Bootstrap, script servi par l'application.
+                // Sans script, la feuille déplie le menu et cache le bouton (scripting:
+                // none), ce que le passage sans script vérifie dans le navigateur.
+                assertThat(bouton.attr("data-bs-toggle")).as(role.name()).isEqualTo("offcanvas");
+                assertThat(panneau.hasClass("offcanvas-lg")).as(role.name()).isTrue();
+                assertThat(page.select("script[src=/js/bootstrap.bundle.min.js]")).as(role.name()).hasSize(1);
+                assertThat(page.select("script[src=/js/menu.js]")).as(role.name()).isEmpty();
                 assertThat(page.select("script:not([src])").stream()
                         .filter(s -> !"application/ld+json".equals(s.attr("type")))).as("script en ligne").isEmpty();
             }

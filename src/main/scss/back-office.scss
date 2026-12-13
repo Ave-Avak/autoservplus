@@ -1,0 +1,163 @@
+// Feuille du back-office, compilée au build avec celle du site (CompilationFeuilleDeStyle) et
+// chargée après autoservplus.css, qui garde le reste des écrans. Elle porte la barre latérale
+// de la Charte graphique (§6.4) et, sous le point de rupture lg, le tiroir de Bootstrap
+// (offcanvas-lg), comme le menu du site public. Le module root de Bootstrap n'est pas chargé :
+// il redéfinirait la typographie du back-office. Les couleurs que le tiroir lit d'ordinaire
+// dans :root sont donc écrites ici.
+
+@import "theme";
+
+$largeur-barre: 16rem;
+
+$offcanvas-bg-color: $marine;
+$offcanvas-color: $white;
+$offcanvas-border-color: rgba($white, .25);
+$offcanvas-horizontal-width: 18rem;
+
+@import "functions";
+@import "variables";
+@import "variables-dark";
+@import "maps";
+@import "mixins";
+@import "offcanvas";
+
+// L'en-tête sert de barre du haut sous lg (marque et bouton du tiroir), de barre latérale
+// au-dessus.
+.entete-back-office > nav {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
+.entete-barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+// autoservplus.css cache le bouton : le tiroir sert jusqu'à lg.
+.entete-back-office .bouton-menu {
+  display: inline-block;
+}
+
+.menu-tiroir {
+  .offcanvas-header {
+    border-bottom: 1px solid rgba($white, .25);
+  }
+
+  .offcanvas-title {
+    margin: 0;
+    color: $white;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .offcanvas-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+}
+
+// Même apparence que le bouton du menu : blanc sur marine (11,62:1).
+.bouton-fermer {
+  padding: .25rem 1rem;
+  background: transparent;
+  color: $white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 2px solid $white;
+  border-radius: .375rem;
+}
+
+// Sections et liens en colonne, dans le tiroir comme dans la barre latérale. Chaque lien
+// garde 24 px de haut au moins (WCAG 2.5.8).
+.entete-back-office {
+  .menu-back-office {
+    flex-basis: auto;
+    max-width: none;
+    margin: 0;
+
+    > ul {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 1rem;
+    }
+
+    .section > ul {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: .125rem;
+      margin-top: .25rem;
+    }
+  }
+
+  .menu-back-office a,
+  .menu a,
+  .menu .lien-bouton {
+    display: inline-block;
+    padding-block: .125rem;
+    white-space: normal;
+  }
+
+  .menu-compte {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-left: 0;
+    padding-top: 1rem;
+    border-top: 1px solid rgba($white, .25);
+  }
+}
+
+// Barre latérale : fixée à gauche, elle reste en place quand la page défile, et défile
+// elle-même si la fenêtre est trop basse pour toutes les sections. Le contenu est décalé
+// de sa largeur.
+@include media-breakpoint-up(lg) {
+  body:has(> .entete-back-office) {
+    padding-left: $largeur-barre;
+  }
+
+  .entete-back-office {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    width: $largeur-barre;
+    padding: 1.5rem 1.25rem;
+    overflow-y: auto;
+  }
+
+  .entete-back-office .bouton-menu {
+    display: none;
+  }
+
+  .menu-tiroir .offcanvas-body {
+    flex-direction: column;
+    padding-top: 1.5rem;
+  }
+}
+
+// Sans script, le tiroir ne s'ouvrirait jamais : le menu est déplié sous lg, sous la barre
+// du haut, et le bouton n'est pas affiché.
+@media (scripting: none) {
+  .entete-back-office .bouton-menu {
+    display: none;
+  }
+
+  .entete-back-office .offcanvas-lg {
+    position: static;
+    z-index: auto;
+    width: auto;
+    visibility: visible;
+    background: transparent;
+    border: 0;
+    transform: none;
+  }
+
+  .entete-back-office .offcanvas-header {
+    display: none;
+  }
+}

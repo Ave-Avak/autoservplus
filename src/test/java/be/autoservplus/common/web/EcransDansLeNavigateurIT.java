@@ -945,6 +945,62 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Back-office conforme à la Charte graphique (§6.4) : à 1280 px, barre latérale verticale
+     * fixée à gauche, qui reste en place au défilement, le contenu à sa droite, l'entrée
+     * active marquée. À 320 px, la barre devient un tiroir de Bootstrap qui s'ouvre par le
+     * bouton « Menu » et mène à ses pages. « Comptes du back-office » au seul super-administrateur.
+     */
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = Role.class, names = {"ADMINISTRATEUR", "SUPER_ADMINISTRATEUR"})
+    @DisplayName("back-office : barre latérale à 1280 px, tiroir à 320 px, sections selon le rôle")
+    void barreLateraleDuBackOffice(Role role) {
+        String comptes = ".menu-back-office a[href='/admin/comptes/administrateurs']";
+        navigateur.parcourir("barre-laterale-" + role, LARGE, session(role), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/interventions");
+            Locator barre = page.locator("header.entete-back-office");
+            var cadre = barre.boundingBox();
+            assertThat(cadre.x).as("barre à gauche").isCloseTo(0.0, within(0.5));
+            assertThat(cadre.height).as("barre sur toute la hauteur").isCloseTo(900.0, within(1.0));
+            assertThat(cadre.width).as("barre étroite").isLessThan(300.0);
+            assertThat(page.locator(".bouton-menu").isVisible()).as("pas de bouton à 1280 px").isFalse();
+            var contenu = page.locator("main").boundingBox();
+            assertThat(contenu.x).as("contenu à droite de la barre").isGreaterThanOrEqualTo(cadre.x + cadre.width);
+            PlaywrightAssertions.assertThat(page.locator(".menu-back-office a[aria-current=page]"))
+                    .hasAttribute("href", "/admin/interventions");
+            assertThat(page.locator(comptes).count()).as("comptes du back-office, " + role)
+                    .isEqualTo(role == Role.SUPER_ADMINISTRATEUR ? 1 : 0);
+            page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)");
+            assertThat(barre.boundingBox().y).as("barre en place après défilement").isCloseTo(0.0, within(0.5));
+            assertThat(controlerLaPageAffichee(page, "/admin/interventions", LARGE, role, true))
+                    .as("back-office à 1280 px").isEmpty();
+            page.evaluate("() => window.scrollTo(0, 0)");
+            Navigateur.garder(page, "point-13-back-office-" + role);
+        });
+        navigateur.parcourir("tiroir-back-office-" + role, ETROIT, session(role), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/admin/interventions");
+            Locator tiroir = page.locator("#panneau-back-office");
+            assertThat(tiroir.isVisible()).as("tiroir fermé à l'ouverture").isFalse();
+            assertThat(controlerLaPageAffichee(page, "/admin/interventions", ETROIT, role, true))
+                    .as("back-office à 320 px").isEmpty();
+            Navigateur.garder(page, "point-13-back-office-" + role);
+            page.locator(".bouton-menu").click();
+            page.locator("#panneau-back-office.show:not(.showing)").waitFor();
+            assertThat(tiroir.getAttribute("role")).isEqualTo("dialog");
+            dansLaFenetre(tiroir.locator(".menu-back-office a, .menu-compte a"));
+            assertThat(tiroir.locator(comptes).count()).isEqualTo(role == Role.SUPER_ADMINISTRATEUR ? 1 : 0);
+            String dossier = System.getProperty(Navigateur.PROPRIETE_CAPTURES);
+            if (dossier != null && !dossier.isBlank()) {
+                page.screenshot(new Page.ScreenshotOptions()
+                        .setPath(Path.of(dossier, "point-13-tiroir-ouvert-" + Navigateur.nomDeFichier(role.name()) + "-320.png")));
+            }
+            tiroir.locator(".menu-back-office a[href='/admin/rendez-vous/agenda']").click();
+            page.waitForURL("**/admin/rendez-vous/agenda");
+        });
+    }
+
     /** Attend que la fenêtre ait cessé de défiler depuis quelques images. */
     private static final String DEFILEMENT_ARRETE = """
             () => new Promise(fin => { let y = -1, n = 0;

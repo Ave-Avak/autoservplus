@@ -25,7 +25,8 @@ import java.util.jar.JarFile;
  * livrée.</p>
  *
  * <p>Arguments : la source Sass, la feuille produite, la version de Bootstrap, le dossier
- * où extraire ses sources, le fichier où copier son script.</p>
+ * où extraire ses sources, le fichier où copier son script. Suivent, par paires, les autres
+ * feuilles à compiler avec les mêmes sources : celle du back-office.</p>
  *
  * <p>Les avertissements de dépréciation des sources de Bootstrap 5.3 sont tus pour elles
  * seules ({@code quietDeps}). Bootstrap 5.3 ne se charge que par {@code @import}, dont la
@@ -49,10 +50,17 @@ public class CompilationFeuilleDeStyle {
             compilateur.setQuietDeps(true);
             compilateur.addSilenceDeprecation("import");
             compilateur.setOutputStyle(OutputStyle.COMPRESSED);
-            CompileSuccess resultat = compilateur.compileFile(source.toFile());
-            Files.createDirectories(feuille.getParent());
-            Files.writeString(feuille, resultat.getCss(), StandardCharsets.UTF_8);
+            compiler(compilateur, source, feuille);
+            for (int i = 5; i + 1 < args.length; i += 2) {
+                compiler(compilateur, Path.of(args[i]), Path.of(args[i + 1]));
+            }
         }
+    }
+
+    private static void compiler(SassCompiler compilateur, Path source, Path feuille) throws Exception {
+        CompileSuccess resultat = compilateur.compileFile(source.toFile());
+        Files.createDirectories(feuille.getParent());
+        Files.writeString(feuille, resultat.getCss(), StandardCharsets.UTF_8);
     }
 
     /** Extrait le dossier de sources du webjar, trouvé sur le classpath du programme. */
