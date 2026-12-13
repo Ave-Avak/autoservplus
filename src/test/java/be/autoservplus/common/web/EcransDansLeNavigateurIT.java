@@ -74,6 +74,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -942,6 +943,99 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 }
             }
         });
+    }
+
+    /** Attend que la fenêtre ait cessé de défiler depuis quelques images. */
+    private static final String DEFILEMENT_ARRETE = """
+            () => new Promise(fin => { let y = -1, n = 0;
+                const voir = () => { if (scrollY === y) { if (++n > 5) { return fin(); } } else { n = 0; y = scrollY; }
+                                     requestAnimationFrame(voir); };
+                voir(); })""";
+
+    /** Élément qui a le focus et que l'en-tête collant recouvre, même en partie, ou {@code null}. */
+    private static final String FOCUS_SOUS_L_ENTETE = """
+            () => { const e = document.activeElement; const h = document.querySelector('header.entete-site');
+                    if (!e || e === document.body || h.contains(e) || e.closest('.bandeau-cookies')) { return null; }
+                    const r = e.getBoundingClientRect(); const t = h.getBoundingClientRect();
+                    return r.bottom > t.top + 0.5 && r.top < t.bottom - 0.5
+                        ? e.tagName.toLowerCase() + " « " + (e.textContent || "").trim().slice(0, 40) + " » de " + r.top
+                            + " à " + r.bottom + " px, en-tête de " + t.top + " à " + t.bottom
+                        : null; }""";
+
+    /**
+     * En-tête collant du site public, à 320 et à 1280 px : seule la barre de navigation reste
+     * en haut au défilement, sa hauteur tient dans la réserve de défilement (scroll-padding-top),
+     * un élément atteint au clavier en remontant la page ne passe jamais dessous (WCAG 2.4.11),
+     * et à 320 px le tiroir du menu s'ouvre au-dessus du voile et mène à sa page.
+     */
+    @Test
+    @DisplayName("en-tête collant : la barre seule reste en haut, focus jamais masqué, tiroir utilisable, 320 et 1280 px")
+    void enteteCollant() {
+        List<String> mesures = new ArrayList<>();
+        for (int largeur : List.of(ETROIT, LARGE)) {
+            navigateur.parcourir("entete-collant-" + largeur, largeur, null, contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/catalogue");
+                page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)");
+                var entete = page.locator("header.entete-site").boundingBox();
+                assertThat(entete.y).as("en-tête en haut de la fenêtre après défilement").isCloseTo(0.0, within(0.5));
+                double reserve = ((Number) page.evaluate(
+                        "() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)")).doubleValue();
+                assertThat(entete.height).as("hauteur de l'en-tête sous la réserve de défilement").isLessThanOrEqualTo(reserve);
+                var bandeau = page.locator(".bandeau-garage").boundingBox();
+                assertThat(bandeau.y + bandeau.height).as("bandeau du téléphone défilé hors de la fenêtre").isLessThanOrEqualTo(0.0);
+                mesures.add(largeur + " px : en-tête collant de " + entete.height + " px, réserve de " + reserve + " px");
+
+                String dossier = System.getProperty(Navigateur.PROPRIETE_CAPTURES);
+                if (dossier != null && !dossier.isBlank()) {
+                    page.evaluate("() => window.scrollTo(0, 1200)");
+                    page.screenshot(new Page.ScreenshotOptions()
+                            .setPath(Path.of(dossier, "point-12-entete-collant-defile-" + largeur + ".png")));
+                    page.evaluate("() => window.scrollTo(0, 0)");
+                }
+                Navigateur.garder(page, "point-12-catalogue");
+
+                // En remontant au clavier depuis le bas de la page, chaque élément atteint est
+                // ramené sous l'en-tête, jamais dessous. Le défilement de Bootstrap est animé
+                // (scroll-behavior: smooth) : la position se lit une fois le défilement arrêté.
+                page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)");
+                for (int i = 0; i < 60; i++) {
+                    page.keyboard().press("Shift+Tab");
+                    page.evaluate(DEFILEMENT_ARRETE);
+                    Object masque = page.evaluate(FOCUS_SOUS_L_ENTETE);
+                    assertThat(masque).as("focus sous l'en-tête collant, " + largeur + " px").isNull();
+                }
+
+                if (largeur == ETROIT) {
+                    page.evaluate("() => window.scrollTo(0, 800)");
+                    page.locator(".bouton-menu").click();
+                    Locator menu = page.locator("#menu-principal");
+                    menu.waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
+                    page.waitForFunction("() => document.querySelector('#menu-principal').classList.contains('show')"
+                            + " && !document.querySelector('#menu-principal').classList.contains('showing')");
+                    Locator contact = menu.locator(".navigation-principale a[href='/contact']");
+                    var lien = contact.boundingBox();
+                    Object atteint = page.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y);"
+                            + " return !!e && !!e.closest('#menu-principal'); }",
+                            List.of(lien.x + lien.width / 2, lien.y + lien.height / 2));
+                    assertThat(atteint).as("tiroir au-dessus du voile").isEqualTo(true);
+                    if (dossier != null && !dossier.isBlank()) {
+                        page.screenshot(new Page.ScreenshotOptions()
+                                .setPath(Path.of(dossier, "point-12-tiroir-ouvert-320.png")));
+                    }
+                    contact.click();
+                    page.waitForURL("**/contact");
+                }
+            });
+        }
+        String dossier = System.getProperty(Navigateur.PROPRIETE_CAPTURES);
+        if (dossier != null && !dossier.isBlank()) {
+            try {
+                Files.write(Path.of(dossier, "point-12-mesures.txt"), mesures, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
     }
 
     /**

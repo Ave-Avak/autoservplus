@@ -99,10 +99,27 @@ a {
   height: 1.25rem;
 }
 
-// En-tête.
+// En-tête collant : seule la barre de navigation reste en haut au défilement, la mention de
+// démonstration et le bandeau du téléphone défilent avec la page. Le défilement réserve sa
+// hauteur en haut de la fenêtre, pour qu'un élément atteint au clavier ou par une ancre ne
+// passe jamais dessous (WCAG 2.4.11). EcransDansLeNavigateurIT mesure l'en-tête sous cette
+// réserve, à 320 et à 1280 px.
+html {
+  scroll-padding-top: 5rem;
+}
+
 .entete-site {
+  position: sticky;
+  top: 0;
+  z-index: $zindex-sticky;
   background: $white;
   border-bottom: 1px solid $gray-200;
+
+  // Tiroir du menu ouvert sous lg : l'en-tête passe au-dessus du voile que Bootstrap pose
+  // sur la page, sans quoi le voile couvrirait le tiroir, enfant de l'en-tête.
+  &:has(.offcanvas-lg.showing, .offcanvas-lg.show, .offcanvas-lg.hiding) {
+    z-index: $zindex-offcanvas;
+  }
 
   .navbar {
     padding-block: .75rem;
