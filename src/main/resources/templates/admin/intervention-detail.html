@@ -193,54 +193,6 @@
         </form>
     </div>
 
-    <!--/* Clôture. Le kilométrage et le numéro de châssis se lisent sur le véhicule, que le
-         garage a devant lui : tout document remis pour des travaux doit porter les deux
-         (arrêté royal du 30 septembre 2004, art. 1). Exigés de toute clôture. Le châssis
-         connu est prérempli et reste corrigeable. La case de confirmation n'apparaît
-         qu'après le refus d'un relevé inférieur au précédent. */-->
-    <!--/* La clôture émet la facture d'atelier et décompte le stock, sans retour possible :
-         confirmation.js la fait confirmer, comme l'annulation du dossier. */-->
-    <form th:if="${intervention.peutTerminer()}"
-          th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
-          method="post" class="formulaire formulaire-suppression" aria-labelledby="titre-admin-cloture"
-          th:data-message="#{admin.intervention.cloture.confirmation(${intervention.numero()})}">
-        <h2 id="titre-admin-cloture" th:text="#{admin.intervention.cloture.titre}">Clôture</h2>
-        <p class="texte-info" th:text="#{admin.intervention.cloture.aide}">
-            Les documents remis au client portent le kilométrage relevé et le numéro de châssis.</p>
-        <div class="champ">
-            <label for="kilometrage-releve" th:text="#{admin.intervention.cloture.kilometrage}">Kilométrage relevé au compteur</label>
-            <input type="text" inputmode="numeric" id="kilometrage-releve" name="kilometrage" maxlength="9"
-                   autocomplete="off" th:value="${kilometrageSaisi}" required
-                   th:attr="aria-describedby=${cloture.dernierKilometrage() != null} ? 'aide-kilometrage-releve'">
-            <p id="aide-kilometrage-releve" class="texte-info" th:if="${cloture.dernierKilometrage() != null}"
-               th:text="#{admin.intervention.cloture.kilometrage.connu(${#numbers.formatInteger(cloture.dernierKilometrage(), 1, 'WHITESPACE')})}">
-                Dernier kilométrage connu : 120 000 km.</p>
-        </div>
-        <div class="champ">
-            <label for="numero-chassis-releve" th:text="#{admin.intervention.cloture.chassis}">Numéro de châssis</label>
-            <input type="text" id="numero-chassis-releve" name="numeroChassis" maxlength="20" autocomplete="off"
-                   autocapitalize="characters" spellcheck="false"
-                   th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}" required>
-        </div>
-        <!--/* Sans « required » : le garage peut aussi corriger le kilométrage. Le navigateur
-             exigerait la case même pour une valeur qui ne recule plus. Le serveur, lui, ne
-             la demande que si le relevé reste inférieur au précédent. */-->
-        <p th:if="${releveAConfirmer}">
-            <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true">
-            <label for="confirme-releve-inferieur" th:text="#{admin.intervention.cloture.confirmer-releve}">
-                Je confirme le kilométrage relevé, inférieur au dernier relevé.</label>
-        </p>
-        <!--/* Même règle pour un numéro de châssis qui remplace celui du véhicule : la case ne
-             s'affiche qu'après le refus qui la demande, et le serveur seul l'exige. */-->
-        <p th:if="${chassisAConfirmer != null}">
-            <input type="checkbox" id="confirme-chassis-remplace" name="confirmeChassisRemplace" value="true">
-            <label for="confirme-chassis-remplace"
-                   th:text="#{admin.intervention.cloture.confirmer-chassis(${chassisAConfirmer})}">
-                Je confirme remplacer le numéro de châssis WVWZZZ1KZ12345678 du véhicule par celui saisi.</label>
-        </p>
-        <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.terminer}">Terminer</button>
-    </form>
-
     <!--/* Facture d'atelier émise à la clôture (A15, RM-17). Le PDF est celui de l'émission,
          le statut se lit ici. */-->
     <section th:if="${facture != null}" aria-labelledby="titre-admin-facture-atelier">
@@ -508,6 +460,55 @@
             Aucun ajout tant que le client n'a pas répondu sur le dépassement en cours.
         </span>
     </p>
+
+    <!--/* Clôture, après les lignes et les formulaires d'ajout : le garage relit le travail
+         avant de le clore. Le kilométrage et le numéro de châssis se lisent sur le véhicule, que le
+         garage a devant lui : tout document remis pour des travaux doit porter les deux
+         (arrêté royal du 30 septembre 2004, art. 1). Exigés de toute clôture. Le châssis
+         connu est prérempli et reste corrigeable. La case de confirmation n'apparaît
+         qu'après le refus d'un relevé inférieur au précédent. */-->
+    <!--/* La clôture émet la facture d'atelier et décompte le stock, sans retour possible :
+         confirmation.js la fait confirmer, comme l'annulation du dossier. */-->
+    <form th:if="${intervention.peutTerminer()}"
+          th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
+          method="post" class="formulaire formulaire-suppression" aria-labelledby="titre-admin-cloture"
+          th:data-message="#{admin.intervention.cloture.confirmation(${intervention.numero()})}">
+        <h2 id="titre-admin-cloture" th:text="#{admin.intervention.cloture.titre}">Clôture</h2>
+        <p class="texte-info" th:text="#{admin.intervention.cloture.aide}">
+            Les documents remis au client portent le kilométrage relevé et le numéro de châssis.</p>
+        <div class="champ">
+            <label for="kilometrage-releve" th:text="#{admin.intervention.cloture.kilometrage}">Kilométrage relevé au compteur</label>
+            <input type="text" inputmode="numeric" id="kilometrage-releve" name="kilometrage" maxlength="9"
+                   autocomplete="off" th:value="${kilometrageSaisi}" required
+                   th:attr="aria-describedby=${cloture.dernierKilometrage() != null} ? 'aide-kilometrage-releve'">
+            <p id="aide-kilometrage-releve" class="texte-info" th:if="${cloture.dernierKilometrage() != null}"
+               th:text="#{admin.intervention.cloture.kilometrage.connu(${#numbers.formatInteger(cloture.dernierKilometrage(), 1, 'WHITESPACE')})}">
+                Dernier kilométrage connu : 120 000 km.</p>
+        </div>
+        <div class="champ">
+            <label for="numero-chassis-releve" th:text="#{admin.intervention.cloture.chassis}">Numéro de châssis</label>
+            <input type="text" id="numero-chassis-releve" name="numeroChassis" maxlength="20" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false"
+                   th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}" required>
+        </div>
+        <!--/* Sans « required » : le garage peut aussi corriger le kilométrage. Le navigateur
+             exigerait la case même pour une valeur qui ne recule plus. Le serveur, lui, ne
+             la demande que si le relevé reste inférieur au précédent. */-->
+        <p th:if="${releveAConfirmer}">
+            <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true">
+            <label for="confirme-releve-inferieur" th:text="#{admin.intervention.cloture.confirmer-releve}">
+                Je confirme le kilométrage relevé, inférieur au dernier relevé.</label>
+        </p>
+        <!--/* Même règle pour un numéro de châssis qui remplace celui du véhicule : la case ne
+             s'affiche qu'après le refus qui la demande, et le serveur seul l'exige. */-->
+        <p th:if="${chassisAConfirmer != null}">
+            <input type="checkbox" id="confirme-chassis-remplace" name="confirmeChassisRemplace" value="true">
+            <label for="confirme-chassis-remplace"
+                   th:text="#{admin.intervention.cloture.confirmer-chassis(${chassisAConfirmer})}">
+                Je confirme remplacer le numéro de châssis WVWZZZ1KZ12345678 du véhicule par celui saisi.</label>
+        </p>
+        <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.terminer}">Terminer</button>
+    </form>
 
     <!--/* Un seul fil par dossier : celui du dossier, ou celui que le client a ouvert sur son
          rendez-vous avant l'ouverture du dossier. Le garage peut aussi l'ouvrir d'ici. */-->

@@ -1,6 +1,7 @@
 package be.autoservplus.common.web;
 
 import be.autoservplus.catalogue.domain.Categorie;
+import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -1100,6 +1101,60 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             assertThat(debordement(page)).as("tableau de bord à %d px", largeur).isNull();
             Navigateur.garder(page, "periode-tableau-de-bord");
         });
+    }
+
+    /**
+     * Fiche d'une intervention en cours, à 1280 et 320 px. La clôture vient après les lignes
+     * et les formulaires d'ajout : le garage relit le travail avant de le clore. Les champs
+     * des pièces incluses ont 24 px de haut au moins (WCAG 2.5.8, ils en mesuraient 21 et
+     * 19), et la quantité ne s'y lit qu'une fois, dans son champ.
+     */
+    @Test
+    @DisplayName("fiche d'intervention en cours : clôture en fin de page, champs des pièces incluses de 24 px")
+    void ficheDInterventionEnCours() {
+        Piece incluse = transactions.execute(statut -> {
+            Categorie filtres = categories.save(new Categorie("IT-NAV-INC", "Pièces incluses du navigateur",
+                    TypeCategorie.PIECE));
+            Piece piece = new Piece(filtres, "IT-NAV-INC-1", "Filtre inclus du navigateur", new BigDecimal("9.99"));
+            piece.setQuantiteStock(10);
+            return pieces.save(piece);
+        });
+        Prestation forfait = transactions.execute(statut -> {
+            Categorie atelier = categories.save(new Categorie("IT-NAV-ATL", "Atelier du navigateur",
+                    TypeCategorie.SERVICE));
+            Prestation vidange = new Prestation(atelier, "IT-NAV-VID", "Vidange du navigateur",
+                    new BigDecimal("89.00"), 30);
+            vidange.fixerPrix(new BigDecimal("89.00"), new BigDecimal("49.00"));
+            vidange.fixerComposant(incluse, 1);
+            return prestations.save(vidange);
+        });
+        Vehicule voiture = vehicules.save(new Vehicule(comptes.get(Role.MEMBRE), "1-NAV-010", "Peugeot", "308",
+                Motorisation.ESSENCE));
+        UUID dossier = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
+                + "montant_devis_htva) VALUES ('INT-NAV-0010', ?, 'PLANIFIEE', 5000.00) RETURNING reference",
+                UUID.class, voiture.getId());
+        enAdministrateur(() -> dossiers.demarrer(dossier, false));
+        enAdministrateur(() -> dossiers.ajouterLigneMainOeuvre(dossier, forfait.getReference(), BigDecimal.ONE,
+                ChoixPieces.FOURNIES_PAR_GARAGE));
+        // Hors du catalogue public, que d'autres volets parcourent : la ligne reste au dossier.
+        jdbc.update("UPDATE service SET actif = false WHERE reference = ?", forfait.getReference());
+
+        for (int largeur : List.of(LARGE, ETROIT)) {
+            navigateur.parcourir("fiche-intervention-" + largeur, largeur, session(Role.ADMINISTRATEUR), contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/admin/interventions/" + dossier);
+                Object ordre = page.evaluate("""
+                        () => { const cloture = document.getElementById('titre-admin-cloture');
+                                const avant = e => !!e && !!cloture
+                                    && !!(e.compareDocumentPosition(cloture) & Node.DOCUMENT_POSITION_FOLLOWING);
+                                return avant(document.getElementById('titre-admin-intervention-detail'))
+                                    && avant(document.querySelector("form[action$='/lignes/piece']")); }""");
+                assertThat(ordre).as("clôture après les lignes et les formulaires d'ajout").isEqualTo(true);
+                assertThat(controlerLaPageAffichee(page, "/admin/interventions/" + dossier, largeur,
+                        Role.ADMINISTRATEUR, true)).as("fiche d'intervention à %d px", largeur).isEmpty();
+                Navigateur.garder(page, "fiche-intervention-en-cours");
+            });
+        }
     }
 
     /** Attend que la fenêtre ait cessé de défiler depuis quelques images. */
