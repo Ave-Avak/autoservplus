@@ -37,6 +37,7 @@ import be.autoservplus.reservation.web.dto.RdvVue;
 import java.util.function.Predicate;
 import java.text.Collator;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -433,6 +434,14 @@ public class RdvService {
                         FormatageRdv.heureLisible(c.debut(), zone) + " - " + FormatageRdv.heureLisible(c.fin(), zone),
                         c.postesLibres()))
                 .toList();
+    }
+
+    /**
+     * Valeur de la case d'une heure de départ, telle que {@link #creneauxPour} l'écrit :
+     * l'instant du jour et de l'heure lus dans le fuseau du garage.
+     */
+    public String valeurDuCreneau(LocalDate jour, LocalTime heure) {
+        return jour.atTime(heure).atZone(parametres.courants().zone()).toInstant().toString();
     }
 
     /** Heures de départ un jour donne pour les prestations choisies. */

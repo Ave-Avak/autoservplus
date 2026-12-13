@@ -74,9 +74,9 @@ $bordure-douce: tint-color($marine, 78%);
   font-weight: 600;
 }
 
-// Heures en texte : le formulaire de rendez-vous ne reçoit pas une heure choisie ici, et
-// une pastille qui a l'air d'un bouton sans en être un brouille la lecture de tout ce qui
-// est cliquable sur la page (NN/g, signifiants). Le lien qui suit mène au formulaire.
+// Chaque heure est un lien souligné vers le formulaire de rendez-vous, l'heure cochée. Pas
+// de pastille qui imite un bouton : le membre confirme encore l'heure au formulaire, le
+// lien ne réserve rien (NN/g, signifiants). 24 px de haut au moins (WCAG 2.5.8).
 .carte-creneaux__heures {
   display: flex;
   flex-wrap: wrap;
@@ -84,8 +84,13 @@ $bordure-douce: tint-color($marine, 78%);
   margin: 0;
   padding: 0;
   list-style: none;
-  color: $gray-900;
   font-weight: 600;
+
+  a {
+    display: inline-block;
+    min-height: 24px;
+    padding-block: .125rem;
+  }
 }
 
 // Bandeau des engagements, sur le bleu marine.

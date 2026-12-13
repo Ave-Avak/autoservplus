@@ -37,9 +37,10 @@
                     </div>
                 </div>
 
-                <!--/* Créneaux calculés comme au formulaire de réservation : ils se lisent ici
-                     et se réservent là, après connexion. Les heures ne sont donc pas des
-                     liens, qui promettraient une heure que le formulaire ne retient pas. */-->
+                <!--/* Créneaux calculés comme au formulaire de réservation. Chaque heure mène au
+                     formulaire avec la prestation, le jour et l'heure cochés, après connexion
+                     pour un visiteur. Le membre confirme l'heure en envoyant le formulaire :
+                     si elle a été prise entre-temps, elle n'y est plus cochée. */-->
                 <div class="col-12 col-lg-5" th:if="${creneaux != null}">
                     <section class="carte-creneaux" aria-labelledby="titre-creneaux">
                         <h2 id="titre-creneaux" class="carte-creneaux__titre" th:text="#{accueil.creneaux.titre}">Prochains créneaux libres</h2>
@@ -50,7 +51,11 @@
                             <li th:each="jour : ${creneaux.jours()}">
                                 <span class="carte-creneaux__jour" th:text="${#strings.capitalize(#temporals.format(jour.date(), 'EEEE d MMMM'))}">Jeudi 26 novembre</span>
                                 <ul class="carte-creneaux__heures">
-                                    <li class="chiffres" th:each="heure : ${jour.heures()}" th:text="${#temporals.format(heure, 'HH:mm')}">08:30</li>
+                                    <li class="chiffres" th:each="heure : ${jour.heures()}">
+                                        <a th:href="@{/mes-rendez-vous/nouveau(prestation=${creneaux.prestation().reference()},jour=${jour.date()},heure=${#temporals.format(heure, 'HH:mm')})}"
+                                           th:attr="aria-label=#{accueil.creneaux.heure.aria(${#temporals.format(jour.date(), 'EEEE d MMMM')}, ${#temporals.format(heure, 'HH:mm')})}"
+                                           th:text="${#temporals.format(heure, 'HH:mm')}">08:30</a>
+                                    </li>
                                 </ul>
                             </li>
                         </ul>

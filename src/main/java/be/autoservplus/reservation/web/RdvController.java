@@ -36,6 +36,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,11 +89,15 @@ public class RdvController {
     public String afficherFormulaire(@AuthenticationPrincipal UserDetails membre,
                                      @RequestParam(required = false) UUID vehicule,
                                      @RequestParam(required = false) String prestation,
+                                     @RequestParam(required = false)
+                                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate jour,
+                                     @RequestParam(required = false)
+                                     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime heure,
                                      HttpSession session,
                                      Model modele) {
-        // Une adresse explicite (véhicule ou prestation choisis ailleurs) l'emporte sur ce
-        // qui attendait : le membre a commencé autre chose.
-        if (vehicule == null && prestation == null
+        // Une adresse explicite (véhicule, prestation ou créneau choisis ailleurs) l'emporte
+        // sur ce qui attendait : le membre a commencé autre chose.
+        if (vehicule == null && prestation == null && jour == null
                 && session.getAttribute(RESERVATION_EN_ATTENTE) instanceof RdvForm enAttente) {
             session.removeAttribute(RESERVATION_EN_ATTENTE);
             return retourFormulaire(membre, enAttente, modele);
@@ -102,6 +107,15 @@ public class RdvController {
         rdvs.prestationPreselectionnee(prestation)
                 .ifPresent(reference -> formulaire.setPrestations(new ArrayList<>(List.of(reference))));
         formulaire.setDate(rdvs.premierJourReservable());
+        // Heure choisie à l'accueil : cochée seulement, le membre la confirme en envoyant le
+        // formulaire. Un jour qui n'est plus réservable est remplacé par le premier qui
+        // l'est, et l'heure n'y correspond alors à aucune case.
+        if (jour != null) {
+            formulaire.setDate(jour);
+            if (heure != null) {
+                formulaire.setDebut(rdvs.valeurDuCreneau(jour, heure));
+            }
+        }
         return retourFormulaire(membre, formulaire, modele);
     }
 

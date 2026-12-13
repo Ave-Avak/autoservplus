@@ -807,24 +807,50 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     }
 
     /**
-     * Heures des prochains créneaux de l'accueil : du texte, ni lien ni apparence de bouton
-     * (fond, bordure), puisque le formulaire ne reçoit pas l'heure choisie.
+     * Heures des prochains créneaux de l'accueil : chacune est un lien souligné, sans
+     * apparence de bouton, de 24 px de haut au moins. Un visiteur passe par la connexion et
+     * revient au formulaire avec la prestation, le jour et l'heure cochés : il confirme
+     * l'heure en envoyant le formulaire, rien n'est réservé par le lien.
      */
     @Test
-    @DisplayName("créneaux de l'accueil : des heures en texte, sans apparence de bouton")
-    void heuresDeLAccueilEnTexte() {
+    @DisplayName("créneaux de l'accueil : chaque heure mène, après connexion, au formulaire prérempli")
+    void heuresDeLAccueilVersLeFormulaire() {
         navigateur.parcourir("heures-accueil", LARGE, null, contexte -> {
             Page page = contexte.newPage();
             page.navigate("/");
-            Locator heures = page.locator(".carte-creneaux__heures li");
+            Locator heures = page.locator(".carte-creneaux__heures li a");
             assertThat(heures.count()).as("créneaux semés").isGreaterThan(0);
+            Locator heure = heures.first();
             @SuppressWarnings("unchecked")
-            Map<String, Object> style = (Map<String, Object>) heures.first().evaluate("""
+            Map<String, Object> style = (Map<String, Object>) heure.evaluate("""
                     e => { const s = getComputedStyle(e);
-                           return {fond: s.backgroundColor, bordure: s.borderTopWidth, liens: e.querySelectorAll('a, button').length}; }""");
+                           return {fond: s.backgroundColor, bordure: s.borderTopWidth, souligne: s.textDecorationLine}; }""");
             assertThat(style.get("fond")).isEqualTo("rgba(0, 0, 0, 0)");
             assertThat(style.get("bordure")).isEqualTo("0px");
-            assertThat(((Number) style.get("liens")).intValue()).isZero();
+            assertThat(style.get("souligne")).isEqualTo("underline");
+            assertThat(heure.boundingBox().height).as("hauteur du lien").isGreaterThanOrEqualTo(24.0);
+            String texte = heure.textContent().strip();
+            assertThat(heure.getAttribute("aria-label")).as("le nom accessible contient l'heure affichée")
+                    .contains(texte);
+            String adresse = heure.getAttribute("href");
+            assertThat(adresse).contains("prestation=").contains("jour=")
+                    .containsAnyOf("heure=" + texte, "heure=" + texte.replace(":", "%3A"));
+
+            heure.click();
+            page.waitForURL("**/connexion");
+            page.locator("#email").fill(comptes.get(Role.MEMBRE).getEmail());
+            page.locator("#password").fill(MOT_DE_PASSE);
+            page.locator("#password").press("Enter");
+            page.waitForURL("**/mes-rendez-vous/nouveau?**");
+            assertThat(page.url()).as("retour au formulaire prérempli").contains(adresse.substring(adresse.indexOf('?')));
+            Locator cochee = page.locator("input[name=debut]:checked");
+            assertThat(cochee.count()).as("heure cochée").isEqualTo(1);
+            assertThat(page.locator("label.creneau:has(input[name=debut]:checked) span").textContent())
+                    .startsWith(texte);
+            assertThat(page.locator("input[name=prestations]:checked").count()).as("prestation cochée").isEqualTo(1);
+            String jour = adresse.replaceAll(".*jour=([0-9-]{10}).*", "$1");
+            assertThat(page.locator("input[name=date]:checked").getAttribute("value")).isEqualTo(jour);
+            assertThat(page.url()).as("rien n'est réservé par le lien").contains("/nouveau");
         });
     }
 
