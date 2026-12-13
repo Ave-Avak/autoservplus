@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Consultation des galeries (BL-9).
+ * Consultation des galeries.
  *
  * <p><b>Sans garde de sécurité, et c'est voulu</b> : les images de prestations et de
  * pièces illustrent des fiches publiques ({@code /services/**} et {@code /pieces/**}

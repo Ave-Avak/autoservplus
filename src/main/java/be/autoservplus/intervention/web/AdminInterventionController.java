@@ -89,7 +89,7 @@ public class AdminInterventionController {
         modele.addAttribute("prestations", service.prestationsActives());
         modele.addAttribute("pieces", service.piecesAjoutables());
         modele.addAttribute("facture", service.factureAtelier(reference).orElse(null));
-        // Avertissement à la réception, avant que la clôture ne refuse (Q-H-42).
+        // Avertissement à la réception, avant que la clôture ne refuse.
         modele.addAttribute("compteSansAdresse", service.compteSansAdresse(reference).orElse(null));
         if (vue.peutTerminer()) {
             modele.addAttribute("cloture", service.preparationDeCloture(reference));
@@ -212,7 +212,7 @@ public class AdminInterventionController {
             } else {
                 redirection.addFlashAttribute("erreur", message(refus.getCleMessage()));
             }
-            // Le lien mène à la modification du compte, qui revient ici par la référence (Q-H-42).
+            // Le lien mène à la modification du compte, qui revient ici par la référence.
             redirection.addFlashAttribute("compteACompleter", refus.getCompteACompleter());
             // La saisie revient dans le formulaire : le garage corrige un champ, pas les deux.
             redirection.addFlashAttribute("kilometrageSaisi", kilometrage);
@@ -231,7 +231,7 @@ public class AdminInterventionController {
                     : "admin.intervention.message.sans-facture"));
         }
         if (!cloture.piecesRameneesAZero().isEmpty()) {
-            // Le garage ne lit pas le journal : la confirmation dit quel stock vérifier (Q-H-31).
+            // Le garage ne lit pas le journal : la confirmation dit quel stock vérifier.
             confirmation.append(' ').append(message("admin.intervention.message.stock-ramene",
                     String.join(", ", cloture.piecesRameneesAZero())));
         }
@@ -239,7 +239,7 @@ public class AdminInterventionController {
     }
 
     /**
-     * Note de crédit totale de la facture d'atelier (Q-H-14, Q-H-50). La précision saisie
+     * Note de crédit totale de la facture d'atelier. La précision saisie
      * revient dans le formulaire quand elle est refusée.
      */
     @PostMapping("/{reference}/facture/annulation")
@@ -257,7 +257,7 @@ public class AdminInterventionController {
         return "redirect:/admin/interventions/" + reference;
     }
 
-    /** Règlement au comptoir de la facture d'atelier (RM-20 révisée, Q-H-43 à Q-H-45). */
+    /** Règlement au comptoir de la facture d'atelier (RM-20 révisée). */
     @PostMapping("/{reference}/facture/encaissement")
     public String encaisserFacture(@AuthenticationPrincipal UserDetails admin,
                                    @PathVariable UUID reference,
@@ -351,7 +351,7 @@ public class AdminInterventionController {
             // La prestation choisie dans la liste a disparu du catalogue entre-temps.
             redirection.addFlashAttribute("erreur", message("admin.intervention.erreur.prestation"));
         } catch (QuantiteLigneRefuseeException e) {
-            // Décimale pour un forfait, nulle, ou trop précise pour des heures (Q-H-37).
+            // Décimale pour un forfait, nulle, ou trop précise pour des heures.
             redirection.addFlashAttribute("erreur", message(e.getCleMessage()));
         } catch (ChoixPiecesRefuseException e) {
             // Choix des pièces absent sur un forfait qui propose la pose seule : le formulaire

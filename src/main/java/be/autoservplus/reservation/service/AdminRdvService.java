@@ -383,7 +383,7 @@ public class AdminRdvService {
      * faire. La notification s'exécute après écriture réussie.
      *
      * <p>Point d'écriture <b>unique</b> des transitions : c'est donc ici, et nulle part
-     * ailleurs, qu'est publié {@link RdvStatutModifieEvent} (BL-6). Toute transition
+     * ailleurs, qu'est publié {@link RdvStatutModifieEvent}. Toute transition
      * ajoutée plus tard à la machine à états notifiera le membre sans qu'on ait à y
      * penser : l'oubli n'est pas possible. L'événement part même si le courriel a
      * échoue : les deux canaux sont indépendants, et {@code notifierSansEchouer} a déjà

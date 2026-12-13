@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Clôture refusée avant toute écriture : la facture d'atelier qu'elle émet (A15, RM-17)
- * exige un client (Q-H-14) et son adresse (art. 5 AR n° 1, Q-H-23), et tout document remis
+ * exige un client et son adresse (art. 5 AR n° 1), et tout document remis
  * pour des travaux sur un véhicule porte son numéro de châssis et son kilométrage (arrêté
  * royal du 30 septembre 2004, art. 1). Un relevé qui recule attend une confirmation.
  */

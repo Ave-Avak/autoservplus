@@ -339,7 +339,7 @@ public class CourrielSortant implements ServiceCourriel {
                 details.numeroIntervention(), details.libelleVehicule(),
                 details.immatriculation(), liens.vers(details.cheminDepotAvis()));
         if (details.montantFacture() != null) {
-            // Q-H-48 : le montant à régler et le lien de la facture, sans pièce jointe.
+            // Le montant à régler et le lien de la facture, sans pièce jointe.
             corps += "\n\n" + messages.getMessage("courriel.intervention-terminee.facture",
                     new Object[]{details.montantFacture(),
                             liens.vers(details.cheminFacture())}, langue);

@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Une image telle qu'elle s'affiche (BL-9).
+ * Une image telle qu'elle s'affiche.
  *
  * <p>Ni clé séquentielle ni chemin de stockage : le gabarit ne reçoit que la référence,
  * qu'il passe au contrôleur qui sert l'image. Aucune vue ne connaît donc l'emplacement

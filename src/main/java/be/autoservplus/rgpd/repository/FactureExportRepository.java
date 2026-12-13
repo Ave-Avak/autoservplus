@@ -43,7 +43,7 @@ public interface FactureExportRepository extends Repository<Facture, Long> {
 
     /**
      * Encaissements des factures d'un membre, annulés compris : l'annulation et son motif
-     * sont aussi des données sur son dossier (Q-H-43).
+     * sont aussi des données sur son dossier.
      */
     @Query("""
             SELECT e FROM Encaissement e

@@ -374,7 +374,7 @@ public class RdvService {
     public Map<CategorieVue, List<ArticleVue>> prestationsProposees() {
         Locale langue = LanguesSupportees.deLEcran();
         Collator ordre = Collator.getInstance(langue);
-        // Une prestation à l'heure ne se réserve pas (Q-H-36) : le formulaire ne la propose pas.
+        // Une prestation à l'heure ne se réserve pas : le formulaire ne la propose pas.
         List<Prestation> triees = prestations.findByActifTrueOrderByLibelleAsc().stream()
                 .filter(p -> !p.estALHeure())
                 .sorted(Comparator.comparing(p -> p.libelle(langue).texte(), ordre))
@@ -456,7 +456,7 @@ public class RdvService {
      * créneau, et l'annoncer comme premier jour possible conduisait à une liste vide.
      */
     /**
-     * Jours de [du, au] qui ont au moins une heure libre pour cette durée (K14) : le client
+     * Jours de [du, au] qui ont au moins une heure libre pour cette durée : le client
      * choisit parmi eux au lieu de chercher à l'aveugle dans un calendrier. Les créneaux que
      * ce client retient encore comptent comme libres (V993).
      */
@@ -494,7 +494,7 @@ public class RdvService {
 
     /**
      * Même premier jour, selon qui choisit. Pour une prestation payée, le temps de réponse du
-     * mode manuel ne compte pas : son rendez-vous est confirmé d'office (K25).
+     * mode manuel ne compte pas : son rendez-vous est confirmé d'office.
      */
     public LocalDate premierJourReservable(ReglesDeCreneau regles) {
         ParametreAtelier p = parametres.courants();
@@ -519,7 +519,7 @@ public class RdvService {
         return rdvsDuMembre(email).stream().map(this::versVue).toList();
     }
 
-    /** Rendez-vous du membre en deux temps, pour « Mes rendez-vous » (K24). */
+    /** Rendez-vous du membre en deux temps, pour « Mes rendez-vous ». */
     public record RendezVousDuMembre(List<RdvVue> aVenir, List<RdvVue> passes) {
     }
 

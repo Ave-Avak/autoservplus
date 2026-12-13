@@ -253,7 +253,7 @@ public class AdminPrestationController {
         modele.addAttribute("reference", reference);
         modele.addAttribute("categories", service.categoriesDePrestations());
         modele.addAttribute("tauxAdmis", TauxTvaBelge.TAUX_ADMIS);
-        // BL-7 : historique des modifications de CET article. La méthode existait depuis
+        // Historique des modifications de CET article. La méthode existait depuis
         // l'historisation A2/A5 (V25) sans aucun appelant de production. C'est ici
         // qu'elle sert, au plus près de ce qu'elle décrit.
         if (edition) {

@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Avis depose par un membre sur une intervention terminée (BL-4). Table {@code avis}
+ * Avis depose par un membre sur une intervention terminée. Table {@code avis}
  * du socle V7, restée vide jusqu'ici.
  *
  * <p><b>L'avis porte sur une intervention, pas sur une prestation.</b> C'est le

@@ -149,7 +149,7 @@
              conserver son droit de rétractation. Son état est enregistré dans les DEUX
              cas, sans quoi l'absence de trace serait ambiguë entre « a refusé » et
              « jamais interrogé ». La présentation est revalidée côté serveur. Elle vient
-             avant le choix de la date (K14) : elle fixe le premier jour proposé. */-->
+             avant le choix de la date : elle fixe le premier jour proposé. */-->
         <div class="champ-site form-check" th:if="${panier.contientService()}">
             <!--/* name et value en dernier : RenonciationVi53IT lit la balise jusqu'à son chevron
                  pour s'assurer qu'elle ne porte pas checked. */-->
@@ -163,7 +163,7 @@
             </p>
         </div>
 
-        <!--/* Un créneau par véhicule, choisi parmi les jours qui ont une heure libre (K14), dans la
+        <!--/* Un créneau par véhicule, choisi parmi les jours qui ont une heure libre, dans la
              fenêtre que fixe la case VI.53 au-dessus : la cocher ou la décocher recharge les jours,
              puis les heures du jour coché. Le créneau choisi est retenu pour le client dès le clic
              sur « Commande avec obligation de paiement », le temps du paiement (V993). Sans script,

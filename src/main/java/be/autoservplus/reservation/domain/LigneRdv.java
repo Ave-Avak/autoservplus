@@ -95,7 +95,7 @@ public class LigneRdv {
 
     /**
      * @param choix choix des pièces, {@code null} quand la prestation n'en propose pas
-     * @throws PrestationALHeureRefuseeException prestation à l'heure, qui ne se réserve pas (Q-H-36)
+     * @throws PrestationALHeureRefuseeException prestation à l'heure, qui ne se réserve pas
      * @throws ChoixPiecesRefuseException choix absent alors qu'il est proposé, ou l'inverse
      */
     LigneRdv(Rdv rdv, Prestation prestation, short quantite, ChoixPieces choix) {

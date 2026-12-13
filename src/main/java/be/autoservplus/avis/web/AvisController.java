@@ -22,7 +22,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Dépôt d'un avis par le membre sur son intervention terminée (BL-4).
+ * Dépôt d'un avis par le membre sur son intervention terminée.
  *
  * <p>La protection d'URL de {@code SecuriteConfig} exige l'authentification.
  * {@link AvisService} redouble par {@code @PreAuthorize} et porte le contrôle de

@@ -3,7 +3,7 @@ package be.autoservplus.journal.service.dto;
 import java.time.LocalDateTime;
 
 /**
- * Une ligne du journal d'audit (BL-7).
+ * Une ligne du journal d'audit.
  *
  * <p>Forme commune aux deux sources historisées du projet, les modifications de catalogue
  * (V25) et les transitions d'intervention (V23), qui ne partagent aucune colonne au-delà

@@ -13,7 +13,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * Projection des fils de discussion vers leurs DTO (BL-5).
+ * Projection des fils de discussion vers leurs DTO.
  *
  * <p><b>Composant séparé et non méthodes partagées entre les deux services.</b> Les
  * deux services portent un {@code @PreAuthorize} de classe (l'un

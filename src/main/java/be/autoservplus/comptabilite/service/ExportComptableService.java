@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Export comptable au format CSV (BL-3).
+ * Export comptable au format CSV.
  *
  * <p><b>Complète l'export RGPD, ne le remplace pas.</b> Celui de F22 sert un droit de
  * la personne : il est déclenché par le membre, ne contient que ses propres données,
@@ -96,7 +96,7 @@ public class ExportComptableService {
                         jour(f.getDateEmission(), zone),
                         nom(f.getMembre()),
                         f.getCommande() == null ? null : f.getCommande().getNumero(),
-                        // Q-H-47 : colonne distincte, une facture d'atelier n'a pas de commande.
+                        // Colonne distincte, une facture d'atelier n'a pas de commande.
                         f.getIntervention() == null ? null : f.getIntervention().getNumero(),
                         tranche.baseHtva(), tranche.montantTva(), tranche.montantTvac(),
                         tranche.taux(),
@@ -110,7 +110,7 @@ public class ExportComptableService {
     }
 
     /**
-     * Journal des notes de crédit émises sur la période (Q-H-53) : un comptable qui reçoit
+     * Journal des notes de crédit émises sur la période : un comptable qui reçoit
      * les factures sans les notes qui les annulent compte un chiffre d'affaires faux. Le
      * motif est traduit comme les en-têtes, la précision d'une annulation d'atelier reste
      * telle que saisie.

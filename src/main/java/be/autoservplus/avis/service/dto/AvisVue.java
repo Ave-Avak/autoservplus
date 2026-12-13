@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Un avis tel qu'il s'affiche (BL-4).
+ * Un avis tel qu'il s'affiche.
  *
  * <p><b>Seul le prénom de l'auteur est exposé</b>, jamais son nom ni son adresse : un
  * avis public ne doit pas permettre d'identifier le client du garage. Quand le compte

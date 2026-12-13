@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Notification in-app adressée à un membre (BL-6). Table {@code notification} du
+ * Notification in-app adressée à un membre. Table {@code notification} du
  * socle V7, restée vide jusqu'ici.
  *
  * <p><b>Append-only du point de vue du contenu.</b> Le type, le membre, l'argument et

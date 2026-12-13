@@ -178,7 +178,7 @@ public class AdminComptesController {
                 redirection.addFlashAttribute("message", msg(champs.isEmpty()
                         ? "admin.compte.modification.inchangee"
                         : "admin.compte.modification.enregistree"));
-                // Venue d'une clôture refusée faute d'adresse (Q-H-42) : retour à l'intervention.
+                // Venue d'une clôture refusée faute d'adresse : retour à l'intervention.
                 return retour == null ? "redirect:/admin/comptes/" + reference
                         : "redirect:/admin/interventions/" + retour;
             } catch (RefusTraduit refus) {

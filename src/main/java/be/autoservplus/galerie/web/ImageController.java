@@ -13,7 +13,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * Service des images du catalogue (BL-9), sous {@code /images/galerie}.
+ * Service des images du catalogue, sous {@code /images/galerie}.
  *
  * <p><b>C'est ce contrôleur qui permet à la CSP de rester {@code img-src 'self'}.</b>
  * Les fichiers vivent hors du webroot et ne sont atteignables par aucun chemin

@@ -24,7 +24,7 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
- * Journal d'audit du garage (BL-7), en <b>consultation seule</b>.
+ * Journal d'audit du garage, en <b>consultation seule</b>.
  *
  * <p>Rassemble les deux traces historisées du projet : les modifications de catalogue
  * (V25, une ligne par champ réellement change) et les transitions d'intervention

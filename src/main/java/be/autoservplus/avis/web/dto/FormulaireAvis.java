@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Saisie d'un avis par le membre (BL-4).
+ * Saisie d'un avis par le membre.
  *
  * <p>Les bornes de la note reprennent celles du CHECK {@code ck_avis_note} : la
  * validation serveur, l'entité et la base disent la même chose, et la constante est

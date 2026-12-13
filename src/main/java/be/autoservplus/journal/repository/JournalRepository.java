@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lecture du journal d'audit (BL-7).
+ * Lecture du journal d'audit.
  *
  * <p><b>UNION native plutôt que deux requêtes fusionnées en mémoire.</b> Les deux
  * tables historisées n'ont ni les mêmes colonnes ni la même entité racine. Les lire

@@ -160,7 +160,7 @@
         </p>
     </form>
 
-    <!--/* BL-7 : historique des modifications de cet article, en consultation seule.
+    <!--/* Historique des modifications de cet article, en consultation seule.
          Affiche uniquement en edition : un article qu'on cree n'a pas de passe. */-->
     <section th:if="${edition and historique != null and !#lists.isEmpty(historique)}">
         <h2 th:text="#{admin.journal.article.titre}">Historique des modifications</h2>

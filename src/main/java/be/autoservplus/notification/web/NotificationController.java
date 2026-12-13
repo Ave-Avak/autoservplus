@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Écran « Mes notifications » (BL-6).
+ * Écran « Mes notifications ».
  *
  * <p>La protection d'URL de {@code SecuriteConfig} exige déjà une authentification
  * ({@code anyRequest().authenticated()}). {@link NotificationService} redouble par

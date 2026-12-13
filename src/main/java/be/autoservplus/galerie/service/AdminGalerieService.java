@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Alimentation des galeries par le garage (BL-9).
+ * Alimentation des galeries par le garage.
  *
  * <p>{@code @PreAuthorize} de classe en défense en profondeur : la protection d'URL
  * {@code /admin/**} filtre déjà le rôle, le service refuse en second.</p>

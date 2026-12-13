@@ -3,7 +3,7 @@ package be.autoservplus.importcsv.service.dto;
 import java.util.List;
 
 /**
- * Bilan d'un import de catalogue (BL-2).
+ * Bilan d'un import de catalogue.
  *
  * <p><b>Les trois compteurs sont rendus séparément</b>, et non fondus en un « n lignes
  * traitées » : le garage doit distinguer ce qui a été crée de ce qui a été mis à jour :

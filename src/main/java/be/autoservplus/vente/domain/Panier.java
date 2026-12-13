@@ -123,7 +123,7 @@ public class Panier extends BaseEntity {
      * @param choix choix des pièces, {@code null} quand la prestation n'en propose pas
      * @param vehicule véhicule du membre, {@code null} quand il reste à désigner sur la ligne
      * @throws PanierDeNatureMixteException si le panier contient déjà des pièces
-     * @throws PrestationALHeureRefuseeException prestation à l'heure (Q-H-36) : le devis F15,
+     * @throws PrestationALHeureRefuseeException prestation à l'heure : le devis F15,
      *                                           qui naît du panier, n'en porte donc jamais
      * @throws ChoixPiecesRefuseException choix absent alors qu'il est proposé, ou l'inverse
      */

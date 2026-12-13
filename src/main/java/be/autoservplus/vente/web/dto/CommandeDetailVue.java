@@ -73,7 +73,7 @@ public record CommandeDetailVue(
          * un intitulé que ni le contrat ni la facture ne portent.
          */
         String langueContrat,
-        /** Motif d'une commande annulée, ou {@code null} : la page dit pourquoi (K23). */
+        /** Motif d'une commande annulée, ou {@code null} : la page dit pourquoi. */
         MotifAnnulationCommande motifAnnulation,
         /** Jour et heure de l'annulation, au garage, ou {@code null}. */
         LocalDateTime annuleeLe,
@@ -207,7 +207,7 @@ public record CommandeDetailVue(
 
     /**
      * Commande annulée parce que son paiement n'est pas arrivé à temps (RM-21) : jamais
-     * payée, elle n'ouvre ni rétractation ni garantie, et la page dit pourquoi (K23).
+     * payée, elle n'ouvre ni rétractation ni garantie, et la page dit pourquoi.
      */
     public boolean annuleeFauteDePaiement() {
         return statut == StatutCommande.ANNULEE && FAUTE_DE_PAIEMENT.contains(motifAnnulation);

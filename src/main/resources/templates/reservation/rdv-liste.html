@@ -37,7 +37,7 @@
     <p th:if="${#lists.isEmpty(aVenir) and #lists.isEmpty(passes) and #lists.isEmpty(aPlanifier)}"
        class="page-membre__vide" th:text="#{rdv.liste.vide}">Vous n'avez pas encore de rendez-vous.</p>
 
-    <!--/* Trois temps (K24), comme les rendez-vous « à venir » et « passés » de Doctolib ou de
+    <!--/* Trois temps, comme les rendez-vous « à venir » et « passés » de Doctolib ou de
          Calendly : ce qui reste à planifier, au-dessus, puis les rendez-vous à venir, le plus proche
          d'abord, enfin les passés, le plus récent d'abord. Le membre vient d'abord voir le prochain. */-->
     <section th:unless="${#lists.isEmpty(aVenir)}" aria-labelledby="titre-a-venir">

@@ -78,11 +78,11 @@ public class FactureService {
      * une clôture annulée ne consomme aucun numéro.
      *
      * <p>Lignes : {@link Intervention#lignesAFacturer()}, les ajouts acceptés seuls pour une
-     * intervention née d'une commande payée (Q-H-41). Une facture est émise dès qu'une ligne
+     * intervention née d'une commande payée. Une facture est émise dès qu'une ligne
      * est facturable, même à 0 €. Montants : la ventilation de ces lignes, par taux sur le
      * total du document (règle du groupe G). Échéance : le jour d'émission au garage.</p>
      *
-     * @param titulaire le client de la facture, vérifié par l'appelant (Q-H-14)
+     * @param titulaire le client de la facture, vérifié par l'appelant
      * @return la facture, ou vide quand aucune ligne n'est à facturer
      */
     @Transactional(propagation = Propagation.MANDATORY)

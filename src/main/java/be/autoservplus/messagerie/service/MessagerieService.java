@@ -38,7 +38,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Messagerie entre un membre et le garage (BL-5), côté membre.
+ * Messagerie entre un membre et le garage, côté membre.
  *
  * <p><b>Ownership systématique.</b> Chaque accès passe par le couple (référence,
  * membre). Le fil d'autrui remonte en {@link RessourceIntrouvableException}, donc 404
@@ -65,7 +65,7 @@ public class MessagerieService {
     /** Fils par page dans l'espace membre. */
     public static final int TAILLE_PAGE = 20;
 
-    /** Délai minimal entre deux courriels au garage pour un même fil (Q-H-13). */
+    /** Délai minimal entre deux courriels au garage pour un même fil. */
     static final Duration INTERVALLE_AVIS_GARAGE = Duration.ofMinutes(15);
 
     private final ConversationRepository conversations;
@@ -266,9 +266,9 @@ public class MessagerieService {
 
     /**
      * Avis au garage d'un message du membre : une notification à chaque administrateur, et un
-     * courriel à l'adresse de l'atelier, au plus un par fil et par quart d'heure (Q-H-13).
+     * courriel à l'adresse de l'atelier, au plus un par fil et par quart d'heure.
      *
-     * <p>La notification ne porte que le numéro du fil (Q-H-27). Elle reste chez
+     * <p>La notification ne porte que le numéro du fil. Elle reste chez
      * l'administrateur après la suppression du compte (F23), qui efface le fil : le sujet,
      * écrit par le membre, y aurait survécu.</p>
      */

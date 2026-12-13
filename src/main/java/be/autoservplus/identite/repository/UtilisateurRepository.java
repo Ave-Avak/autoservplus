@@ -106,7 +106,7 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
      * n'était cherché : PostgreSQL ne sait pas inférer le type d'un paramètre nul et
      * échouait sur {@code function lower(bytea) does not exist}. L'écran répondait
      * 500 dès son ouverture. Même piège que celui déjà consigné pour le journal
-     * d'audit (BL-7).
+     * d'audit.
      *
      * <p>Plutôt que de caster le paramètre, l'appelant compose le motif et passe
      * {@code %} quand il n'y a pas de recherche : la requête n'a plus de branche

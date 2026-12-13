@@ -6,7 +6,7 @@ import be.autoservplus.messagerie.domain.RoleExpediteur;
 import java.time.LocalDateTime;
 
 /**
- * Un message tel qu'il s'affiche dans un fil (BL-5).
+ * Un message tel qu'il s'affiche dans un fil.
  *
  * <p>{@code duGarage} plutôt que le nom de l'expéditeur : côté membre, le garage
  * parle d'une seule voix, savoir quel employé a répondu n'apporte rien au client et

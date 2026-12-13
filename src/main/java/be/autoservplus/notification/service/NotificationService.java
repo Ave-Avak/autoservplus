@@ -33,7 +33,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Notifications in-app du membre (BL-6) : dépôt par les événements métier, lecture et
+ * Notifications in-app du membre : dépôt par les événements métier, lecture et
  * marquage par le titulaire.
  *
  * <p><b>Pas de {@code @PreAuthorize} de classe, contrairement au reste du projet.</b>

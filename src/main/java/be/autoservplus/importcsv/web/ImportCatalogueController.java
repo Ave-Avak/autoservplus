@@ -19,7 +19,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /**
- * Import CSV du catalogue (BL-2), sous {@code /admin/import}.
+ * Import CSV du catalogue, sous {@code /admin/import}.
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link ImportCatalogueService} redouble par {@code @PreAuthorize}. CSRF actif sur le

@@ -42,7 +42,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * API REST publique en lecture seule (BL-8), sous {@code /api/v1}.
+ * API REST publique en lecture seule, sous {@code /api/v1}.
  *
  * <p><b>Aucun verbe d'écriture.</b> L'API sert à faire connaître l'offre du garage à des
  * tiers (agrégateurs, comparateurs, site vitrine), pas à piloter le système.</p>

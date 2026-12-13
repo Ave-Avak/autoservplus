@@ -5,7 +5,7 @@ import be.autoservplus.catalogue.domain.Piece;
 import java.util.UUID;
 
 /**
- * Une pièce dont le stock a atteint son seuil d'alerte (BL-1).
+ * Une pièce dont le stock a atteint son seuil d'alerte.
  *
  * <p>DTO propre au tableau de bord plutôt que l'entité {@code Piece} : le repository
  * du catalogue rend des entités, et les laisser remonter jusqu'au gabarit exposerait

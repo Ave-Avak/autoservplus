@@ -216,7 +216,7 @@ public class SecuriteConfig {
      * L'énumération est fail-closed : ouvrir une route est un geste explicite, vérifiable
      * en revue, et {@code ApiPubliqueIT.surfaceFermeeParDefaut} verrouille l'écart (401
      * attendu, 404 avec le joker). Les lectures restent anonymes : elles n'exposent que ce
-     * que le site public montre déjà (BL-8), et {@code /api/v1/disponibilites} (F43) ce que
+     * que le site public montre déjà, et {@code /api/v1/disponibilites} (F43) ce que
      * le formulaire de réservation montrerait à tout membre, route exacte sans rien
      * dessous. L'écriture du catalogue exige la portée de la clé, par verbe.</p>
      *

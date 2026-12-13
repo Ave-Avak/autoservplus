@@ -37,7 +37,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Transforme les événements métier en notifications in-app (BL-6).
+ * Transforme les événements métier en notifications in-app.
  *
  * <p><b>AFTER_COMMIT, comme tous les listeners du projet.</b> Une notification annonce
  * un fait acquis : un rollback doit l'emporter avec lui, sans quoi le membre verrait

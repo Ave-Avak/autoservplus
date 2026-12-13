@@ -132,7 +132,7 @@ public class CommandeController {
     }
 
     /**
-     * Véhicules à rendez-vous et leurs jours réservables (K14), dans la fenêtre sans la case
+     * Véhicules à rendez-vous et leurs jours réservables, dans la fenêtre sans la case
      * VI.53, qui s'affiche décochée : la cocher recharge les jours de chaque véhicule.
      */
     private void ajouterRendezVous(UserDetails membre, Model modele) {
@@ -156,7 +156,7 @@ public class CommandeController {
         modele.addAttribute("jours", JoursReservablesVue.de(
                 service.joursAuRecapitulatif(membre.getUsername(), vehicule, renonciationVi53), null,
                 LocaleContextHolder.getLocale()));
-        // La phrase « à partir du » suit la case comme la liste, par le même calcul (K32).
+        // La phrase « à partir du » suit la case comme la liste, par le même calcul.
         modele.addAttribute("premierJour", service.premierJourAuRecapitulatif(membre.getUsername(), renonciationVi53)
                 .orElse(fenetres.siConclueAujourdhui(renonciationVi53).aPartirDu()));
         return "vente/fragments/jours-recapitulatif :: seul";
@@ -172,7 +172,7 @@ public class CommandeController {
                                           @RequestParam(defaultValue = "false") boolean renonciationVi53,
                                           @RequestParam Map<String, String> parametres,
                                           Model modele) {
-        // Le jour vient du groupe de jours du véhicule, nommé par lui (K14) : deux véhicules ont
+        // Le jour vient du groupe de jours du véhicule, nommé par lui : deux véhicules ont
         // chacun le leur. L'ancien nom, un champ de date commun, reste lu.
         String valeur = parametres.getOrDefault("jour-" + vehicule, parametres.get("jour"));
         LocalDate jour = valeur == null || valeur.isBlank() ? null : LocalDate.parse(valeur);

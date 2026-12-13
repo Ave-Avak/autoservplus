@@ -27,7 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
- * Messagerie côté membre (BL-5), sous {@code /mes-messages}.
+ * Messagerie côté membre, sous {@code /mes-messages}.
  *
  * <p>La protection d'URL exige l'authentification. {@link MessagerieService} redouble
  * par {@code @PreAuthorize} de classe et porte le contrôle de propriété. L'identité

@@ -14,7 +14,7 @@ public enum ReglesDeCreneau {
      * Créneau d'une prestation payée en ligne, choisi par le membre au récapitulatif ou après
      * le paiement : délai minimal et horizon, sans le temps de réponse du mode manuel. Le
      * rendez-vous d'une prestation payée est confirmé d'office, aucune réponse du garage n'est
-     * attendue (K25) : garder cette marge retirait au client des créneaux pour rien.
+     * attendue : garder cette marge retirait au client des créneaux pour rien.
      */
     PRESTATION_PAYEE,
     GARAGE

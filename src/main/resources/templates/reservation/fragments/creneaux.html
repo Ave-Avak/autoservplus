@@ -27,7 +27,7 @@
                        th:checked="${formulaire != null and formulaire.debut == c.valeur()}" required>
                 <span class="chiffres" th:text="${c.libelle()}">10:00 - 11:00</span>
                 <!--/* Le nombre de postes libres ne sert qu'au garage qui déplace un rendez-vous. Le
-                     client choisit une heure : la capacité de l'atelier ne le concerne pas (K33). */-->
+                     client choisit une heure : la capacité de l'atelier ne le concerne pas. */-->
                 <small th:if="${afficherPlaces != null and afficherPlaces and c.postesLibres() > 1}"
                        th:text="#{rdv.creneaux.places(${c.postesLibres()})}">2 places</small>
             </label>

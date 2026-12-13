@@ -374,8 +374,8 @@ public class InterventionService {
      * (A15, RM-17), dans la même transaction : statut, stock et facture tiennent ou tombent
      * ensemble, et une clôture annulée ne consomme aucun numéro de facture.</p>
      *
-     * <p>Refusée avant toute écriture sans titulaire (Q-H-14), et sans son adresse quand une
-     * facture est à émettre (Q-H-23, art. 5 AR n° 1) : l'écran mène alors à la modification
+     * <p>Refusée avant toute écriture sans titulaire, et sans son adresse quand une
+     * facture est à émettre (art. 5 AR n° 1) : l'écran mène alors à la modification
      * du compte.</p>
      *
      * <p>Refusée aussi, qu'une facture soit à émettre ou non, sans le kilométrage relevé ou
@@ -480,7 +480,7 @@ public class InterventionService {
     }
 
     /**
-     * Facture d'atelier vue par le titulaire, au suivi de son intervention (Q-H-48). Même
+     * Facture d'atelier vue par le titulaire, au suivi de son intervention. Même
      * contrôle d'appartenance que le suivi : une intervention d'autrui répond 404.
      */
     @PreAuthorize("isAuthenticated()")
@@ -537,7 +537,7 @@ public class InterventionService {
 
     /**
      * Compte du titulaire à compléter quand son adresse manque : un avertissement à la
-     * réception (Q-H-42), avant que la clôture ne le refuse.
+     * réception, avant que la clôture ne le refuse.
      */
     public Optional<UUID> compteSansAdresse(UUID reference) {
         Utilisateur titulaire = charger(reference).titulaire();
@@ -549,7 +549,7 @@ public class InterventionService {
 
     /**
      * Annule la facture d'atelier de l'intervention par une note de crédit totale, avec la
-     * précision de l'administrateur (Q-H-14, Q-H-50). L'intervention ne change pas : elle reste
+     * précision de l'administrateur. L'intervention ne change pas : elle reste
      * terminée, seule sa facture est corrigée.
      *
      * @return numéro de la note de crédit
@@ -565,7 +565,7 @@ public class InterventionService {
 
     /**
      * Enregistre le règlement au comptoir de la facture d'atelier, pour son total TVAC
-     * (RM-20 révisée, Q-H-43).
+     * (RM-20 révisée).
      *
      * @return numéro de la facture réglée
      * @throws RefusTraduit sans facture, ou refus de l'encaissement
@@ -609,7 +609,7 @@ public class InterventionService {
      * intervention annulée ne passe jamais ici : c'est pourquoi le stock se décompte à la
      * clôture et non à l'ajout.
      *
-     * <p>Une clôture n'est jamais refusée pour un stock insuffisant (Q-H-31) : une pièce
+     * <p>Une clôture n'est jamais refusée pour un stock insuffisant : une pièce
      * commandée exprès et posée sans que sa réception ait été saisie est bien sortie, zéro
      * est alors la valeur juste. Le stock descend au plus à zéro, comme au paiement d'une
      * commande, et le manque s'écrit au journal. Les pièces sont traitées par identifiant
@@ -758,7 +758,7 @@ public class InterventionService {
      * d'accord du membre.
      *
      * <p>Le stock n'est pas touché ici, une pièce absente du stock est admise : elle sera
-     * marquée « à commander » au détail (Q-H-30). Le stock se décompte à la clôture, quand
+     * marquée « à commander » au détail. Le stock se décompte à la clôture, quand
      * on sait quelles lignes ont été posées (une ligne refusée par le membre ne l'est pas,
      * une intervention annulée n'en pose aucune).</p>
      *

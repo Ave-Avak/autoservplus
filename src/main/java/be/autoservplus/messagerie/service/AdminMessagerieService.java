@@ -30,7 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Côté garage de la messagerie (BL-5).
+ * Côté garage de la messagerie.
  *
  * <p>Aucun contrôle de propriété ici, et c'est voulu : le garage est le second
  * interlocuteur de <b>tous</b> les fils. Le cloisonnement porte sur le membre, pas sur

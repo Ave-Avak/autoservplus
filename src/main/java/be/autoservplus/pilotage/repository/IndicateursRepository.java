@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Agrégations du tableau de bord (BL-1).
+ * Agrégations du tableau de bord.
  *
  * <p><b>Un composant a {@link EntityManager} plutôt qu'une interface Spring Data</b> :
  * ces requêtes traversent plusieurs agregats (factures, rendez-vous, lignes de panier)

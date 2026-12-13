@@ -68,7 +68,7 @@ public class Avoir {
     /** Commande payée annulée par le garage : libellé de la note de crédit sous {@code avoir.motif.*}. */
     public static final String MOTIF_ANNULATION_GARAGE = "ANNULATION_GARAGE";
 
-    /** Annulation d'une facture d'atelier par l'administrateur (Q-H-14, Q-H-50). Valeur stable. */
+    /** Annulation d'une facture d'atelier par l'administrateur. Valeur stable. */
     public static final String MOTIF_ANNULATION_ATELIER = "ANNULATION_ATELIER";
 
     /** Longueur maximale de la précision, celle de la colonne (V74). */
@@ -180,8 +180,8 @@ public class Avoir {
 
     /**
      * Note de crédit totale d'une facture d'atelier, émise par l'administrateur avec une
-     * précision obligatoire (Q-H-14, Q-H-50). Elle n'annule que cette facture : celle de la
-     * commande dont l'intervention peut naître se corrige par la rétractation (Q-H-52).
+     * précision obligatoire. Elle n'annule que cette facture : celle de la
+     * commande dont l'intervention peut naître se corrige par la rétractation.
      */
     public static Avoir annulantFactureAtelier(String numero, Facture facture, String precision,
                                                Instant dateEmission) {

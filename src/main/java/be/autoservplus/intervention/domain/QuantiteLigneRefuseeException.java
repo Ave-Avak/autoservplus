@@ -3,7 +3,7 @@ package be.autoservplus.intervention.domain;
 import be.autoservplus.common.exception.RefusTraduit;
 
 /**
- * Quantité refusée pour une ligne d'intervention (Q-H-37). Elle est strictement positive,
+ * Quantité refusée pour une ligne d'intervention. Elle est strictement positive,
  * entière pour une pièce ou un forfait, en heures au centième pour une prestation à
  * l'heure, et tient dans {@code NUMERIC(7,2)}. L'écran affiche le message de sa clé.
  */

@@ -126,7 +126,7 @@ public interface InterventionRepository extends JpaRepository<Intervention, Long
 
     /**
      * Parmi ces pièces, celles à commander : leur stock est inférieur à la quantité que
-     * réclament les travaux à venir (Q-H-30). Trois sources, toutes non refusées :
+     * réclament les travaux à venir. Trois sources, toutes non refusées :
      * les lignes de pièce des interventions ni terminées ni annulées, celles qui attendent la
      * réponse du membre (RM-15) comprises, les pièces incluses des lignes de forfait de ces
      * mêmes interventions (V77), et la composition des forfaits des rendez-vous en attente ou

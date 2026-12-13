@@ -156,7 +156,7 @@
             <legend class="bloc-formulaire__titre" th:text="#{rdv.formulaire.etape.date}">3. La date</legend>
             <p role="alert" id="date-erreur" class="texte-erreur" th:if="${#fields.hasErrors('date')}"
                th:errors="*{date}">Erreur</p>
-            <!--/* Jours qui ont au moins une heure libre pour les prestations cochées (K14), au lieu
+            <!--/* Jours qui ont au moins une heure libre pour les prestations cochées, au lieu
                  d'un calendrier où le client cherchait à l'aveugle. Cocher ou décocher une prestation
                  recharge la liste, et les heures du jour coché avec elle. Sans script, la liste
                  rendue par le serveur reste un groupe de boutons radio ordinaire. */-->
@@ -180,7 +180,7 @@
                 <p class="aide" th:if="${aucunePrestation}" th:text="#{rdv.creneaux.aucune-prestation}">
                     Cochez au moins une prestation pour voir les heures disponibles.</p>
                 <!--/* La condition entoure l'inclusion : posée sur le même élément, elle passait après
-                     th:replace, et « aucun jour » s'affichait avant tout choix de prestation (K31). */-->
+                     th:replace, et « aucun jour » s'affichait avant tout choix de prestation. */-->
                 <th:block th:unless="${aucunePrestation}">
                     <fieldset th:replace="~{reservation/fragments/jours :: liste('date', #{rdv.formulaire.jour}, ${jours})}"></fieldset>
                 </th:block>

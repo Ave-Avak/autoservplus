@@ -3,7 +3,7 @@ package be.autoservplus.facturation.domain;
 import be.autoservplus.common.exception.RefusTraduit;
 import java.math.BigDecimal;
 
-/** Refus d'un encaissement ou de son annulation, traduit à l'écran (Q-H-43 à Q-H-46). */
+/** Refus d'un encaissement ou de son annulation, traduit à l'écran. */
 public class EncaissementRefuseException extends RefusTraduit {
 
     private EncaissementRefuseException(String cle, Object[] arguments, String message) {

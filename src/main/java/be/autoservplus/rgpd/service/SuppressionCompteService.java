@@ -260,7 +260,7 @@ public class SuppressionCompteService {
         // recopient le nom, l'adresse et la plaque que l'anonymisation efface ailleurs.
         int devisSupprimes = devis.supprimerDuMembre(membre.getId());
         // Fils, messages et notifications partent aussi : leur texte est celui du membre ou
-        // lui est adressé, et l'anonymisation du compte ne le viderait pas (Q-H-21).
+        // lui est adressé, et l'anonymisation du compte ne le viderait pas.
         int filsSupprimes = echanges.supprimerLesFils(membre.getId());
         int notificationsSupprimees = echanges.supprimerLesNotifications(membre.getId());
         // Les abonnements à l'agenda partent aussi, ce qui coupe l'adresse encore active :
@@ -375,7 +375,7 @@ public class SuppressionCompteService {
     }
 
     /**
-     * Neutralise les commentaires d'avis de l'auteur (BL-4, extension F23).
+     * Neutralise les commentaires d'avis de l'auteur (extension F23).
      *
      * <p><b>Le texte disparaît, la note reste.</b> Le commentaire est du champ libre :
      * le membre a pu y écrire son nom, sa plaque, le nom de son garagiste. La note est

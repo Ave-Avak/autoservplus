@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * Note moyenne et volume d'avis publiés d'une prestation (BL-4).
+ * Note moyenne et volume d'avis publiés d'une prestation.
  *
  * <p>{@code moyenne} est {@code null} quand la prestation n'a reçu aucun avis : c'est
  * la valeur que rend {@code AVG} sur un ensemble vide. Le distinguer de zéro importe :

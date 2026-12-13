@@ -163,7 +163,7 @@ public class PanierController {
             // Rendu à l'appelant, qui renvoie à la fiche plutôt qu'au panier.
             throw refus;
         } catch (RefusTraduit refus) {
-            // Refus du domaine qui porte sa clé, une prestation à l'heure par exemple (Q-H-36).
+            // Refus du domaine qui porte sa clé, une prestation à l'heure par exemple.
             redirection.addFlashAttribute("erreur", messages.getMessage(refus.getCleMessage(),
                     refus.getArguments(), LocaleContextHolder.getLocale()));
         }

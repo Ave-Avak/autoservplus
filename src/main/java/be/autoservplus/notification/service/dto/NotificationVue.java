@@ -3,7 +3,7 @@ package be.autoservplus.notification.service.dto;
 import java.time.LocalDateTime;
 
 /**
- * Vue d'une notification destinée à l'écran du membre (BL-6).
+ * Vue d'une notification destinée à l'écran du membre.
  *
  * <p>Le titre et le corps arrivent <b>déjà résolus</b> dans la langue du lecteur : le
  * texte n'existe pas en base, il est rendu à la lecture depuis le type et l'argument

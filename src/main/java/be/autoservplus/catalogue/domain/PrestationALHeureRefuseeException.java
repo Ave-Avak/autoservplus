@@ -3,8 +3,8 @@ package be.autoservplus.catalogue.domain;
 import be.autoservplus.common.exception.RefusTraduit;
 
 /**
- * Une prestation à l'heure ne se réserve pas en rendez-vous et ne se met pas au panier
- * (Q-H-36) : le client ne sait pas combien d'heures il faut, l'atelier l'ajoute pendant
+ * Une prestation à l'heure ne se réserve pas en rendez-vous et ne se met pas au panier :
+ * le client ne sait pas combien d'heures il faut, l'atelier l'ajoute pendant
  * l'intervention. Le devis F15 naît du panier, il est couvert par le même refus.
  */
 public class PrestationALHeureRefuseeException extends RefusTraduit {

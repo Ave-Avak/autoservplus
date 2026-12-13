@@ -103,7 +103,7 @@ public class DisponibiliteService {
             return List.of();
         }
         // Le temps de réponse du mode manuel ne vaut que pour une demande, que le garage doit
-        // encore accepter. Une prestation payée est confirmée d'office (K25).
+        // encore accepter. Une prestation payée est confirmée d'office.
         if (regles == ReglesDeCreneau.MEMBRE && !p.isConfirmationAutomatique()
                 && !echeances.laisseLeTempsDeRepondre(jour, maintenant, p)) {
             return List.of();

@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Gestion des galeries par le garage (BL-9), sous {@code /admin/galerie}.
+ * Gestion des galeries par le garage, sous {@code /admin/galerie}.
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link AdminGalerieService} redouble par {@code @PreAuthorize}. CSRF actif sur les

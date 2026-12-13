@@ -53,7 +53,7 @@ public class RendezVousCommandeController {
         return ecranOuDetail(membre, reference, formulaire, modele, langue, redirection);
     }
 
-    /** Fragment HTMX : les jours réservables pour les prestations du véhicule choisi (K14). */
+    /** Fragment HTMX : les jours réservables pour les prestations du véhicule choisi. */
     @GetMapping("/jours")
     public String jours(@AuthenticationPrincipal UserDetails membre, @PathVariable UUID reference,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -131,7 +131,7 @@ public class RendezVousCommandeController {
             if (formulaire.getVehicule() == null && vue.vehicules().size() == 1) {
                 formulaire.setVehicule(vue.vehicules().get(0).reference());
             }
-            // Jours réservables du véhicule (K14) : le jour demandé reste s'il l'est, sinon le
+            // Jours réservables du véhicule : le jour demandé reste s'il l'est, sinon le
             // premier jour réservable le remplace.
             JoursReservablesVue jours = JoursReservablesVue.de(
                     service.joursReservables(reference, membre.getUsername(), formulaire.getVehicule()),

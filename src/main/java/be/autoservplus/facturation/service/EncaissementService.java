@@ -20,7 +20,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 /**
- * Encaissement d'une facture d'atelier au comptoir (RM-20 révisée, Q-H-43 à Q-H-46).
+ * Encaissement d'une facture d'atelier au comptoir (RM-20 révisée).
  *
  * <p>Les règles de l'encaissement lui-même (montant, dates, plafond des espèces) vivent
  * dans {@link Encaissement}. Ce service porte ce qui dépend d'autres lignes : une facture de
@@ -82,7 +82,7 @@ public class EncaissementService {
 
     /**
      * Annule l'encaissement non annulé de la facture, avec un motif obligatoire : la facture
-     * redevient à régler (Q-H-43).
+     * redevient à régler.
      *
      * @param auteur adresse de l'administrateur, lue du contexte de sécurité par l'appelant
      */

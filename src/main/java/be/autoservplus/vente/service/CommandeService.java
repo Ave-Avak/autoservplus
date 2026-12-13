@@ -407,7 +407,7 @@ public class CommandeService {
 
     /**
      * Jours proposés au récapitulatif pour les prestations d'un véhicule du panier, dans la
-     * fenêtre que fixe la case VI.53 : ceux qui ont au moins une heure libre (K14).
+     * fenêtre que fixe la case VI.53 : ceux qui ont au moins une heure libre.
      */
     @Transactional(readOnly = true)
     public List<LocalDate> joursAuRecapitulatif(String email, UUID vehicule, boolean renonciationVi53) {

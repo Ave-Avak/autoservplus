@@ -73,7 +73,7 @@ public record InterventionVueAdmin(
 
     /**
      * @param piecesACommander identifiants des pièces dont le stock ne couvre pas les
-     *                         interventions ouvertes (Q-H-30) : leurs lignes portent la
+     *                         interventions ouvertes : leurs lignes portent la
      *                         mention « à commander »
      */
     public static InterventionVueAdmin de(Intervention it, ZoneId zone, Set<Long> piecesACommander) {

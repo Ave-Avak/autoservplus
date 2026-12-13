@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Journal d'audit du garage (BL-7), sous {@code /admin/journal}.
+ * Journal d'audit du garage, sous {@code /admin/journal}.
  *
  * <p><b>Un seul verbe, {@code GET}.</b> L'écran est en consultation : il n'existe
  * aucun POST, donc aucun chemin par lequel une entrée serait créée, modifiée ou

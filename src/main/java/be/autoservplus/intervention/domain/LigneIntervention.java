@@ -322,7 +322,7 @@ public class LigneIntervention {
 
     /**
      * Total taxe comprise, taux figé à la création : prix unitaire affiché fois quantité,
-     * arrondi au cent pour des heures (Q-H-35). Le total hors TVA ci-dessus reste la mesure du
+     * arrondi au cent pour des heures. Le total hors TVA ci-dessus reste la mesure du
      * devis (RM-15), qui compare des sommes hors TVA et n'est pas touché par l'arrondi du prix
      * taxe comprise.
      */

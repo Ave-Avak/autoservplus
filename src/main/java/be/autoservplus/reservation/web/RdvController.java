@@ -106,7 +106,7 @@ public class RdvController {
     }
 
     /**
-     * Fragment HTMX : les jours réservables pour les prestations cochées (K14). Le jour déjà
+     * Fragment HTMX : les jours réservables pour les prestations cochées. Le jour déjà
      * choisi reste coché s'il est encore réservable, sinon le premier l'est.
      */
     @GetMapping("/nouveau/jours")
@@ -373,7 +373,7 @@ public class RdvController {
         modele.addAttribute("adresseACompleter", rdvs.adresseACompleter(membre.getUsername()));
         boolean aucune = formulaire.getPrestations() == null || formulaire.getPrestations().isEmpty();
         modele.addAttribute("aucunePrestation", aucune);
-        // Jours réservables pour ces prestations (K14) : le jour du formulaire reste s'il l'est,
+        // Jours réservables pour ces prestations : le jour du formulaire reste s'il l'est,
         // sinon le premier jour réservable le remplace, et ses heures s'affichent.
         JoursReservablesVue jours = JoursReservablesVue.de(rdvs.joursReservablesPour(formulaire.getPrestations()),
                 formulaire.getDate(), LocaleContextHolder.getLocale());

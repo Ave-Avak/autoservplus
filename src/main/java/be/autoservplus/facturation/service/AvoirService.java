@@ -97,7 +97,7 @@ public class AvoirService {
     }
 
     /**
-     * Annule une facture d'atelier par une note de crédit totale (Q-H-14, Q-H-50). La
+     * Annule une facture d'atelier par une note de crédit totale. La
      * précision est obligatoire et s'imprime telle que saisie. Une facture déjà annulée est
      * refusée, à l'écran comme en base ({@code uq_avoir_facture}) : deux annulations
      * simultanées ne donnent qu'un avoir.

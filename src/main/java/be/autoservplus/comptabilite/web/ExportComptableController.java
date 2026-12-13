@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 /**
- * Export comptable CSV (BL-3), sous {@code /admin/export}.
+ * Export comptable CSV, sous {@code /admin/export}.
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link ExportComptableService} redouble par {@code @PreAuthorize}.</p>

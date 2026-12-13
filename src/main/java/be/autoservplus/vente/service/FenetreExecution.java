@@ -94,7 +94,7 @@ public class FenetreExecution {
         return fenetre.auPlusTard().isBefore(dernier) ? fenetre.auPlusTard() : dernier;
     }
 
-    /** Jours de la fenêtre qui ont une heure libre pour cette durée (K14). */
+    /** Jours de la fenêtre qui ont une heure libre pour cette durée. */
     public List<LocalDate> joursReservables(Fenetre fenetre, int dureeMinutes, Long membreQuiRetient) {
         return rdvs.joursReservables(fenetre.aPartirDu(), dernierJour(fenetre), dureeMinutes, membreQuiRetient,
                 ReglesDeCreneau.PRESTATION_PAYEE);

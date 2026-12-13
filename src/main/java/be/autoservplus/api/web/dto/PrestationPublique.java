@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Une prestation telle que l'API publique l'expose (BL-8).
+ * Une prestation telle que l'API publique l'expose.
  *
  * <p><b>DTO propre à l'API, et non réutilisation d'{@code ArticleVue}.</b> Cette
  * dernière sert les gabarits Thymeleaf : ses champs peuvent changer au gré d'un

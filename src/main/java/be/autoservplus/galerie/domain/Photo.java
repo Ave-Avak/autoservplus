@@ -22,7 +22,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Une image de la galerie (BL-9). Table {@code photo} du socle V7, élargie par V30.
+ * Une image de la galerie. Table {@code photo} du socle V7, élargie par V30.
  *
  * <p><b>Exactement une origine</b> parmi prestation, pièce, intervention et catégorie
  * (V79) : invariant porté par le CHECK {@code ck_photo_origine_unique} et redoublé ici par

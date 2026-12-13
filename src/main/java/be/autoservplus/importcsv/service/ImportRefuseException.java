@@ -3,7 +3,7 @@ package be.autoservplus.importcsv.service;
 import be.autoservplus.importcsv.service.dto.RapportImport;
 
 /**
- * Levée quand un import comporte au moins une ligne invalide (BL-2).
+ * Levée quand un import comporte au moins une ligne invalide.
  *
  * <p><b>Elle porte le rapport complet</b>, et c'est tout son intérêt : elle annule la
  * transaction (donc l'import entier) tout en remontant à l'écran la liste de ce qui

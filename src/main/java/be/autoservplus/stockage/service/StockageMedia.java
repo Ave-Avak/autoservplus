@@ -16,8 +16,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Stockage des fichiers deposes par le back-office (fondation upload, prérequis BL-9
- * et BL-2).
+ * Stockage des fichiers deposes par le back-office (fondation upload, prérequis des
+ * illustrations du catalogue et de son import par fichier CSV).
  *
  * <p><b>Hors du webroot.</b> La racine par défaut est {@code ./data/uploads}, un
  * répertoire que rien ne sert statiquement : aucun fichier depose n'est atteignable par

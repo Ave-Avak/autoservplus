@@ -3,7 +3,7 @@
 <body>
 
 <!--/* Réponse HTMX du récapitulatif quand la case VI.53 change : les jours du véhicule, et hors
-     bande la date de la phrase « à partir du », calculée comme la liste (K32). Sans elle, la
+     bande la date de la phrase « à partir du », calculée comme la liste. Sans elle, la
      phrase gardait la date sans la demande d'exécution alors que la liste partait plus tôt. */-->
 <th:block th:fragment="seul">
     <fieldset th:replace="~{reservation/fragments/jours :: liste(${nom}, ${legende}, ${jours})}"></fieldset>

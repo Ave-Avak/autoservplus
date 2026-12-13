@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Écriture de CSV destinés à un tableur (BL-3).
+ * Écriture de CSV destinés à un tableur.
  *
  * <p><b>Point-virgule et non virgule</b> : le comptable ouvrira le fichier dans un
  * Excel configure en locale belge, ou la virgule est le séparateur décimal. Un CSV a

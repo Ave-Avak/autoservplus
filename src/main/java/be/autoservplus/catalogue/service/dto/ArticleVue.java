@@ -74,7 +74,7 @@ public record ArticleVue(
 
     /**
      * Prestation facturée à l'heure par l'atelier : le prix est un taux horaire, sans durée
-     * affichée, ni réservation, ni ajout au panier (Q-H-36).
+     * affichée, ni réservation, ni ajout au panier.
      */
     public boolean aLHeure() {
         return "HEURE".equals(unite);

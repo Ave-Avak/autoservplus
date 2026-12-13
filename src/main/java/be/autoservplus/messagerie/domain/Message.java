@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Message d'un fil de discussion (BL-5). Table {@code message} du socle V7.
+ * Message d'un fil de discussion. Table {@code message} du socle V7.
  *
  * <p><b>Immuable une fois envoye</b>, à l'exception du drapeau de lecture. Un fil de
  * discussion est une trace de ce qui a été dit : autoriser la reecriture permettrait

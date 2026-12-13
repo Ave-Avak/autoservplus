@@ -21,7 +21,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Écran de modération des avis sous {@code /admin/avis} (BL-4).
+ * Écran de modération des avis sous {@code /admin/avis}.
  *
  * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
  * {@link AdminAvisService} redouble par {@code @PreAuthorize} en défense en

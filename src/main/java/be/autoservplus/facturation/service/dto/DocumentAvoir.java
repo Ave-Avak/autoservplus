@@ -31,7 +31,7 @@ import java.util.Locale;
  * télécharge, et surtout dans la même langue que la facture qu'elle corrige.</p>
  *
  * <p>Une note de crédit d'atelier renvoie à l'intervention et non à une commande, et porte
- * la précision de l'administrateur, imprimée telle que saisie (Q-H-50).</p>
+ * la précision de l'administrateur, imprimée telle que saisie.</p>
  */
 public record DocumentAvoir(
         String numero,

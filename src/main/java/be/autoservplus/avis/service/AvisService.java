@@ -34,7 +34,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Dépôt et consultation des avis (BL-4), côté membre et côté public.
+ * Dépôt et consultation des avis, côté membre et côté public.
  *
  * <p><b>Trois conditions au dépôt</b>, toutes vérifiées avant la première écriture :
  * l'intervention appartient au demandeur, elle est TERMINEE, et elle n'a pas déjà son
@@ -164,7 +164,7 @@ public class AvisService {
     /**
      * Depose l'avis du membre sur son intervention terminée.
      *
-     * <p>Le garage est prévenu par une notification in-app (BL-6) : un avis appelle une
+     * <p>Le garage est prévenu par une notification in-app : un avis appelle une
      * reaction, et sans signalement il ne serait découvert qu'au hasard d'une
      * consultation. La notification part <b>dans la même transaction</b>, contrairement
      * aux notifications d'événement : il n'y a pas d'événement ici, le dépôt est

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Un fil de discussion tel qu'il s'affiche (BL-5).
+ * Un fil de discussion tel qu'il s'affiche.
  *
  * <p>{@code messages} est vide dans la vue de liste et rempli dans la vue de détail :
  * charger tous les messages de tous les fils pour n'afficher que des titres ferait

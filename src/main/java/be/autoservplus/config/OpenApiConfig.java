@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * Documentation de l'API (BL-8) : le contrat OpenAPI 3.1 à {@code /api/v1/openapi.json} et
+ * Documentation de l'API : le contrat OpenAPI 3.1 à {@code /api/v1/openapi.json} et
  * Swagger UI à {@code /api/v1/docs}, les adresses qu'annoncent le cahier des charges et la
  * documentation de l'API.
  *

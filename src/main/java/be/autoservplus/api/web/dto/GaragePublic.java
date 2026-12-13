@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 
 /**
- * Le garage tel que l'API publique l'expose (BL-8).
+ * Le garage tel que l'API publique l'expose.
  *
  * <p><b>Une collection d'un seul élément.</b> La V1 est mono-tenant : il n'existe
  * qu'un garage, décrit en configuration. L'endpoint rend malgré tout une liste

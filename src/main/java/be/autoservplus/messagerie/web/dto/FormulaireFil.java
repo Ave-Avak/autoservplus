@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
-/** Ouverture d'un fil par le membre (BL-5). */
+/** Ouverture d'un fil par le membre. */
 public class FormulaireFil {
 
     /** Garde-fou de saisie. La colonne {@code corps} est un {@code text} sans limite. */

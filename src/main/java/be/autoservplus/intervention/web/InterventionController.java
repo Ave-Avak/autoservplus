@@ -59,12 +59,12 @@ public class InterventionController {
         // paramètre libre.
         modele.addAttribute("retourDocuments", "documents".equals(depuis));
         InterventionVueMembre vue = service.interventionDuMembre(reference, membre.getUsername());
-        // BL-4 : le lien de dépôt n'apparaît que si le dépôt aboutirait, travaux
+        // Le lien de dépôt n'apparaît que si le dépôt aboutirait, travaux
         // terminés et aucun avis déjà déposé. Le contrôle réel reste fait au dépôt,
         // un lien absent n'étant pas une sécurité.
         modele.addAttribute("peutDeposerAvis", avis.peutDeposer(membre.getUsername(), reference));
         modele.addAttribute("intervention", vue);
-        // Facture d'atelier, son statut et son PDF au suivi (Q-H-48).
+        // Facture d'atelier, son statut et son PDF au suivi.
         modele.addAttribute("facture",
                 service.factureAtelierDuMembre(reference, membre.getUsername()).orElse(null));
         modele.addAttribute("documentDeCloture",

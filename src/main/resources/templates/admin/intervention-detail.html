@@ -25,7 +25,7 @@
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
 
-    <!--/* Q-H-42 : la clôture refuse une facture sans adresse. Le lien mène à la modification
+    <!--/* La clôture refuse une facture sans adresse. Le lien mène à la modification
          du compte, qui revient ici par la seule référence de l'intervention. */-->
     <th:block th:with="compte=${compteACompleter != null ? compteACompleter : compteSansAdresse}">
         <p th:if="${compte != null}" th:classappend="${compteACompleter != null} ? null : 'message'">
@@ -242,7 +242,7 @@
     </form>
 
     <!--/* Facture d'atelier émise à la clôture (A15, RM-17). Le PDF est celui de l'émission,
-         le statut se lit ici (Q-H-49). */-->
+         le statut se lit ici. */-->
     <section th:if="${facture != null}" aria-labelledby="titre-admin-facture-atelier">
         <h2 id="titre-admin-facture-atelier" th:text="#{admin.intervention.facture.titre}">Facture d'atelier</h2>
         <p>
@@ -266,7 +266,7 @@
            th:text="#{admin.intervention.facture.remboursement-hors-application(${#temporals.format(facture.regleeLe(), 'dd/MM/yyyy')})}">
             Facture réglée le 25/11/2026, puis annulée : le remboursement au client se fait hors de l'application.</p>
 
-        <!--/* Q-H-43 à Q-H-45 : règlement au comptoir, total TVAC en une fois, un seul moyen. */-->
+        <!--/* Règlement au comptoir, total TVAC en une fois, un seul moyen. */-->
         <form th:if="${facture.peutEtreEncaissee()}"
               th:action="@{/admin/interventions/{ref}/facture/encaissement(ref=${intervention.reference()})}"
               method="post" class="formulaire">
@@ -290,7 +290,7 @@
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.encaissement.bouton}">Enregistrer le règlement</button>
         </form>
 
-        <!--/* Q-H-43 : une erreur de saisie s'annule, avec un motif, puis le bon règlement s'enregistre. */-->
+        <!--/* Une erreur de saisie s'annule, avec un motif, puis le bon règlement s'enregistre. */-->
         <form th:if="${facture.estReglee() and !facture.estAnnulee()}"
               th:action="@{/admin/interventions/{ref}/facture/encaissement/annulation(ref=${intervention.reference()})}"
               method="post" class="formulaire formulaire-suppression"
@@ -305,7 +305,7 @@
                     th:text="#{admin.intervention.encaissement.annulation.bouton}">Annuler le règlement</button>
         </form>
 
-        <!--/* Q-H-50 : note de crédit totale, précision obligatoire, imprimée telle que saisie. */-->
+        <!--/* Note de crédit totale, précision obligatoire, imprimée telle que saisie. */-->
         <form th:unless="${facture.estAnnulee()}"
               th:action="@{/admin/interventions/{ref}/facture/annulation(ref=${intervention.reference()})}"
               method="post" class="formulaire formulaire-suppression"
@@ -318,7 +318,7 @@
                 <p id="consigne-precision" class="texte-info" th:text="#{admin.intervention.facture.annulation.consigne}">
                     Pas de donnée personnelle : ce texte figure sur une pièce comptable conservée sept ans.</p>
             </div>
-            <!--/* Q-H-46 : la note de crédit reste possible après le règlement, le remboursement se fait hors de l'application. */-->
+            <!--/* La note de crédit reste possible après le règlement, le remboursement se fait hors de l'application. */-->
             <p th:if="${facture.estReglee()}" class="texte-info" th:text="#{admin.intervention.facture.rappel-avoir-reglee}">
                 La facture est réglée : après la note de crédit, le remboursement au client se fait hors de l'application.</p>
             <button type="submit" class="lien-bouton texte-erreur"
@@ -348,7 +348,7 @@
                         <span th:text="${l.libelle()}">Vidange</span>
                         <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
                         <small th:if="${l.payeeEnLigne()}" th:text="#{ligne.payee-en-ligne}">payée en ligne</small>
-                        <!--/* Calculée à l'affichage (Q-H-30) : elle disparaît quand le stock
+                        <!--/* Calculée à l'affichage : elle disparaît quand le stock
                              saisi couvre les interventions ouvertes. */-->
                         <span th:if="${l.aCommander()}" class="badge badge-en_attente"
                               th:text="#{admin.intervention.ligne.a-commander}">À commander</span>
@@ -460,7 +460,7 @@
             </div>
             <div class="champ">
                 <label for="quantite" th:text="#{intervention.suivi.quantite}">Quantité</label>
-                <!--/* Décimale pour une prestation à l'heure, au centième (Q-H-37). Le domaine
+                <!--/* Décimale pour une prestation à l'heure, au centième. Le domaine
                      refuse une quantité décimale pour un forfait. */-->
                 <input type="number" id="quantite" name="quantite" min="0.01" step="0.01" value="1" required
                        aria-describedby="aide-quantite">

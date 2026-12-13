@@ -204,7 +204,7 @@ public class GenerateurPdfFacture {
     private Paragraph mentionsLegales(DocumentFacture document) {
         Paragraph mentions = new Paragraph();
         if (document.estDAtelier()) {
-            // Q-H-49 : rien n'est payé à l'émission, la facture se règle à l'atelier.
+            // Rien n'est payé à l'émission, la facture se règle à l'atelier.
             mentions.add(new Phrase(libelle(document, "facture.mention.a-regler",
                             date(document.echeance(), document.locale())) + "\n",
                     police(9, Font.BOLD, GRIS_TEXTE)));

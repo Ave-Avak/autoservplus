@@ -697,7 +697,7 @@ public class Intervention extends BaseEntity {
     }
 
     /**
-     * Lignes de la facture d'atelier émise à la clôture (A15, RM-17, Q-H-41). Née d'une
+     * Lignes de la facture d'atelier émise à la clôture (A15, RM-17). Née d'une
      * commande payée, l'intervention a déjà sa facture pour les prestations achetées : seuls
      * les ajouts acceptés restent à facturer. Née d'un rendez-vous, toutes les lignes
      * facturables, sauf celles déjà payées en ligne avec leur commande. Une liste vide

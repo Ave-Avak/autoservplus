@@ -100,9 +100,9 @@ public class Vehicule extends BaseEntity {
     }
 
     /**
-     * Numéro de châssis sans aucun espace et en majuscules, saisie vide ramenée à NULL
-     * (Q-H-54) : un VIN ne contient jamais d'espace, et une chaîne vide enregistrée se lirait
-     * comme un numéro connu. Aucun contrôle du format ISO 3779 (Q-H-55) : les véhicules
+     * Numéro de châssis sans aucun espace et en majuscules, saisie vide ramenée à NULL :
+     * un VIN ne contient jamais d'espace, et une chaîne vide enregistrée se lirait
+     * comme un numéro connu. Aucun contrôle du format ISO 3779 : les véhicules
      * d'avant 1981 et certains véhicules importés ont un numéro hors norme, seule la longueur
      * de la colonne (20) borne la saisie.
      */

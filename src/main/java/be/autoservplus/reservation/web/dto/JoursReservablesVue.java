@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Jours réservables présentés au client, groupés par semaine (K14), pour le même composant
+ * Jours réservables présentés au client, groupés par semaine, pour le même composant
  * aux trois endroits où il choisit une date : réservation ordinaire, récapitulatif de la
  * commande, choix après le paiement.
  *

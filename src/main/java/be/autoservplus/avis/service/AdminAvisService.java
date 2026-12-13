@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Modération des avis par le garage (BL-4).
+ * Modération des avis par le garage.
  *
  * <p><b>À posteriori, jamais à priori.</b> {@code avis.publie} vaut {@code true} par
  * défaut en base : l'avis est en ligne dès son dépôt, et la modération sert à retirer

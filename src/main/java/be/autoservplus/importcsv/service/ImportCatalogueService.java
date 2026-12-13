@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Import du catalogue depuis un fichier CSV (BL-2).
+ * Import du catalogue depuis un fichier CSV.
  *
  * <p><b>Tout ou rien.</b> La méthode est transactionnelle et une ligne invalide fait
  * <b>échouer l'import entier</b> : un catalogue a moitié importe est pire qu'un import

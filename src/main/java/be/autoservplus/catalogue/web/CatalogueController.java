@@ -124,12 +124,12 @@ public class CatalogueController {
         modele.addAttribute("typeArticle", "service");
         modele.addAttribute("donneesStructurees", DonneesStructurees.dePrestation(article,
                 garage.pour(LocaleContextHolder.getLocale())));
-        // BL-4 : la note moyenne et les avis publiés font partie de la fiche.
+        // La note moyenne et les avis publiés font partie de la fiche.
         // Les pièces n'en ont pas : un avis porte sur un travail effectué, pas sur
         // un article de stock.
         modele.addAttribute("syntheseAvis", avis.synthese(reference));
         modele.addAttribute("avis", avis.publiesPour(reference));
-        // BL-9 : illustrations de la prestation.
+        // Illustrations de la prestation.
         modele.addAttribute("photos", galerie.dePrestation(reference));
         return "catalogue/detail";
     }
@@ -172,7 +172,7 @@ public class CatalogueController {
         modele.addAttribute("rayon", demande);
         modele.addAttribute("donneesStructurees", DonneesStructurees.dePiece(article, nomDuRayon,
                 garage.pour(LocaleContextHolder.getLocale())));
-        // BL-9 : illustrations de la pièce.
+        // Illustrations de la pièce.
         modele.addAttribute("photos", galerie.illustrationsDePiece(reference));
         return new ModelAndView("catalogue/detail");
     }

@@ -18,7 +18,7 @@ import be.autoservplus.identite.domain.Langue;
  * @param numeroIntervention numéro lisible de l'intervention (INT-...)
  * @param libelleVehicule    marque et modèle, tels qu'affiches dans le suivi
  * @param immatriculation    plaque du véhicule à récupérer
- * @param cheminDepotAvis    chemin relatif du formulaire de dépôt d'avis (BL-4),
+ * @param cheminDepotAvis    chemin relatif du formulaire de dépôt d'avis,
  *                           rendu absolu à la rédaction. Le module communication
  *                           ne connaît pas les routes du module intervention
  * @param documentFinDeTravaux document de fin de travaux, joint au courriel, ou {@code null}

@@ -3,7 +3,7 @@ package be.autoservplus.notification.domain;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 
 /**
- * Motif d'une notification in-app (BL-6). Stocké en clair dans
+ * Motif d'une notification in-app. Stocké en clair dans
  * {@code notification.type} (varchar 40), et surtout <b>clé de rendu</b> : c'est lui
  * qui designe les libellés i18n affiches, pas le texte fige en base.
  *
@@ -74,9 +74,9 @@ public enum TypeNotification {
     /** Rendez-vous annulé parce que son client a supprimé son compte, adressé à chaque administrateur actif. */
     RDV_ANNULE_COMPTE_SUPPRIME,
     RETRACTATION_REFUSEE,
-    /** Nouveau message dans un fil de discussion (BL-5) : vise le membre ou le garage. */
+    /** Nouveau message dans un fil de discussion : vise le membre ou le garage. */
     MESSAGE_RECU,
-    /** Avis déposé sur une intervention, adressé à chaque administrateur actif (BL-4). */
+    /** Avis déposé sur une intervention, adressé à chaque administrateur actif. */
     AVIS_DEPOSE,
     /** Nouvelle demande de rendez-vous, adressée à chaque administrateur actif (F16). */
     RDV_DEMANDE,
@@ -141,7 +141,7 @@ public enum TypeNotification {
 
     /**
      * Clé i18n du corps pour ce lecteur. Un administrateur lit {@link #MESSAGE_RECU} sous une
-     * clé propre, dont l'argument est le numéro du fil et non son sujet (Q-H-27) : la
+     * clé propre, dont l'argument est le numéro du fil et non son sujet : la
      * notification reste chez lui après la suppression du compte du membre.
      */
     public String cleCorps(TypeUtilisateur lecteur) {

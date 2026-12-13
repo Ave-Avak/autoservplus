@@ -26,7 +26,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Fil de discussion entre un membre et l'administration du garage (BL-5). Table
+ * Fil de discussion entre un membre et l'administration du garage. Table
  * {@code conversation} du socle V7, restée vide jusqu'ici.
  *
  * <p><b>Membre et garage, jamais membre et membre.</b> Le schéma le dit déjà : un seul

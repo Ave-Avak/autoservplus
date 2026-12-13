@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * Un montant agrege sur une période, avec le nombre de pièces comptables qui le
- * composent (BL-1).
+ * composent.
  *
  * <p>Le compte accompagne toujours le montant : « 4 200 EUR » ne dit pas la même
  * chose selon qu'il vient d'une facture ou de quarante.</p>

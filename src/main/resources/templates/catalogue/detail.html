@@ -25,7 +25,7 @@
              premier écran. La charte prévoyait un bandeau fixé en bas, écarté : il couvrait
              le champ de quantité qui a le focus (WCAG 2.4.11). */-->
         <div class="col-12 col-lg-7 order-2 order-lg-1">
-            <!--/* BL-9 : galerie. Les images sont servies par l'application depuis un stockage
+            <!--/* Galerie. Les images sont servies par l'application depuis un stockage
                  hors de la racine web, ce qui laisse la CSP à img-src 'self'. La première
                  photo en grand, les suivantes en vignettes qui ouvrent l'original : une
                  galerie sans script, vignettes comprises sur téléphone. */-->
@@ -73,7 +73,7 @@
                 </dl>
             </section>
 
-            <!--/* BL-4 : avis publiés, réservés aux prestations : un avis porte sur un travail
+            <!--/* Avis publiés, réservés aux prestations : un avis porte sur un travail
                  effectué sur le véhicule, pas sur un article de stock. */-->
             <section th:if="${typeArticle == 'service'}" class="fiche-avis" aria-labelledby="titre-avis">
                 <h2 id="titre-avis" th:text="#{avis.section.titre}">Avis des clients</h2>
@@ -129,7 +129,7 @@
                 <p class="alert alert-warning" th:unless="${article.disponible()}" role="status"
                    th:text="#{catalogue.fiche.indisponible}">Cet article est momentanément indisponible.</p>
 
-                <!--/* Une prestation à l'heure ne se réserve ni ne s'achète en ligne (Q-H-36) : la
+                <!--/* Une prestation à l'heure ne se réserve ni ne s'achète en ligne : la
                      fiche donne le taux horaire et dit qui l'applique, sans bouton. */-->
                 <p class="carte-action__mention" th:if="${article.aLHeure()}" th:text="#{catalogue.fiche.a-l-heure}">
                     Taux horaire appliqué par l'atelier pendant l'intervention, selon le temps passé.</p>

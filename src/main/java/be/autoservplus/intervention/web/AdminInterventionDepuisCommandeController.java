@@ -61,7 +61,7 @@ public class AdminInterventionDepuisCommandeController {
 
     /**
      * Par défaut, les seules commandes dont une prestation reste à planifier : la liste portait
-     * toutes les commandes payées sous un titre « à planifier » (K36). « Toutes » les rend, pour
+     * toutes les commandes payées sous un titre « à planifier ». « Toutes » les rend, pour
      * vérifier qu'aucune n'a été oubliée.
      */
     @GetMapping

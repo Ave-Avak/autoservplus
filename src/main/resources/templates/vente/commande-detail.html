@@ -56,7 +56,7 @@
     </dl>
 
     <!--/* Commande annulée faute de paiement (RM-21) : « Annulée » seul ne disait ni quand ni
-           pourquoi (K23). Un paiement arrivé ensuite a son propre message, juste en dessous. */-->
+           pourquoi. Un paiement arrivé ensuite a son propre message, juste en dessous. */-->
     <p class="alert alert-info" role="status"
        th:if="${commande.annuleeFauteDePaiement() and !commande.paiementRecuApresAnnulation()}"
        th:text="#{commande.detail.annulation-paiement(${#temporals.format(commande.annuleeLe(), 'EEEE d MMMM yyyy')}, ${T(be.autoservplus.vente.service.ExpirationCommandesJob).DELAI_PAIEMENT.toMinutes()})}">
@@ -270,7 +270,7 @@
     <!--/* Le formulaire de rétractation tant que le droit peut s'exercer : ni pour une commande
            jamais payée, ni après le délai, ni après l'exécution complète demandée (art. VI.53,
            1°). La garantie légale pour des pièces vendues, pas pour une commande annulée faute
-           de paiement (K23, règle 3). */-->
+           de paiement (règle 3). */-->
     <p th:if="${retractation != null and retractation.demandable()}"><a th:href="@{/retractation/formulaire}"
        th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></p>
     <p th:if="${commande.contientDesPieces() and !commande.annuleeFauteDePaiement()}"><a th:href="@{/garantie-legale}"

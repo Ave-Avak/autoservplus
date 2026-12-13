@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Analyse d'un CSV simple (BL-2).
+ * Analyse d'un CSV simple.
  *
  * <p><b>Écrit à la main plutôt qu'avec OpenCSV ou Commons CSV.</b> Le format attendu
  * est celui que produit un tableur belge (point-virgule, guillemets doubles, CRLF)

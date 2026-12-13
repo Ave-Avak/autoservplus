@@ -122,7 +122,7 @@ public class PlanificationCommandeService {
     /**
      * Libellé de la prestation dans la langue de l'écran du garage. Le libellé figé l'est dans
      * la langue du client à l'ajout au panier : un client néerlandophone faisait lire au garage
-     * francophone « Olieverversing, olie en filter » (K36). Le libellé figé reste celui des
+     * francophone « Olieverversing, olie en filter ». Le libellé figé reste celui des
      * documents remis au client.
      */
     private static String libelleAuGarage(LignePanier ligne) {

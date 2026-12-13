@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Lecture des pièces à exporter pour le comptable (BL-3).
+ * Lecture des pièces à exporter pour le comptable.
  *
  * <p>Les entités sont chargées <b>avec leur titulaire</b> ({@code JOIN FETCH}) : le CSV
  * porte le nom du client sur chaque ligne, et sans le fetch chaque ligne déclencherait

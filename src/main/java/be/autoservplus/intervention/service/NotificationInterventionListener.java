@@ -111,7 +111,7 @@ public class NotificationInterventionListener {
                     it.getNumero(),
                     vehicule.getMarque() + " " + vehicule.getModele(),
                     vehicule.getPlaque(),
-                    // BL-4 : le courriel invitait à déposer un avis alors qu'aucun
+                    // Le courriel invitait à déposer un avis alors qu'aucun
                     // écran ne le permettait. Il porte désormais le chemin réel.
                     "/mes-avis/" + it.getReference() + "/nouveau",
                     // Montant rédigé dans la langue du compte, comme les autres courriels au membre.
