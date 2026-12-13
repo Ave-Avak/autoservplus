@@ -94,6 +94,12 @@ $offcanvas-horizontal-width: 18rem;
     }
   }
 
+  // Les trois langues passent à la ligne quand la barre est trop étroite pour elles :
+  // « English » débordait de la barre, qui défilait en largeur.
+  .selecteur-langue ul {
+    flex-wrap: wrap;
+  }
+
   .menu-back-office a,
   .menu a,
   .menu .lien-bouton {
@@ -127,6 +133,8 @@ $offcanvas-horizontal-width: 18rem;
     z-index: 10;
     width: $largeur-barre;
     padding: 1.5rem 1.25rem;
+    // Le défilement en largeur reste coupé si un libellé venait encore à déborder.
+    overflow-x: hidden;
     overflow-y: auto;
   }
 

@@ -1036,6 +1036,48 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /** Point de rupture lg de Bootstrap, où la barre latérale remplace le tiroir, puis un écran de bureau. */
+    static Stream<Arguments> languesALaLargeurDeLaBarre() {
+        return Stream.of("fr", "nl", "en").flatMap(langue ->
+                Stream.of(992, LARGE).map(largeur -> Arguments.of(langue, largeur)));
+    }
+
+    /**
+     * La barre latérale ne défile pas en largeur, dans les trois langues : la ligne des
+     * langues débordait, 250 px de contenu pour 241, et « English » était coupé. Le
+     * super-administrateur a le plus de liens. Le choix de langue vit dans la session, que
+     * les autres volets partagent : il est remis en français à la fin.
+     */
+    @ParameterizedTest(name = "{0} à {1} px")
+    @MethodSource("languesALaLargeurDeLaBarre")
+    @DisplayName("barre latérale du back-office : aucun libellé ne déborde, dans les trois langues")
+    void barreLateraleSansDefilementHorizontal(String langue, int largeur) {
+        navigateur.parcourir("barre-largeur-" + langue + "-" + largeur, largeur,
+                session(Role.SUPER_ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            try {
+                page.navigate("/admin?lang=" + langue);
+                Locator barre = page.locator("header.entete-back-office");
+                PlaywrightAssertions.assertThat(barre.locator(".selecteur-langue a[aria-current=true]"))
+                        .hasAttribute("lang", langue);
+                @SuppressWarnings("unchecked")
+                Map<String, Object> mesure = (Map<String, Object>) barre.evaluate("""
+                        b => { const droite = b.getBoundingClientRect().right;
+                               return { contenu: b.scrollWidth, cadre: b.clientWidth,
+                                        coupes: [...b.querySelectorAll('a, button, .offcanvas-title')]
+                                            .filter(e => e.getBoundingClientRect().right > droite + 0.5)
+                                            .map(e => e.textContent.trim()) }; }""");
+                assertThat(((Number) mesure.get("contenu")).intValue()).as("largeur du contenu de la barre, "
+                        + mesure.get("coupes")).isLessThanOrEqualTo(((Number) mesure.get("cadre")).intValue());
+                assertThat((List<?>) mesure.get("coupes")).as("libellés qui passent le bord de la barre").isEmpty();
+                barre.evaluate("b => { b.scrollTop = b.scrollHeight; }");
+                Navigateur.garder(page, "barre-laterale-" + langue);
+            } finally {
+                page.navigate("/admin?lang=fr");
+            }
+        });
+    }
+
     /** Attend que la fenêtre ait cessé de défiler depuis quelques images. */
     private static final String DEFILEMENT_ARRETE = """
             () => new Promise(fin => { let y = -1, n = 0;
