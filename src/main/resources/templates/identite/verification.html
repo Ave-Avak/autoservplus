@@ -21,6 +21,10 @@
         <div class="alert alert-danger" role="alert">
             <p th:text="#{lien-courriel.invalide}">Ce lien ne peut pas être utilisé.</p>
         </div>
+        <!--/* Un lien suivi deux fois (double clic, second appareil) tombe ici alors que le
+             compte est actif : la page le dit, sans dire si c'est le cas de ce lien. */-->
+        <p th:text="#{verification.echec.deja-suivi}">Si vous avez déjà suivi ce lien, votre adresse est vérifiée et votre compte est actif.</p>
+        <p><a class="btn btn-action" th:href="@{/connexion}" th:text="#{connexion.envoyer}">Se connecter</a></p>
         <!--/* Cas de loin le plus fréquent : le jeton a expiré (24 h). L'écran offre donc
              le renvoi, pas seulement un retour à l'accueil. */-->
         <p><a th:href="@{/inscription/renvoyer-verification}"

@@ -11,6 +11,8 @@ import be.autoservplus.legal.domain.TypeDocumentVersionne;
 import be.autoservplus.legal.service.VersionsDocumentsService;
 import be.autoservplus.identite.service.PiegeAntiBot;
 import be.autoservplus.identite.service.VerificateurTurnstile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Arrays;
@@ -40,6 +42,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  */
 @Controller
 public class InscriptionController {
+
+    private static final Logger JOURNAL = LoggerFactory.getLogger(InscriptionController.class);
 
     private final InscriptionService service;
     private final LimiteurDemandesCourriel limiteur;
@@ -255,7 +259,8 @@ public class InscriptionController {
     /**
      * Un lien refusé, expiré, déjà servi ou inconnu, répond 404 avec sa page : le même
      * statut et le même message dans les trois cas, pour qu'il ne dise pas qu'un jeton a
-     * existé. Le motif exact reste aux journaux.
+     * existé. Le motif exact reste aux journaux. La page dit aussi au membre qui rouvre un
+     * lien déjà suivi que son compte est actif, sans lui dire si c'est son cas.
      */
     @GetMapping("/inscription/verification")
     public String verifierAdresse(@RequestParam String jeton, Model modele, HttpServletResponse reponse) {
@@ -263,6 +268,8 @@ public class InscriptionController {
             service.confirmerAdresse(jeton);
             modele.addAttribute("succes", true);
         } catch (RessourceIntrouvableException | RegleMetierException e) {
+            // Le message nomme le motif (inconnu, expiré), jamais le jeton.
+            JOURNAL.info("Vérification d'adresse refusée : {}", e.getMessage());
             reponse.setStatus(HttpServletResponse.SC_NOT_FOUND);
             modele.addAttribute("succes", false);
         }
