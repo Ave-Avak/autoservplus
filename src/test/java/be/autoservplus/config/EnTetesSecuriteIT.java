@@ -114,6 +114,16 @@ class EnTetesSecuriteIT extends SocleIntegration {
                 .andExpect(header().string("Referrer-Policy", "same-origin"));
     }
 
+    @Test
+    @DisplayName("Permissions-Policy refuse caméra, micro, position, paiement et USB, sur le site comme sur l'API")
+    void permissionsPolicy() throws Exception {
+        String attendue = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+        mvc.perform(get("/").with(anonymous()))
+                .andExpect(header().string("Permissions-Policy", attendue));
+        mvc.perform(get("/api/v1/articles").with(anonymous()))
+                .andExpect(header().string("Permissions-Policy", attendue));
+    }
+
     /**
      * Les styles et les images, présents dans la politique et jusqu'ici absents des
      * assertions. Le garde-fou {@code not("*")} ne voit pas {@code 'unsafe-inline'}, le

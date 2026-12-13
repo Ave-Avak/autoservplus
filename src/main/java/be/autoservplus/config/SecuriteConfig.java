@@ -69,6 +69,16 @@ public class SecuriteConfig {
 
     private static final int COUT_BCRYPT = 12;
 
+    /**
+     * Fonctions du navigateur refusées à toute page du site et aux trames qu'elle chargerait,
+     * Turnstile compris : aucune page n'emploie la caméra, le micro, la position, l'API de
+     * paiement du navigateur ni l'USB. Le paiement Mollie passe par une redirection, pas par
+     * cette API. Seules des fonctions que Chrome reconnaît : une fonction inconnue écrit une
+     * erreur à la console de chaque page.
+     */
+    private static final StaticHeadersWriter PERMISSIONS_POLICY = new StaticHeadersWriter("Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+
     /** POST du formulaire de connexion, reconnu par le garde et par le filtre d'authentification. */
     private static final RequestMatcher ENVOI_CONNEXION =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/connexion");
@@ -268,6 +278,7 @@ public class SecuriteConfig {
                                 new StaticHeadersWriter("Content-Security-Policy",
                                         "default-src 'none'; frame-ancestors 'none'")))
                         .frameOptions(cadre -> cadre.deny())
+                        .addHeaderWriter(PERMISSIONS_POLICY)
                         .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true)
@@ -488,6 +499,7 @@ public class SecuriteConfig {
                                         + "form-action 'self' https://www.mollie.com; "
                                         + "frame-ancestors 'none'; base-uri 'self'"))
                         .frameOptions(cadre -> cadre.deny())
+                        .addHeaderWriter(PERMISSIONS_POLICY)
                         .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true)
