@@ -401,7 +401,9 @@ public class RendezVousCommandeService {
             return Optional.empty();
         }
         Map<Long, Vehicule> parc = parcDe(commande);
-        List<VehiculeChoisissable> vehicules = lignesAPlanifier(commande).stream()
+        // Lecture directe et non lignesAPlanifier, qui refuse une commande sans prestation : une
+        // commande de pièces seules n'a aucun créneau à réserver, ce n'est pas une erreur.
+        List<VehiculeChoisissable> vehicules = commandes.lignesAPlanifier(commande.getId()).stream()
                 .filter(l -> l.getCreneauChoisi().isPresent() && parc.containsKey(l.getVehiculeId()))
                 .map(l -> parc.get(l.getVehiculeId()))
                 .distinct()
