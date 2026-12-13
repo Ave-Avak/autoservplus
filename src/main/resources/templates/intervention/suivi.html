@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{intervention.suivi.titre(${intervention.numero()})} + ' | ' + ${garageSite.enseigne()}">Suivi | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{intervention.suivi.titre(${intervention.numero()})} + ' | ' + ${garageSite.enseigne()}">Suivi | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <!--/* HTMX injecte par défaut une feuille de style en ligne pour ses indicateurs, ce
          que la politique de sécurité du contenu interdit. Elle est désactivée, et le

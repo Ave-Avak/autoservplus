@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="(${commande.annulee()} ? #{commande.confirmation.annulee.titre} : #{commande.confirmation.titre}) + ' | ' + ${garageSite.enseigne()}">Commande enregistrée | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + (${commande.annulee()} ? #{commande.confirmation.annulee.titre} : #{commande.confirmation.titre}) + ' | ' + ${garageSite.enseigne()}">Commande enregistrée | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

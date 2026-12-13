@@ -3,6 +3,7 @@ package be.autoservplus.identite.web;
 import be.autoservplus.identite.service.PiegeAntiBot;
 import be.autoservplus.support.SocleIntegration;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,15 +85,26 @@ class InscriptionTraduiteIT extends SocleIntegration {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-            "nl, De twee wachtwoorden komen niet overeen.",
-            "en, The two passwords do not match."})
-    @DisplayName("l'erreur de confirmation du mot de passe est traduite")
-    void erreurTraduite(String langue, String erreur) throws Exception {
+            "nl, De twee wachtwoorden komen niet overeen., Fout: Account aanmaken",
+            "en, The two passwords do not match., Error: Create an account"})
+    @DisplayName("l'erreur de confirmation du mot de passe est traduite, le titre commence par « Erreur : »")
+    void erreurTraduite(String langue, String erreur, String titre) throws Exception {
         mvc.perform(envoi(langue, MOT_DE_PASSE + " autre"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
                         containsString(erreur),
+                        containsString("<title>" + titre + " | Bielle Bleue</title>"),
                         not(containsString("ne correspondent pas")))));
+    }
+
+    @Test
+    @DisplayName("en français, le titre de la page en faute commence par « Erreur : », celui de la page vierge non")
+    void titreEnErreur() throws Exception {
+        mvc.perform(envoi("fr", MOT_DE_PASSE + " autre"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<title>Erreur : Créer un compte | Bielle Bleue</title>")));
+        mvc.perform(get("/inscription").param("lang", "fr").with(anonymous()))
+                .andExpect(content().string(containsString("<title>Créer un compte | Bielle Bleue</title>")));
     }
 
     @ParameterizedTest(name = "{0}")

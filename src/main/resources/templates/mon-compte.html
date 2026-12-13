@@ -3,7 +3,7 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{compte.titre} + ' | ' + ${garageSite.enseigne()}">Mon compte | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{compte.titre} + ' | ' + ${garageSite.enseigne()}">Mon compte | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>

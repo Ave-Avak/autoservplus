@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{codes-secours.titre} + ' | ' + ${garageSite.enseigne()}">Vos codes de secours | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{codes-secours.titre} + ' | ' + ${garageSite.enseigne()}">Vos codes de secours | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

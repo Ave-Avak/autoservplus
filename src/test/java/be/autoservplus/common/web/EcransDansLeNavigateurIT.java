@@ -904,6 +904,31 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             Map.entry("HONORE", "fait"), Map.entry("TERMINEE", "fait"));
 
     /**
+     * Formulaire de rendez-vous envoyé incomplet : le titre commence par « Erreur : » et le
+     * résumé des erreurs a le focus, d'où Tab mène à son premier lien.
+     */
+    @Test
+    @DisplayName("formulaire en faute : titre « Erreur : », focus sur le résumé des erreurs")
+    void resumeDesErreursAuFocus() {
+        navigateur.parcourir("resume-erreurs", ETROIT, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mes-rendez-vous/nouveau");
+            assertThat(page.title()).doesNotStartWith("Erreur");
+            page.evaluate("""
+                    () => { const f = document.querySelector("form[action$='/mes-rendez-vous/nouveau']");
+                            f.noValidate = true; f.requestSubmit(); }""");
+            page.waitForLoadState();
+            page.locator(".resume-erreurs").waitFor();
+            assertThat(page.title()).startsWith(texte("titre.erreur") + " ");
+            attendreLeFocus(page.locator(".resume-erreurs"), "le résumé des erreurs a le focus");
+            page.keyboard().press("Tab");
+            assertThat((boolean) page.evaluate("() => document.activeElement.closest('.resume-erreurs') !== null"))
+                    .as("Tab mène au premier lien du résumé").isTrue();
+            Navigateur.garder(page, "resume-des-erreurs");
+        });
+    }
+
+    /**
      * Un seul badge de statut : sur les cartes de « Mes rendez-vous », toujours sous la date,
      * à gauche, et une même couleur par famille d'états, au site comme au back-office
      * (rendez-vous, interventions, commandes).

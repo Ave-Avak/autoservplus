@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-    <title th:text="${fil.sujet()} + ' | AutoServ+'">Fil | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + ${fil.sujet()} + ' | AutoServ+'">Fil | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
     <th:block th:replace="~{fragments/site :: icone}"></th:block>

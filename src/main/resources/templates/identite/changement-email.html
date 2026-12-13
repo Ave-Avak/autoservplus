@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{changement-email.titre} + ' | ' + ${garageSite.enseigne()}">Changer mon adresse | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{changement-email.titre} + ' | ' + ${garageSite.enseigne()}">Changer mon adresse | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
     <script th:replace="~{fragments/mot-de-passe :: script}"></script>

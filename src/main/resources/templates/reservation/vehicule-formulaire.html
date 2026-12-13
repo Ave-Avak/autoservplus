@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="(${modeAjout} ? #{vehicule.formulaire.titre.ajout} : #{vehicule.formulaire.titre.modification}) + ' | ' + ${garageSite.enseigne()}">Ajouter un véhicule | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + (${modeAjout} ? #{vehicule.formulaire.titre.ajout} : #{vehicule.formulaire.titre.modification}) + ' | ' + ${garageSite.enseigne()}">Ajouter un véhicule | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

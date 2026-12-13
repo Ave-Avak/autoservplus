@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{mot-de-passe-changement.titre} + ' | ' + ${garageSite.enseigne()}">Changer mon mot de passe | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{mot-de-passe-changement.titre} + ' | ' + ${garageSite.enseigne()}">Changer mon mot de passe | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
     <script th:replace="~{fragments/mot-de-passe :: script}"></script>

@@ -3,7 +3,7 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <title th:text="${article.libelle()} + ' | ' + ${garageSite.enseigne()}">Article | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + ${article.libelle()} + ' | ' + ${garageSite.enseigne()}">Article | Bielle Bleue</title>
     <meta name="description" th:content="${article.description()}">
     <!--/* Adresse canonique : celle du rayon de l'article, la seule qui ne redirige pas. */-->
     <link rel="canonical" th:href="@{${article.chemin()}}">
@@ -154,7 +154,8 @@
                           th:if="${typeArticle == 'service'}" sec:authorize="isAuthenticated()">
                         <!--/* Un choix des pièces manquant revient ici, et non au panier : sous le groupe de
                              boutons, et dans le résumé qui y renvoie. */-->
-                        <div class="alert alert-danger" role="alert" th:if="${erreurChoixPieces != null}">
+                        <div class="alert alert-danger resume-erreurs" role="alert" tabindex="-1" autofocus
+                             th:if="${erreurChoixPieces != null}">
                             <p th:text="#{formulaire.resume-erreurs.titre}">Corrigez les points suivants :</p>
                             <ul>
                                 <li><a href="#choix-pieces" th:text="${erreurChoixPieces}">Choisissez qui fournit les pièces.</a></li>

@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{panier.vider.titre} + ' | ' + ${garageSite.enseigne()}">Vider le panier | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{panier.vider.titre} + ' | ' + ${garageSite.enseigne()}">Vider le panier | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

@@ -69,6 +69,13 @@
   min-width: 6.5rem;
 }
 
+// Résumé des erreurs, qui reçoit le focus au chargement de la page en faute : le contour
+// montre où la lecture reprend, sans masquer le cadre.
+.resume-erreurs:focus {
+  outline: 3px solid $danger;
+  outline-offset: 2px;
+}
+
 // Bouton principal en fin de formulaire, aligné à gauche, l'action secondaire à côté.
 .actions-formulaire {
   display: flex;

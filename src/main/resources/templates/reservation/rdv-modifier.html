@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{rdv.modification.titre(${vue.numero()})} + ' | ' + ${garageSite.enseigne()}">Déplacer le rendez-vous | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{rdv.modification.titre(${vue.numero()})} + ' | ' + ${garageSite.enseigne()}">Déplacer le rendez-vous | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <!--/* HTMX insère sinon une balise de style pour son indicateur de chargement, que
          la politique de sécurité du contenu (style-src 'self') bloque. */-->

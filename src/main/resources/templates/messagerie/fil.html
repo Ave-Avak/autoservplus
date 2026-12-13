@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-    <title th:text="${fil.sujet()} + ' | ' + ${garageSite.enseigne()}">Fil | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + ${fil.sujet()} + ' | ' + ${garageSite.enseigne()}">Fil | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

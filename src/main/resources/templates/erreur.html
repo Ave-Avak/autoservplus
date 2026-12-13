@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <!--/* Le titre se passe de l'enseigne si l'identité du garage manque : la page d'erreur
          doit s'afficher même quand la configuration est en cause. */-->
-    <title th:text="${garageSite != null} ? ${titre} + ' | ' + ${garageSite.enseigne()} : ${titre}">Page introuvable | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + ${garageSite != null} ? ${titre} + ' | ' + ${garageSite.enseigne()} : ${titre}">Page introuvable | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

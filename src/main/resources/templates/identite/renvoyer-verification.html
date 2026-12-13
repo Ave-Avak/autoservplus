@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{verification.renvoi.titre} + ' | ' + ${garageSite.enseigne()}">Renvoyer le courriel de vérification | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{verification.renvoi.titre} + ' | ' + ${garageSite.enseigne()}">Renvoyer le courriel de vérification | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>

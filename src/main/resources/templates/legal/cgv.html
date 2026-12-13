@@ -3,7 +3,7 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{legal.cgv.titre} + ' | ' + ${garageSite.enseigne()}">Conditions générales de vente | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{legal.cgv.titre} + ' | ' + ${garageSite.enseigne()}">Conditions générales de vente | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>

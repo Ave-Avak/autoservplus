@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{accueil.titre} + ' | ' + ${garageSite.enseigne()}">Votre entretien au prix affiché | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{accueil.titre} + ' | ' + ${garageSite.enseigne()}">Votre entretien au prix affiché | Bielle Bleue</title>
     <meta name="description" th:attr="content=#{accueil.meta.description}"
           content="Réservez votre entretien automobile en ligne, suivez votre intervention et recevez votre facture. Garage indépendant en Belgique.">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>

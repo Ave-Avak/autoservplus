@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{${cleTitre}} + ' | ' + ${garageSite.enseigne()}">Catalogue | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{${cleTitre}} + ' | ' + ${garageSite.enseigne()}">Catalogue | Bielle Bleue</title>
     <meta name="description" th:content="#{${cleMeta}}">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>

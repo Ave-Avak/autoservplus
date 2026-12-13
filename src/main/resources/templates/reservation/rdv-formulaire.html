@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{rdv.formulaire.titre} + ' | ' + ${garageSite.enseigne()}">Prendre rendez-vous | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{rdv.formulaire.titre} + ' | ' + ${garageSite.enseigne()}">Prendre rendez-vous | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <!--/* HTMX injecte par défaut une feuille de style en ligne pour ses indicateurs, ce
          que la politique de sécurité du contenu interdit. Elle est désactivée, et le
@@ -68,8 +68,9 @@
              pièces manquant y figure aussi : le prix retenu doit être celui que le membre a
              choisi, et il doit voir ce qui l'arrête sans parcourir tout le formulaire. */-->
         <!--/* Seulement s'il y a une erreur de champ : une erreur globale seule laissait ce
-             cadre vide sous son titre. */-->
-        <div class="alert alert-danger" role="alert"
+             cadre vide sous son titre. Le résumé reçoit le focus au chargement (autofocus,
+             tabindex="-1") : le lecteur d'écran le lit d'abord, et Tab mène au premier lien. */-->
+        <div class="alert alert-danger resume-erreurs" role="alert" tabindex="-1" autofocus
              th:if="${!#lists.isEmpty(#fields.detailedErrors('*').?[!global])}">
             <p class="mb-1" th:text="#{formulaire.resume-erreurs.titre}">Corrigez les points suivants :</p>
             <ul class="mb-0">

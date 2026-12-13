@@ -2,7 +2,7 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="(${echec == null} ? #{changement-email.resultat.titre} : #{changement-email.resultat.echec.titre}) + ' | ' + ${garageSite.enseigne()}">Changement d'adresse | Bielle Bleue</title>
+    <title th:text="(${prefixeTitre} ?: '') + (${echec == null} ? #{changement-email.resultat.titre} : #{changement-email.resultat.echec.titre}) + ' | ' + ${garageSite.enseigne()}">Changement d'adresse | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
