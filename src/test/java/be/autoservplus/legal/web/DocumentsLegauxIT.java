@@ -263,17 +263,19 @@ class DocumentsLegauxIT extends SocleIntegration {
         @Test
         @DisplayName("les CGV annoncent la version en vigueur et menent a son texte archive")
         void mentionDeVersion() throws Exception {
-            // CGV-2026-05 depuis V1004. La page publique annonce la version DU JOUR : c'est
+            // CGV-2026-06 depuis V1005. La page publique annonce la version DU JOUR : c'est
             // ce numéro que portera la preuve d'acceptation du lecteur, pas celui de la
             // rédaction précédente.
             mvc.perform(get("/cgv").with(anonymous()).header("Accept-Language", "fr"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(
-                            Matchers.containsString("CGV-2026-05")))
+                            Matchers.containsString("CGV-2026-06")))
                     .andExpect(content().string(
-                            Matchers.containsString("/documents/cgv/CGV-2026-05")))
+                            Matchers.containsString("/documents/cgv/CGV-2026-06")))
                     .andExpect(content().string(
-                            Matchers.containsString("conservées sept ans")));
+                            Matchers.containsString("conservées sept ans")))
+                    .andExpect(content().string(
+                            Matchers.containsString("le récapitulatif affiche le nouveau prix")));
         }
 
         @Test

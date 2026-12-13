@@ -15,13 +15,13 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Texte de CGV-2026-05 tel que les fichiers i18n le portent, dans les trois langues.
+ * Texte de CGV-2026-06 tel que les fichiers i18n le portent, dans les trois langues.
  *
  * <p>L'article 7 reprend mot pour mot l'annexe 1 du livre VI CDE (FR, NL) et l'annexe I,
  * A, de la directive 2011/83/UE (EN). Ces sources portent des marques d'édition qui ne
  * doivent pas passer dans le texte présenté au consommateur.</p>
  */
-@DisplayName("Conditions générales de vente CGV-2026-05")
+@DisplayName("Conditions générales de vente CGV-2026-06")
 class ConditionsGeneralesTest {
 
     /**
@@ -86,6 +86,24 @@ class ConditionsGeneralesTest {
         assertThat(texte("legal.cgv.art5.corps", Locale.of("nl"))).contains("uiterlijk vijfennegentig minuten");
         assertThat(texte("legal.cgv.art5.corps", Locale.ENGLISH)).contains("at the latest ninety-five minutes");
         assertThat(texte("legal.cgv.art5.remboursement", Locale.FRENCH)).startsWith("Tout remboursement");
+    }
+
+    @Test
+    @DisplayName("article 3 : le prix du catalogue au moment de la validation, comme le récapitulatif l'applique")
+    void prixDuCatalogueALaValidation() {
+        // Le récapitulatif reprend prix et taux du catalogue (LignePanier.reprendreLePrixDuCatalogue),
+        // et un prix changé après son affichage ramène au récapitulatif sans commande
+        // (PrixModifieException). CGV-2026-05 disait le prix figé à l'ajout au panier.
+        assertThat(texte("legal.cgv.art3.corps", Locale.FRENCH))
+                .contains("ceux du catalogue au moment où la commande est validée")
+                .contains("la commande n'est pas enregistrée")
+                .doesNotContain("figés");
+        assertThat(texte("legal.cgv.art3.corps", Locale.of("nl")))
+                .contains("op het ogenblik dat de bestelling wordt bevestigd")
+                .doesNotContain("vastgelegd");
+        assertThat(texte("legal.cgv.art3.corps", Locale.ENGLISH))
+                .contains("at the moment the order is confirmed")
+                .doesNotContain("frozen");
     }
 
     @ParameterizedTest

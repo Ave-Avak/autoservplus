@@ -482,8 +482,8 @@ final class ReglesDeLaGraine {
         lignes.put("service", 31L);
         lignes.put("utilisateur", 15L + ComptesDeLaGraine.MEMBRES);
         lignes.put("vehicule", 14L);
-        // Trois langues par version publiée, CGV-2026-05 (V1004) comprise.
-        lignes.put("version_document", 30L);
+        // Trois langues par version publiée, CGV-2026-06 (V1005) comprise.
+        lignes.put("version_document", 33L);
 
         // Graine en volume, V922 à V931 : quinze mois d'activité, nombre de lignes fixe, chaque
         // valeur tirée du rang de la ligne. Ce qu'ajoute chaque table, compté sur la graine jouée
