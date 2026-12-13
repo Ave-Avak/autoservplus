@@ -145,12 +145,15 @@ body:has(.bandeau-cookies) .pied-site {
 }
 
 // Le panneau s'ouvre au-dessus de la barre : vers le bas il sortirait de la fenêtre.
+// Sa hauteur laisse 5 rem libres en haut de la fenêtre (100 % est la hauteur de la barre) :
+// à 320 x 640 px, 60 % de la fenêtre le montaient sous la mention de démonstration, qui en
+// cachait le premier titre.
 .cookies-personnalisation__panneau {
   position: absolute;
   right: 0;
   bottom: 100%;
   left: 0;
-  max-height: 60vh;
+  max-height: min(60vh, calc(100dvh - 100% - 5rem));
   overflow-y: auto;
   padding: 1.5rem;
   background: $white;

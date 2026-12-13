@@ -77,6 +77,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.sql.Timestamp;
@@ -903,6 +904,42 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 var autre = boutons.nth(i).boundingBox();
                 assertThat(autre.width).as("même largeur").isCloseTo(premier.width, within(1.0));
                 assertThat(autre.height).as("même hauteur").isCloseTo(premier.height, within(1.0));
+            }
+        });
+    }
+
+    /**
+     * Panneau « Personnaliser » des cookies ouvert sur un téléphone de 320 x 640 px, la page en
+     * haut puis le panneau défilé jusqu'au bout : son bord haut reste sous la mention de
+     * démonstration, et rien d'autre n'est dessiné sur sa première ligne. À 60 % de la
+     * fenêtre, il montait sous la mention, qui en cachait le premier titre (relevé du 12/12).
+     */
+    @Test
+    @DisplayName("cookies à 320 x 640 px : le panneau ouvert reste sous la mention de démonstration")
+    void panneauDesCookiesSousLaMention() {
+        navigateur.parcourir("panneau-cookies", ETROIT, null, contexte -> {
+            Page page = contexte.newPage();
+            page.setViewportSize(ETROIT, 640);
+            page.navigate("/contact");
+            page.locator(".cookies-personnalisation > summary").click();
+            Locator panneau = page.locator(".cookies-personnalisation__panneau");
+            panneau.waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE));
+            var mention = page.locator(".mention-demonstration").boundingBox();
+            for (String etat : List.of("ouvert", "defile")) {
+                if (etat.equals("defile")) {
+                    panneau.evaluate("p => { p.scrollTop = p.scrollHeight; }");
+                }
+                var cadre = panneau.boundingBox();
+                assertThat(cadre.y).as("bord haut du panneau " + etat + ", sous la mention").isGreaterThanOrEqualTo(mention.y + mention.height);
+                Object dessus = page.evaluate("([x, y]) => { const p = document.querySelector('.cookies-personnalisation__panneau');"
+                        + " const e = document.elementFromPoint(x, y); return !!e && p.contains(e); }",
+                        List.of(ETROIT / 2, cadre.y + 2));
+                assertThat(dessus).as("première ligne du panneau " + etat + " visible").isEqualTo(true);
+                String dossier = System.getProperty(Navigateur.PROPRIETE_CAPTURES);
+                if (dossier != null && !dossier.isBlank()) {
+                    page.screenshot(new Page.ScreenshotOptions()
+                            .setPath(Path.of(dossier, "point-10-panneau-cookies-" + etat + "-320.png")));
+                }
             }
         });
     }
