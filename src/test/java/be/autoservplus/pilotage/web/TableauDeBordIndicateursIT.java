@@ -199,6 +199,8 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         assertThat(page).contains("id=\"indicateur-clients\">3<");
         assertThat(page).contains("id=\"indicateur-rendez-vous\">7<");
         assertThat(page).contains("aria-current=\"true\">Ce mois<");
+        // Sans note de crédit sur la période, CA net et CA facturé sont égaux : la ligne d'aide le dit.
+        assertThat(page).contains("<dd class=\"indicateur__aide\">CA facturé moins les notes de crédit de la période</dd>");
     }
 
     @Test
@@ -307,12 +309,14 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         assertThat(neerlandais).contains("3 geannuleerd op 7 afspraken: 2 door het lid, 1 door de garage.");
         assertThat(neerlandais).contains("1 afwezigheid, 1 aanvraag geweigerd door de garage.");
         assertThat(neerlandais).contains("1 bestelling in afwachting");
+        assertThat(neerlandais).contains("Gefactureerde omzet min de creditnota&#39;s van de periode");
         assertThat(neerlandais).doesNotContain("Indicateurs").doesNotContain("Nouveaux clients");
 
         String anglais = ecran("/admin", Locale.ENGLISH);
         assertThat(anglais).contains("New customers").contains("79.96 €").contains("This month");
         assertThat(anglais).contains("1 no-show, 1 request declined by the garage.");
         assertThat(anglais).contains("1 order pending");
+        assertThat(anglais).contains("Revenue invoiced minus the credit notes of the period");
     }
 
     @Test

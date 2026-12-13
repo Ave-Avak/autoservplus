@@ -546,6 +546,7 @@ main code { overflow-wrap: anywhere; }
 }
 .indicateur dt { color: var(--gris-700); font-size: 0.875rem; }
 .indicateur dd { margin: var(--espace-xs) 0 0; font-size: 1.375rem; font-weight: 700; color: var(--bleu-marine); }
+.indicateur .indicateur__aide { font-size: 0.8125rem; font-weight: 400; color: var(--gris-700); }
 
 /* Graphiques rendus en SVG par le serveur. Les couleurs sont ici et non dans les
    balises : la politique de sécurité du contenu refuse les styles en ligne. Marine sur

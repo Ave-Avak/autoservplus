@@ -73,6 +73,9 @@
             <div class="indicateur">
                 <dt th:text="#{admin.tableau.ca-net}">CA net HTVA</dt>
                 <dd th:text="${#numbers.formatDecimal(bord.chiffreAffaireNetHtva(), 1, 'DEFAULT', 2, 'DEFAULT')} + ' €'">4 200,00 €</dd>
+                <!--/* Sans note de crédit sur la période, le CA net égale le CA facturé : la ligne
+                     dit pourquoi les deux chiffres peuvent être les mêmes. */-->
+                <dd class="indicateur__aide" th:text="#{admin.tableau.ca-net.aide}">CA facturé moins les notes de crédit de la période</dd>
             </div>
             <div class="indicateur">
                 <dt th:text="#{admin.tableau.rdv.total}">Rendez-vous</dt>
