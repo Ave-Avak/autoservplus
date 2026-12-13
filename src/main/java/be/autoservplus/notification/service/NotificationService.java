@@ -184,6 +184,19 @@ public class NotificationService {
                 .map(cible -> cible.chemin(lecteur.getTypeUtilisateur() != TypeUtilisateur.MEMBRE));
     }
 
+    /**
+     * Le lecteur vient d'ouvrir l'objet : ses notifications non lues qui y mènent passent à
+     * lues, comme s'il les avait ouvertes. Sans cela, la cloche annonçait encore un message
+     * que le fil ouvert venait de montrer.
+     */
+    @Transactional
+    public void marquerLuesCellesDe(String email, CibleNotification cible) {
+        var maintenant = horloge.instant();
+        notifications.findByMembreAndStatutAndCibleTypeAndCibleReference(membre(email), StatutNotification.NON_LUE,
+                        cible.objet(), cible.reference())
+                .forEach(notification -> notification.marquerLue(maintenant));
+    }
+
     /** Marque toutes les notifications non lues du membre comme lues. */
     @Transactional
     @PreAuthorize("isAuthenticated()")

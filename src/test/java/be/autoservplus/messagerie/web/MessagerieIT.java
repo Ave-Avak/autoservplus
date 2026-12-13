@@ -273,6 +273,40 @@ class MessagerieIT extends SocleIntegration {
         }
 
         @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("ouvrir un fil marque lues les notifications du lecteur qui y mènent, et elles seules")
+        void notificationLueALOuverture() {
+            String administrateur = "msg-admin" + COMPTEUR.getAndIncrement() + "@exemple.be";
+            Utilisateur compte = new Utilisateur(administrateur, "$2a$12$abcdefghijklmnopqrstuv", "Test",
+                    "Admin", TypeUtilisateur.ADMINISTRATEUR);
+            compte.confirmerAdresseEmail();
+            utilisateurs.save(compte);
+            UUID reference = filDe(marie, "Notification lue");
+            UUID autre = filDe(marie, "Autre fil");
+            adminMessagerie.repondre("admin@autoservplus.be", reference, "Réponse du garage.");
+            adminMessagerie.repondre("admin@autoservplus.be", autre, "Autre réponse.");
+            assertThat(nonLues(marie, reference)).isEqualTo(1);
+            assertThat(nonLues(administrateur, reference)).isEqualTo(1);
+
+            messagerie.lire(marie, reference);
+
+            assertThat(nonLues(marie, reference)).as("fil ouvert par Marie").isZero();
+            assertThat(nonLues(marie, autre)).as("autre fil de Marie").isEqualTo(1);
+            assertThat(nonLues(administrateur, reference)).as("l'ouverture par Marie ne lit rien pour le garage")
+                    .isEqualTo(1);
+
+            adminMessagerie.lire(administrateur, reference);
+
+            assertThat(nonLues(administrateur, reference)).as("fil ouvert au garage").isZero();
+            assertThat(nonLues(administrateur, autre)).as("autre fil, au garage").isEqualTo(1);
+        }
+
+        private long nonLues(String email, UUID fil) {
+            return jdbc.queryForObject("SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id "
+                    + "WHERE u.email = ? AND n.statut = 'NON_LUE' AND n.cible_reference = ?", Long.class, email, fil);
+        }
+
+        @Test
         @WithMockUser
         @DisplayName("lire un fil eteint le compteur du lecteur, pas celui d en face")
         void lectureCiblee() {

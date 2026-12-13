@@ -97,11 +97,15 @@ public class AdminMessagerieService {
     /** Fils par page au back-office. */
     public static final int TAILLE_PAGE = 50;
 
-    /** Détail d'un fil. Ouvrir vaut lecture, comme côté membre. */
+    /**
+     * Détail d'un fil. Ouvrir vaut lecture, comme côté membre : les messages, et les
+     * notifications de l'administrateur qui mènent à ce fil.
+     */
     @Transactional
-    public ConversationVue lire(UUID reference) {
+    public ConversationVue lire(String emailAdministrateur, UUID reference) {
         Conversation fil = charger(reference);
         fil.marquerLuPar(RoleExpediteur.ADMINISTRATEUR, horloge.instant());
+        notifications.marquerLuesCellesDe(emailAdministrateur, CibleNotification.fil(fil.getReference()));
         return mapper.detail(fil, RoleExpediteur.ADMINISTRATEUR, parametres.courants().zone());
     }
 

@@ -129,6 +129,7 @@ public class MessagerieService {
     public ConversationVue lire(String email, UUID reference) {
         Conversation fil = filDuMembre(email, reference);
         fil.marquerLuPar(RoleExpediteur.MEMBRE, horloge.instant());
+        notifications.marquerLuesCellesDe(email, CibleNotification.fil(fil.getReference()));
         return mapper.detail(fil, RoleExpediteur.MEMBRE, parametres.courants().zone());
     }
 

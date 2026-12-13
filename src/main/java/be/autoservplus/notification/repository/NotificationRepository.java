@@ -1,6 +1,7 @@
 package be.autoservplus.notification.repository;
 
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.Notification;
 import be.autoservplus.notification.domain.StatutNotification;
 import org.springframework.data.domain.Page;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
@@ -28,4 +30,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByIdAndMembre(Long id, Utilisateur membre);
 
     List<Notification> findByMembreAndStatut(Utilisateur membre, StatutNotification statut);
+
+    /** Notifications du membre, dans un statut, qui mènent à un objet donné. */
+    List<Notification> findByMembreAndStatutAndCibleTypeAndCibleReference(
+            Utilisateur membre, StatutNotification statut, CibleNotification.Objet cibleType, UUID cibleReference);
 }

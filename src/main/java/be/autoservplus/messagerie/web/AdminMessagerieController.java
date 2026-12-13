@@ -81,10 +81,11 @@ public class AdminMessagerieController {
     }
 
     @GetMapping("/{reference}")
-    public String fil(@PathVariable UUID reference,
+    public String fil(@AuthenticationPrincipal UserDetails administrateur,
+                      @PathVariable UUID reference,
                       @ModelAttribute("formulaire") FormulaireReponse formulaire,
                       Model modele) {
-        var vue = messagerie.lire(reference);
+        var vue = messagerie.lire(administrateur.getUsername(), reference);
         modele.addAttribute("titre", vue.sujet());
         modele.addAttribute("fil", vue);
         return "admin/message-fil";
@@ -99,7 +100,7 @@ public class AdminMessagerieController {
                            Model modele,
                            RedirectAttributes redirection) {
         if (resultat.hasErrors()) {
-            var vue = messagerie.lire(reference);
+            var vue = messagerie.lire(administrateur.getUsername(), reference);
             modele.addAttribute("titre", vue.sujet());
             modele.addAttribute("fil", vue);
             return "admin/message-fil";
