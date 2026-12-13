@@ -31,8 +31,9 @@
              aria-labelledby="panneau-back-office-titre">
             <div class="offcanvas-header">
                 <p class="offcanvas-title" id="panneau-back-office-titre" th:text="#{nav.menu}">Menu</p>
-                <button type="button" class="bouton-fermer" data-bs-dismiss="offcanvas" data-bs-target="#panneau-back-office"
-                        th:text="#{nav.menu.fermer}">Fermer le menu</button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"
+                        data-bs-target="#panneau-back-office" th:attr="aria-label=#{nav.menu.fermer}"
+                        aria-label="Fermer le menu"></button>
             </div>
             <div class="offcanvas-body">
             <nav class="menu-back-office" th:attr="aria-label=#{admin.nav.sections}" aria-label="Sections du back-office"

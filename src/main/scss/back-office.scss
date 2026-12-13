@@ -6,6 +6,7 @@
 // dans :root sont donc écrites ici.
 
 @import "theme";
+@import "icones";
 
 $largeur-barre: 16rem;
 
@@ -20,6 +21,7 @@ $offcanvas-horizontal-width: 18rem;
 @import "maps";
 @import "mixins";
 @import "offcanvas";
+@import "close";
 
 // L'en-tête sert de barre du haut sous lg (marque et bouton du tiroir), de barre latérale
 // au-dessus.
@@ -60,16 +62,14 @@ $offcanvas-horizontal-width: 18rem;
   }
 }
 
-// Même apparence que le bouton du menu : blanc sur marine (11,62:1).
-.bouton-fermer {
-  padding: .25rem 1rem;
-  background: transparent;
-  color: $white;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  border: 2px solid $white;
-  border-radius: .375rem;
+// Bouton de fermeture du tiroir, le même que celui du site, en blanc sur le marine
+// (btn-close-white). La règle :focus de Bootstrap retire le contour, et le thème retire son
+// ombre : l'anneau de focus est redonné, blanc sur marine (11,62:1).
+.menu-tiroir .btn-close:focus-visible {
+  outline: 2px solid $white;
+  outline-offset: 2px;
+  box-shadow: none;
+  opacity: 1;
 }
 
 // Sections et liens en colonne, dans le tiroir comme dans la barre latérale. Chaque lien

@@ -989,6 +989,14 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             page.locator(".bouton-menu").click();
             page.locator("#panneau-back-office.show:not(.showing)").waitFor();
             assertThat(tiroir.getAttribute("role")).isEqualTo("dialog");
+            // Fermeture : le bouton du site public, une croix nommée pour le lecteur d'écran,
+            // à droite du titre et sans le toucher.
+            Locator fermer = tiroir.locator(".offcanvas-header .btn-close");
+            PlaywrightAssertions.assertThat(fermer).hasAttribute("aria-label", texte("nav.menu.fermer"));
+            var croix = fermer.boundingBox();
+            var titre = tiroir.locator(".offcanvas-title").boundingBox();
+            assertThat(croix.x).as("croix à droite du titre, sans le toucher").isGreaterThan(titre.x + titre.width + 16);
+            assertThat(croix.width).as("cible de 24 px au moins").isGreaterThanOrEqualTo(24.0);
             dansLaFenetre(tiroir.locator(".menu-back-office a, .menu-compte a"));
             assertThat(tiroir.locator(comptes).count()).isEqualTo(role == Role.SUPER_ADMINISTRATEUR ? 1 : 0);
             String dossier = System.getProperty(Navigateur.PROPRIETE_CAPTURES);
@@ -996,6 +1004,12 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 page.screenshot(new Page.ScreenshotOptions()
                         .setPath(Path.of(dossier, "point-13-tiroir-ouvert-" + Navigateur.nomDeFichier(role.name()) + "-320.png")));
             }
+            fermer.click();
+            page.locator("#panneau-back-office:not(.show)").waitFor(
+                    new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
+            PlaywrightAssertions.assertThat(tiroir).isHidden();
+            page.locator(".bouton-menu").click();
+            page.locator("#panneau-back-office.show:not(.showing)").waitFor();
             tiroir.locator(".menu-back-office a[href='/admin/rendez-vous/agenda']").click();
             page.waitForURL("**/admin/rendez-vous/agenda");
         });
