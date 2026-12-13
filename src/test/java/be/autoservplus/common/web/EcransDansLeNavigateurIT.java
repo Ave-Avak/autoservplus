@@ -1196,7 +1196,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
      * Fiche d'une intervention en cours, à 1280 et 320 px. La clôture vient après les lignes
      * et les formulaires d'ajout : le garage relit le travail avant de le clore. Les champs
      * des pièces incluses ont 24 px de haut au moins (WCAG 2.5.8, ils en mesuraient 21 et
-     * 19), et la quantité ne s'y lit qu'une fois, dans son champ.
+     * 19), et la quantité ne s'y lit qu'une fois, dans son champ. Le sujet du bloc « Écrire
+     * au client » aussi, qui en mesurait 21.
      */
     @Test
     @DisplayName("fiche d'intervention en cours : clôture en fin de page, champs des pièces incluses de 24 px")
@@ -1246,6 +1247,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     assertThat(champs.nth(i).boundingBox().height).as("hauteur du champ %d à %d px", i, largeur)
                             .isGreaterThanOrEqualTo(24.0);
                 }
+                assertThat(page.locator("#echange-sujet").boundingBox().height)
+                        .as("hauteur du sujet de « Écrire au client » à %d px", largeur).isGreaterThanOrEqualTo(24.0);
                 PlaywrightAssertions.assertThat(page.locator(".ligne-incluses li > span").first())
                         .hasText(incluse.getLibelle());
                 assertThat(controlerLaPageAffichee(page, "/admin/interventions/" + dossier, largeur,
