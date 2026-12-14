@@ -15,9 +15,10 @@ import java.util.Map;
  * aux trois endroits où il choisit une date : réservation ordinaire, récapitulatif de la
  * commande, choix après le paiement.
  *
- * <p>Le premier jour porte la mention « Prochaine disponibilité », comme Doctolib met en
- * avant la première date libre. Le jour coché est celui que le client avait choisi s'il
- * reste réservable, sinon le premier : un jour sorti de la liste ne reste jamais coché.
+ * <p>Seuls les jours qui ont une heure libre sont listés : le premier est la prochaine
+ * disponibilité sans qu'une mention le dise. Le jour coché est celui que le client avait
+ * choisi s'il reste réservable, sinon le premier : un jour sorti de la liste ne reste jamais
+ * coché.
  * Les {@value #SEMAINES_VISIBLES} premières semaines s'affichent, les suivantes se déplient :
  * l'horizon de réservation en compte une dizaine, qu'une page de téléphone n'a pas à dérouler.</p>
  *
@@ -33,8 +34,8 @@ public record JoursReservablesVue(String choisi, List<Semaine> semaines) {
     public record Semaine(LocalDate lundi, List<Jour> jours) {
     }
 
-    /** Un jour réservable : sa valeur envoyée, son libellé, et s'il est le premier. */
-    public record Jour(String valeur, String libelle, boolean premier) {
+    /** Un jour réservable : sa valeur envoyée et son libellé. */
+    public record Jour(String valeur, String libelle) {
     }
 
     public static JoursReservablesVue de(List<LocalDate> jours, LocalDate souhaite, Locale langue) {
@@ -48,7 +49,7 @@ public record JoursReservablesVue(String choisi, List<Semaine> semaines) {
         for (LocalDate jour : jours) {
             parSemaine.computeIfAbsent(jour.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
                     lundi -> new ArrayList<>())
-                    .add(new Jour(jour.toString(), libelle.format(jour), jour.equals(jours.get(0))));
+                    .add(new Jour(jour.toString(), libelle.format(jour)));
         }
         List<Semaine> semaines = new ArrayList<>();
         parSemaine.forEach((lundi, liste) -> semaines.add(new Semaine(lundi, List.copyOf(liste))));

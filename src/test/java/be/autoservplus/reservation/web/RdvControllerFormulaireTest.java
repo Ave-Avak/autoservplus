@@ -118,7 +118,8 @@ class RdvControllerFormulaireTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("value=\"2026-09-15\" checked")))
                 .andExpect(content().string(containsString("value=\"2026-09-17\"")))
-                .andExpect(content().string(containsString("Prochaine disponibilité")))
+                // Le premier jour listé est la prochaine disponibilité : aucune mention ne le dit.
+                .andExpect(content().string(Matchers.not(containsString("Prochaine disponibilité"))))
                 .andExpect(content().string(Matchers.not(containsString("type=\"date\""))));
     }
 

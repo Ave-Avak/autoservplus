@@ -2569,7 +2569,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                             () -> page.locator("#p-" + prestation.getReference()).check());
                     page.locator("#creneaux input[name=debut]").first().waitFor(
                             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
-                    PlaywrightAssertions.assertThat(page.locator("#jours")).containsText(texte("rdv.jours.prochaine"));
+                    PlaywrightAssertions.assertThat(page.locator("#jours")).not().containsText("Prochaine disponibilité");
                     assertThat(debordement(page)).as("jours de la réservation").isNull();
                     assertThat(surUneLigne(page, HEURES)).as("heures de la réservation").isTrue();
                     assertThat(surUneLigne(page, JOURS)).as("jours de la réservation sur une ligne").isTrue();
@@ -2584,6 +2584,8 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     assertThat(debordement(page)).as("jours du récapitulatif").isNull();
                     assertThat(surUneLigne(page, JOURS)).as("jours du récapitulatif sur une ligne").isTrue();
                     assertThat(identifiantsEntiers(page)).as("plaque de la légende entière").isTrue();
+                    PlaywrightAssertions.assertThat(page.locator(".jours-reservables").first())
+                            .not().containsText("Prochaine disponibilité");
                     Navigateur.garder(page, "jours-recapitulatif");
                     page.waitForResponse(reponse -> reponse.url().contains("/commande/creneaux"),
                             () -> page.locator("#renonciationVi53").check());
@@ -2595,6 +2597,7 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                     page.locator("#creneaux input[name=debut]").first().waitFor(
                             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
                     PlaywrightAssertions.assertThat(page.locator("#jours input[name=date]:checked")).hasCount(1);
+                    PlaywrightAssertions.assertThat(page.locator("#jours")).not().containsText("Prochaine disponibilité");
                     assertThat(debordement(page)).as("jours du choix après paiement").isNull();
                     assertThat(surUneLigne(page, HEURES)).as("heures du choix après paiement").isTrue();
                     assertThat(surUneLigne(page, JOURS)).as("jours du choix après paiement sur une ligne").isTrue();

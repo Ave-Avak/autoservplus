@@ -267,10 +267,6 @@
     opacity: 0;
   }
 
-  small {
-    color: $gray-600;
-  }
-
   &:hover {
     border-color: $marine;
   }
@@ -281,10 +277,6 @@
     background: $marine;
     color: $white;
     font-weight: 700;
-
-    small {
-      color: $white;
-    }
   }
 
   &:has(input:focus-visible) {

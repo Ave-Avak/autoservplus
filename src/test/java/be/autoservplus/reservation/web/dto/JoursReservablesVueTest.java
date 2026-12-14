@@ -18,7 +18,7 @@ class JoursReservablesVueTest {
     private static final LocalDate LUNDI_SUIVANT = LocalDate.of(2026, 12, 14);
 
     @Test
-    @DisplayName("groupés par semaine du lundi, le premier annoncé comme la prochaine disponibilité")
+    @DisplayName("groupés par semaine du lundi, dans l'ordre des dates")
     void groupesParSemaine() {
         JoursReservablesVue vue = JoursReservablesVue.de(List.of(JEUDI, VENDREDI, LUNDI_SUIVANT), null, Locale.FRENCH);
 
@@ -27,8 +27,6 @@ class JoursReservablesVueTest {
         assertThat(vue.semaines().get(0).jours()).extracting(JoursReservablesVue.Jour::valeur)
                 .containsExactly("2026-12-10", "2026-12-11");
         assertThat(vue.semaines().get(0).jours().get(0).libelle()).isEqualTo("jeu. 10 déc.");
-        assertThat(vue.semaines().stream().flatMap(s -> s.jours().stream()).filter(JoursReservablesVue.Jour::premier))
-                .extracting(JoursReservablesVue.Jour::valeur).containsExactly("2026-12-10");
     }
 
     @Test

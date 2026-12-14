@@ -6,10 +6,12 @@
      réservation ordinaire, récapitulatif de la commande, choix après le paiement. Seuls les jours
      qui ont au moins une heure libre y figurent : le client ne cherche plus à l'aveugle.
 
+     Le premier jour listé est donc la prochaine disponibilité : aucune mention ne le répète.
+
      Un groupe de boutons radio natif, et non une grille de calendrier : les flèches du clavier
-     passent d'un jour à l'autre, et le lecteur d'écran annonce le jour, sa position dans la liste
-     et la mention « Prochaine disponibilité » du premier. Les semaines ne sont que des titres :
-     les jours restent un seul groupe, par leur nom commun.
+     passent d'un jour à l'autre, et le lecteur d'écran annonce le jour et sa position dans la
+     liste. Les semaines ne sont que des titres : les jours restent un seul groupe, par leur nom
+     commun.
 
      Paramètres : nom (nom des boutons radio), legende (texte de la légende), jours
      (JoursReservablesVue). */-->
@@ -43,7 +45,6 @@
                 <input type="radio" th:name="${nom}" th:value="${j.valeur()}"
                        th:checked="${j.valeur() == jours.choisi()}">
                 <span th:text="${j.libelle()}">lun. 7 déc.</span>
-                <small th:if="${j.premier()}" th:text="#{rdv.jours.prochaine}">Prochaine disponibilité</small>
             </label>
         </li>
     </ul>
