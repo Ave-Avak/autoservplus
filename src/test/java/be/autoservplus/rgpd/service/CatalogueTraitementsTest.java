@@ -125,9 +125,10 @@ class CatalogueTraitementsTest {
                     catalogue.informationsTraitement(Locale.forLanguageTag(langue));
 
             assertThat(infos.responsableTraitement()).isNotBlank();
-            // Onze : le devis (F15), la messagerie et l'abonnement à l'agenda ont chacun leur finalité.
-            assertThat(infos.finalites()).hasSize(11);
-            assertThat(infos.categoriesDonnees()).hasSize(7).allSatisfy(
+            // Quatorze : le devis (F15), la messagerie, l'abonnement à l'agenda, la rétractation,
+            // l'annulation par le garage et le statut du compte ont chacun leur finalité.
+            assertThat(infos.finalites()).hasSize(14);
+            assertThat(infos.categoriesDonnees()).hasSize(9).allSatisfy(
                     categorie -> assertThat(categorie).isNotBlank());
             // Cinq depuis l'ajout de Cloudflare (Turnstile) et de Have I Been Pwned.
             // Le compte seul ne dit rien : chaque destinataire doit être nommé, avoir
@@ -138,7 +139,7 @@ class CatalogueTraitementsTest {
                 assertThat(destinataire.role()).isNotBlank().doesNotStartWith("??");
                 assertThat(destinataire.pays()).isNotBlank().doesNotStartWith("??");
             });
-            assertThat(infos.dureesConservation()).hasSize(8);
+            assertThat(infos.dureesConservation()).hasSize(10);
             assertThat(infos.droits()).hasSize(8);
         }
 

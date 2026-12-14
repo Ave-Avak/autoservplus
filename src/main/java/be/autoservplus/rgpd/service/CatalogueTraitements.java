@@ -36,15 +36,22 @@ public class CatalogueTraitements {
     /**
      * Finalités declarées. Chaque code porte deux clés : le libellé et la base
      * légale de l'article 6 qui l'autorise.
+     *
+     * <p>La rétractation et l'annulation par le garage vivent dans la même table
+     * ({@code demande_annulation}, origine MEMBRE ou GARAGE) mais n'ont pas la même base :
+     * la première est imposée par le Code de droit économique (livre VI), la seconde exécute
+     * le contrat (CGV, articles 5 et 6). Une seule ligne aurait déclaré une base fausse pour
+     * l'une des deux.</p>
      */
     private static final List<String> FINALITES = List.of(
-            "compte", "reservation", "agenda", "intervention", "vente", "devis", "messagerie",
-            "comptabilite", "communication", "marketing", "securite");
+            "compte", "reservation", "agenda", "intervention", "vente", "retractation",
+            "annulation-garage", "devis", "messagerie", "comptabilite", "communication", "marketing",
+            "securite", "statut-compte");
 
     /** Catégories de données traitées, alignées sur les sections de l'export. */
     private static final List<String> CATEGORIES = List.of(
             "identification", "coordonnees", "vehicule", "atelier",
-            "commande", "connexion", "consentement");
+            "commande", "retractation", "connexion", "statut-compte", "consentement");
 
     /**
      * Sous-traitants et destinataires effectivement mobilisés : Mollie pour le
@@ -63,7 +70,8 @@ public class CatalogueTraitements {
             List.of("mollie", "brevo", "hebergeur", "cloudflare", "hibp");
 
     private static final List<String> CONSERVATIONS = List.of(
-            "compte", "comptable", "atelier", "devis", "messagerie", "agenda", "consentement", "connexion");
+            "compte", "comptable", "retractation", "atelier", "devis", "messagerie", "agenda", "consentement",
+            "connexion", "statut-compte");
 
     /**
      * Droits rappeles. Au-delà des cinq droits materiels, le retrait du
