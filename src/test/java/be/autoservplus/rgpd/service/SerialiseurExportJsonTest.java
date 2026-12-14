@@ -43,7 +43,7 @@ class SerialiseurExportJsonTest {
                                 Instant.parse("2026-03-01T08:00:00Z"),
                                 Instant.parse("2026-03-01T08:05:00Z"), null, null,
                                 new BigDecimal("39.98"), new BigDecimal("8.40"),
-                                new BigDecimal("48.38"), List.of())),
+                                new BigDecimal("48.38"), List.of(), List.of(), List.of(), List.of(), List.of())),
                         List.of(new ExportDonnees.FactureExport("2026-0007",
                                 Instant.parse("2026-03-01T08:05:00Z"),
                                 new BigDecimal("39.98"), new BigDecimal("8.40"),
@@ -55,7 +55,7 @@ class SerialiseurExportJsonTest {
                                 Instant.parse("2026-08-20T06:00:00Z"), true,
                                 Instant.parse("2026-08-19T10:00:00Z"), null, (short) 0, null,
                                 null, false, null, List.of()),
-                        List.of()),
+                        List.of(), List.of()),
                 new InformationsTraitement("Responsable", List.of(), List.of(), List.of(),
                         List.of(), List.of(), "Exercice", "Note"),
                 new ExportDonnees.Exclusions("mot de passe", "carte", "secrets"));

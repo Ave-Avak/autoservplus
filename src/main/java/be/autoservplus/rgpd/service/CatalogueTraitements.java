@@ -163,6 +163,15 @@ public class CatalogueTraitements {
                 msg("rgpd.export.exclusion.secrets", langue));
     }
 
+    /**
+     * Auteur d'une action restituée par l'export : le membre lui-même, ou le garage, qui parle
+     * d'une seule voix. L'administrateur n'est jamais nommé : son identité n'est pas une donnée
+     * du membre.
+     */
+    public String auteur(boolean parLeMembre, Locale langue) {
+        return msg(parLeMembre ? "rgpd.export.auteur.vous" : "rgpd.export.auteur.garage", langue);
+    }
+
     private String msg(String cle, Locale langue) {
         return messages.getMessage(cle, null, langue);
     }

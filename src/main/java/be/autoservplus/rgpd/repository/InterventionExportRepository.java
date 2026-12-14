@@ -1,5 +1,7 @@
 package be.autoservplus.rgpd.repository;
 
+import be.autoservplus.intervention.domain.HistoriquePieceIncluse;
+import be.autoservplus.intervention.domain.HistoriqueStatutIntervention;
 import be.autoservplus.intervention.domain.Intervention;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -42,4 +44,22 @@ public interface InterventionExportRepository extends Repository<Intervention, L
             ORDER BY i.id
             """)
     List<Intervention> pourVehicules(@Param("idsVehicules") Collection<Long> idsVehicules);
+
+    /** Chronologie des dossiers, celle que le membre suit à l'écran (V23). Liste non vide. */
+    @Query("""
+            SELECT h FROM HistoriqueStatutIntervention h
+            WHERE h.intervention IN :dossiers
+            ORDER BY h.horodatage, h.id
+            """)
+    List<HistoriqueStatutIntervention> chronologieDe(@Param("dossiers") Collection<Intervention> dossiers);
+
+    /** Journal des pièces incluses des lignes d'intervention (V77). Liste non vide. */
+    @Query("""
+            SELECT h FROM HistoriquePieceIncluse h
+            JOIN FETCH h.piece
+            LEFT JOIN FETCH h.ligne
+            WHERE h.intervention IN :dossiers
+            ORDER BY h.horodatage, h.id
+            """)
+    List<HistoriquePieceIncluse> journalDesPiecesIncluses(@Param("dossiers") Collection<Intervention> dossiers);
 }

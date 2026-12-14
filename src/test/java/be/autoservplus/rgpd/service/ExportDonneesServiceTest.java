@@ -14,6 +14,7 @@ import be.autoservplus.identite.domain.TypeDocumentConsentement;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.EvenementSecuriteCompteRepository;
+import be.autoservplus.identite.repository.HistoriqueStatutUtilisateurRepository;
 import be.autoservplus.identite.repository.ModificationCompteRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.intervention.domain.Intervention;
@@ -120,6 +121,7 @@ class ExportDonneesServiceTest {
     @Mock private StockageMedia stockage;
     @Mock private EvenementSecuriteCompteRepository evenementsSecurite;
     @Mock private ModificationCompteRepository modificationsCompte;
+    @Mock private HistoriqueStatutUtilisateurRepository statutsCompte;
     @Mock private PasswordEncoder encodeur;
 
     private ExportDonneesService service;
@@ -142,7 +144,7 @@ class ExportDonneesServiceTest {
         registre = new RegistreExportsRecents(horloge);
         service = new ExportDonneesService(utilisateurs, vehicules, rendezVous, abonnementsAgenda, interventions,
                 commandes, factures, devis, fils, notificationsExport, avisExport, consentements, paniers, panierExport, photos, stockage, evenementsSecurite,
-                modificationsCompte, new CatalogueTraitements(messages,
+                modificationsCompte, statutsCompte, new CatalogueTraitements(messages,
                         new HebergeurPlateforme("Railway Corporation", "San Francisco", "https://railway.com", true)), serialiseur, registre, encodeur, horloge);
 
         marie = new Utilisateur(EMAIL, EMPREINTE, "Dupont", "Marie", TypeUtilisateur.MEMBRE);

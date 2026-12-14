@@ -48,6 +48,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -123,6 +124,7 @@ class ExportDonneesIT extends SocleIntegration {
     @Autowired private FactureService facturation;
     @Autowired private DevisRepository devis;
     @Autowired private ConversationRepository conversations;
+    @Autowired private JdbcTemplate jdbc;
 
     private final ObjectMapper lecteur = new ObjectMapper();
 
@@ -348,6 +350,99 @@ class ExportDonneesIT extends SocleIntegration {
 
         assertThat(racine.path("exclusions").path("donnees_bancaires").asText())
                 .containsIgnoringCase("carte bancaire");
+    }
+
+    /**
+     * Les sept tables que l'export ne lisait pas (art. 15) : paiement, rétractation et
+     * correction du garage avec leur commande, créneau retenu comme « créneau choisi »,
+     * chronologie et journal des pièces incluses avec leur dossier, changements de statut avec
+     * le compte. L'administrateur qui a agi n'est jamais nommé.
+     */
+    @Test
+    @WithMockUser(username = "nora@exemple.be")
+    @DisplayName("paiements, rétractations, corrections, créneaux, chronologie et statuts du compte sortent, sans nommer l'administrateur")
+    void suitesDeLaCommandeDuDossierEtDuCompte() throws Exception {
+        Utilisateur nora = membreComplet("nora@exemple.be", MDP_MARIE, "5-NOR-001", "Skoda",
+                "NORA", "81.240.10.11", Instant.parse("2026-06-14T08:00:00Z"));
+        Utilisateur chef = utilisateurs.save(new Utilisateur("chef-export@exemple.be",
+                encodeur.encode(MDP_JEAN), "Garagiste", "Albertine", TypeUtilisateur.ADMINISTRATEUR));
+        utilisateurs.flush();
+        Long commande = jdbc.queryForObject("SELECT id FROM commande WHERE numero = 'CMD-NORA'", Long.class);
+        Long dossier = jdbc.queryForObject("SELECT id FROM intervention WHERE numero = 'INT-NORA'", Long.class);
+        Long vehicule = jdbc.queryForObject("SELECT id FROM vehicule WHERE plaque = '5-NOR-001'", Long.class);
+
+        jdbc.update("""
+                INSERT INTO paiement (commande_id, cle_idempotence, montant, statut, methode, reference_mollie,
+                                      date_finalisation)
+                VALUES (?, 'idem-it-nora', 48.38, 'REUSSI', 'bancontact', 'tr_IT_NORA', now())""", commande);
+        jdbc.update("""
+                INSERT INTO demande_annulation (commande_id, statut, motif_membre, motif_decision, decide_par, decide_le)
+                VALUES (?, 'REFUSEE', 'Je me suis trompé de modèle', 'Pièce déjà montée', ?, now())""",
+                commande, chef.getId());
+        jdbc.update("""
+                INSERT INTO historique_modification_commande (commande_id, champ, valeur_avant, valeur_apres, horodatage, auteur_id)
+                VALUES (?, 'DATE_REMISE', NULL, '2026-03-02', now(), ?)""", commande, chef.getId());
+        jdbc.update("""
+                INSERT INTO retenue_creneau (commande_id, vehicule_id, membre_id, poste_id, debut, fin, liberee_le, motif_liberation)
+                VALUES (?, ?, ?, ?, '2026-06-20T08:00:00Z', '2026-06-20T09:00:00Z', now(), 'PAYEE')""",
+                commande, vehicule, nora.getId(), poste.getId());
+        jdbc.update("""
+                INSERT INTO historique_statut_intervention (intervention_id, statut_avant, statut_apres, horodatage, auteur_id, motif)
+                VALUES (?, 'PLANIFIEE', 'EN_COURS', '2026-06-14T08:05:00Z', ?, NULL),
+                       (?, 'ATTENTE_VALIDATION_MEMBRE', 'EN_COURS', '2026-06-14T09:00:00Z', ?, 'ACCORD_EMAIL')""",
+                dossier, chef.getId(), dossier, nora.getId());
+        jdbc.update("""
+                INSERT INTO historique_piece_incluse (intervention_id, piece_id, evenement, quantite_avant, quantite_apres,
+                                                      horodatage, auteur_id)
+                VALUES (?, ?, 'AJOUT', NULL, 2, now(), ?)""", dossier, plaquettes.getId(), chef.getId());
+        jdbc.update("""
+                INSERT INTO historique_statut_utilisateur (utilisateur_id, statut_avant, statut_apres, horodatage, auteur_id, motif)
+                VALUES (?, 'ACTIF', 'SUSPENDU', '2026-04-01T08:00:00Z', ?, 'Impayé signalé au comptoir'),
+                       (?, 'SUSPENDU', 'ACTIF', '2026-04-02T08:00:00Z', ?, NULL)""",
+                nora.getId(), chef.getId(), nora.getId(), chef.getId());
+
+        String document = exporter(MDP_MARIE);
+        JsonNode donnees = lecteur.readTree(document).path("donnees_personnelles");
+
+        JsonNode suite = donnees.path("commandes").get(0);
+        JsonNode paiement = suite.path("paiements").get(0);
+        assertThat(paiement.path("reference_prestataire").asText()).isEqualTo("tr_IT_NORA");
+        assertThat(paiement.path("moyen").asText()).isEqualTo("bancontact");
+        assertThat(paiement.path("statut").asText()).isEqualTo("REUSSI");
+        assertThat(paiement.path("montant").decimalValue()).isEqualByComparingTo("48.38");
+        JsonNode retractation = suite.path("retractations").get(0);
+        assertThat(retractation.path("motif_membre").asText()).isEqualTo("Je me suis trompé de modèle");
+        assertThat(retractation.path("motif_decision").asText()).isEqualTo("Pièce déjà montée");
+        assertThat(retractation.path("decide_par").asText()).isEqualTo("le garage");
+        JsonNode correction = suite.path("modifications_par_le_garage").get(0);
+        assertThat(correction.path("champ").asText()).isEqualTo("DATE_REMISE");
+        assertThat(correction.path("valeur_apres").asText()).isEqualTo("2026-03-02");
+        assertThat(correction.path("auteur").asText()).isEqualTo("le garage");
+        JsonNode creneau = suite.path("creneaux_choisis").get(0);
+        assertThat(creneau.path("vehicule").asText()).isEqualTo("5-NOR-001");
+        assertThat(creneau.path("debut").asText()).isEqualTo("2026-06-20T08:00:00Z");
+        assertThat(creneau.path("motif_liberation").asText()).isEqualTo("PAYEE");
+
+        JsonNode intervention = donnees.path("interventions").get(0);
+        JsonNode chronologie = intervention.path("chronologie");
+        assertThat(chronologie.size()).isEqualTo(2);
+        assertThat(chronologie.get(0).path("auteur").asText()).isEqualTo("le garage");
+        assertThat(chronologie.get(1).path("motif").asText()).isEqualTo("ACCORD_EMAIL");
+        assertThat(chronologie.get(1).path("auteur").asText()).isEqualTo("vous");
+        JsonNode journal = intervention.path("journal_des_pieces_incluses").get(0);
+        assertThat(journal.path("piece").asText()).isEqualTo("Plaquettes avant");
+        assertThat(journal.path("evenement").asText()).isEqualTo("AJOUT");
+        assertThat(journal.path("quantite_apres").asInt()).isEqualTo(2);
+
+        JsonNode statuts = donnees.path("changements_de_statut_du_compte");
+        assertThat(statuts.size()).isEqualTo(2);
+        assertThat(statuts.get(0).path("statut_apres").asText()).isEqualTo("SUSPENDU");
+        assertThat(statuts.get(0).path("motif").asText()).isEqualTo("Impayé signalé au comptoir");
+        assertThat(statuts.get(0).path("auteur").asText()).isEqualTo("le garage");
+
+        assertThat(document).as("l'administrateur n'est jamais nommé")
+                .doesNotContain("chef-export@exemple.be").doesNotContain("Albertine").doesNotContain("Garagiste");
+        assertThat(document).as("la clé d'idempotence est une clé technique").doesNotContain("idem-it-nora");
     }
 
     @Test

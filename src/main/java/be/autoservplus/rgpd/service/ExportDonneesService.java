@@ -3,11 +3,14 @@ package be.autoservplus.rgpd.service;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.galerie.domain.Photo;
 import be.autoservplus.identite.domain.Consentement;
+import be.autoservplus.identite.domain.HistoriqueStatutUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.EvenementSecuriteCompteRepository;
+import be.autoservplus.identite.repository.HistoriqueStatutUtilisateurRepository;
 import be.autoservplus.identite.repository.ModificationCompteRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.intervention.domain.Intervention;
+import be.autoservplus.reservation.domain.RetenueCreneau;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.rgpd.repository.AbonnementAgendaExportRepository;
 import be.autoservplus.rgpd.repository.AjoutAuPanier;
@@ -42,11 +45,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -140,6 +145,7 @@ public class ExportDonneesService {
     private final StockageMedia stockage;
     private final EvenementSecuriteCompteRepository evenementsSecurite;
     private final ModificationCompteRepository modificationsCompte;
+    private final HistoriqueStatutUtilisateurRepository statutsCompte;
     private final CatalogueTraitements catalogue;
     private final SerialiseurExportJson serialiseur;
     private final RegistreExportsRecents registre;
@@ -164,6 +170,7 @@ public class ExportDonneesService {
                                 StockageMedia stockage,
                                 EvenementSecuriteCompteRepository evenementsSecurite,
                                 ModificationCompteRepository modificationsCompte,
+                                HistoriqueStatutUtilisateurRepository statutsCompte,
                                 CatalogueTraitements catalogue,
                                 SerialiseurExportJson serialiseur,
                                 RegistreExportsRecents registre,
@@ -187,6 +194,7 @@ public class ExportDonneesService {
         this.stockage = stockage;
         this.evenementsSecurite = evenementsSecurite;
         this.modificationsCompte = modificationsCompte;
+        this.statutsCompte = statutsCompte;
         this.catalogue = catalogue;
         this.serialiseur = serialiseur;
         this.registre = registre;
@@ -293,6 +301,12 @@ public class ExportDonneesService {
         List<Vehicule> parc = vehicules.pourMembre(membre.getId());
         Map<Long, String> plaques = parc.stream()
                 .collect(Collectors.toMap(Vehicule::getId, Vehicule::getPlaque));
+        // L'auteur d'une action est le membre lui-même ou le garage, jamais un administrateur
+        // nommé. Une action sans auteur vient d'un traitement du garage (échéance, relance).
+        String garage = catalogue.auteur(false, langue);
+        String vous = catalogue.auteur(true, langue);
+        Function<Utilisateur, String> auteur =
+                qui -> qui != null && membre.getId().equals(qui.getId()) ? vous : garage;
 
         return new ExportDonnees(
                 Instant.now(horloge),
@@ -300,7 +314,7 @@ public class ExportDonneesService {
                         ExportDonnees.ProfilExport.de(membre, preuves),
                         parc.stream().map(ExportDonnees.VehiculeExport::de).toList(),
                         panierEnCours(email),
-                        commandesAvecLignes(email),
+                        commandesAvecLignes(email, plaques, garage, auteur),
                         facturesAvecEncaissements(email),
                         devis.pourMembre(email).stream()
                                 .map(ExportDonnees.DevisExport::de)
@@ -311,7 +325,7 @@ public class ExportDonneesService {
                         abonnementsAgenda.pourMembre(email).stream()
                                 .map(ExportDonnees.AbonnementAgendaExport::de)
                                 .toList(),
-                        interventionsDuParc(plaques, joints),
+                        interventionsDuParc(plaques, joints, auteur),
                         fils.pourMembre(email).stream().map(ExportDonnees.FilExport::de).toList(),
                         notificationsExport.pourMembre(email).stream()
                                 .map(ExportDonnees.NotificationExport::de)
@@ -322,6 +336,12 @@ public class ExportDonneesService {
                                 evenementsSecurite.evenementsDe(membre.getId())),
                         modificationsCompte.historiqueDe(membre.getId()).stream()
                                 .map(ExportDonnees.ModificationCompteExport::de)
+                                .toList(),
+                        statutsCompte.historiqueDe(membre.getId()).stream()
+                                .sorted(Comparator.comparing(HistoriqueStatutUtilisateur::getHorodatage)
+                                        .thenComparing(HistoriqueStatutUtilisateur::getId))
+                                .map(changement -> ExportDonnees.ChangementStatutCompteExport.de(changement,
+                                        auteur.apply(changement.getAuteur())))
                                 .toList()),
                 catalogue.informationsTraitement(langue),
                 catalogue.exclusions(langue));
@@ -335,17 +355,33 @@ public class ExportDonneesService {
      * plutôt que de soumettre un {@code IN ()} vide à la base.
      */
     private List<ExportDonnees.InterventionExport> interventionsDuParc(Map<Long, String> plaques,
-                                                                      Map<String, String> joints) {
+                                                                      Map<String, String> joints,
+                                                                      Function<Utilisateur, String> auteur) {
         if (plaques.isEmpty()) {
             return List.of();
         }
         List<Intervention> dossiers = interventions.pourVehicules(plaques.keySet());
+        if (dossiers.isEmpty()) {
+            return List.of();
+        }
         Map<Long, List<ExportDonnees.PhotoExport>> photosParIntervention =
                 photosDesInterventions(dossiers, joints);
+        Map<Long, List<ExportDonnees.EtapeDossierExport>> chronologies = interventions.chronologieDe(dossiers)
+                .stream()
+                .collect(Collectors.groupingBy(etape -> etape.getIntervention().getId(),
+                        Collectors.mapping(etape -> ExportDonnees.EtapeDossierExport.de(etape,
+                                auteur.apply(etape.getAuteur())), Collectors.toList())));
+        Map<Long, List<ExportDonnees.JournalPieceIncluseExport>> journaux = interventions
+                .journalDesPiecesIncluses(dossiers).stream()
+                .collect(Collectors.groupingBy(entree -> entree.getIntervention().getId(),
+                        Collectors.mapping(entree -> ExportDonnees.JournalPieceIncluseExport.de(entree,
+                                auteur.apply(entree.getAuteur())), Collectors.toList())));
         return dossiers.stream()
                 .map(intervention -> ExportDonnees.InterventionExport.de(intervention,
                         plaque(plaques, intervention.getVehicule()),
-                        photosParIntervention.getOrDefault(intervention.getId(), List.of())))
+                        photosParIntervention.getOrDefault(intervention.getId(), List.of()),
+                        chronologies.getOrDefault(intervention.getId(), List.of()),
+                        journaux.getOrDefault(intervention.getId(), List.of())))
                 .toList();
     }
 
@@ -421,9 +457,10 @@ public class ExportDonneesService {
     }
 
     /**
-     * Commandes du membre, chacune avec ses lignes. Les lignes de toutes les
-     * commandes sont ramenées en une seule requête puis regroupées en mémoire :
-     * deux requêtes au total, quel que soit le nombre de commandes.
+     * Commandes du membre, chacune avec ses lignes, ses créneaux choisis, ses paiements, ses
+     * rétractations et les corrections du garage. Chaque nature est ramenée en une seule
+     * requête pour toutes les commandes, puis regroupée en mémoire : le nombre de requêtes ne
+     * dépend pas du nombre de commandes.
      *
      * <p>Le cas « aucune commande » sort avant la seconde requête : un
      * {@code IN ()} vide n'a pas de sens et n'a pas à être soumis à la base.
@@ -439,7 +476,9 @@ public class ExportDonneesService {
                 .toList();
     }
 
-    private List<ExportDonnees.CommandeExport> commandesAvecLignes(String email) {
+    private List<ExportDonnees.CommandeExport> commandesAvecLignes(String email, Map<Long, String> plaques,
+                                                                   String garage,
+                                                                   Function<Utilisateur, String> auteur) {
         List<Commande> commandesDuMembre = commandes.pourMembre(email);
         if (commandesDuMembre.isEmpty()) {
             return List.of();
@@ -447,10 +486,35 @@ public class ExportDonneesService {
         Map<Long, List<LignePanier>> lignesParCommande = commandes.lignesDe(commandesDuMembre)
                 .stream()
                 .collect(Collectors.groupingBy(ligne -> ligne.getCommande().getId()));
+        Map<Long, List<ExportDonnees.CreneauChoisiExport>> creneaux = commandes
+                .creneauxChoisisDe(commandesDuMembre.stream().map(Commande::getId).toList()).stream()
+                .collect(Collectors.groupingBy(RetenueCreneau::getCommandeId,
+                        Collectors.mapping(retenue -> ExportDonnees.CreneauChoisiExport.de(retenue,
+                                plaques.get(retenue.getVehiculeId())), Collectors.toList())));
+        Map<Long, List<ExportDonnees.PaiementExport>> paiements = commandes.paiementsDe(commandesDuMembre)
+                .stream()
+                .collect(Collectors.groupingBy(paiement -> paiement.getCommande().getId(),
+                        Collectors.mapping(paiement -> ExportDonnees.PaiementExport.de(paiement, garage),
+                                Collectors.toList())));
+        Map<Long, List<ExportDonnees.RetractationExport>> retractations = commandes
+                .retractationsDe(commandesDuMembre).stream()
+                .collect(Collectors.groupingBy(demande -> demande.getCommande().getId(),
+                        Collectors.mapping(demande -> ExportDonnees.RetractationExport.de(demande, garage),
+                                Collectors.toList())));
+        Map<Long, List<ExportDonnees.ModificationCommandeExport>> modifications = commandes
+                .modificationsDe(commandesDuMembre).stream()
+                .collect(Collectors.groupingBy(modification -> modification.getCommande().getId(),
+                        Collectors.mapping(modification -> ExportDonnees.ModificationCommandeExport.de(
+                                modification, auteur.apply(modification.getAuteur())), Collectors.toList())));
 
         return commandesDuMembre.stream()
                 .map(commande -> ExportDonnees.CommandeExport.de(commande,
-                        lignesParCommande.getOrDefault(commande.getId(), List.of())))
+                        lignesParCommande.getOrDefault(commande.getId(), List.of()),
+                        new ExportDonnees.SuiteDeCommande(
+                                creneaux.getOrDefault(commande.getId(), List.of()),
+                                paiements.getOrDefault(commande.getId(), List.of()),
+                                retractations.getOrDefault(commande.getId(), List.of()),
+                                modifications.getOrDefault(commande.getId(), List.of()))))
                 .toList();
     }
 }
