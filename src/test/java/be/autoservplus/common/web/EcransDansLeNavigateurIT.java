@@ -1080,6 +1080,11 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
             PlaywrightAssertions.assertThat(carte).isVisible();
             assertThat(attendu).contains("10");
             assertThat(page.locator(".accueil-ouverture__accroche").textContent()).contains("10");
+            if (!"en".equals(langue)) {
+                // Espace insécable : « 10 % » ne se coupe pas en fin de ligne. L'anglais écrit « 10% ».
+                assertThat(attendu).contains("10\u00A0%");
+                assertThat(page.locator(".accueil-ouverture__accroche").textContent()).contains("10\u00A0%");
+            }
             assertThat(debordement(page)).as("accueil en %s à %d px", langue, largeur).isNull();
             Navigateur.garder(page, "accueil-accord-" + langue);
         });
