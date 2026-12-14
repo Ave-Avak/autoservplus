@@ -1062,6 +1062,34 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         }
     }
 
+    /**
+     * L'engagement de l'accueil sur les travaux ajoutés dit la règle de RM-15 telle qu'elle est :
+     * au-delà de 10 % du devis initial, rien sans l'accord du client. En français, en
+     * néerlandais et en anglais, à 320 et 1280 px, la carte le dit en entier sans faire
+     * déborder la page.
+     */
+    @ParameterizedTest(name = "{0} à {1} px")
+    @MethodSource("languesEtLargeursDeLAccord")
+    @DisplayName("accueil : l'engagement sur les travaux ajoutés cite le seuil de 10 %, sans débordement")
+    void engagementDeLAccordAuSeuil(String langue, int largeur) {
+        navigateur.parcourir("accord-" + langue + "-" + largeur, largeur, null, contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/?lang=" + langue);
+            String attendu = messages.getMessage("accueil.garantie.accord.texte", null, Locale.forLanguageTag(langue));
+            Locator carte = page.locator(".accueil-garanties__liste li", new Page.LocatorOptions().setHasText(attendu));
+            PlaywrightAssertions.assertThat(carte).isVisible();
+            assertThat(attendu).contains("10");
+            assertThat(page.locator(".accueil-ouverture__accroche").textContent()).contains("10");
+            assertThat(debordement(page)).as("accueil en %s à %d px", langue, largeur).isNull();
+            Navigateur.garder(page, "accueil-accord-" + langue);
+        });
+    }
+
+    static Stream<Arguments> languesEtLargeursDeLAccord() {
+        return Stream.of("fr", "nl", "en").flatMap(langue ->
+                Stream.of(ETROIT, LARGE).map(largeur -> Arguments.of(langue, largeur)));
+    }
+
     /** À 320 px, les heures d'un jour ne laissent aucune heure seule sur sa ligne. */
     @Test
     @DisplayName("créneaux de l'accueil à 320 px : aucune heure seule sur sa ligne")
