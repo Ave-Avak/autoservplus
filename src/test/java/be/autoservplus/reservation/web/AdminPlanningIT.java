@@ -351,6 +351,25 @@ class AdminPlanningIT extends SocleIntegration {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM indisponibilite", Long.class)).isZero();
         }
 
+        /**
+         * Une retenue de créneau n'est jamais supprimée, seulement libérée, et sa clé vers le poste
+         * est en RESTRICT (V993). L'écran proposait la suppression définitive d'un poste qui n'en
+         * portait qu'une, puis la base la refusait.
+         */
+        @Test
+        @DisplayName("RM-29 : un poste qui ne porte qu'un créneau retenu par une commande n'est que désactivé")
+        void desactivationSiCreneauRetenu() throws Exception {
+            retenueSur(pont2, JEUDI, 10);
+
+            mvc.perform(admin(get("/admin/planning/postes/" + pont2.getReference() + "/supprimer")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("seule la désactivation est proposée")))
+                    .andExpect(content().string(not(containsString("Oui, supprimer définitivement"))));
+            mvc.perform(admin(post("/admin/planning/postes/" + pont2.getReference() + "/supprimer")))
+                    .andExpect(status().is3xxRedirection());
+            assertThat(postes.findByReference(pont2.getReference())).as("refusé au POST forgé").isPresent();
+        }
+
         @Test
         @DisplayName("RM-29 : un poste référencé n'est que désactivé, et ses rendez-vous à venir sont listés")
         void desactivationSiReference() throws Exception {

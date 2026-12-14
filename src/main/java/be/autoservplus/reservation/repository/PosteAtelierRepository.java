@@ -24,11 +24,17 @@ public interface PosteAtelierRepository extends JpaRepository<PosteAtelier, Long
     boolean existsByLibelleIgnoreCaseAndReferenceNot(String libelle, UUID reference);
 
     /**
-     * Nombre de rendez-vous qui référencent le poste, supprimés logiquement compris
-     * (RM-29). Requête native, miroir de la seule FK {@code ON DELETE RESTRICT} vers
-     * {@code poste_atelier}, {@code rdv_poste_id_fkey}. Les indisponibilités du poste,
-     * en {@code ON DELETE CASCADE}, ne bloquent pas : elles n'ont pas de sens sans lui.
+     * Nombre de lignes qui référencent le poste (RM-29) : rendez-vous, supprimés logiquement
+     * compris, et créneaux retenus par une commande (V993), libérés compris. Une retenue n'est
+     * jamais supprimée : oubliée ici, elle laissait proposer une suppression que la clé
+     * {@code RESTRICT} refusait ensuite. Les indisponibilités du poste, en
+     * {@code ON DELETE CASCADE}, ne comptent pas : elles n'ont pas de sens sans lui.
+     * {@code DecomptesDesSuppressionsDefinitivesIT} lit {@code pg_constraint} et échoue si
+     * une clé étrangère vers {@code poste_atelier} manque à cette requête.
      */
-    @Query(value = "SELECT count(*) FROM rdv WHERE poste_id = :id", nativeQuery = true)
-    long nombreRendezVous(@Param("id") Long id);
+    @Query(value = """
+            SELECT (SELECT count(*) FROM rdv             WHERE poste_id = :id)
+                 + (SELECT count(*) FROM retenue_creneau WHERE poste_id = :id)
+            """, nativeQuery = true)
+    long nombreReferences(@Param("id") Long id);
 }

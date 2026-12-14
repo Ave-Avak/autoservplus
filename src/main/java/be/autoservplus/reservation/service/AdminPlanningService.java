@@ -232,26 +232,27 @@ public class AdminPlanningService {
     public PropositionRetraitPoste propositionRetraitPoste(UUID reference) {
         PosteAtelier poste = chargerPoste(reference);
         return new PropositionRetraitPoste(poste.getReference(), poste.getLibelle(),
-                postes.nombreRendezVous(poste.getId()), poste.isActif());
+                postes.nombreReferences(poste.getId()), poste.isActif());
     }
 
     /**
-     * Supprime physiquement un poste qu'aucun rendez-vous ne référence (RM-29). Ses
-     * indisponibilités partent avec lui ({@code ON DELETE CASCADE}).
+     * Supprime physiquement un poste qu'aucun rendez-vous ni créneau retenu ne référence
+     * (RM-29). Ses indisponibilités partent avec lui ({@code ON DELETE CASCADE}).
      *
-     * @throws RefusPlanning si un rendez-vous le référence, seule la désactivation est alors permise
+     * @throws RefusPlanning si un rendez-vous ou un créneau retenu le référence, seule la
+     *                       désactivation est alors permise
      */
     @Transactional
     public void supprimerDefinitivementPoste(UUID reference) {
         PosteAtelier poste = chargerPoste(reference);
-        if (postes.nombreRendezVous(poste.getId()) > 0) {
+        if (postes.nombreReferences(poste.getId()) > 0) {
             throw retraitRefuse(poste);
         }
         try {
             postes.delete(poste);
             postes.flush();
         } catch (DataIntegrityViolationException e) {
-            // Rendez-vous apparu entre le comptage et la suppression : la FK RESTRICT
+            // Rendez-vous ou retenue apparu entre le comptage et la suppression : la FK RESTRICT
             // refuse, seconde ligne de défense de RM-29, traduite en refus plutôt qu'en 500.
             throw retraitRefuse(poste);
         }
@@ -483,7 +484,7 @@ public class AdminPlanningService {
 
     private static RefusPlanning retraitRefuse(PosteAtelier poste) {
         return new RefusPlanning(null, "admin.planning.poste.erreur.reference",
-                "Le poste « %s » est référencé par des rendez-vous : seule la désactivation est permise."
+                "Le poste « %s » est référencé par des rendez-vous ou des créneaux retenus : seule la désactivation est permise."
                         .formatted(poste.getLibelle()));
     }
 
