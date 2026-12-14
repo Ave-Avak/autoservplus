@@ -36,7 +36,8 @@ public record ArticlePublic(
 
     public static ArticlePublic de(ArticleVue vue, Map<String, Lien> liens) {
         return new ArticlePublic(vue.reference(), vue.code(), vue.libelle(), vue.description(),
-                vue.rayon(), vue.categorie(), vue.marque(), vue.prixHtva(), vue.prixTvac(), vue.disponible(),
+                vue.rayon(), vue.categorie(), vue.marque(), Montants.deuxDecimales(vue.prixHtva()),
+                Montants.deuxDecimales(vue.prixTvac()), vue.disponible(),
                 liens);
     }
 }

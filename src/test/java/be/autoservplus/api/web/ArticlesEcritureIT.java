@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -182,6 +183,25 @@ class ArticlesEcritureIT extends SocleIntegration {
         mvc.perform(avecClef(post(ARTICLES), corps(code, "Autre libellé", "10.00")))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(PROBLEME));
+    }
+
+    @Test
+    @DisplayName("idempotence : la réponse rejouée est identique octet pour octet, montants à deux décimales")
+    void rejeuIdentique() throws Exception {
+        String code = code();
+        String cle = UUID.randomUUID().toString();
+        // Prix à une décimale : la première réponse le lit dans la requête, le rejeu en base.
+        String premiere = mvc.perform(avecClef(post(ARTICLES), corps(code, "Plaquettes arrière", "39.9"))
+                        .header("Idempotency-Key", cle))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String rejouee = mvc.perform(avecClef(post(ARTICLES), corps(code, "Plaquettes arrière", "39.9"))
+                        .header("Idempotency-Key", cle))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(rejouee).isEqualTo(premiere);
+        assertThat(premiere).contains("\"prixHtva\":39.90", "\"prixTvac\":48.28");
     }
 
     @Test

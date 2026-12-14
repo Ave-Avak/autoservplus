@@ -41,7 +41,9 @@ public record PrestationPublique(
 
     public static PrestationPublique de(ArticleVue vue, Map<String, Lien> liens) {
         return new PrestationPublique(vue.reference(), vue.code(), vue.libelle(),
-                vue.description(), vue.categorie(), vue.prixHtva(), vue.prixTvac(),
-                vue.dureeMinutes(), vue.unite(), vue.prixPoseSeuleHtva(), vue.prixPoseSeuleTvac(), liens);
+                vue.description(), vue.categorie(), Montants.deuxDecimales(vue.prixHtva()),
+                Montants.deuxDecimales(vue.prixTvac()), vue.dureeMinutes(), vue.unite(),
+                Montants.deuxDecimales(vue.prixPoseSeuleHtva()), Montants.deuxDecimales(vue.prixPoseSeuleTvac()),
+                liens);
     }
 }
