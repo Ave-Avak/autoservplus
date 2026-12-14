@@ -126,8 +126,10 @@ class AdminRdvTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("Administration des rendez-vous")))
                 .andExpect(content().string(containsString("Demandes en attente")))
                 .andExpect(content().string(containsString("Rendez-vous du jour à traiter")))
-                // Chaque montant du back-office dit s'il est TVA comprise ou non.
-                .andExpect(content().string(containsString("€ TVAC</p>")));
+                // Une ligne par demande, le montant sous un en-tête qui dit s'il est TVA comprise.
+                .andExpect(content().string(containsString("<caption id=\"legende-en-attente\"")))
+                .andExpect(content().string(containsString(">Montant TVAC</th>")))
+                .andExpect(content().string(containsString("/admin/rendez-vous/" + reference + "/confirmer")));
     }
 
     @Test

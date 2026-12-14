@@ -94,7 +94,7 @@ class AdminInterventionTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<h1>Interventions</h1>")))
                 // Le numéro du dossier mène au dossier (règle 10 des écrans).
-                .andExpect(content().string(containsString("<h2><a href=\"/admin/interventions/" + reference + "\"")));
+                .andExpect(content().string(containsString("<td><a href=\"/admin/interventions/" + reference + "\"")));
     }
 
     @Test

@@ -1025,6 +1025,43 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         });
     }
 
+    /**
+     * Listes des interventions et des demandes de rendez-vous du back-office en tableau, à 320
+     * et 1280 px : une ligne par élément, son lien de détail ou ses actions au bout de la
+     * ligne. Le tableau défile dans son conteneur, la page ne déborde pas, axe-core ne relève
+     * aucune violation bloquante.
+     */
+    @Test
+    @DisplayName("back-office : interventions et rendez-vous en tableau, une ligne par élément, 320 et 1280 px")
+    void listesDuBackOfficeEnTableau() {
+        for (int largeur : List.of(ETROIT, LARGE)) {
+            navigateur.parcourir("listes-tableau-" + largeur, largeur, session(Role.ADMINISTRATEUR), contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/admin/interventions");
+                Locator lignes = page.locator("#contenu table tbody tr");
+                assertThat(lignes.count()).as("interventions semées").isPositive();
+                for (int i = 0; i < lignes.count(); i++) {
+                    assertThat(lignes.nth(i).locator("a[href^='/admin/interventions/']").count())
+                            .as("numéro et détail de la ligne %d", i).isEqualTo(2);
+                    assertThat(lignes.nth(i).locator(".badge-statut").count()).isEqualTo(1);
+                }
+                assertThat(controlerLaPageAffichee(page, "/admin/interventions", largeur, Role.ADMINISTRATEUR, true))
+                        .as("interventions à %d px", largeur).isEmpty();
+                Navigateur.garder(page, "liste-interventions");
+
+                page.navigate("/admin/rendez-vous");
+                assertThat(page.locator("#contenu .grille-articles").count()).as("plus de cartes").isZero();
+                for (Locator ligne : page.locator("#contenu table tbody tr").all()) {
+                    assertThat(ligne.locator("a[href^='/admin/rendez-vous/']").count()).as("lien du numéro")
+                            .isGreaterThanOrEqualTo(1);
+                }
+                assertThat(controlerLaPageAffichee(page, "/admin/rendez-vous", largeur, Role.ADMINISTRATEUR, true))
+                        .as("rendez-vous à %d px", largeur).isEmpty();
+                Navigateur.garder(page, "liste-rendez-vous");
+            });
+        }
+    }
+
     /** À 320 px, les heures d'un jour ne laissent aucune heure seule sur sa ligne. */
     @Test
     @DisplayName("créneaux de l'accueil à 320 px : aucune heure seule sur sa ligne")
