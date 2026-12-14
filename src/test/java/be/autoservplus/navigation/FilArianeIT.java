@@ -2,6 +2,7 @@ package be.autoservplus.navigation;
 
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,9 +67,10 @@ class FilArianeIT extends SocleIntegration {
     void libelleDynamique() throws Exception {
         var prestation = prestations.findByActifTrueOrderByLibelleAsc().get(0);
         String fil = fil(page("/services/" + prestation.getReference(), null, Locale.FRENCH));
-        assertThat(fil)
-                .contains("<a href=\"/services\">Nos prestations</a>")
-                .contains("<span aria-current=\"page\">" + prestation.getLibelle() + "</span>");
+        assertThat(fil).contains("<a href=\"/services\">Nos prestations</a>");
+        // Texte affiché comparé au libellé : la page échappe l'apostrophe de « Diagnostic
+        // d'une panne » en &#39;, ce qui est du HTML correct.
+        assertThat(Jsoup.parse(fil).select("span[aria-current=page]").text()).isEqualTo(prestation.getLibelle());
     }
 
     @Test
