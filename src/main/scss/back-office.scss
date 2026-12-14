@@ -169,6 +169,24 @@ $input-border-radius-sm: var(--rayon);
   }
 }
 
+// Pied en bas de la fenêtre sur une page courte (postes, plages, paramètres) : le corps est
+// une colonne d'au moins la hauteur de l'écran, et le pied prend la marge restante. Une page
+// longue n'en change pas. main garde toute sa largeur : avec sa marge automatique, un
+// élément flex se serait réduit à la largeur de son contenu.
+body:has(> .entete-back-office) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+
+  > main {
+    width: 100%;
+  }
+
+  > .pied {
+    margin-top: auto;
+  }
+}
+
 // Barre latérale : fixée à gauche, elle reste en place quand la page défile, et défile
 // elle-même si la fenêtre est trop basse pour toutes les sections. Le contenu est décalé
 // de sa largeur.

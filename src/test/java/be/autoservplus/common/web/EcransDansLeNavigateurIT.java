@@ -1303,6 +1303,44 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
     }
 
     /**
+     * Pied du back-office : sur une page courte, il touche le bas de la fenêtre au lieu de
+     * laisser une bande blanche sous lui, la barre latérale descendant jusqu'en bas. Sur une
+     * page longue, il suit le contenu, comme avant.
+     */
+    @ParameterizedTest(name = "{0} px")
+    @ValueSource(ints = {ETROIT, LARGE})
+    @DisplayName("back-office : pied en bas de la fenêtre sur une page courte, après le contenu sur une page longue")
+    void piedDuBackOfficeEnBas(int largeur) {
+        navigateur.parcourir("pied-back-office-" + largeur, largeur, session(Role.ADMINISTRATEUR), contexte -> {
+            Page page = contexte.newPage();
+            for (String ecran : List.of("/admin/planning/postes", "/admin/planning/plages",
+                    "/admin/planning/parametres", "/admin/planning/indisponibilites", "/admin/interventions")) {
+                page.navigate(ecran);
+                double fenetre = page.viewportSize().height;
+                double documentEntier = ((Number) page.evaluate(
+                        "() => document.documentElement.scrollHeight")).doubleValue();
+                var pied = page.locator("footer.pied").boundingBox();
+                var contenu = page.locator("main").boundingBox();
+                assertThat(documentEntier).as("%s : page au moins haute comme la fenêtre", ecran)
+                        .isGreaterThanOrEqualTo(fenetre - 1);
+                assertThat(pied.y + pied.height).as("%s : pied au bas de la page", ecran)
+                        .isCloseTo(documentEntier, within(1.0));
+                assertThat(pied.y).as("%s : pied après le contenu", ecran)
+                        .isGreaterThanOrEqualTo(contenu.y + contenu.height - 1);
+                if (documentEntier > fenetre + 1) {
+                    assertThat(pied.y).as("%s : page longue, pied collé au contenu", ecran)
+                            .isCloseTo(contenu.y + contenu.height, within(1.0));
+                }
+                assertThat(contenu.width).as("%s : contenu sur toute sa largeur", ecran)
+                        .isGreaterThan(largeur == LARGE ? 900.0 : 300.0);
+                assertThat(debordement(page)).as("%s à %d px", ecran, largeur).isNull();
+            }
+            page.navigate("/admin/planning/postes");
+            Navigateur.garder(page, "pied-back-office-postes");
+        });
+    }
+
+    /**
      * Back-office conforme à la Charte graphique (§6.4) : à 1280 px, barre latérale verticale
      * fixée à gauche, qui reste en place au défilement, le contenu à sa droite, l'entrée
      * active marquée. À 320 px, la barre devient un tiroir de Bootstrap qui s'ouvre par le
