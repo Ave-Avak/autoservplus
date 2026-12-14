@@ -87,6 +87,13 @@ public class Avis extends BaseEntity {
     @Column(name = "date_depot", nullable = false, updatable = false)
     private Instant dateDepot;
 
+    /**
+     * Langue du texte : celle de l'interface au dépôt (V1008). Nulle pour un avis dont la
+     * langue n'est pas connue, la page ne pose alors aucun attribut lang.
+     */
+    @Column(name = "langue", length = 2, updatable = false)
+    private String langue;
+
     protected Avis() {
         // requis par JPA
     }
@@ -101,7 +108,7 @@ public class Avis extends BaseEntity {
      * @throws IllegalArgumentException note hors bornes, ou intervention non terminée
      */
     public Avis(Utilisateur membre, Intervention intervention, short note,
-                String commentaire, Instant maintenant) {
+                String commentaire, String langue, Instant maintenant) {
         this.membre = Objects.requireNonNull(membre, "membre");
         this.intervention = Objects.requireNonNull(intervention, "intervention");
         if (note < NOTE_MINIMALE || note > NOTE_MAXIMALE) {
@@ -116,6 +123,7 @@ public class Avis extends BaseEntity {
         }
         this.note = note;
         this.commentaire = normaliser(commentaire);
+        this.langue = langue;
         this.reference = UUID.randomUUID();
         this.publie = true;
         this.signale = false;
@@ -179,6 +187,8 @@ public class Avis extends BaseEntity {
     public Intervention getIntervention() { return intervention; }
     public short getNote() { return note; }
     public String getCommentaire() { return commentaire; }
+
+    public String getLangue() { return langue; }
     public boolean isPublie() { return publie; }
     public boolean isSignale() { return signale; }
     public Instant getDateDepot() { return dateDepot; }

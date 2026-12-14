@@ -1,5 +1,6 @@
 package be.autoservplus.avis.service;
 
+import be.autoservplus.i18n.LanguesSupportees;
 import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.avis.domain.Avis;
 import be.autoservplus.avis.repository.AvisRepository;
@@ -177,8 +178,9 @@ public class AvisService {
         Utilisateur membre = membre(email);
         Intervention intervention = interventionNotable(email, referenceIntervention);
 
-        Avis depose = avis.save(
-                new Avis(membre, intervention, note, commentaire, horloge.instant()));
+        // La langue de l'interface au dépôt est celle dans laquelle le membre vient d'écrire.
+        Avis depose = avis.save(new Avis(membre, intervention, note, commentaire,
+                LanguesSupportees.deLEcran().getLanguage(), horloge.instant()));
         prevenirLeGarage(intervention.getNumero(), intervention.getReference());
         return depose;
     }

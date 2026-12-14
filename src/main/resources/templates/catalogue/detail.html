@@ -90,7 +90,8 @@
                         <!--/* Note en toutes lettres et pas seulement en étoiles : un lecteur
                              d'écran doit pouvoir l'annoncer. */-->
                         <p class="fiche-avis__note" th:text="#{avis.note(${a.note()})}">4 sur 5</p>
-                        <p th:if="${a.aUnCommentaire()}" th:text="${a.commentaire()}">Travail soigné.</p>
+                        <p th:if="${a.aUnCommentaire()}" th:text="${a.commentaire()}"
+                           th:lang="${a.langueSiDifferente(#locale.language)}">Travail soigné.</p>
                         <p class="fiche-avis__auteur">
                             <span th:text="${a.prenomAuteur()}">Marie</span>,
                             <span th:text="${#temporals.format(a.date(), 'd MMMM yyyy')}">23 août 2026</span>

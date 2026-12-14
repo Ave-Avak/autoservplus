@@ -172,7 +172,9 @@
                         </span>
                         <span class="visually-hidden" th:text="#{avis.note(${a.note()})}">5 sur 5</span>
                     </p>
-                    <blockquote class="avis-client__texte">
+                    <!--/* Un avis écrit dans une autre langue que la page porte la sienne (WCAG 3.1.2) :
+                         un lecteur d'écran le prononce alors correctement. */-->
+                    <blockquote class="avis-client__texte" th:lang="${a.langueSiDifferente(#locale.language)}">
                         <p th:text="${a.commentaire()}">Créneau trouvé en deux minutes, voiture prête à l'heure.</p>
                     </blockquote>
                     <p class="avis-client__auteur">

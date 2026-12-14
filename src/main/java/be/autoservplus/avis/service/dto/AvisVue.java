@@ -26,7 +26,9 @@ public record AvisVue(
         boolean signale,
         String numeroIntervention,
         /** Dossier noté, pour le lien du numéro au back-office (règle 10 des écrans). */
-        UUID referenceIntervention) {
+        UUID referenceIntervention,
+        /** Langue du texte, ou {@code null} si elle n'est pas connue (V1008). */
+        String langue) {
 
     /** Le jour du dépôt, à l'heure de l'atelier : le gabarit le formate dans la langue de l'écran. */
     public static AvisVue de(Avis avis, LocalDate date) {
@@ -39,7 +41,17 @@ public record AvisVue(
                 avis.isPublie(),
                 avis.isSignale(),
                 avis.getIntervention().getNumero(),
-                avis.getIntervention().getReference());
+                avis.getIntervention().getReference(),
+                avis.getLangue());
+    }
+
+    /**
+     * Attribut lang du texte de l'avis sur une page de langue {@code langueDeLaPage}, ou
+     * {@code null} quand il serait le même que celui de la page ou que la langue est inconnue
+     * (WCAG 3.1.2).
+     */
+    public String langueSiDifferente(String langueDeLaPage) {
+        return langue == null || langue.equals(langueDeLaPage) ? null : langue;
     }
 
     public boolean aUnCommentaire() {

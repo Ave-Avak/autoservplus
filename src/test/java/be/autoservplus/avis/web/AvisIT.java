@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -44,6 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -148,6 +150,22 @@ class AvisIT extends SocleIntegration {
 
             assertThat(depose.getId()).isNotNull();
             assertThat(depose.isPublie()).isTrue();
+            assertThat(depose.getLangue()).as("langue de l'interface au dépôt").isEqualTo("fr");
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("l'avis déposé depuis l'interface néerlandaise est noté en néerlandais (V1008)")
+        void langueDeLInterface() {
+            Contexte c = contexteNotable();
+            Locale avant = LocaleContextHolder.getLocale();
+            LocaleContextHolder.setLocale(Locale.forLanguageTag("nl-BE"));
+            try {
+                Avis depose = service.deposer(c.email(), c.referenceIntervention(), (short) 4, "Goed werk.");
+                assertThat(depose.getLangue()).isEqualTo("nl");
+            } finally {
+                LocaleContextHolder.setLocale(avant);
+            }
         }
 
         @Test
@@ -164,7 +182,7 @@ class AvisIT extends SocleIntegration {
                 Utilisateur membre = utilisateurs.findByEmail(c.email()).orElseThrow();
                 Intervention it = interventions.findByReference(c.referenceIntervention())
                         .orElseThrow();
-                avis.saveAndFlush(new Avis(membre, it, (short) 1, "Second.", Instant.now()));
+                avis.saveAndFlush(new Avis(membre, it, (short) 1, "Second.", "fr", Instant.now()));
             })).isInstanceOf(DataIntegrityViolationException.class);
         }
 

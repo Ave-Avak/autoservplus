@@ -440,6 +440,16 @@ class GraineDemonstrationIT extends SocleIntegration {
         String accueil = mvc.perform(get("/").header("Accept-Language", "fr")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(accueil).contains("4,2 sur 5").contains("164 avis publiés.");
+
+        // V1008 : chaque avis de la graine prend la langue préférée de son auteur, et l'accueil
+        // en français pose lang sur l'avis d'un auteur d'une autre langue (WCAG 3.1.2).
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM avis a JOIN utilisateur u ON u.id = a.membre_id
+                WHERE a.langue IS DISTINCT FROM u.langue""", Long.class)).isZero();
+        Document page = Jsoup.parse(accueil);
+        for (Element texte : page.select(".avis-client__texte")) {
+            assertThat(texte.attr("lang")).as("lang d'un avis de l'accueil").isIn("", "nl", "en");
+        }
     }
 
     @Test
