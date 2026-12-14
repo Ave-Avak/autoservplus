@@ -18,7 +18,7 @@ import java.util.UUID;
 /**
  * Créneau retenu pour un client le temps de payer sa commande (V993).
  *
- * <p>Née au clic sur « Commande avec obligation de paiement », la retenue sort le créneau
+ * <p>Née au clic sur « Payer maintenant », la retenue sort le créneau
  * des disponibilités des autres clients. Elle n'a pas de minuterie : elle prend fin avec sa
  * commande, dans la même transaction. Payée, elle devient le rendez-vous. Annulée, faute de
  * paiement à l'échéance, à la limite haute ou remplacée par une nouvelle commande du client,

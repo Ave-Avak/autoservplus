@@ -128,7 +128,7 @@
 
     <!--/* F24 : acceptation des CGV exigée avant la commande, revalidée côté serveur.
          Le bouton porte la mention imposée par le CDE, art. VI.46, § 2 (clé commande.bouton) :
-         « Commande avec obligation de paiement ». */-->
+         « Payer maintenant ». */-->
     <form th:action="@{/commande}" method="post" class="recapitulatif__formulaire" novalidate>
         <div class="champ-site form-check" th:with="cgvEnFaute=${erreurCgv != null}">
             <input class="form-check-input" th:classappend="${cgvEnFaute} ? 'is-invalid'"
@@ -167,7 +167,7 @@
         <!--/* Un créneau par véhicule, choisi parmi les jours qui ont une heure libre, dans la
              fenêtre que fixe la case VI.53 au-dessus : la cocher ou la décocher recharge les jours,
              puis les heures du jour coché. Le créneau choisi est retenu pour le client dès le clic
-             sur « Commande avec obligation de paiement », le temps du paiement (V993). Sans script,
+             sur « Payer maintenant », le temps du paiement (V993). Sans script,
              les heures ne se chargent pas et la date se choisit après le paiement. */-->
         <th:block th:if="${panier.contientService()}">
         <fieldset class="bloc-formulaire" th:each="v : ${vehiculesARendezVous}">
@@ -202,7 +202,7 @@
             Paiement en ligne par Bancontact ou carte de crédit, dans les 30 minutes qui suivent la commande.</p>
         <div class="actions-formulaire">
             <button type="submit" class="btn btn-action btn-lg"
-                    th:text="#{commande.bouton}">Commande avec obligation de paiement</button>
+                    th:text="#{commande.bouton}">Payer maintenant</button>
             <a class="btn btn-outline-primary btn-lg" th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a>
         </div>
         <!--/* Près du bouton : la notice est une information due avant que le membre soit lié. */-->

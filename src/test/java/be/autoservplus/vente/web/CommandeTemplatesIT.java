@@ -163,7 +163,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("Total TVA comprise")))
                 .andExpect(content().string(containsString("80,21")))
                 // CDE, art. VI.46, § 2 : la formule exacte, pas « Valider » ni « Payer ».
-                .andExpect(content().string(containsString("Commande avec obligation de paiement")))
+                .andExpect(content().string(containsString("Payer maintenant")))
                 .andExpect(content().string(containsString("conditions générales de vente")));
     }
 

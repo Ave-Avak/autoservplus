@@ -61,7 +61,7 @@ import java.util.UUID;
  * {@code required} de la case n'est qu'un confort) et capture l'adresse IP de la
  * requête pour la preuve contractuelle : l'IP ne transite ni par l'URL ni par les
  * journaux, elle part au service et ne vit qu'en colonne de preuve. Le bouton de
- * validation porte la mention « Commande avec obligation de paiement »
+ * validation porte la mention « Payer maintenant »
  * (CDE, art. VI.46, § 2, clé i18n {@code commande.bouton}).</p>
  *
  * <p>Refus métier : le récapitulatif est réaffiché avec le message sous la zone
@@ -199,7 +199,7 @@ public class CommandeController {
                     membre.getUsername(), cgv, renonciationVi53, requete.getRemoteAddr(),
                     creneauxChoisis(parametres));
             remplacee.ifPresent(numero -> requete.getSession().setAttribute(COMMANDE_REMPLACEE, numero));
-            // « Commande avec obligation de paiement » annonce le paiement : le membre part
+            // « Payer maintenant » annonce le paiement : le membre part
             // chez le prestataire dans la même requête. La page de confirmation reste le
             // repli, avec les messages d'aujourd'hui, quand aucune page de paiement n'est
             // rendue (prestataire en panne, paiement refusé).

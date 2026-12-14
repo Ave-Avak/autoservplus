@@ -553,7 +553,7 @@ class SuppressionCompteIT extends SocleIntegration {
     }
 
     /**
-     * Parcours du membre qui clique sur « Commande avec obligation de paiement » puis abandonne
+     * Parcours du membre qui clique sur « Payer maintenant » puis abandonne
      * le paiement : la commande est annulée (RM-21), le créneau retenu est libéré mais la
      * retenue garde sa ligne, et le véhicule n'a ni rendez-vous ni dossier.
      */
