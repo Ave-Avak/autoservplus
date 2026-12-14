@@ -153,6 +153,44 @@ $bordure-douce: tint-color($marine, 78%);
   list-style: none;
 }
 
+// « Nos tarifs » sans case vide : le nombre de colonnes suit le nombre de prestations
+// montrées (data-nombre, six au plus), au lieu de remplir autant de colonnes de 17 rem que
+// la largeur en admet. auto-fill en donnait quatre à 1280 px, et six cartes y laissaient
+// deux cases vides. Sous 768 px, une colonne.
+@include media-breakpoint-up(md) {
+  .grille-tarifs[data-nombre] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grille-tarifs[data-nombre="1"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  // Trois et cinq cartes : trois puis deux, sur une grille de six colonnes. Les trois
+  // premières en prennent deux, les deux dernières trois.
+  .grille-tarifs:is([data-nombre="3"], [data-nombre="5"]) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+
+    > li {
+      grid-column: span 2;
+    }
+  }
+
+  .grille-tarifs[data-nombre="5"] > li:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+@include media-breakpoint-up(lg) {
+  .grille-tarifs[data-nombre="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .grille-tarifs[data-nombre="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .tarif {
   position: relative;
   display: flex;

@@ -101,7 +101,7 @@
                     <svg th:replace="~{fragments/icones :: chevron}"></svg>
                 </a>
             </div>
-            <ul class="grille-tarifs">
+            <ul class="grille-tarifs" th:attr="data-nombre=${#lists.size(prestations)}">
                 <li class="tarif" th:each="prestation : ${prestations}"
                     th:with="photo=${vignettes.get(prestation.reference())}">
                     <!--/* Vignette décorative : le nom de la prestation suit, et le texte

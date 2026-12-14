@@ -982,6 +982,49 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
         badges.forEach(b -> fondsParStatut.computeIfAbsent(b.get(0), statut -> new TreeSet<>()).add(b.get(1)));
     }
 
+    /**
+     * « Nos tarifs » de l'accueil, à 768, 992 et 1280 px : la dernière ligne de cartes va
+     * jusqu'au bord droit de la grille, aucune case ne reste vide. Les titres h1 et h2 sont
+     * équilibrés, et le cercle des étapes du suivi a une bordure gris 500 (#6B7280).
+     */
+    @Test
+    @DisplayName("grille des tarifs sans case vide, titres équilibrés, étapes du suivi en #6B7280")
+    void grilleDesTarifsSansCaseVide() {
+        for (int largeur : List.of(MOYEN, 992, LARGE)) {
+            navigateur.parcourir("grille-tarifs-" + largeur, largeur, null, contexte -> {
+                Page page = contexte.newPage();
+                page.navigate("/");
+                @SuppressWarnings("unchecked")
+                Map<String, Object> grille = (Map<String, Object>) page.evaluate("""
+                        () => { const g = document.querySelector('.grille-tarifs');
+                                const cartes = [...g.children].map(c => c.getBoundingClientRect());
+                                const basMax = Math.max(...cartes.map(c => c.top));
+                                const derniere = cartes.filter(c => Math.abs(c.top - basMax) < 1);
+                                return {nombre: cartes.length,
+                                        droite: g.getBoundingClientRect().right,
+                                        finDeLigne: Math.max(...derniere.map(c => c.right))}; }""");
+                assertThat(((Number) grille.get("nombre")).intValue()).as("prestations montrées").isPositive();
+                assertThat(((Number) grille.get("finDeLigne")).doubleValue()).as("dernière ligne à %d px", largeur)
+                        .isCloseTo(((Number) grille.get("droite")).doubleValue(), within(1.0));
+                assertThat((String) page.evaluate("""
+                        () => { const s = getComputedStyle(document.querySelector('h1'));
+                                return s.textWrapStyle || s.textWrap; }""")).contains("balance");
+                Navigateur.garder(page, "grille-des-tarifs");
+            });
+        }
+        UUID dossier = jdbc.queryForObject("""
+                SELECT i.reference FROM intervention i JOIN vehicule v ON v.id = i.vehicule_id
+                JOIN utilisateur u ON u.id = v.membre_id WHERE u.email = ? LIMIT 1""", UUID.class,
+                comptes.get(Role.MEMBRE).getEmail());
+        navigateur.parcourir("etapes-suivi", LARGE, session(Role.MEMBRE), contexte -> {
+            Page page = contexte.newPage();
+            page.navigate("/mes-interventions/" + dossier);
+            Object bordure = page.locator(".etapes-suivi__etape").last()
+                    .evaluate("e => getComputedStyle(e, '::before').borderTopColor");
+            assertThat(bordure).isEqualTo("rgb(107, 114, 128)");
+        });
+    }
+
     /** À 320 px, les heures d'un jour ne laissent aucune heure seule sur sa ligne. */
     @Test
     @DisplayName("créneaux de l'accueil à 320 px : aucune heure seule sur sa ligne")

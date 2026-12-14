@@ -44,6 +44,13 @@ h3 {
   hyphens: manual;
 }
 
+// Lignes d'un titre équilibrées : un titre sur deux lignes ne laisse plus un mot seul sur la
+// seconde. Sans effet dans un navigateur qui ne connaît pas la propriété.
+h1,
+h2 {
+  text-wrap: balance;
+}
+
 // Un identifiant (numéro de commande, de dossier, de rendez-vous, plaque) ne se coupe pas à
 // son tiret : « CMD- » et « 2026-0001 » sur deux lignes se lisaient comme deux valeurs.
 // Posé par IdentifiantsInsecables dans les titres.

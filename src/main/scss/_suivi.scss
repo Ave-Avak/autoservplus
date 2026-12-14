@@ -64,7 +64,9 @@
     width: 1.75rem;
     height: 1.75rem;
     margin-left: -.875rem;
-    border: 2px solid $gray-400;
+    // Gris 500 (#6B7280) : 4,8:1 sur blanc, au-dessus des 3:1 d'un composant d'interface
+    // (WCAG 1.4.11). Le gris 400 (#9CA3AF) n'y atteignait que 2,5:1.
+    border: 2px solid $gray-500;
     border-radius: 50%;
     background: $white;
     color: $gray-600;
