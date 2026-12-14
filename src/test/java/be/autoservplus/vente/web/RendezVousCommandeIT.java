@@ -32,6 +32,9 @@ import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import be.autoservplus.vente.service.RendezVousCommandeService;
 import org.hamcrest.Matchers;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import com.lowagie.text.pdf.PdfReader;
@@ -433,9 +436,14 @@ class RendezVousCommandeIT extends SocleIntegration {
                 .andExpect(content().string(containsString("/admin/interventions/" + dossier)));
         // Le numéro de la commande d'origine mène à sa page, dans la liste des dossiers comme sur
         // le dossier, et la liste dit quand chaque dossier a été ouvert.
-        mvc.perform(get("/admin/interventions").with(admin).locale(Locale.FRENCH))
-                .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")))
-                .andExpect(content().string(containsString("Ouvert le ")));
+        // La date d'ouverture est dans la colonne « Ouvert le » du tableau, sur la ligne du dossier.
+        Document liste = Jsoup.parse(mvc.perform(get("/admin/interventions").with(admin).locale(Locale.FRENCH))
+                .andReturn().getResponse().getContentAsString());
+        Element ligne = liste.selectFirst("tbody tr:has(a[href='/admin/commandes/" + commande + "'])");
+        assertThat(ligne).as("ligne du dossier, avec le lien de sa commande").isNotNull();
+        int colonne = liste.select("thead th").eachText().indexOf("Ouvert le");
+        assertThat(colonne).as("colonne « Ouvert le »").isNotNegative();
+        assertThat(ligne.select("td").get(colonne).text()).matches("\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}");
         mvc.perform(get("/admin/interventions/{ref}", dossier).with(admin).locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")));
     }
