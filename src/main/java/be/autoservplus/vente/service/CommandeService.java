@@ -465,11 +465,11 @@ public class CommandeService {
 
     /**
      * Avant de prendre le paiement, un créneau assez long pour les prestations de chaque
-     * véhicule doit exister dans la fenêtre que le récapitulatif annonce (Q-v11-20). Sans
-     * lui, le garage s'engagerait sur une date qu'il ne peut pas tenir. Le contrôle porte sur
-     * les créneaux libres maintenant : un rendez-vous pris entre la commande et la
-     * planification peut encore occuper le dernier, ce que le garage règle en planifiant
-     * lui-même au back-office.
+     * véhicule doit exister dans la fenêtre que le récapitulatif annonce (F14, CDE, art.
+     * VI.45, § 1er, 7°). Sans lui, le garage s'engagerait sur une date qu'il ne peut pas
+     * tenir. Le contrôle porte sur les créneaux libres maintenant : un rendez-vous pris
+     * entre la commande et la planification peut encore occuper le dernier, ce que le
+     * garage règle en planifiant lui-même au back-office.
      */
     private void exigerUnCreneauParVehicule(Panier panier, boolean renonciation, Map<Long, Vehicule> parc) {
         FenetreExecution.Fenetre fenetre = fenetres.siConclueAujourdhui(renonciation);

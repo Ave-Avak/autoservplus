@@ -12,7 +12,7 @@ import java.util.List;
  * ({@code aria-current="page"}).
  *
  * <p>Thymeleaf 3.1 ne donne plus accès à la requête depuis les gabarits : l'attribut
- * est donc pose ici, pour tous les contrôleurs. Le chemin est pris sans le
+ * est donc posé ici, pour tous les contrôleurs. Le chemin est pris sans le
  * contexte de déploiement, pour être comparé aux adresses écrites dans les fragments.
  * Absent quand un {@code @ExceptionHandler} rend la vue : aucune entrée n'y est alors
  * marquée, ce qui est exact.</p>
@@ -35,7 +35,7 @@ public class NavigationAdvice {
 
     /**
      * Rubrique du menu à marquer, ou {@code null}. L'entrée Catalogue mène à une seule
-     * adresse mais reste marquée sur les quatre onglets et sur chaque fiche (Q-I1-2) :
+     * adresse mais reste marquée sur les quatre onglets et sur chaque fiche (F3, F4) :
      * le visiteur qui lit une fiche est toujours dans le catalogue.
      */
     public static String rubrique(String chemin) {

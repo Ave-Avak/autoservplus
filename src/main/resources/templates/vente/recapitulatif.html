@@ -30,8 +30,9 @@
            th:utext="${identifiants.html(#messages.msg('commande.erreur.commande-en-attente.lien', commandeEnAttenteNumero))}">Reprendre le paiement de CMD-2026-0001</a>
     </div>
 
-    <!--/* Aucun créneau dans la fenêtre annoncée (Q-v11-20) : la commande n'est pas passée, et
-         les deux sorties sont proposées ici, sans retour au panier pour les chercher. */-->
+    <!--/* Aucun créneau dans la fenêtre annoncée (F14, CDE, art. VI.45, § 1er, 7°) : la
+         commande n'est pas passée, et les deux sorties sont proposées ici, sans retour au
+         panier pour les chercher. */-->
     <!--/* Prix repris du catalogue à l'affichage : le membre voit chaque changement avant de
          valider, et ne paie que le prix affiché ici. */-->
     <div class="alert alert-warning" th:unless="${#lists.isEmpty(prixRevus)}" role="status">
