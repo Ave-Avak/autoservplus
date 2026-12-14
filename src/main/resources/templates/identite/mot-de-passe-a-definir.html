@@ -5,7 +5,7 @@
     <title th:text="(${prefixeTitre} ?: '') + #{mot-de-passe-a-definir.titre} + ' | ' + ${garageSite.enseigne()}">Choisissez votre mot de passe | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
-    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
+    <script th:src="@{/js/mot-de-passe.js}" defer></script>
 </head>
 <body>
 

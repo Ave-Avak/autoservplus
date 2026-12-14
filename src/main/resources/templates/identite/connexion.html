@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="(${prefixeTitre} ?: '') + #{connexion.titre} + ' | ' + ${garageSite.enseigne()}">Connexion | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
-    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
+    <script th:src="@{/js/mot-de-passe.js}" defer></script>
 </head>
 <body>
 

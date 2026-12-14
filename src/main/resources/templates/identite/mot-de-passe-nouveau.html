@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title th:text="(${prefixeTitre} ?: '') + #{mot-de-passe.nouveau.titre} + ' | ' + ${garageSite.enseigne()}">Nouveau mot de passe | Bielle Bleue</title>
     <th:block th:replace="~{fragments/site :: ressources}"></th:block>
-    <script th:replace="~{fragments/mot-de-passe :: script}"></script>
+    <script th:src="@{/js/mot-de-passe.js}" defer></script>
 </head>
 <body>
 <th:block th:replace="~{fragments/site :: entete}"></th:block>

@@ -6,7 +6,8 @@
      input » du GOV.UK Design System. Il est caché dans le gabarit et révélé par
      mot-de-passe.js : sans script, le champ reste un champ ordinaire et aucun bouton sans
      effet ne s'affiche. Les libellés de l'autre état viennent des attributs data-, rédigés
-     ici dans la langue de la page. */-->
+     ici dans la langue de la page. Le script se charge par sa balise dans chaque gabarit, avec
+     son src : une balise script remplacée par un fragment se lit comme un script en ligne. */-->
 <button th:fragment="bouton(champ)" type="button" class="btn btn-outline-secondary bouton-mot-de-passe" hidden
         th:attr="aria-controls=${champ},
                  data-afficher-mot-de-passe=${champ},
@@ -16,8 +17,6 @@
                  data-aria-afficher=#{mot-de-passe.afficher.aria},
                  data-aria-masquer=#{mot-de-passe.masquer.aria}"
         th:text="#{mot-de-passe.afficher}">Afficher</button>
-
-<script th:fragment="script" th:src="@{/js/mot-de-passe.js}" defer></script>
 
 </body>
 </html>
