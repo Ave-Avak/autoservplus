@@ -40,7 +40,7 @@
 
         <!--/* La reference constructeur est l'ancre d'unicite de la piece : saisissable a
              la creation, affichee mais figee a l'edition (champ cache pour la validation,
-             ignoree par le service). */-->
+             ignoree par le service). Le champ cache n'a pas d'id : le label vise le champ visible. */-->
         <div class="champ" th:unless="${edition}">
             <label for="referenceFabricant" th:text="#{admin.catalogue.champ.reference-fabricant}">Référence constructeur</label>
             <input type="text" id="referenceFabricant" th:field="*{referenceFabricant}"
@@ -52,7 +52,7 @@
             <label for="referenceFabricant" th:text="#{admin.catalogue.champ.reference-fabricant}">Référence constructeur</label>
             <input type="text" id="referenceFabricant" th:value="${formulaire.referenceFabricant}"
                    disabled aria-describedby="aide-reference">
-            <input type="hidden" th:field="*{referenceFabricant}">
+            <input type="hidden" name="referenceFabricant" th:value="${formulaire.referenceFabricant}">
             <p id="aide-reference" class="texte-info"
                th:text="#{admin.catalogue.champ.reference-immuable}">La référence est définitive.</p>
         </div>

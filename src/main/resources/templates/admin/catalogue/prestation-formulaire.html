@@ -40,7 +40,7 @@
 
         <!--/* Le code identifie techniquement la prestation : saisissable a la creation,
              affiche mais fige a l'edition (champ cache pour la validation, ignore par
-             le service). */-->
+             le service). Le champ cache n'a pas d'id : le label vise le champ visible. */-->
         <div class="champ" th:unless="${edition}">
             <label for="code" th:text="#{admin.catalogue.champ.code}">Code</label>
             <input type="text" id="code" th:field="*{code}" maxlength="40" required>
@@ -50,7 +50,7 @@
             <label for="code" th:text="#{admin.catalogue.champ.code}">Code</label>
             <input type="text" id="code" th:value="${formulaire.code}" disabled
                    aria-describedby="aide-code">
-            <input type="hidden" th:field="*{code}">
+            <input type="hidden" name="code" th:value="${formulaire.code}">
             <p id="aide-code" class="texte-info"
                th:text="#{admin.catalogue.champ.code-immuable}">Le code est définitif.</p>
         </div>

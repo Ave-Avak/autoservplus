@@ -13,6 +13,8 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.service.PanierService;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -102,6 +104,26 @@ class AdminCatalogueTemplatesIT extends SocleIntegration {
         // HTML brut : le texte lu par jsoup remplace l'espace insécable par une espace simple.
         assertThat(formulaire).contains(">6\u00A0%</option>").contains(">12\u00A0%</option>")
                 .contains(">21\u00A0%</option>").doesNotContain(".00 %");
+    }
+
+    @Test
+    @DisplayName("modification : le code et la référence figés n'ont qu'un id, celui du champ visible")
+    void idUniqueDuChampFige() throws Exception {
+        Document prestation = Jsoup.parse(mvc.perform(get("/admin/catalogue/prestations/{ref}/modifier",
+                        vidange.getReference()).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(prestation.select("[id=code]")).hasSize(1);
+        assertThat(prestation.selectFirst("#code").hasAttr("disabled")).isTrue();
+        assertThat(prestation.select("input[type=hidden][name=code]").attr("value")).isEqualTo("IT-TPL-VID");
+        assertThat(prestation.select("input[type=hidden][name=code]").hasAttr("id")).isFalse();
+
+        Document piece = Jsoup.parse(mvc.perform(get("/admin/catalogue/pieces/{ref}/modifier",
+                        plaquettes.getReference()).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(piece.select("[id=referenceFabricant]")).hasSize(1);
+        assertThat(piece.selectFirst("#referenceFabricant").hasAttr("disabled")).isTrue();
+        assertThat(piece.select("input[type=hidden][name=referenceFabricant]").attr("value")).isEqualTo("IT-TPL-001");
+        assertThat(piece.select("input[type=hidden][name=referenceFabricant]").hasAttr("id")).isFalse();
     }
 
     @Test
