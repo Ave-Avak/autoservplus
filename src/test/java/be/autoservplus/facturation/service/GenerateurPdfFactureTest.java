@@ -164,13 +164,42 @@ class GenerateurPdfFactureTest {
                 .doesNotContain("@");
     }
 
-    @Test
-    @DisplayName("detaille chaque ligne : description, quantite, prix unitaire, taux")
-    void detailDesLignes() throws Exception {
-        String texte = texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)));
+    /**
+     * Lignes à quantité plusieurs et à prix unitaire distinct de toute base et de tout total :
+     * une colonne absente ou permutée ne retrouve pas sa valeur ailleurs sur la page.
+     */
+    private static DocumentFacture factureAQuantites(Locale locale) {
+        List<DocumentFacture.LigneFacture> lignes = List.of(
+                new DocumentFacture.LigneFacture("Plaquettes de frein avant", 3,
+                        new BigDecimal("41.30"), new BigDecimal("21.00"), new BigDecimal("149.91"), null),
+                new DocumentFacture.LigneFacture("Liquide de frein DOT 4", 2,
+                        new BigDecimal("7.45"), new BigDecimal("6.00"), new BigDecimal("15.80"), null));
+        VentilationTva ventilation = new VentilationTva(List.of(
+                new VentilationTva.TrancheTva(new BigDecimal("6"),
+                        new BigDecimal("14.91"), new BigDecimal("0.89")),
+                new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("123.89"), new BigDecimal("26.02"))));
+        return new DocumentFacture("2026-0045", Instant.parse("2026-08-22T14:30:00Z"),
+                "CMD-2026-0110", Instant.parse("2026-08-22T14:28:00Z"),
+                marie(), lignes, ventilation,
+                new BigDecimal("138.80"), new BigDecimal("26.91"), new BigDecimal("165.71"),
+                locale);
+    }
 
-        assertThat(texte).contains("Plaquettes de frein avant", "Recyclage huile usagee");
-        assertThat(texte).contains("21 %", "6 %");
+    @Test
+    @DisplayName("détaille chaque ligne : description, quantité, prix unitaire, taux et total, dans cet ordre")
+    void detailDesLignes() throws Exception {
+        // L'extracteur colle les cellules d'une ligne sans séparateur, et le format monétaire
+        // place une espace insécable avant l'euro : seule compte la suite des cinq colonnes.
+        // Les valeurs de la fixture n'apparaissent qu'une fois, aucun autre découpage ne
+        // redonne la même suite.
+        String texte = texteDu(generateur.engendrer(factureAQuantites(Locale.FRENCH)))
+                .replace('\u00A0', ' ').replace('\u202F', ' ');
+
+        assertThat(texte).containsPattern(
+                "Plaquettes de frein avant\\s*3\\s*41,30\\s*€\\s*21 %\\s*149,91\\s*€");
+        assertThat(texte).containsPattern(
+                "Liquide de frein DOT 4\\s*2\\s*7,45\\s*€\\s*6 %\\s*15,80\\s*€");
     }
 
     @Test
