@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="(${prefixeTitre} ?: '') + #{admin.ventes.avoirs.titre} + ' | AutoServ+'">Avoirs | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.ventes.avoirs.titre} + ' | AutoServ+'">Notes de crédit | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
     <th:block th:replace="~{fragments/site :: icone}"></th:block>
@@ -15,7 +15,7 @@
 <header th:replace="~{fragments/back-office :: entete}"></header>
 
 <main id="contenu">
-    <h1 th:text="#{admin.ventes.avoirs.titre}">Avoirs</h1>
+    <h1 th:text="#{admin.ventes.avoirs.titre}">Notes de crédit</h1>
 
     <p>
         <a th:href="@{/admin/commandes}" th:text="#{admin.ventes.commandes.titre}">Commandes</a>
@@ -26,7 +26,7 @@
     <form class="formulaire" th:action="@{/admin/avoirs}" method="get" role="search">
         <div th:replace="~{fragments/pagination :: periode}"></div>
         <div class="champ">
-            <label for="recherche" th:text="#{admin.ventes.filtre.recherche.avoirs}">Numéro d'avoir, de facture ou d'intervention, ou adresse du membre</label>
+            <label for="recherche" th:text="#{admin.ventes.filtre.recherche.avoirs}">Numéro de note de crédit, de facture ou d'intervention, ou adresse du membre</label>
             <input type="search" id="recherche" name="recherche" th:value="${recherche}">
         </div>
         <button type="submit" class="btn-cta" th:text="#{admin.ventes.filtre.appliquer}">Afficher</button>
@@ -44,7 +44,7 @@
 
     <div class="defilement" th:if="${resultats.totalElements > 0}" tabindex="0" role="region" aria-labelledby="legende-admin-avoirs">
         <table class="tableau">
-            <caption id="legende-admin-avoirs" th:text="#{admin.ventes.avoirs.legende(${resultats.totalElements})}">1 avoir, du plus récent au plus ancien.</caption>
+            <caption id="legende-admin-avoirs" th:text="#{admin.ventes.avoirs.legende(${resultats.totalElements})}">1 note de crédit, de la plus récente à la plus ancienne.</caption>
             <thead>
             <tr>
                 <th scope="col" th:text="#{admin.ventes.colonne.numero}">Numéro</th>

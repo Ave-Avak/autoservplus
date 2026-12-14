@@ -88,7 +88,7 @@
                             <li><a th:href="@{/admin/commandes}" th:text="#{admin.nav.liste-commandes}"
                                    th:attr="aria-current=${c == '/admin/commandes' or #strings.startsWith(c, '/admin/commandes/')} ? 'page' : null">Commandes</a></li>
                             <li><a th:href="@{/admin/factures}" th:text="#{admin.nav.factures}"
-                                   th:attr="aria-current=${#strings.startsWith(c, '/admin/factures') or #strings.startsWith(c, '/admin/avoirs')} ? 'page' : null">Factures et avoirs</a></li>
+                                   th:attr="aria-current=${#strings.startsWith(c, '/admin/factures') or #strings.startsWith(c, '/admin/avoirs')} ? 'page' : null">Factures et notes de crédit</a></li>
                             <li><a th:href="@{/admin/retractations}" th:text="#{admin.nav.retractations}"
                                    th:attr="aria-current=${#strings.startsWith(c, '/admin/retractations')} ? 'page' : null">Rétractations</a></li>
                             <li><a th:href="@{/admin/export}" th:text="#{admin.nav.export}"

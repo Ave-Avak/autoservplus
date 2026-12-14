@@ -67,7 +67,7 @@
                 <dd th:text="${bord.chiffreAffaire().nombre()}">12</dd>
             </div>
             <div class="indicateur">
-                <dt th:text="#{admin.tableau.avoirs}">Avoirs émis (en déduction)</dt>
+                <dt th:text="#{admin.tableau.avoirs}">Notes de crédit émises (en déduction)</dt>
                 <dd th:text="${#numbers.formatDecimal(bord.avoirs().htva(), 1, 'DEFAULT', 2, 'DEFAULT')} + ' € (' + ${bord.avoirs().nombre()} + ')'">0,00 € (0)</dd>
             </div>
             <div class="indicateur">
@@ -95,7 +95,7 @@
                 <dd id="indicateur-clients" th:text="${bord.nouveauxClients()}">4</dd>
             </div>
             <div class="indicateur">
-                <dt th:text="#{admin.tableau.panier-moyen}">Panier moyen HTVA, hors avoirs</dt>
+                <dt th:text="#{admin.tableau.panier-moyen}">Panier moyen HTVA, hors notes de crédit</dt>
                 <dd id="indicateur-panier" th:if="${bord.panierMoyenHtva() != null}"
                     th:text="${#numbers.formatDecimal(bord.panierMoyenHtva(), 1, 'DEFAULT', 2, 'DEFAULT')} + ' €'">84,10 €</dd>
                 <dd id="indicateur-panier" th:if="${bord.panierMoyenHtva() == null}"

@@ -225,6 +225,8 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         assertThat(page).contains("Filtre du test : 4 vendues, 79,96 € HTVA");
         assertThat(page).contains("1 commande en attente, soit 48,38 € TVAC");
         assertThat(page).contains("Prestations les plus réalisées");
+        // Le terme de l'application pour la note de crédit, jamais « avoir ».
+        assertThat(page).contains("Notes de crédit émises (en déduction)").doesNotContain("Avoirs émis");
         assertThat(page).doesNotContain("(s)");
     }
 
@@ -332,7 +334,7 @@ class TableauDeBordIndicateursIT extends SocleIntegration {
         assertThat(csv).startsWith("﻿Rubrique;Indicateur;Valeur\r\n");
         assertThat(csv).contains(";CA facturé HTVA;79,96\r\n").contains(";CA facturé TVAC;96,76\r\n");
         assertThat(csv).contains(";Nouveaux clients;3\r\n");
-        assertThat(csv).contains(";Panier moyen HTVA, hors avoirs;39,98\r\n");
+        assertThat(csv).contains(";Panier moyen HTVA, hors notes de crédit;39,98\r\n");
         assertThat(csv).contains(";Taux d'annulation des rendez-vous (%);43\r\n");
         assertThat(csv).contains(";Rendez-vous annulés par le garage;1\r\n");
         assertThat(csv).contains("Chiffre d'affaires par catégorie;Filtration du test;79,96\r\n");
