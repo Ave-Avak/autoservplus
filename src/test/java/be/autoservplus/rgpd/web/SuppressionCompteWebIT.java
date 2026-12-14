@@ -164,6 +164,30 @@ class SuppressionCompteWebIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("commande à payer : l'écran mène à la commande sans montrer le formulaire, et l'envoi est refusé")
+    void commandeAPayerBloqueLaSuppression() throws Exception {
+        Utilisateur marie = membre();
+        String reference = jdbc.queryForObject("""
+                INSERT INTO commande (numero, membre_id, statut, montant_htva, montant_tva, montant_tvac)
+                VALUES (?, ?, 'EN_ATTENTE_PAIEMENT', 10, 2.10, 12.10) RETURNING reference::text""",
+                String.class, "CMD-PAY-" + marie.getId(), marie.getId());
+
+        String page = mvc.perform(get("/supprimer-mon-compte").with(user(marie.getEmail())).locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("CMD-PAY-" + marie.getId())
+                .contains("/commandes/" + reference)
+                .contains("attend votre paiement")
+                .doesNotContain("name=\"motDePasse\"");
+
+        mvc.perform(post("/supprimer-mon-compte")
+                        .with(user(marie.getEmail())).with(csrf())
+                        .param("motDePasse", MOT_DE_PASSE)
+                        .param("confirmation", "SUPPRIMER"))
+                .andExpect(redirectedUrl("/supprimer-mon-compte?erreur=paiement"));
+        assertThat(recharger(marie.getId()).estAnonymise()).isFalse();
+    }
+
+    @Test
     @DisplayName("deux navigateurs : la suppression faite dans le premier déconnecte le second")
     void autreSessionDeconnectee() throws Exception {
         Utilisateur marie = membre();

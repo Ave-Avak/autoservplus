@@ -163,9 +163,9 @@ public class SuppressionCompteService {
     }
 
     /**
-     * Tout ce qui suspend la suppression, pour l'écran : prestation payée non exécutée, dossier
-     * d'atelier ouvert, rétractation non traitée. Le formulaire ne s'affiche que
-     * sans blocage (règle 3), le service refuse aussi.
+     * Tout ce qui suspend la suppression, pour l'écran : prestation payée non exécutée, commande
+     * qui attend son paiement, dossier d'atelier ouvert, rétractation non traitée, remboursement
+     * dû. Le formulaire ne s'affiche que sans blocage (règle 3), le service refuse aussi.
      */
     @Transactional(readOnly = true)
     public Blocages blocages(String email) {
@@ -174,10 +174,11 @@ public class SuppressionCompteService {
                         commandes.avecPrestationPayeeNonExecutee(membre.getId()).stream()
                                 .map(commande -> new CommandeBloquante(commande.getReference(), commande.getNumero()))
                                 .toList(),
+                        objets(blocages.commandesAPayer(membre.getId())),
                         objets(blocages.dossiersOuverts(membre.getId())),
                         objets(blocages.retractationsEnAttente(membre.getId())),
                         objets(blocages.remboursementsDus(membre.getId()))))
-                .orElse(new Blocages(List.of(), List.of(), List.of(), List.of()));
+                .orElse(new Blocages(List.of(), List.of(), List.of(), List.of(), List.of()));
     }
 
     private static List<ObjetBloquant> objets(List<BlocagesSuppressionRepository.ObjetBloquant> lus) {
@@ -189,12 +190,13 @@ public class SuppressionCompteService {
     }
 
     /** Ce qui suspend la suppression du compte, par cause. */
-    public record Blocages(List<CommandeBloquante> commandes, List<ObjetBloquant> dossiers,
-                           List<ObjetBloquant> retractations, List<ObjetBloquant> remboursements) {
+    public record Blocages(List<CommandeBloquante> commandes, List<ObjetBloquant> aPayer,
+                           List<ObjetBloquant> dossiers, List<ObjetBloquant> retractations,
+                           List<ObjetBloquant> remboursements) {
 
         public boolean aucun() {
-            return commandes.isEmpty() && dossiers.isEmpty() && retractations.isEmpty()
-                    && remboursements.isEmpty();
+            return commandes.isEmpty() && aPayer.isEmpty() && dossiers.isEmpty()
+                    && retractations.isEmpty() && remboursements.isEmpty();
         }
     }
 
@@ -213,6 +215,7 @@ public class SuppressionCompteService {
      * @throws ConfirmationSuppressionInvalideException  mot de confirmation absent ou faux
      * @throws PrestationPayeeNonExecuteeException       une commande payée porte une prestation
      *                                                   ni exécutée ni remboursée
+     * @throws CommandeAPayerException                   une commande attend son paiement
      * @throws IllegalStateException                     compte déjà anonymisé, ou administrateur
      */
     @Transactional
@@ -224,6 +227,13 @@ public class SuppressionCompteService {
         exigerConfirmation(membre, confirmation);
         if (!commandes.avecPrestationPayeeNonExecutee(membre.getId()).isEmpty()) {
             throw new PrestationPayeeNonExecuteeException();
+        }
+        // Même raison pour une commande qui attend son paiement : la page du prestataire reste
+        // ouverte après la fermeture de la session, et un paiement reçu après l'anonymisation
+        // donnerait une facture sans nom ni adresse et une prestation impossible à faire exécuter.
+        // Refus levé par le paiement ou par l'annulation à l'échéance (RM-21).
+        if (!blocages.commandesAPayer(membre.getId()).isEmpty()) {
+            throw new CommandeAPayerException();
         }
         // Refus temporaires, levés par le garage : un dossier ouvert sert encore à exécuter le
         // contrat (RGPD, art. 6.1.b et 17.1.a), une rétractation non traitée doit pouvoir

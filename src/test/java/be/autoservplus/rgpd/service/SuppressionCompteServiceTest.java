@@ -184,6 +184,20 @@ class SuppressionCompteServiceTest {
         }
 
         @Test
+        @DisplayName("commande qui attend son paiement : refus temporaire, rien n'est écrit")
+        void commandeAPayer() {
+            compteExiste();
+            Mockito.when(blocages.commandesAPayer(any()))
+                    .thenReturn(List.of(Mockito.mock(BlocagesSuppressionRepository.ObjetBloquant.class)));
+
+            assertThatThrownBy(() -> service.supprimer("marie@exemple.be", MOT_DE_PASSE, "SUPPRIMER"))
+                    .isInstanceOf(CommandeAPayerException.class);
+
+            assertThat(marie.estAnonymise()).isFalse();
+            verify(devis, never()).supprimerDuMembre(any());
+        }
+
+        @Test
         @DisplayName("mot de passe absent : refus propre, pas d'exception technique")
         void motDePasseAbsent() {
             compteExiste();

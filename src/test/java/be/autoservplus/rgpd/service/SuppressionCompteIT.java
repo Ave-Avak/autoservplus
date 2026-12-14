@@ -39,6 +39,7 @@ import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.ExpirationCommandesJob;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -124,6 +125,7 @@ class SuppressionCompteIT extends SocleIntegration {
     @Autowired private PrestationRepository prestations;
     @Autowired private RdvRepository rendezVous;
     @Autowired private VehiculeService vehiculeService;
+    @Autowired private ExpirationCommandesJob expiration;
 
     // --- montage ------------------------------------------------------------------------
 
@@ -215,8 +217,10 @@ class SuppressionCompteIT extends SocleIntegration {
         Piece piece = piece();
         executerEn(marie.getEmail(), () -> panierService.ajouterPiece(marie.getEmail(), piece.getReference(), 1));
         Long commande = jdbc.queryForObject("""
-                INSERT INTO commande (numero, membre_id, statut, montant_htva, montant_tva, montant_tvac)
-                VALUES (?, ?, 'EN_ATTENTE_PAIEMENT', 10, 2.10, 12.10) RETURNING id""", Long.class, "CMD-SUP-" + marie.getId(), marie.getId());
+                INSERT INTO commande (numero, membre_id, statut, montant_htva, montant_tva, montant_tvac,
+                                      motif_annulation, date_annulation)
+                VALUES (?, ?, 'ANNULEE', 10, 2.10, 12.10, 'TIMEOUT_PAIEMENT', now()) RETURNING id""",
+                Long.class, "CMD-SUP-" + marie.getId(), marie.getId());
         jdbc.update("""
                 INSERT INTO consentement (utilisateur_id, type_document, version_acceptee, accorde, date_consentement,
                                           adresse_ip, commande_id)
@@ -583,19 +587,38 @@ class SuppressionCompteIT extends SocleIntegration {
     }
 
     /**
-     * Une prestation dont la date se choisit après le paiement ne retient aucun créneau : seule
-     * la ligne de la commande désigne le véhicule. Une suppression physique la mettrait à NULL
-     * (ON DELETE SET NULL, V84), et la commande ne saurait plus sur quel véhicule elle porte.
+     * Une commande qui attend son paiement suspend la suppression : un paiement reçu après
+     * l'anonymisation donnerait une facture sans nom ni adresse et une prestation payée que le
+     * membre ne pourrait plus faire exécuter. Annulée par l'échéance RM-21, elle ne bloque plus.
+     *
+     * <p>Sa prestation, dont la date se choisit après le paiement, ne retient aucun créneau :
+     * seule la ligne de la commande désigne le véhicule. Une suppression physique la mettrait à
+     * NULL (ON DELETE SET NULL, V84), et la commande ne saurait plus sur quel véhicule elle
+     * portait.</p>
      */
     @Test
-    @DisplayName("véhicule désigné par la ligne d'une commande en attente de paiement : anonymisé, jamais supprimé")
-    void vehiculeDUneCommandeEnAttente() {
+    @DisplayName("commande en attente de paiement : suppression refusée, puis acceptée après l'annulation à l'échéance")
+    void commandeEnAttenteDePaiement() {
         Utilisateur marie = membre();
         Vehicule golf = vehicule(marie, "1-ATT-" + COMPTEUR.getAndIncrement());
         Long commande = commandeAvecLigneSur(marie, golf);
 
+        assertThatThrownBy(() -> supprimer(marie))
+                .isInstanceOf(RefusTraduit.class)
+                .extracting(refus -> ((RefusTraduit) refus).getCleMessage())
+                .isEqualTo("suppression.erreur.commande-a-payer");
+        assertThat(recharger(marie.getId()).estAnonymise()).as("rien n'est effacé").isFalse();
+        assertThat(jdbc.queryForObject("SELECT plaque FROM vehicule WHERE id = ?",
+                String.class, golf.getId())).isEqualTo(golf.getPlaque());
+
+        jdbc.update("UPDATE commande SET date_commande = now() - interval '31 minutes' WHERE id = ?", commande);
+        expiration.annulerLesCommandesExpirees();
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE id = ?", String.class, commande))
+                .isEqualTo("ANNULEE");
+
         supprimer(marie);
 
+        assertThat(recharger(marie.getId()).estAnonymise()).isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vehicule WHERE id = ?",
                 Integer.class, golf.getId())).as("véhicule gardé").isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT plaque FROM vehicule WHERE id = ?",

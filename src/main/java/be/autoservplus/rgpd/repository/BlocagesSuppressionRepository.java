@@ -9,9 +9,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Ce qui suspend la suppression du compte d'un membre (F23) : un dossier
- * d'atelier ouvert, une demande de rétractation que le garage n'a pas traitée. Requêtes natives :
- * le compte se lit depuis l'atelier et la rétractation sans charger leurs entités.
+ * Ce qui suspend la suppression du compte d'un membre (F23) : un dossier d'atelier ouvert,
+ * une demande de rétractation que le garage n'a pas traitée, un remboursement dû, une commande
+ * qui attend son paiement. Requêtes natives : le compte se lit depuis l'atelier, la vente et la
+ * rétractation sans charger leurs entités.
  */
 public interface BlocagesSuppressionRepository extends Repository<Utilisateur, Long> {
 
@@ -59,4 +60,17 @@ public interface BlocagesSuppressionRepository extends Repository<Utilisateur, L
             ORDER BY c.numero
             """, nativeQuery = true)
     List<ObjetBloquant> remboursementsDus(@Param("membre") Long membre);
+
+    /**
+     * Commandes qui attendent encore leur paiement. La page de paiement du prestataire reste
+     * ouverte après la fermeture de la session : un règlement reçu après l'anonymisation
+     * donnerait une facture sans nom ni adresse, et une prestation payée que le membre ne
+     * pourrait plus faire exécuter.
+     */
+    @Query(value = """
+            SELECT c.reference AS reference, c.numero AS numero FROM commande c
+            WHERE c.membre_id = :membre AND c.statut = 'EN_ATTENTE_PAIEMENT' AND c.deleted_at IS NULL
+            ORDER BY c.numero
+            """, nativeQuery = true)
+    List<ObjetBloquant> commandesAPayer(@Param("membre") Long membre);
 }
