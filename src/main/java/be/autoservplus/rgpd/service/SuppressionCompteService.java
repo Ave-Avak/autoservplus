@@ -340,10 +340,10 @@ public class SuppressionCompteService {
      * encore leur plaque.
      *
      * <p><b>Écart assumé avec la lettre du CdC</b>, qui dit « suppression des
-     * véhicules ». {@code vehicule.membre_id} et les trois FK entrantes sont en
-     * {@code ON DELETE RESTRICT} : un véhicule qu'un rendez-vous, une intervention ou
-     * une réservation de parking référence ne peut pas disparaître sans emporter
-     * l'historique que la loi et le garage conservent. Le patron est celui de RM-29
+     * véhicules ». Un véhicule qu'un rendez-vous, une intervention, une réservation de
+     * parking, une retenue de créneau ou une ligne de commande référence ne peut pas
+     * disparaître sans emporter l'historique que la loi et le garage conservent (le
+     * décompte est dans {@code VehiculeAnonymisationRepository}). Le patron est celui de RM-29
      * pour les prestations et pièces : suppression physique si rien ne référence,
      * anonymisation sinon. L'esprit du CdC (plus aucune donnée identifiante) est
      * tenu dans les deux cas.</p>

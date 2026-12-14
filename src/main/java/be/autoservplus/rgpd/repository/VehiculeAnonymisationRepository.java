@@ -38,22 +38,30 @@ public interface VehiculeAnonymisationRepository extends JpaRepository<Vehicule,
     List<Vehicule> tousLesVehicules(@Param("membreId") Long membreId);
 
     /**
-     * Nombre de lignes d'historique référençant le véhicule. Miroir applicatif exact
-     * des trois FK {@code ON DELETE RESTRICT} qui pointent {@code vehicule}
-     * ({@code fk_rdv_vehicule}, {@code fk_intervention_vehicule},
-     * {@code fk_resa_parking_vehicule}), sur le patron de
-     * {@code PieceRepository.nombreReferencesHistoriques} (RM-29).
+     * Nombre de lignes référençant le véhicule, une sous-requête par clé étrangère qui
+     * pointe {@code vehicule}, sur le patron de
+     * {@code PieceRepository.nombreReferencesHistoriques} (RM-29). Un véhicule compté ici
+     * est anonymisé, jamais supprimé physiquement.
+     *
+     * <p>Quatre clés sont en {@code ON DELETE RESTRICT} : rendez-vous, dossier d'atelier,
+     * réservation de parking et retenue de créneau (V993). Une retenue n'est jamais
+     * supprimée, seulement libérée : oubliée ici, elle faisait échouer la suppression du
+     * compte d'un membre qui avait abandonné un paiement. La ligne de commande
+     * ({@code ligne_panier}, V84) est en {@code ON DELETE SET NULL} et compte aussi : la
+     * supprimer physiquement laisserait une commande, même en attente de paiement, sans le
+     * véhicule sur lequel elle porte. Le panier est vidé avant ce décompte.</p>
      *
      * <p>Requête native pour ne pas faire dépendre le module rgpd des entités des
-     * modules atelier et annexes. Toute nouvelle table référençant {@code vehicule}
-     * doit s'ajouter ici : en cas d'oubli, le RESTRICT en base refuse quand même la
-     * suppression, et la transaction échoue plutôt que de laisser passer une
-     * incohérence.</p>
+     * modules atelier, vente et annexes. {@code SuppressionCompteIT} lit
+     * {@code pg_constraint} et échoue si une clé étrangère vers {@code vehicule} manque
+     * à cette requête.</p>
      */
     @Query(value = """
             SELECT (SELECT count(*) FROM rdv                 WHERE vehicule_id = :id)
                  + (SELECT count(*) FROM intervention        WHERE vehicule_id = :id)
                  + (SELECT count(*) FROM reservation_parking WHERE vehicule_id = :id)
+                 + (SELECT count(*) FROM retenue_creneau     WHERE vehicule_id = :id)
+                 + (SELECT count(*) FROM ligne_panier        WHERE vehicule_id = :id)
             """, nativeQuery = true)
     long nombreReferencesHistoriques(@Param("id") Long id);
 

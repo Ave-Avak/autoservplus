@@ -34,6 +34,7 @@ import be.autoservplus.reservation.repository.PosteAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.VehiculeService;
+import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -59,6 +61,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -543,6 +546,106 @@ class SuppressionCompteIT extends SocleIntegration {
         // La FK tient : l'historique d'atelier reste lisible pour le garage.
         assertThat(jdbc.queryForObject("SELECT count(*) FROM rdv WHERE vehicule_id = ?",
                 Integer.class, golf.getId())).isEqualTo(1);
+    }
+
+    /**
+     * Parcours du membre qui clique sur « Commande avec obligation de paiement » puis abandonne
+     * le paiement : la commande est annulée (RM-21), le créneau retenu est libéré mais la
+     * retenue garde sa ligne, et le véhicule n'a ni rendez-vous ni dossier.
+     */
+    @Test
+    @DisplayName("véhicule d'une commande abandonnée, créneau retenu puis libéré : anonymisé, la suppression aboutit")
+    void vehiculeDUneCommandeAbandonnee() {
+        Utilisateur marie = membre();
+        Vehicule golf = vehicule(marie, "1-ABA-" + COMPTEUR.getAndIncrement());
+        Long commande = commandeAvecLigneSur(marie, golf);
+        jdbc.update("""
+                UPDATE commande SET statut = 'ANNULEE', motif_annulation = 'ABANDON_PAIEMENT', date_annulation = now()
+                WHERE id = ?""", commande);
+        jdbc.update("""
+                INSERT INTO retenue_creneau (commande_id, vehicule_id, membre_id, poste_id, debut, fin,
+                                             liberee_le, motif_liberation)
+                SELECT ?, ?, ?, p.id, now() + interval '2 days', now() + interval '2 days 1 hour',
+                       now(), 'ECHOUEE'
+                FROM poste_atelier p WHERE p.actif = TRUE AND p.deleted_at IS NULL
+                ORDER BY p.id LIMIT 1
+                """, commande, golf.getId(), marie.getId());
+
+        supprimer(marie);
+
+        assertThat(recharger(marie.getId()).getStatut()).isEqualTo(StatutUtilisateur.SUPPRIME);
+        assertThat(jdbc.queryForObject("SELECT plaque FROM vehicule WHERE id = ?",
+                String.class, golf.getId())).isEqualTo("ANON-" + golf.getId());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM retenue_creneau WHERE vehicule_id = ?",
+                Integer.class, golf.getId())).as("la retenue garde son véhicule").isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT vehicule_id FROM ligne_panier WHERE commande_id = ?",
+                Long.class, commande)).as("la ligne de commande désigne encore le véhicule").isEqualTo(golf.getId());
+    }
+
+    /**
+     * Une prestation dont la date se choisit après le paiement ne retient aucun créneau : seule
+     * la ligne de la commande désigne le véhicule. Une suppression physique la mettrait à NULL
+     * (ON DELETE SET NULL, V84), et la commande ne saurait plus sur quel véhicule elle porte.
+     */
+    @Test
+    @DisplayName("véhicule désigné par la ligne d'une commande en attente de paiement : anonymisé, jamais supprimé")
+    void vehiculeDUneCommandeEnAttente() {
+        Utilisateur marie = membre();
+        Vehicule golf = vehicule(marie, "1-ATT-" + COMPTEUR.getAndIncrement());
+        Long commande = commandeAvecLigneSur(marie, golf);
+
+        supprimer(marie);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vehicule WHERE id = ?",
+                Integer.class, golf.getId())).as("véhicule gardé").isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT plaque FROM vehicule WHERE id = ?",
+                String.class, golf.getId())).isEqualTo("ANON-" + golf.getId());
+        assertThat(jdbc.queryForObject("SELECT vehicule_id FROM ligne_panier WHERE commande_id = ?",
+                Long.class, commande)).isEqualTo(golf.getId());
+    }
+
+    /** Commande du membre en attente de paiement, avec une ligne de prestation sur le véhicule. */
+    private Long commandeAvecLigneSur(Utilisateur membre, Vehicule vehicule) {
+        Prestation prestation = transactions.execute(statut -> prestations.findByActifTrueOrderByLibelleAsc().get(0));
+        Long commande = jdbc.queryForObject("""
+                INSERT INTO commande (numero, membre_id, statut, montant_htva, montant_tva, montant_tvac)
+                VALUES (?, ?, 'EN_ATTENTE_PAIEMENT', 49.00, 10.29, 59.29) RETURNING id""",
+                Long.class, "CMD-VEH-" + vehicule.getId(), membre.getId());
+        jdbc.update("""
+                INSERT INTO ligne_panier (commande_id, service_id, vehicule_id, vehicule_plaque, libelle_fige,
+                                          quantite, prix_unitaire_htva, taux_tva)
+                VALUES (?, ?, ?, ?, 'Vidange', 1, 49.00, 21.00)""",
+                commande, prestation.getId(), vehicule.getId(), vehicule.getPlaque());
+        return commande;
+    }
+
+    /**
+     * Garde du décompte : une clé étrangère vers {@code vehicule} ajoutée par une migration
+     * sans sa sous-requête ferait de nouveau supprimer physiquement un véhicule encore
+     * référencé, ou échouer la suppression du compte sur un RESTRICT, comme la retenue de
+     * créneau oubliée après V993. La liste vient du schéma réel, pas d'une copie.
+     */
+    @Test
+    @DisplayName("toute clé étrangère vers vehicule est comptée par le décompte qui décide de la suppression physique")
+    void decompteCouvreToutesLesClesVersVehicule() throws NoSuchMethodException {
+        List<String> cles = jdbc.queryForList("""
+                SELECT c.conrelid::regclass::text || '.' || a.attname
+                FROM pg_constraint c
+                JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+                WHERE c.contype = 'f' AND c.confrelid = 'vehicule'::regclass
+                ORDER BY 1""", String.class);
+        String requete = VehiculeAnonymisationRepository.class
+                .getMethod("nombreReferencesHistoriques", Long.class)
+                .getAnnotation(Query.class).value()
+                .replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+
+        assertThat(cles).as("clés étrangères vers vehicule lues dans pg_constraint")
+                .contains("retenue_creneau.vehicule_id", "ligne_panier.vehicule_id");
+        assertThat(cles).allSatisfy(cle -> {
+            String[] tableEtColonne = cle.split("\\.");
+            assertThat(requete).as("sous-requête pour " + cle)
+                    .contains("from " + tableEtColonne[0] + " where " + tableEtColonne[1] + " = :id");
+        });
     }
 
     @Test
