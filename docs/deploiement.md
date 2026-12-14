@@ -567,13 +567,13 @@ durée de chaque étape.
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
    l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
-   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1006, migrations du
+   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1008, migrations du
    schéma. Le journal se termine par la version du schéma et le démarrage de l'application.
 
 Contrôles d'après bascule :
 
 ```sql
-SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1006
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1008
 SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
 SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
    AND fin > now();                                                         -- 0
@@ -632,7 +632,7 @@ aucune poussée ne la redéploie avant ou pendant la bascule, et la fusion dans 
 
 1. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
 2. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
-3. Contrôles d'après bascule : dernière version 1006, aucun échec Flyway, requêtes de contrôle.
+3. Contrôles d'après bascule : dernière version 1008, aucun échec Flyway, requêtes de contrôle.
 4. Connexion de chaque compte du README sur l'instance, second facteur compris.
 5. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
    d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. La page
@@ -799,7 +799,7 @@ requête : les délais bornent ce qu'un relais lent fait attendre au visiteur. U
 remise est journalisé avec le type du courriel et la cause, jamais avec son corps, qui
 peut porter un lien à jeton.
 
-**Production : Brevo.** Relais `smtp-relay.brevo.com`, port 587, STARTTLS.
+En production, le relais prévu est Brevo : `smtp-relay.brevo.com`, port 587, STARTTLS.
 L'identifiant et le secret sont ceux de l'onglet SMTP du compte, distincts de la clé
 API. Avant le premier envoi :
 
@@ -818,12 +818,12 @@ Brevo documente aussi des en-têtes SMTP propres à son relais, qui règlent cer
 comportements message par message. L'application n'en émet aucun : le réglage du compte
 fait foi, et changer de fournisseur reste une affaire de variables.
 
-**Serveur de démonstration en ligne : Mailtrap Email Testing**, en option. La boîte de
+Un serveur de démonstration en ligne peut passer par Mailtrap Email Testing. La boîte de
 test capte les courriels sans les délivrer, et chaque message s'y lit avec ses liens :
 `SMTP_HOTE=sandbox.smtp.mailtrap.io`, port 587 ou 2525, identifiants de la boîte. Sans
 relais, le profil `demo` écrit les courriels au journal.
 
-**Poste de développement : Mailpit**, service `mailpit` du `docker-compose.yml`, ports
+Le poste de développement passe par Mailpit, service `mailpit` du `docker-compose.yml`, ports
 liés à `localhost` seulement. `SMTP_HOTE=localhost`, `SMTP_PORT=1025`,
 `SMTP_STARTTLS=false`, boîte sur <http://localhost:8025>.
 
@@ -1036,14 +1036,14 @@ n'est pas une ligne absente (partie B.1) : renseigner, ou ne pas écrire.
 | `HEBERGEUR_ADRESSE` | Son adresse postale sur une ligne, pays compris. | idem | adresse réelle | oui sous `prod` |
 | `HEBERGEUR_SITE` | Son site. | idem | site réel | oui sous `prod` |
 | `HEBERGEUR_HORS_UNION` | L'hébergeur est établi hors de l'Union : choisit le texte des transferts de la politique de confidentialité et le pays déclaré de l'hébergeur. | `true` (Railway, États-Unis) | `false` (Hetzner, Allemagne) | non, `false` |
-| `SMTP_HOTE` | Relais SMTP des courriels. Sans relais, les courriels partent au journal. | relais de Brevo pour l'instance du jury | relais réel | oui sous `prod` |
+| `SMTP_HOTE` | Relais SMTP des courriels. Sans relais, les courriels partent au journal. | `smtp.gmail.com` pour l'instance du jury | relais réel | oui sous `prod` |
 | `SMTP_PORT` | Port du relais. | 587 | 587 | non, 587 |
-| `SMTP_IDENTIFIANT` | Identifiant du relais. | identifiant Brevo | identifiant réel | selon le relais |
-| `SMTP_SECRET` | Secret du relais. | secret Brevo | secret réel | selon le relais |
+| `SMTP_IDENTIFIANT` | Identifiant du relais. | adresse du compte Gmail | identifiant réel | selon le relais |
+| `SMTP_SECRET` | Secret du relais. | mot de passe d'application Gmail | secret réel | selon le relais |
 | `SMTP_STARTTLS` | Chiffrement STARTTLS vers le relais. | `true` | `true` | non, `true` |
 | `SMTP_DELAI_CONNEXION` | Attente maximale de la connexion au relais. | 5s | 5s | non, 5s |
 | `SMTP_DELAI_LECTURE` | Attente maximale d'une réponse du relais. | 10s | 10s | non, 10s |
-| `COURRIEL_EXPEDITEUR` | Adresse d'expédition, vérifiée chez le relais. | expéditeur vérifié chez Brevo | expéditeur vérifié | oui sous `prod` |
+| `COURRIEL_EXPEDITEUR` | Adresse d'expédition, vérifiée chez le relais. | adresse du compte Gmail | expéditeur vérifié | oui sous `prod` |
 | `MOLLIE_API_KEY` | Clé ou jeton Mollie. Absente sous `demo`, une passerelle simulée prend le relais. | clé `test_...` ou jeton, ou absente | clé `live_...` ou jeton | oui sous `prod` |
 | `MOLLIE_PROFILE_ID` | Profil `pfl_...`, lu au tableau de bord Mollie. | avec un jeton | avec un jeton | oui avec un jeton `access_` |
 | `MOLLIE_MODE_TEST` | Mode test de Mollie avec un jeton d'organisation. | `true` | `false` | non, `true` |

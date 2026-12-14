@@ -62,9 +62,9 @@ de la liste « Before launch ».
 L'application écoute sur <http://localhost:8080>.
 
 Le profil `demo` charge quinze mois d'activité d'un garage, sur deux exercices, qui
-couvrent tous les parcours : 116 clients, 135 véhicules, 456 rendez-vous dans leurs sept
-statuts, 384 dossiers d'atelier, 478 factures et 29 notes de crédit, 142 commandes en
-ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
+couvrent tous les parcours : 116 clients, 135 véhicules, 32 prestations, 456 rendez-vous
+dans leurs sept statuts, 384 dossiers d'atelier, 478 factures et 29 notes de crédit, 142
+commandes en ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
 est tirée du rang de la ligne, sans hasard, et toute date est relative au jour du
 déploiement. Ce jeu de données de démonstration (seed data) suppose une base vierge :
 une démonstration se rebascule selon
@@ -147,7 +147,7 @@ d'audit du back-office, signée par le début de la clé.
 ## Restaurer la base de démonstration
 
 [`docs/dump_autoservplus.sql`](docs/dump_autoservplus.sql) contient le schéma et le jeu
-de démonstration de la version 1.1.0, produits le 13 décembre 2026 sur une base vierge
+de démonstration de la version 1.1.0, produits le 14 décembre 2026 sur une base vierge
 sous le profil `demo`. Il se restaure sans Maven ni Flyway, puis l'application démarre
 sous le profil `demo`, avec la clé maître définie comme à tout démarrage :
 
@@ -197,7 +197,9 @@ le profil `demo` écrit les courriels au journal.
 ```
 
 La commande exécute les tests unitaires (Surefire, suffixe `Test`), les tests
-d'intégration (Failsafe, suffixe `IT`) et la vérification de couverture.
+d'intégration (Failsafe, suffixe `IT`) et la vérification de couverture. Sur le commit
+`c800307` de la version 1.1.0, sous Java 21 : 2 241 tests unitaires et 1 575 tests
+d'intégration, sans échec, et le seuil de couverture de JaCoCo atteint.
 
 Les tests d'intégration démarrent un seul PostgreSQL 16 par Testcontainers, partagé par
 toutes les classes d'intégration. Docker doit donc être disponible et démarré. Chaque
@@ -258,7 +260,7 @@ src/main/java/be/autoservplus/
 └── config/          sécurité, horloge, propriétés
 
 src/main/resources/db/
-├── migration/       schéma et données de référence, toujours appliqués (V1 à V90 et ses sous-versions, puis V993, V997 et V1000 à V1006, sans V34)
+├── migration/       schéma et données de référence, toujours appliqués (V1 à V90 et ses sous-versions, puis V993, V997 et V1000 à V1008, sans V34)
 └── demo/            jeu de démonstration, appliqué sous le profil `demo` seulement (V897 à V999_1)
 ```
 
