@@ -47,11 +47,12 @@ import java.util.UUID;
  * pas sur le même objet. Le document comptable reste intact, ni régénéré, ni
  * modifié. La ligne applicative qui désigne la personne est vidée.</p>
  *
- * <p><b>Ce service n'écrit donc jamais une donnée comptable.</b> Les tables facture,
- * avoir et paiement ne stockent aucun nom : elles pointent {@code commande} puis
- * {@code utilisateur}. Le « Client supprimé » du CdC n'est pas un champ à réécrire
- * document par document, c'est l'effet automatique de l'anonymisation d'une seule
- * ligne, lue par relation.</p>
+ * <p><b>Ce service n'écrit donc jamais une donnée comptable.</b> La facture garde le
+ * nom, le prénom et l'adresse du client figés à son émission (V61), et la plaque du
+ * véhicule (V89_1, V89_2), que la note de crédit reprend : toutes deux les impriment encore
+ * après la suppression du compte, pendant les sept ans de conservation. Le « Client
+ * supprimé » du CdC ne s'affiche que là où le nom se lit par relation sur
+ * {@code utilisateur}, effet de l'anonymisation d'une seule ligne.</p>
  *
  * <p><b>Deux gardes avant tout effet de bord</b>, et dans cet ordre : le mot de passe
  * prouve l'identité, le mot recopié prouve l'intention. Un échec de l'une ou l'autre
