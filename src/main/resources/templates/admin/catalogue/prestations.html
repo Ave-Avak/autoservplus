@@ -76,8 +76,8 @@
                           th:text="#{admin.catalogue.non-traduit}">Non traduit</span>
                 </td>
                 <td th:text="${p.categorieLibelle()}">Entretien</td>
-                <td th:text="${p.prixHtva()} + ' €'">75,00 €</td>
-                <td th:text="${p.tauxTva()} + ' %'">21 %</td>
+                <td th:text="${p.prixHtvaLisible()}">75,00 €</td>
+                <td th:text="${p.tauxTvaLisible()}">21 %</td>
                 <td th:text="${p.aLHeure()} ? #{catalogue.prix.par-heure} : ${p.dureeMinutes()} + ' min'">60 min</td>
                 <td>
                     <span th:if="${p.actif()}" class="badge badge-confirme"

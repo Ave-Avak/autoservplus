@@ -4,6 +4,7 @@ import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.domain.Traductions;
+import be.autoservplus.reservation.service.support.FormatageRdv;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -48,6 +49,16 @@ public record ArticleVueAdmin(
         this(reference, identifiant, libelle, description, categorieCode, categorieLibelle, prixHtva, prixTvac,
                 tauxTva, dureeMinutes, marque, quantiteStock, seuilAlerte, actif, Traductions.aucune(), null,
                 null, null, null);
+    }
+
+    /** Prix HTVA dans la langue de l'écran, comme les factures : « 48,76 € » en français et en néerlandais. */
+    public String prixHtvaLisible() {
+        return FormatageRdv.eurosEcran(prixHtva);
+    }
+
+    /** Taux sans décimales nulles : « 21 % » et non « 21.00 % ». */
+    public String tauxTvaLisible() {
+        return FormatageRdv.pourcentage(tauxTva);
     }
 
     /** Prestation facturée à l'heure : « /h » au lieu d'une durée. */

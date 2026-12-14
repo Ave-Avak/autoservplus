@@ -122,5 +122,13 @@ class FormatageRdvTest {
                 LocaleContextHolder.resetLocaleContext();
             }
         }
+
+        @Test
+        @DisplayName("taux de TVA sans décimales nulles, signe après une espace insécable")
+        void pourcentage() {
+            assertThat(FormatageRdv.pourcentage(new BigDecimal("21.00"))).isEqualTo("21" + NBSP + "%");
+            assertThat(FormatageRdv.pourcentage(new BigDecimal("6.00"))).isEqualTo("6" + NBSP + "%");
+            assertThat(FormatageRdv.pourcentage(new BigDecimal("20.00"))).isEqualTo("20" + NBSP + "%");
+        }
     }
 }

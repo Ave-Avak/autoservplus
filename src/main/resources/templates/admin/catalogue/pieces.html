@@ -86,8 +86,8 @@
                 </td>
                 <td th:text="#{${p.rayon().cleLibelle()}}">Pièces auto</td>
                 <td th:text="${p.categorieLibelle()}">Filtres</td>
-                <td th:text="${p.prixHtva()} + ' €'">12,50 €</td>
-                <td th:text="${p.tauxTva()} + ' %'">21 %</td>
+                <td th:text="${p.prixHtvaLisible()}">12,50 €</td>
+                <td th:text="${p.tauxTvaLisible()}">21 %</td>
                 <td th:text="${p.quantiteStock()}">8</td>
                 <td>
                     <span th:if="${p.actif()}" class="badge badge-confirme"

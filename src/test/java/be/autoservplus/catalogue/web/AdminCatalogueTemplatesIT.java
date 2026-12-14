@@ -90,6 +90,21 @@ class AdminCatalogueTemplatesIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("prix et taux du catalogue en français : virgule décimale, taux sans décimales nulles")
+    void prixEtTauxEnFrancais() throws Exception {
+        String liste = mvc.perform(get("/admin/catalogue/prestations").locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(liste).contains("<td>49,00\u00A0€</td>").contains("<td>21\u00A0%</td>")
+                .doesNotContain("49.00").doesNotContain("21.00");
+
+        String formulaire = mvc.perform(get("/admin/catalogue/prestations/nouvelle").locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // HTML brut : le texte lu par jsoup remplace l'espace insécable par une espace simple.
+        assertThat(formulaire).contains(">6\u00A0%</option>").contains(">12\u00A0%</option>")
+                .contains(">21\u00A0%</option>").doesNotContain(".00 %");
+    }
+
+    @Test
     @DisplayName("A1 : la creation aboutit de bout en bout et la prestation est en base")
     void creationDeBoutEnBout() throws Exception {
         mvc.perform(get("/admin/catalogue/prestations/nouvelle").locale(Locale.FRENCH))
