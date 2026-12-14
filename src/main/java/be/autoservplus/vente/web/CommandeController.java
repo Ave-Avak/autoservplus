@@ -62,7 +62,7 @@ import java.util.UUID;
  * requête pour la preuve contractuelle : l'IP ne transite ni par l'URL ni par les
  * journaux, elle part au service et ne vit qu'en colonne de preuve. Le bouton de
  * validation porte la mention « Commande avec obligation de paiement »
- * (art. VI.45 CDE, clé i18n {@code commande.bouton}).</p>
+ * (CDE, art. VI.46, § 2, clé i18n {@code commande.bouton}).</p>
  *
  * <p>Refus métier : le récapitulatif est réaffiché avec le message sous la zone
  * concernée (CGV ou lignes). Succès : PRG vers la page de confirmation, adressée

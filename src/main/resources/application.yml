@@ -198,7 +198,7 @@ autoservplus:
       file: 200
 
   # Identification légale de l'émetteur des factures (mentions obligatoires :
-  # Code TVA art. 53, AR n°1 art. 5, CSA art. 2:20). Mono-tenant V1 : un seul garage,
+  # AR n° 1, art. 5, § 1er, CSA art. 2:20). Mono-tenant V1 : un seul garage,
   # donc en configuration plutôt qu'en base. Aucun repli ici : une variable absente donne
   # une chaîne vide, que le contrôle de démarrage du profil prod nomme dans son message
   # (IdentiteGarage.verifierPourProduction). Un repli de démonstration aurait imprimé un

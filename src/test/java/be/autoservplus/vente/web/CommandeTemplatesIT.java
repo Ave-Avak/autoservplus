@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Conversion du panier en commande de bout en bout (F14) : récapitulatif RM-30,
- * mention légale du bouton (art. VI.45 CDE), CGV revalidées serveur, PRG vers la
+ * mention légale du bouton (CDE, art. VI.46, § 2), CGV revalidées serveur, PRG vers la
  * confirmation, preuve d'acceptation en base, refus total sur stock insuffisant.
  */
 @SpringBootTest
@@ -162,7 +162,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("8,40")))
                 .andExpect(content().string(containsString("Total TVA comprise")))
                 .andExpect(content().string(containsString("80,21")))
-                // Art. VI.45 CDE : la formule exacte, pas « Valider » ni « Payer ».
+                // CDE, art. VI.46, § 2 : la formule exacte, pas « Valider » ni « Payer ».
                 .andExpect(content().string(containsString("Commande avec obligation de paiement")))
                 .andExpect(content().string(containsString("conditions générales de vente")));
     }

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 /**
  * Identification légale du garage, telle qu'elle doit figurer sur une facture belge :
  * dénomination, siège, numéro d'entreprise (BCE) et numéro de TVA sont des mentions
- * obligatoires (Code TVA art. 53, AR n°1 art. 5). La forme juridique et la mention du
+ * obligatoires (AR n° 1, art. 5, § 1er). La forme juridique et la mention du
  * registre des personnes morales s'y ajoutent pour une société (CSA art. 2:20).
  *
  * <p>En configuration et non en base : la V1 est mono-tenant, ces valeurs sont celles

@@ -127,7 +127,7 @@
     </section>
 
     <!--/* F24 : acceptation des CGV exigée avant la commande, revalidée côté serveur.
-         Le bouton porte la mention imposée par l'art. VI.45 CDE (clé commande.bouton) :
+         Le bouton porte la mention imposée par le CDE, art. VI.46, § 2 (clé commande.bouton) :
          « Commande avec obligation de paiement ». */-->
     <form th:action="@{/commande}" method="post" class="recapitulatif__formulaire" novalidate>
         <div class="champ-site form-check" th:with="cgvEnFaute=${erreurCgv != null}">
