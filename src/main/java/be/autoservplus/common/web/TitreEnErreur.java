@@ -8,8 +8,10 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.SmartView;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.view.UrlBasedViewResolver;
 
 /**
  * Titre de la page préfixé par « Erreur : » quand le formulaire revient avec une erreur de
@@ -20,6 +22,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * <p>Le préfixe est posé dans le modèle ({@value #ATTRIBUT}), vide sans erreur. Chaque
  * gabarit le place devant son titre : un post-traitement du HTML rendu aurait relu toutes
  * les pages pour en changer quelques-unes.</p>
+ *
+ * <p>Une redirection ne reçoit pas l'attribut : RedirectView recopie les attributs simples du
+ * modèle dans l'adresse, et chaque 301 du catalogue partait vers « ?prefixeTitre= ».</p>
  */
 @Configuration
 public class TitreEnErreur implements HandlerInterceptor, WebMvcConfigurer {
@@ -47,7 +52,7 @@ public class TitreEnErreur implements HandlerInterceptor, WebMvcConfigurer {
     @Override
     public void postHandle(HttpServletRequest requete, HttpServletResponse reponse, Object gestionnaire,
                            ModelAndView vue) {
-        if (vue == null || (vue.getViewName() != null && vue.getViewName().startsWith("redirect:"))) {
+        if (vue == null || redirection(vue)) {
             return;
         }
         var modele = vue.getModel();
@@ -56,5 +61,15 @@ public class TitreEnErreur implements HandlerInterceptor, WebMvcConfigurer {
         modele.put(ATTRIBUT, enErreur
                 ? messages.getMessage("titre.erreur", null, LocaleContextHolder.getLocale()) + " "
                 : "");
+    }
+
+    /**
+     * Les deux formes de redirection d'un contrôleur Spring MVC : le nom « redirect:... » et
+     * une vue objet comme le RedirectView en 301 du catalogue.
+     */
+    private static boolean redirection(ModelAndView vue) {
+        return vue.isReference()
+                ? vue.getViewName().startsWith(UrlBasedViewResolver.REDIRECT_URL_PREFIX)
+                : vue.getView() instanceof SmartView vueObjet && vueObjet.isRedirectView();
     }
 }
