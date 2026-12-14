@@ -8,7 +8,7 @@
      effet ne s'affiche. Les libellés de l'autre état viennent des attributs data-, rédigés
      ici dans la langue de la page. Le script se charge par sa balise dans chaque gabarit, avec
      son src : une balise script remplacée par un fragment se lit comme un script en ligne. */-->
-<button th:fragment="bouton(champ)" type="button" class="btn btn-outline-secondary bouton-mot-de-passe" hidden
+<button th:fragment="bouton(champ)" type="button" class="btn bouton-mot-de-passe" hidden
         th:attr="aria-controls=${champ},
                  data-afficher-mot-de-passe=${champ},
                  aria-label=#{mot-de-passe.afficher.aria},

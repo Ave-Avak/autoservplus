@@ -64,7 +64,20 @@
 }
 
 // Largeur fixe : le bouton ne change pas de taille quand « Afficher » devient « Masquer ».
+// Texte marine dans tous les états, seul le fond fonce au survol et à l'appui. Le gris
+// inversé de btn-outline-secondary passait par une transition où le texte, en train de
+// blanchir, ne tranchait plus sur le fond (axe, color-contrast, juste après le clic).
+// Marine sur blanc 11,6:1, sur $gray-200 9,4:1. Bordure $gray-500 sur blanc 4,8:1.
 .bouton-mot-de-passe {
+  --bs-btn-color: #{$marine};
+  --bs-btn-bg: #{$white};
+  --bs-btn-border-color: #{$gray-500};
+  --bs-btn-hover-color: #{$marine};
+  --bs-btn-hover-bg: #{$gray-100};
+  --bs-btn-hover-border-color: #{$marine};
+  --bs-btn-active-color: #{$marine};
+  --bs-btn-active-bg: #{$gray-200};
+  --bs-btn-active-border-color: #{$marine};
   flex: none;
   min-width: 6.5rem;
 }
