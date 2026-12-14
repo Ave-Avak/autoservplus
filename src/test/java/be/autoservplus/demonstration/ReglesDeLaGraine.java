@@ -479,7 +479,8 @@ final class ReglesDeLaGraine {
         // Une retenue naît du clic d'un client qui commande : seule celle du paiement arrivé sur
         // incident est posée, plus bas (V994).
         lignes.put("retenue_creneau", 0L);
-        lignes.put("service", 31L);
+        // Trente et une prestations, plus « Diagnostic d'une panne » (V1007).
+        lignes.put("service", 32L);
         lignes.put("utilisateur", 15L + ComptesDeLaGraine.MEMBRES);
         lignes.put("vehicule", 14L);
         // Trois langues par version publiée, CGV-2026-06 (V1005) comprise.

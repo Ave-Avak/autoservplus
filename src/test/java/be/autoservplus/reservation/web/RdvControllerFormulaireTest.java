@@ -118,6 +118,8 @@ class RdvControllerFormulaireTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("value=\"2026-09-15\" checked")))
                 .andExpect(content().string(containsString("value=\"2026-09-17\"")))
+                // Le client qui ne connaît pas sa panne est mené au diagnostic dès l'étape 2.
+                .andExpect(content().string(containsString("dans la catégorie Diagnostic, puis décrivez ce que vous constatez")))
                 // Le premier jour listé est la prochaine disponibilité : aucune mention ne le dit.
                 .andExpect(content().string(Matchers.not(containsString("Prochaine disponibilité"))))
                 .andExpect(content().string(Matchers.not(containsString("type=\"date\""))));

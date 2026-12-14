@@ -101,6 +101,11 @@
 
         <fieldset class="bloc-formulaire">
             <legend class="bloc-formulaire__titre" th:text="#{rdv.formulaire.etape.prestations}">2. Les prestations souhaitées</legend>
+            <!--/* Le client qui ne connaît pas la cause de sa panne ne sait pas quoi cocher : la
+                 prestation de diagnostic (V1007) lui est nommée en tête de l'étape. */-->
+            <p class="form-text mt-0" th:text="#{rdv.formulaire.aide.diagnostic}">Vous ne savez pas d'où vient le
+                problème ? Choisissez « Diagnostic d'une panne » dans la catégorie Diagnostic, puis décrivez ce que
+                vous constatez à l'étape 5.</p>
             <p role="alert" id="prestations-erreur" class="texte-erreur" th:if="${#fields.hasErrors('prestations')}"
                th:errors="*{prestations}">Erreur</p>
 

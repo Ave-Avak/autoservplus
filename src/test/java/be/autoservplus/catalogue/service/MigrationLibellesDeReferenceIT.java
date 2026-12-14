@@ -12,8 +12,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,7 +62,7 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
         JdbcTemplate base = new JdbcTemplate(source);
 
         assertThat(colonne(base, "SELECT libelle FROM service ORDER BY code"))
-                .containsExactly("Diagnostic électronique", "Montage et équilibrage (1 pneu)",
+                .containsExactly("Diagnostic électronique", "Diagnostic d'une panne", "Montage et équilibrage (1 pneu)",
                         "Permutation des 4 pneus", "Remplacement plaquettes arrière",
                         "Remplacement plaquettes avant", "Préparation contrôle technique",
                         "Retouche peinture", "Révision annuelle", "Vidange standard");
@@ -231,5 +233,42 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
     private static List<String> lignesSansAccents(JdbcTemplate base) {
         return colonne(base, "SELECT libelle_fige FROM ligne_panier WHERE libelle_fige ~ ? "
                 + "UNION ALL SELECT libelle_fige FROM ligne_intervention WHERE libelle_fige ~ ?", SANS_ACCENTS, SANS_ACCENTS);
+    }
+
+    @Test
+    @DisplayName("V1007 : catégorie « Diagnostic » et prestation « Diagnostic d'une panne », libellé repris par le garage gardé")
+    void diagnosticDUnePanne() {
+        DriverManagerDataSource source = baseNeuve();
+        Flyway.configure().dataSource(source).locations("classpath:db/migration").load().migrate();
+        JdbcTemplate base = new JdbcTemplate(source);
+
+        assertThat(base.queryForMap("SELECT libelle, libelle_nl, libelle_en FROM categorie WHERE code = 'DIAGNOSTIC'"))
+                .containsEntry("libelle", "Diagnostic").containsEntry("libelle_nl", "Diagnose")
+                .containsEntry("libelle_en", "Diagnosis");
+        Map<String, Object> prestation = base.queryForMap("""
+                SELECT s.libelle, s.libelle_nl, s.libelle_en, s.description, s.prix_htva, s.taux_tva,
+                       s.duree_minutes, s.unite, s.actif, s.ordre_vitrine, s.prix_pose_seule_htva, c.code AS categorie
+                FROM service s JOIN categorie c ON c.id = s.categorie_id WHERE s.code = 'DIAG_PANNE'""");
+        assertThat(prestation)
+                .containsEntry("libelle", "Diagnostic d'une panne")
+                .containsEntry("libelle_nl", "Diagnose van een defect")
+                .containsEntry("libelle_en", "Fault diagnosis")
+                .containsEntry("duree_minutes", 60).containsEntry("unite", "FORFAIT").containsEntry("actif", true)
+                .containsEntry("ordre_vitrine", null).containsEntry("prix_pose_seule_htva", null)
+                .containsEntry("categorie", "DIAGNOSTIC");
+        assertThat((BigDecimal) prestation.get("prix_htva")).isEqualByComparingTo("65.00");
+        assertThat((BigDecimal) prestation.get("taux_tva")).isEqualByComparingTo("21.00");
+        assertThat((String) prestation.get("description"))
+                .contains("dépasse de plus de 10 % le devis initial").contains("attend votre accord");
+        assertThat(base.queryForObject("SELECT count(*) FROM composition_prestation cp JOIN service s "
+                + "ON s.id = cp.service_id WHERE s.code = 'DIAG_PANNE'", Long.class)).as("aucune pièce incluse").isZero();
+
+        DriverManagerDataSource reprise = baseNeuve();
+        Flyway.configure().dataSource(reprise).locations("classpath:db/migration").target("1006").load().migrate();
+        JdbcTemplate garage = new JdbcTemplate(reprise);
+        garage.update("UPDATE categorie SET libelle = 'Électronique embarquée' WHERE code = 'DIAGNOSTIC'");
+        Flyway.configure().dataSource(reprise).locations("classpath:db/migration").load().migrate();
+        assertThat(colonne(garage, "SELECT libelle FROM categorie WHERE code = 'DIAGNOSTIC'"))
+                .as("un libellé repris par le garage reste le sien").containsExactly("Électronique embarquée");
     }
 }
