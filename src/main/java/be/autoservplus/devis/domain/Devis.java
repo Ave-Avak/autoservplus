@@ -190,8 +190,10 @@ public class Devis {
         Locale langueDuDocument = Locale.forLanguageTag(langue.name());
         short rang = 0;
         for (LignePanier ligne : panier.getLignes()) {
-            devis.lignes.add(new LigneDevis(devis, rang++, ligne.libelleAffiche(langueDuDocument),
-                    ligne.getQuantite(), ligne.getPrixUnitaireHtva(), ligne.getTauxTva()));
+            NatureLigneDevis nature = ligne.estService() ? NatureLigneDevis.PRESTATION : NatureLigneDevis.PIECE;
+            devis.lignes.add(new LigneDevis(devis, rang++, nature, ligne.libelleAffiche(langueDuDocument),
+                    ligne.getQuantite(), ligne.getPrixUnitaireHtva(), ligne.getTauxTva(),
+                    ligne.getChoixPieces().orElse(null)));
         }
         devis.montantHtva = panier.totalHtva();
         devis.montantTva = panier.totalTva();
@@ -241,7 +243,8 @@ public class Devis {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Devis devis)) return false;
-        return id != null && id.equals(devis.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(devis.getId());
     }
 
     @Override

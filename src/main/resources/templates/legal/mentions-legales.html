@@ -3,18 +3,16 @@
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{legal.mentions.titre} + ' | AutoServ+'">Mentions légales | AutoServ+</title>
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <title th:text="(${prefixeTitre} ?: '') + #{legal.mentions.titre} + ' | ' + ${garageSite.enseigne()}">Mentions légales | Bielle Bleue</title>
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<main id="contenu">
-    <h1 th:text="#{legal.mentions.titre}">Mentions légales</h1>
+<main id="contenu" class="container page-legal" tabindex="-1">
+    <h1 class="page-legal__titre" th:text="#{legal.mentions.titre}">Mentions légales</h1>
 
     <div th:replace="~{fragments/legal :: brouillon}"></div>
 
@@ -25,22 +23,28 @@
 
     <section>
         <h2 th:text="#{legal.mentions.responsable.titre}">Responsable de la publication</h2>
-        <p th:text="#{legal.mentions.responsable.completer(${garage.enseigne()}, ${garage.raisonSociale()}, ${garage.adresseLisible() + ', ' + garage.pays()}, ${garage.numeroBce()}, ${garage.numeroTva()}, ${garage.telephone()}, ${garage.courriel()})}">Le responsable de la publication est le représentant légal du garage.</p>
+        <p th:text="#{legal.mentions.responsable.completer(${garage.enseigne()}, ${garage.raisonSociale()}, ${garage.adresseComplete()}, ${garage.numeroBce()}, ${garage.numeroTva()}, ${garage.telephone()}, ${garage.courriel()})}">Le responsable de la publication est le représentant légal du garage.</p>
     </section>
 
     <section>
-        <!--/* L'hébergeur est nommé en toutes lettres, et non lu de la configuration
-             autoservplus.garage.* comme le reste de cette page : il ne dépend pas du
-             garage mais du déploiement de la plateforme, que le garage ne choisit pas.
-             Le rendre surchargeable laisserait un exploitant publier un hébergeur qui
-             n'est pas le sien : une mention légale fausse. */-->
+        <!--/* L'hébergeur vient de la configuration de la plateforme
+             (autoservplus.plateforme.hebergeur), jamais de celle du garage : il dépend du
+             déploiement, que le garage ne choisit pas. Écrit en dur, il restait faux dès
+             que la plateforme changeait d'hébergeur. Obligatoire sous prod. */-->
         <h2 th:text="#{legal.mentions.hebergeur.titre}">Hébergeur</h2>
-        <p th:text="#{legal.mentions.hebergeur.completer}">Le site est hébergé par Hetzner Online GmbH, en Allemagne.</p>
+        <th:block th:if="${hebergeur.nom() != null and !hebergeur.nom().isBlank()}">
+            <p th:text="#{legal.mentions.hebergeur.texte(${hebergeur.nom()}, ${hebergeur.adresse()})}">
+                Le site est hébergé par Railway Corporation, 548 Market St PMB 68956, San Francisco, CA 94104, États-Unis.</p>
+            <p><a th:href="${hebergeur.site()}" th:text="${hebergeur.site()}" rel="noopener">https://railway.com</a></p>
+        </th:block>
+        <p th:unless="${hebergeur.nom() != null and !hebergeur.nom().isBlank()}"
+           th:text="#{legal.mentions.hebergeur.local}">Version de développement, sans mise en ligne.</p>
     </section>
 
     <section>
         <h2 th:text="#{legal.mentions.propriete.titre}">Propriété intellectuelle</h2>
         <p th:text="#{legal.mentions.propriete.completer}">Les éléments du site sont protégés par le droit de la propriété intellectuelle.</p>
+        <p th:if="${photosDeDemonstration}" th:text="#{legal.mentions.propriete.photos-demonstration}">Photos de démonstration sous licence Unsplash.</p>
     </section>
 
     <section>
@@ -58,10 +62,17 @@
     <section>
         <h2 th:text="#{legal.mentions.liens.titre}">Documents liés</h2>
         <nav th:attr="aria-label=#{legal.liens.aria}" aria-label="Documents légaux">
+            <ul>
+                <li><a th:href="@{/cgv}" th:text="#{legal.lien.cgv}">Conditions générales de vente</a></li>
+                <li><a th:href="@{/confidentialite}" th:text="#{legal.lien.confidentialite}">Politique de confidentialité</a></li>
+                <li><a th:href="@{/cookies}" th:text="#{cookies.gerer}">Gérer mes cookies</a></li>
+                <li><a th:href="@{/garantie-legale}" th:text="#{garantie-legale.titre}">Garantie légale</a></li>
+                <li><a th:href="@{/retractation/formulaire}" th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></li>
+            </ul>
         </nav>
     </section>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

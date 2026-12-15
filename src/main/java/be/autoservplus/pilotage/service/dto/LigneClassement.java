@@ -3,7 +3,7 @@ package be.autoservplus.pilotage.service.dto;
 import java.math.BigDecimal;
 
 /**
- * Une ligne de classement des ventes (BL-1).
+ * Une ligne de classement des ventes.
  *
  * <p>Un rang par article du catalogue, nommé par son libellé courant dans la langue de
  * l'administrateur. Le libellé figé d'une ligne ne sert plus de clé : il est écrit dans

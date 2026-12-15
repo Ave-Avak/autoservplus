@@ -7,11 +7,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Donnees saisies au formulaire d inscription.
+ * Données saisies au formulaire d'inscription.
  *
- * <p>Objet de transfert : la couche web ne manipule jamais l entite Utilisateur
- * directement. Cette separation evite d exposer l empreinte du mot de passe dans une
- * vue et permettra de servir la meme donnee en JSON le jour ou une API sera ajoutee.</p>
+ * <p>Objet de transfert : la couche web ne manipule jamais l'entité Utilisateur
+ * directement. Cette séparation évite d'exposer l'empreinte du mot de passe dans une
+ * vue et permettra de servir la même donnée en JSON le jour où une API sera ajoutée.</p>
  */
 public class InscriptionForm {
 

@@ -6,8 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ParametreAtelierRepository extends JpaRepository<ParametreAtelier, Short> {
 
     /**
-     * La ligne unique de parametres. Son absence est une corruption de schema, pas un
-     * cas metier : la migration V13 la cree et rien ne permet de la supprimer.
+     * La ligne unique de paramètres. Son absence est une corruption de schéma, pas un
+     * cas métier : la migration V13 la crée et rien ne permet de la supprimer.
      */
     default ParametreAtelier courants() {
         return findById(ParametreAtelier.IDENTIFIANT_UNIQUE)

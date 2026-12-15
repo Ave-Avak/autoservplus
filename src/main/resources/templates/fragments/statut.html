@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Badge de statut, seul composant d'état des rendez-vous, des interventions et des
+     commandes, au site comme au back-office. statut : le code de l'état (EN_ATTENTE,
+     CONFIRME...), qui choisit la couleur de sa famille dans _statut.scss. texte : le
+     libellé, rédigé par le gabarit dans la langue de la page. */-->
+<span th:fragment="badge(statut, texte)" class="badge-statut" th:data-statut="${statut}"
+      th:text="${texte}">Confirmé</span>
+
+</body>
+</html>

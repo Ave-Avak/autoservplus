@@ -9,8 +9,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Pose sur ce qui n a de sens qu avec une cle Turnstile non vide. Voir
- * {@link ConditionTurnstile} pour ce que cette annotation evite.
+ * Pose sur ce qui n'a de sens qu'avec une clé Turnstile non vide. Voir
+ * {@link ConditionTurnstile} pour ce que cette annotation évite.
  */
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

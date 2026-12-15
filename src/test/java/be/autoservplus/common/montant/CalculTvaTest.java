@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,12 +45,16 @@ class CalculTvaTest {
                         .isEqualByComparingTo(total);
                 assertThat(tranche.tvac()).isEqualByComparingTo(total);
                 assertThat(tranche.base().scale()).isEqualTo(2);
-                // La TVA retenue est celle du taux, au cent près : jamais plus d'un demi-cent
-                // d'écart avec le taux appliqué à la base.
+                // La TVA se déduit du total : base arrondie au demi-cent près, la TVA s'écarte
+                // du taux appliqué à la base d'au plus ce demi-cent multiplié par le
+                // coefficient, soit 0,00605 à 21 %. Une borne d'un cent laisserait passer une
+                // ventilation fausse d'un cent.
+                BigDecimal coefficient = BigDecimal.ONE.add(tauxTva.divide(new BigDecimal("100")));
+                BigDecimal ecartMaximal = new BigDecimal("0.005").multiply(coefficient);
                 BigDecimal tvaDuTaux = tranche.base().multiply(tauxTva).divide(new BigDecimal("100"));
                 assertThat(tranche.tva().subtract(tvaDuTaux).abs())
                         .as("%s x %d", prix, quantite)
-                        .isLessThanOrEqualTo(new BigDecimal("0.01"));
+                        .isLessThanOrEqualTo(ecartMaximal);
             }
         }
     }
@@ -72,7 +77,7 @@ class CalculTvaTest {
         assertThat(total).isEqualByComparingTo("113.45").hasScaleOf(2);
         // Le prix hors TVA taxé d'un bloc donnerait 113,44 : un centime sous le taux affiché.
         assertThat(new BigDecimal("62.50").multiply(new BigDecimal("1.5")).multiply(new BigDecimal("1.21"))
-                .setScale(2, java.math.RoundingMode.HALF_UP)).isEqualByComparingTo("113.44");
+                .setScale(2, RoundingMode.HALF_UP)).isEqualByComparingTo("113.44");
     }
 
     @Test

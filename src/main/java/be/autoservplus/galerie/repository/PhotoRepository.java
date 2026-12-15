@@ -5,13 +5,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface PhotoRepository extends JpaRepository<Photo, Long> {
 
-    /** Photos d une prestation, dans l ordre voulu par le garage. */
+    /** Photos d'une prestation, dans l'ordre voulu par le garage. */
     @Query("""
             SELECT p FROM Photo p
             WHERE p.prestation.reference = :reference
@@ -33,8 +34,35 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
             """)
     List<Photo> dIntervention(@Param("reference") UUID reference);
 
+    /** Visuel de la catégorie d'une pièce (V79), montré quand la pièce n'a pas de photo propre. */
+    @Query("""
+            SELECT p FROM Photo p
+            WHERE p.categorie = (SELECT pc.categorie FROM Piece pc WHERE pc.reference = :reference)
+            ORDER BY p.ordre ASC, p.id ASC
+            """)
+    List<Photo> deLaCategorieDeLaPiece(@Param("reference") UUID reference);
+
     /**
-     * Photo d'une prestation ou d'une pièce, seule servie à l'adresse publique. Une photo
+     * Photos propres des prestations d'une liste, avec la référence de leur prestation, pour
+     * la vignette de chaque carte en une requête.
+     */
+    @Query("""
+            SELECT s.reference, p FROM Photo p JOIN p.prestation s
+            WHERE s.reference IN :references
+            ORDER BY p.ordre ASC, p.id ASC
+            """)
+    List<Object[]> desPrestations(@Param("references") Collection<UUID> references);
+
+    /** Photos propres des pièces d'une liste, avec la référence de leur pièce. */
+    @Query("""
+            SELECT pc.reference, p FROM Photo p JOIN p.piece pc
+            WHERE pc.reference IN :references
+            ORDER BY p.ordre ASC, p.id ASC
+            """)
+    List<Object[]> desPieces(@Param("references") Collection<UUID> references);
+
+    /**
+     * Photo d'une prestation, d'une pièce ou d'une catégorie, seule servie à l'adresse publique. Une photo
      * d'intervention n'y est pas trouvée, comme une référence inconnue.
      */
     @Query("""
@@ -61,10 +89,10 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
     Optional<Photo> deLaFiche(@Param("fiche") UUID fiche, @Param("photo") UUID photo);
 
     /**
-     * Rang suivant dans une galerie, pour poser l ordre d une photo qu on ajoute.
+     * Rang suivant dans une galerie, pour poser l'ordre d'une photo qu'on ajoute.
      *
-     * <p>Calcule en base et non en memoire : compter les photos deja chargees donnerait
-     * un rang faux des qu une aurait ete supprimee entre-temps.</p>
+     * <p>Calcule en base et non en mémoire : compter les photos déjà chargées donnerait
+     * un rang faux dès qu'une aurait été supprimée entre-temps.</p>
      *
      * <p>Jointures externes explicites : un chemin {@code p.prestation.reference} écrit
      * dans le WHERE est une jointure interne, et les trois ensemble ne retenaient

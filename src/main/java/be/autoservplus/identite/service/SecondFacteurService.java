@@ -2,6 +2,7 @@ package be.autoservplus.identite.service;
 
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.temps.FuseauGarage;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.identite.domain.CodeSecours;
 import be.autoservplus.identite.domain.TypeEvenementSecurite;
@@ -25,6 +26,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -75,13 +77,14 @@ public class SecondFacteurService {
     private final RevocationSessions revocation;
     private final ServiceCourriel courriel;
     private final Clock horloge;
+    private final FuseauGarage fuseau;
     private final PasswordEncoder encodeurCodes = new BCryptPasswordEncoder(COUT_BCRYPT_CODES);
     private final SecureRandom aleatoire = new SecureRandom();
 
     public SecondFacteurService(UtilisateurRepository utilisateurs, CodeSecoursRepository codes,
                                 ChiffrementSecretMfa chiffrement, PasswordEncoder encodeurMotsDePasse,
                                 JournalSecuriteCompte journal, RevocationSessions revocation,
-                                ServiceCourriel courriel, Clock horloge) {
+                                ServiceCourriel courriel, Clock horloge, FuseauGarage fuseau) {
         this.utilisateurs = utilisateurs;
         this.codes = codes;
         this.chiffrement = chiffrement;
@@ -90,6 +93,7 @@ public class SecondFacteurService {
         this.revocation = revocation;
         this.courriel = courriel;
         this.horloge = horloge;
+        this.fuseau = fuseau;
     }
 
     /** Ce que l'écran d'enrôlement affiche : la clé en clair et l'URI du QR code. */
@@ -108,13 +112,14 @@ public class SecondFacteurService {
      */
     public enum Resultat { ACCEPTE, REFUSE, VERROUILLE, INDISPONIBLE }
 
-    public record Etat(boolean actif, Instant activeLe, boolean obligatoire, int codesRestants) {
+    /** {@code activeLe} : jour d'activation au garage, nul tant que la vérification n'est pas active. */
+    public record Etat(boolean actif, LocalDate activeLe, boolean obligatoire, int codesRestants) {
     }
 
     public Etat etat(String email) {
         Utilisateur compte = charger(email);
         int restants = compte.secondFacteurActif() ? codes.utilisablesDe(compte.getId()).size() : 0;
-        return new Etat(compte.secondFacteurActif(), compte.getMfaActiveLe(),
+        return new Etat(compte.secondFacteurActif(), fuseau.jour(compte.getMfaActiveLe()),
                 compte.secondFacteurObligatoire(), restants);
     }
 
@@ -376,15 +381,19 @@ public class SecondFacteurService {
     }
 
     /**
-     * Le verrouillage est déjà écrit : une panne du fournisseur de courriel ne doit pas
-     * l'annuler. Même arbitrage que l'avis de rendez-vous d {@code AdminRdvService}.
+     * Le verrouillage est déjà écrit : l'avis qui l'annonce ne doit pas l'annuler. Une
+     * exception sortie d'ici ferait tomber la transaction, donc le compteur d'échecs du
+     * second facteur avec elle.
+     *
+     * <p>Ce qui est attrapé n'est pas une panne du relais : le courriel part après la
+     * validation, et le transport attrape lui-même ses pannes. C'est une erreur de
+     * rédaction de l'avis, donc un défaut du code. D'où la trace complète au journal.</p>
      */
     private void notifierVerrouillage(Utilisateur compte, Instant jusqua) {
         try {
             courriel.envoyerAvisVerrouillageSecondFacteur(compte, jusqua);
         } catch (RuntimeException echec) {
-            JOURNAL.warn("Avis de verrouillage non envoye pour le compte {} : {}",
-                    compte.getReference(), echec.getMessage());
+            JOURNAL.warn("Avis de verrouillage non rédigé pour le compte {}", compte.getReference(), echec);
         }
     }
 

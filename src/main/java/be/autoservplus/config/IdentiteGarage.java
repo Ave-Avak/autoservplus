@@ -11,11 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Identification légale du garage, telle qu'elle doit figurer sur une facture belge :
  * dénomination, siège, numéro d'entreprise (BCE) et numéro de TVA sont des mentions
- * obligatoires (Code TVA art. 53, AR n°1 art. 5). La forme juridique et la mention du
+ * obligatoires (AR n° 1, art. 5, § 1er). La forme juridique et la mention du
  * registre des personnes morales s'y ajoutent pour une société (CSA art. 2:20).
  *
  * <p>En configuration et non en base : la V1 est mono-tenant, ces valeurs sont celles
@@ -39,10 +40,10 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "autoservplus.garage")
 public record IdentiteGarage(
         /**
-         * Nom commercial, celui sous lequel le garage se presente au public. Distinct de
-         * la raison sociale : la mention legale du responsable de la publication nomme
-         * l enseigne ET l entite juridique, parce que ce sont deux choses que le lecteur
-         * doit pouvoir rapprocher lui-meme. Facultatif : un garage sans enseigne se
+         * Nom commercial, celui sous lequel le garage se présente au public. Distinct de
+         * la raison sociale : la mention légale du responsable de la publication nomme
+         * l'enseigne ET l'entité juridique, parce que ce sont deux choses que le lecteur
+         * doit pouvoir rapprocher lui-même. Facultatif : un garage sans enseigne se
          * présente sous sa raison sociale, que {@link #enseigne()} reprend alors.
          */
         String nomCommercial,
@@ -57,7 +58,7 @@ public record IdentiteGarage(
         String codePostal,
         String localite,
         String pays,
-        /** Numero d entreprise a la Banque-Carrefour, format 0000.000.000. */
+        /** Numéro d'entreprise à la Banque-Carrefour, format 0000.000.000. */
         String numeroBce,
         /**
          * Mention du registre des personnes morales et de son tribunal, telle qu'elle
@@ -65,7 +66,7 @@ public record IdentiteGarage(
          * personne physique.
          */
         String rpm,
-        /** Numero de TVA intracommunautaire, format BE0000000000. */
+        /** Numéro de TVA intracommunautaire, format BE0000000000. */
         String numeroTva,
         String iban,
         String telephone,
@@ -98,6 +99,19 @@ public record IdentiteGarage(
     }
 
     private static final List<Langue> LANGUES_ADMISES = List.of(Langue.fr, Langue.nl);
+
+    /**
+     * Forme de la mention du registre des personnes morales : « RPM », ou « RPR » en
+     * néerlandais, suivi du siège du tribunal de l'entreprise dans le ressort duquel la
+     * société a son siège (CSA, art. 2:20), par exemple « RPM Bruxelles » ou « RPR Gent,
+     * afdeling Gent ».
+     *
+     * <p>Contrôle de forme seulement. Une liste fermée des sièges et des divisions a été
+     * écartée : périmée à la première réforme de la carte judiciaire, elle refuserait le
+     * démarrage d'un garage en règle. Le nom du siège reste donc libre, il doit seulement
+     * être écrit.</p>
+     */
+    private static final Pattern FORME_RPM = Pattern.compile("(RPM|RPR)\\s+\\p{L}{2}.*");
 
     /**
      * Refuse au démarrage, sous tout profil, une langue de document que la loi n'admet
@@ -170,9 +184,18 @@ public record IdentiteGarage(
         return estRenseigne(variante) ? variante : base;
     }
 
-    /** Adresse du siege sur une ligne, pour l en-tete du document. */
+    /** Adresse du siege sur une ligne, pour l'en-tête du document. */
     public String adresseLisible() {
         return "%s %s, %s %s".formatted(rue, numeroRue, codePostal, localite);
+    }
+
+    /**
+     * Adresse et pays sur une ligne, telle que les pages du site l'écrivent : le bloc
+     * d'identité des pages légales, le contact et les mentions légales la lisent ici pour
+     * l'écrire de la même façon. Le pays fait partie des valeurs exigées au démarrage.
+     */
+    public String adresseComplete() {
+        return adresseLisible() + ", " + pays;
     }
 
     /** Nom sous lequel le garage se présente : son enseigne, à défaut sa raison sociale. */
@@ -200,9 +223,9 @@ public record IdentiteGarage(
     /**
      * Refuse une identité qui imprimerait des factures fausses ou incomplètes.
      *
-     * <p>Les onze mentions obligatoires doivent être présentes, la mention RPM dès
-     * qu'une forme juridique est donnée, et les trois numéros doivent passer leur clé
-     * de contrôle. Toutes les fautes sont nommées en une fois, par leur variable : un
+     * <p>Les onze mentions obligatoires doivent être présentés, la mention RPM dès
+     * qu'une forme juridique est donnée et dans la forme que le Code des sociétés lui
+     * donne, et les trois numéros doivent passer leur clé de contrôle. Toutes les fautes sont nommées en une fois, par leur variable : un
      * exploitant qui corrige une variable à la fois redémarrerait autant de fois qu'il y
      * a de fautes.</p>
      *
@@ -232,6 +255,16 @@ public record IdentiteGarage(
         });
         if (aUneFormeJuridique() && !aUnRpm()) {
             fautes.add("GARAGE_RPM absente ou vide, alors que GARAGE_FORME_JURIDIQUE est renseignée");
+        }
+        // La mention s'imprime telle quelle sur chaque facture : une valeur comme
+        // « Bruxelles » ou « RPM » seul passerait le contrôle de présence et sortirait fausse.
+        if (aUnRpm() && !aLaFormeDuRpm(rpm)) {
+            fautes.add("GARAGE_RPM invalide : « RPM » ou « RPR » suivi du siège du tribunal de l'entreprise "
+                    + "attendu, par exemple « RPM Bruxelles »");
+        }
+        if (estRenseigne(nl.rpm()) && !aLaFormeDuRpm(nl.rpm())) {
+            fautes.add("GARAGE_RPM_NL invalide : « RPR » ou « RPM » suivi du siège du tribunal de l'entreprise "
+                    + "attendu, par exemple « RPR Brussel »");
         }
         if (estRenseigne(numeroBce) && !NumeroEntrepriseBelge.estValide(numeroBce)) {
             fautes.add("GARAGE_BCE invalide : dix chiffres attendus, le premier égal à 0 ou à 1, "
@@ -266,6 +299,10 @@ public record IdentiteGarage(
         champs.put("GARAGE_TELEPHONE", telephone);
         champs.put("GARAGE_COURRIEL", courriel);
         return champs;
+    }
+
+    private static boolean aLaFormeDuRpm(String mention) {
+        return FORME_RPM.matcher(mention.strip()).matches();
     }
 
     private static boolean estRenseigne(String valeur) {

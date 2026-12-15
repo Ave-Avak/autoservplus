@@ -13,7 +13,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * Service des images du catalogue (BL-9), sous {@code /images/galerie}.
+ * Service des images du catalogue, sous {@code /images/galerie}.
  *
  * <p><b>C'est ce contrôleur qui permet à la CSP de rester {@code img-src 'self'}.</b>
  * Les fichiers vivent hors du webroot et ne sont atteignables par aucun chemin
@@ -47,6 +47,13 @@ public class ImageController {
         // Le contenu d'une image ne change jamais : le nom de fichier est un UUID posé
         // au dépôt, et une modification crée une nouvelle ligne.
         return ReponseImage.de(stockage, galerie.cheminPublic(reference), reference,
+                CacheControl.maxAge(Duration.ofDays(30)).cachePublic());
+    }
+
+    /** Version de 480 pixels de large, proposée par {@code srcset} aux écrans étroits (V79). */
+    @GetMapping("/{reference}/vignette")
+    public ResponseEntity<byte[]> servirVignette(@PathVariable UUID reference) {
+        return ReponseImage.de(stockage, galerie.cheminVignettePublic(reference), reference,
                 CacheControl.maxAge(Duration.ofDays(30)).cachePublic());
     }
 }

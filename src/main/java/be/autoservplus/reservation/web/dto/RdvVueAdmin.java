@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web.dto;
 
+import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
 import be.autoservplus.i18n.LanguesSupportees;
 import be.autoservplus.reservation.domain.JoursFeries;
 import be.autoservplus.reservation.domain.Rdv;
@@ -15,11 +16,11 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Vue d un rendez-vous destinee au tableau de bord et aux ecrans admin du garage.
+ * Vue d'un rendez-vous destinée au tableau de bord et aux écrans admin du garage.
  *
- * <p>Contient les memes champs de presentation que {@link RdvVue}, plus le nom et
- * l email du membre (l admin voit qui a reserve) et cinq flags de transitions
- * possibles depuis l etat courant. Chaque flag reprend la garde de l'entité qui
+ * <p>Contient les mêmes champs de présentation que {@link RdvVue}, plus le nom et
+ * l'email du membre (l'admin voit qui a réservé) et cinq flags de transitions
+ * possibles depuis l'état courant. Chaque flag reprend la garde de l'entité qui
  * porte la transition, machine à états et conditions de temps comprises : un bouton
  * affiché est un POST accepté.</p>
  *
@@ -40,6 +41,7 @@ public record RdvVueAdmin(
         String membreEmail,
         String vehicule,
         List<String> prestations,
+        List<PrestationRetenueVue> lignes,
         String montantTvac,
         String commentaire,
         String motifRefus,
@@ -49,7 +51,11 @@ public record RdvVueAdmin(
         boolean peutMarquerHonore,
         boolean peutMarquerAbsent,
         boolean peutDeplacer,
-        boolean jourFerie) {
+        boolean jourFerie,
+        /** Début prévu d'un rendez-vous honoré à la clôture de son dossier, nul sinon (V89_8). */
+        LocalDateTime debutPrevu,
+        /** Auteur d'une annulation (MEMBRE, GARAGE, SUPPRESSION_COMPTE), nul sinon : le gabarit le traduit. */
+        String origineAnnulation) {
 
     public static RdvVueAdmin de(Rdv rdv, ZoneId zone, Instant maintenant) {
         StatutRdv s = rdv.getStatut();
@@ -70,6 +76,10 @@ public record RdvVueAdmin(
                 rdv.getVehicule().getMarque() + " " + rdv.getVehicule().getModele()
                         + " (" + rdv.getVehicule().getPlaque() + ")",
                 rdv.getLignes().stream().map(l -> l.getPrestation().libelle(langue).texte()).toList(),
+                rdv.getLignes().stream()
+                        .map(l -> PrestationRetenueVue.de(l.getPrestation().libelle(langue).texte(), l.getChoixPieces(),
+                                l.estPayeeEnLigne()))
+                        .toList(),
                 FormatageRdv.eurosEcran(rdv.montantTvac()),
                 rdv.getCommentaire(),
                 rdv.getMotifRefus(),
@@ -79,6 +89,8 @@ public record RdvVueAdmin(
                 rdv.peutEtreMarqueHonore(maintenant),
                 rdv.peutEtreMarqueAbsent(maintenant),
                 rdv.peutEtreModifieParLeGarage(maintenant),
-                JoursFeries.estFerie(LocalDate.ofInstant(rdv.getDebut(), zone)));
+                JoursFeries.estFerie(LocalDate.ofInstant(rdv.getDebut(), zone)),
+                rdv.getDebutPrevu().map(d -> LocalDateTime.ofInstant(d, zone)).orElse(null),
+                rdv.getOrigineAnnulation() == null ? null : rdv.getOrigineAnnulation().name());
     }
 }

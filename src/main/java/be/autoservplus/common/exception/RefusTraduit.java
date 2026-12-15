@@ -1,25 +1,25 @@
 package be.autoservplus.common.exception;
 
 /**
- * Refus metier qui porte lui-meme la cle i18n de son message d ecran.
+ * Refus métier qui porte lui-même la clé i18n de son message d'écran.
  *
- * <p><b>Le besoin auquel il repond.</b> {@link RegleMetierException} exige que
- * {@link #getMessage()} soit une <b>phrase affichable</b> : c est elle qui part aux
- * journaux et que lit tout appelant non web. Mais l ecran, lui, doit suivre la langue
- * de session (F6), donc afficher une cle traduite. Deux besoins, deux porteurs : la
- * phrase dans le message, la cle ici.</p>
+ * <p><b>Le besoin auquel il répond.</b> {@link RegleMetierException} exige que
+ * {@link #getMessage()} soit une <b>phrase affichable</b> : c'est elle qui part aux
+ * journaux et que lit tout appelant non web. Mais l'écran, lui, doit suivre la langue
+ * de session (F6), donc afficher une clé traduite. Deux besoins, deux porteurs : la
+ * phrase dans le message, la clé ici.</p>
  *
- * <p><b>Ce qu il remplace.</b> Le projet a un temps detourne le <i>code de regle</i> en
- * cle de traduction, ce qui a produit des pseudo-codes {@code RM-} qu aucune exigence
- * du cahier des charges ne definissait. Le Javadoc de {@link RegleMetierException}
- * l interdit explicitement. Un code de tracabilite et une cle de traduction se
- * ressemblent, ce sont deux chaines courtes qui servent a router, et c est exactement
- * pourquoi ils se confondaient. Les separer par le <b>type</b> plutot que par la
- * discipline est ce qui empeche la confusion de revenir.</p>
+ * <p><b>Ce qu'il remplace.</b> Le projet a un temps détourné le <i>code de règle</i> en
+ * clé de traduction, ce qui a produit des pseudo-codes {@code RM-} qu'aucune exigence
+ * du cahier des charges ne définissait. Le Javadoc de {@link RegleMetierException}
+ * l'interdit explicitement. Un code de traçabilité et une clé de traduction se
+ * ressemblent, ce sont deux chaînes courtes qui servent à router, et c'est exactement
+ * pourquoi ils se confondaient. Les séparer par le <b>type</b> plutôt que par la
+ * discipline est ce qui empêche la confusion de revenir.</p>
  *
- * <p>Corollaire pratique : le controleur traduit la cle que le refus porte, au lieu de
- * tenir une table de correspondance qu un refus ajoute plus tard obligerait a
- * completer, oubli qu aucun test ne signalerait, le repli etant silencieux.</p>
+ * <p>Corollaire pratique : le contrôleur traduit la clé que le refus porte, au lieu de
+ * tenir une table de correspondance qu'un refus ajouté plus tard obligerait à
+ * compléter, oubli qu'aucun test ne signalerait, le repli étant silencieux.</p>
  */
 public class RefusTraduit extends RegleMetierException {
 
@@ -28,8 +28,8 @@ public class RefusTraduit extends RegleMetierException {
     private final transient Object[] arguments;
 
     /**
-     * @param cleMessage cle i18n du texte a afficher
-     * @param message    phrase francaise affichable sans retouche, pour les journaux
+     * @param cleMessage clé i18n du texte à afficher
+     * @param message    phrase française affichable sans retouche, pour les journaux
      *                   et les appelants non web
      */
     public RefusTraduit(String cleMessage, String message) {
@@ -39,8 +39,8 @@ public class RefusTraduit extends RegleMetierException {
     }
 
     /**
-     * Refus qui porte AUSSI le code d une regle du cahier des charges : la cle sert
-     * l ecran, le code la tracabilite, deux roles, deux champs, comme ci-dessus.
+     * Refus qui porte AUSSI le code d'une règle du cahier des charges : la clé sert
+     * l'écran, le code la traçabilité, deux rôles, deux champs, comme ci-dessus.
      */
     public RefusTraduit(String codeRegle, String cleMessage, String message) {
         this(codeRegle, cleMessage, null, message);

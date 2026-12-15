@@ -75,6 +75,9 @@ public class AdminCommandeController {
         modele.addAttribute("facture", facturation.factureDeLaCommande(reference).orElse(null));
         modele.addAttribute("avoir", facturation.avoirDeLaCommande(reference).orElse(null));
         modele.addAttribute("retractations", retractations.historiqueDeLaCommande(reference));
+        // Le lien d'annulation ne s'affiche que s'il aboutirait, sinon la raison le remplace.
+        modele.addAttribute("annulationImpossible",
+                retractations.raisonDeNePasAnnuler(reference).map(this::msg).orElse(null));
         modele.addAttribute("modifications", commandes.historiqueDe(reference));
         return "admin/commande-detail";
     }

@@ -1,5 +1,6 @@
 package be.autoservplus.avis.domain;
 
+import be.autoservplus.avis.service.dto.AvisVue;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.intervention.domain.Intervention;
@@ -11,6 +12,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,7 +38,7 @@ class AvisTest {
 
     private static Avis avisDe(short note, String commentaire) {
         return new Avis(marie(), interventionAuStatut(StatutIntervention.TERMINEE),
-                note, commentaire, DEPOT);
+                note, commentaire, "fr", DEPOT);
     }
 
     @Nested
@@ -79,7 +82,7 @@ class AvisTest {
         void interventionNonTerminee(String statut) {
             Intervention intervention = interventionAuStatut(StatutIntervention.valueOf(statut));
 
-            assertThatThrownBy(() -> new Avis(marie(), intervention, (short) 5, null, DEPOT))
+            assertThatThrownBy(() -> new Avis(marie(), intervention, (short) 5, null, "fr", DEPOT))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("terminee");
         }
@@ -162,5 +165,21 @@ class AvisTest {
 
             assertThat(avis.isPublie()).isTrue();
         }
+    }
+
+    @Test
+    @DisplayName("la langue du dépôt est gardée, l'attribut lang n'est posé que si elle diffère de la page")
+    void langueDuTexte() {
+        Avis avis = new Avis(marie(), interventionAuStatut(StatutIntervention.TERMINEE), (short) 4,
+                "Goed werk.", "nl", DEPOT);
+        assertThat(avis.getLangue()).isEqualTo("nl");
+
+        AvisVue vue = new AvisVue(UUID.randomUUID(), "Marie", (short) 4, "Goed werk.", LocalDate.of(2026, 12, 1),
+                true, false, "INT-2026-0001", UUID.randomUUID(), "nl");
+        assertThat(vue.langueSiDifferente("fr")).isEqualTo("nl");
+        assertThat(vue.langueSiDifferente("nl")).isNull();
+        AvisVue sansLangue = new AvisVue(UUID.randomUUID(), "Marie", (short) 4, "Goed werk.",
+                LocalDate.of(2026, 12, 1), true, false, "INT-2026-0001", UUID.randomUUID(), null);
+        assertThat(sansLangue.langueSiDifferente("fr")).isNull();
     }
 }

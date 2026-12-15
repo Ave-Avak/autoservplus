@@ -9,9 +9,11 @@ import jakarta.validation.constraints.NotNull;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -41,6 +43,15 @@ public class Commande extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Verrouillage optimiste (V1001) : deux écritures concurrentes hors du verrou pessimiste
+     * ne se recouvrent plus en silence, la seconde échoue. Le verrou pessimiste de
+     * {@code CommandeVerrou} reste la voie des traitements qui se croisent sur le paiement.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     @Column(name = "reference", nullable = false, updatable = false)
     private UUID reference;
@@ -184,10 +195,34 @@ public class Commande extends BaseEntity {
      * inexistant.
      */
     public void reprendreLignes(List<LignePanier> lignes) {
+        reprendreLignes(lignes, Map.of());
+    }
+
+    /**
+     * Même déplacement, pour un panier qui porte des prestations : chaque ligne fige en
+     * plus la plaque et le châssis du véhicule qu'elle désigne (V89_1).
+     *
+     * @param vehicules véhicules désignés par les lignes, par identifiant. Une désignation
+     *                  absente de cette table fait refuser la reprise
+     */
+    public void reprendreLignes(List<LignePanier> lignes, Map<Long, VehiculeDesigne> vehicules) {
+        reprendreLignes(lignes, vehicules, Map.of());
+    }
+
+    /**
+     * Même déplacement, avec le créneau choisi au récapitulatif pour chaque véhicule (V89_7).
+     *
+     * @param creneaux début choisi par véhicule, par identifiant. Un véhicule absent prend sa
+     *                 date après le paiement
+     */
+    public void reprendreLignes(List<LignePanier> lignes, Map<Long, VehiculeDesigne> vehicules,
+                                Map<Long, Instant> creneaux) {
         // Chaque ligne refige son libellé dans la langue de cette commande : voir rattacherA.
         Objects.requireNonNull(lignes, "lignes");
+        Objects.requireNonNull(vehicules, "vehicules");
+        Objects.requireNonNull(creneaux, "creneaux");
         for (LignePanier ligne : lignes) {
-            ligne.rattacherA(this);
+            ligne.rattacherA(this, vehicules, creneaux);
         }
     }
 
@@ -203,7 +238,7 @@ public class Commande extends BaseEntity {
      * L'échéance de paiement est passée (RM-21). La commande peut encore attendre le
      * statut définitif d'une tentative ouverte, mais plus en recevoir une nouvelle.
      */
-    public boolean delaiDePaiementDepasse(Instant maintenant, java.time.Duration delai) {
+    public boolean delaiDePaiementDepasse(Instant maintenant, Duration delai) {
         return !maintenant.isBefore(dateCommande.plus(delai));
     }
 
@@ -229,8 +264,13 @@ public class Commande extends BaseEntity {
      * illisible six mois plus tard. V24 l'avait explicitement prévu.</p>
      */
     public void rembourser(Instant maintenant) {
+        rembourser(maintenant, MotifAnnulationCommande.RETRACTATION_F30);
+    }
+
+    /** Remboursement pour un autre motif que la rétractation : l'annulation décidée par le garage. */
+    public void rembourser(Instant maintenant, MotifAnnulationCommande motif) {
         transitionVers(StatutCommande.REMBOURSEE);
-        this.motifAnnulation = MotifAnnulationCommande.RETRACTATION_F30;
+        this.motifAnnulation = Objects.requireNonNull(motif, "motif");
         this.dateAnnulation = Objects.requireNonNull(maintenant, "maintenant");
     }
 
@@ -299,7 +339,8 @@ public class Commande extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Commande commande)) return false;
-        return id != null && id.equals(commande.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(commande.getId());
     }
 
     @Override

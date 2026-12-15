@@ -95,8 +95,8 @@ public class RetractationController {
             redirection.addFlashAttribute("message",
                     msg("retractation.confirmation", membre.getUsername()));
         } catch (RetractationImpossibleException e) {
-            // La cle i18n est derivee du motif : le service ne fabrique aucune chaine
-            // destinee a l utilisateur, et ajouter un motif oblige a ajouter sa cle.
+            // La clé i18n est dérivée du motif : le service ne fabrique aucune chaîne
+            // destinée à l'utilisateur, et ajouter un motif oblige à ajouter sa clé.
             redirection.addFlashAttribute("erreur",
                     msg("retractation.refus." + e.getMotif().name()));
         }

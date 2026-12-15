@@ -1,11 +1,11 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.config.IdentiteGarage;
-import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -35,6 +35,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
@@ -77,7 +78,7 @@ class RdvServiceTest {
         service = new RdvService(rdvs, membres, prestations, parametres, vehicules, disponibilites,
                 numeros, avis, echeances, garage, Clock.fixed(MAINTENANT, BRUXELLES));
 
-        Utilisateur marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        Utilisateur marie = MembresDeTest.membre(EMAIL, "$2a$12$h", "Dupont", "Marie");
         Vehicule golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
         Categorie entretien = new Categorie("ENTRETIEN", "Entretien", TypeCategorie.SERVICE);
         Prestation vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);
@@ -88,7 +89,8 @@ class RdvServiceTest {
         when(membres.findByEmail(EMAIL)).thenReturn(Optional.of(marie));
         when(vehicules.vehiculeDuMembre(golfReference, EMAIL)).thenReturn(golf);
         when(prestations.findByReference(vidangeReference)).thenReturn(Optional.of(vidange));
-        when(disponibilites.estReservable(any(), any())).thenReturn(true);
+        lenient().when(disponibilites.estReservable(any(), any())).thenReturn(true);
+        lenient().when(disponibilites.estReservable(any(), any(), any())).thenReturn(true);
         when(disponibilites.premierPosteLibre(any(), any())).thenReturn(Optional.of(new PosteAtelier("Pont 1")));
         when(numeros.prochain()).thenReturn("RDV-2026-0001");
     }

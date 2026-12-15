@@ -80,7 +80,8 @@ class AdminParametresReservationIT extends SocleIntegration {
                         .param("delaiReponseHeures", "36")
                         .param("delaiMinimalHeures", "12")
                         .param("delaiAnnulationHeures", "6")
-                        .param("delaiRappelHeures", "0"))
+                        .param("delaiRappelHeures", "0")
+                        .param("delaiEngagementJours", "45"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/planning/parametres"))
                 .andExpect(flash().attribute("message", "Les paramètres de réservation sont enregistrés."));
@@ -91,6 +92,7 @@ class AdminParametresReservationIT extends SocleIntegration {
         assertThat(p.delaiMinimal()).isEqualTo(Duration.ofHours(12));
         assertThat(p.delaiAnnulation()).isEqualTo(Duration.ofHours(6));
         assertThat(p.rappelActif()).isFalse();
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 45);
     }
 
     @Test
@@ -101,7 +103,8 @@ class AdminParametresReservationIT extends SocleIntegration {
                         .param("delaiReponseHeures", "1")
                         .param("delaiMinimalHeures", "24")
                         .param("delaiAnnulationHeures", "24")
-                        .param("delaiRappelHeures", "24"))
+                        .param("delaiRappelHeures", "24")
+                        .param("delaiEngagementJours", "30"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Le délai de réponse doit être compris entre 2 et 168 heures.")));
 
@@ -136,7 +139,8 @@ class AdminParametresReservationIT extends SocleIntegration {
                         .param("delaiReponseHeures", "2")
                         .param("delaiMinimalHeures", "24")
                         .param("delaiAnnulationHeures", "24")
-                        .param("delaiRappelHeures", "24"))
+                        .param("delaiRappelHeures", "24")
+                        .param("delaiEngagementJours", "30"))
                 .andExpect(status().is3xxRedirection());
 
         assertThat(rdvs.findByReference(demande.getReference()).orElseThrow().getEcheanceReponse())

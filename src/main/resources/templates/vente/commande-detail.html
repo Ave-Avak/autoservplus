@@ -2,30 +2,28 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${titre} + ' | AutoServ+'">Commande CMD-2026-0001 | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + ${titre} + ' | ' + ${garageSite.enseigne()}">Commande CMD-2026-0001 | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
-
-<main id="contenu">
-    <p class="fil-ariane">
+<main id="contenu" class="container page-membre" tabindex="-1">
+    <p class="page-membre__precedent">
         <a th:href="@{/commandes}" th:text="#{commande.detail.retour}">Retour à mes commandes</a>
     </p>
 
-    <h1 th:text="#{commande.detail.titre(${commande.numero()})}">Commande CMD-2026-0001</h1>
+    <h1 class="page-membre__titre" th:utext="${identifiants.html(#messages.msg('commande.detail.titre', commande.numero()))}">Commande CMD-2026-0001</h1>
+    <p class="alert alert-danger" role="alert" th:if="${erreur}" th:text="${erreur}">Refus</p>
 
-    <dl class="fiche-details">
+    <dl class="fiche-rdv">
         <dt th:text="#{commandes.colonne.date}">Date</dt>
         <dd th:text="${#temporals.format(commande.date(), 'EEEE d MMMM yyyy')}">22 août 2026</dd>
 
         <dt th:text="#{commandes.colonne.statut}">Statut</dt>
-        <dd th:text="#{'commande.statut.' + ${commande.statut().name()}}">Payée</dd>
+        <dd th:text="${commande.remboursementNonAbouti()} ? #{commandes.paiement.remboursement-en-cours} : #{'commande.statut.' + ${commande.statut().name()}}">Payée</dd>
 
         <!--/* Paiement : la section n'apparait que si un paiement a abouti. Une commande
              en attente n'a pas de mode de paiement, et laisser une case vide donnerait
@@ -35,17 +33,20 @@
             <dd th:text="${#temporals.format(commande.recuApresAnnulationLe(), 'dd/MM/yyyy')}">21/11/2026</dd>
             <th:block th:if="${commande.paiementApresAnnulationRembourse()}">
                 <dt th:text="#{commande.detail.paiement-tardif.rembourse-le}">Remboursé le</dt>
-                <dd th:text="${#temporals.format(commande.rembourseApresAnnulationLe(), 'dd/MM/yyyy')}">21/11/2026</dd>
+                <dd th:text="${commande.rembourseApresAnnulationLe() != null}
+                             ? ${#temporals.format(commande.rembourseApresAnnulationLe(), 'dd/MM/yyyy')}
+                             : ${#temporals.format(commande.rembourseParVirementLe(), 'dd/MM/yyyy')}">21/11/2026</dd>
             </th:block>
         </th:block>
         <th:block th:if="${commande.estPayee() and !commande.paiementRecuApresAnnulation()}">
             <dt th:text="#{commande.detail.mode-paiement}">Mode de paiement</dt>
-            <dd th:if="${commande.methodePaiementConnue()}" th:text="${commande.methodePaiement()}">Bancontact</dd>
+            <dd th:if="${commande.methodePaiementConnue()}"
+                th:text="${#messages.msgOrNull('paiement.methode.' + commande.methodePaiement())} ?: #{commande.detail.mode-paiement.inconnu}">Bancontact</dd>
             <!--/* Le moyen employe est constate chez le prestataire. Le bouchon de
                  developpement ne le renseigne pas. On le dit plutot que d'afficher un
                  moyen inventé. */-->
-            <dd th:unless="${commande.methodePaiementConnue()}" class="carte-meta"
-                th:text="#{commande.detail.mode-paiement.inconnu}">En ligne (moyen non communiqué)</dd>
+            <dd th:unless="${commande.methodePaiementConnue()}" class="texte-discret"
+                th:text="#{commande.detail.mode-paiement.inconnu}">Paiement en ligne</dd>
 
             <th:block th:if="${commande.datePaiement() != null}">
                 <dt th:text="#{commande.detail.date-paiement}">Payée le</dt>
@@ -54,22 +55,102 @@
         </th:block>
     </dl>
 
+    <!--/* Commande annulée faute de paiement (RM-21) : « Annulée » seul ne disait ni quand ni
+           pourquoi. Un paiement arrivé ensuite a son propre message, juste en dessous. */-->
+    <p class="alert alert-info" role="status"
+       th:if="${commande.annuleeFauteDePaiement() and !commande.paiementRecuApresAnnulation()}"
+       th:text="#{commande.detail.annulation-paiement(${#temporals.format(commande.annuleeLe(), 'EEEE d MMMM yyyy')}, ${T(be.autoservplus.vente.service.ExpirationCommandesJob).DELAI_PAIEMENT.toMinutes()})}">
+        Cette commande a été annulée le lundi 7 décembre 2026 : son paiement n'est pas arrivé dans les 30 minutes
+        qui suivaient la commande. Elle ne vous engage plus.
+    </p>
+
+    <!--/* Annulée par le client lui-même, qui a passé une autre commande sans avoir payé celle-ci :
+           une seule commande attend son paiement. */-->
+    <p class="alert alert-info" role="status"
+       th:if="${commande.annuleeParUneNouvelleCommande() and !commande.paiementRecuApresAnnulation()}"
+       th:text="#{commande.detail.annulation-remplacee(${#temporals.format(commande.annuleeLe(), 'EEEE d MMMM yyyy')})}">
+        Cette commande a été annulée le lundi 7 décembre 2026, sans paiement, quand vous en avez passé une autre.
+        Elle ne vous engage plus.
+    </p>
+
     <!--/* La commande reste annulée : le membre doit lire que son paiement est
            arrivé, qu'il ne vaut pas commande, et ce qu'il devient. */-->
-    <p class="message" role="status"
+    <p class="alert alert-info" role="status"
        th:if="${commande.paiementRecuApresAnnulation() and !commande.paiementApresAnnulationRembourse()}"
        th:text="#{commande.detail.paiement-tardif.a-rembourser(${commande.totalTvac()})}">
         Votre paiement nous est parvenu après l'annulation de cette commande. Il vous sera remboursé.
     </p>
-    <p class="message" role="status" th:if="${commande.paiementApresAnnulationRembourse()}"
+    <p class="alert alert-info" role="status"
+       th:if="${commande.paiementApresAnnulationRembourse() and commande.rembourseParLePrestataire()}"
        th:text="#{commande.detail.paiement-tardif.rembourse(${commande.totalTvac()})}">
         Votre paiement, reçu après l'annulation de cette commande, a été remboursé.
     </p>
 
-    <h2 th:text="#{commande.detail.lignes}">Articles commandés</h2>
 
-    <div class="defilement" tabindex="0" role="region" aria-labelledby="legende-vente-commande-detail">
-        <table class="tableau">
+    <!--/* Annulation décidée par le garage : le statut « Remboursée » ne dit ni qui a défait le
+           contrat ni pourquoi. Le motif est celui que le garage a écrit, déjà donné au membre
+           par courriel, et il n'est pas traduit. */-->
+    <div class="alert alert-info" role="status" th:if="${retractation != null and retractation.annuleeParLeGarage()}">
+        <p th:text="#{commande.detail.annulation-garage(${#temporals.format(retractation.annuleeParLeGarageLe(), 'd MMMM yyyy')}, ${retractation.motifDuGarage()})}">
+            Le garage a annulé cette commande le 3 décembre 2026. Motif : pont élévateur hors service</p>
+        <p class="mb-0" th:if="${commande.rembourseParLePrestataire()}"
+           th:text="#{commande.detail.annulation-garage.remboursement(${commande.totalTvac()})}">
+            Le remboursement de 59,29 € a été demandé sur le moyen de paiement utilisé.</p>
+    </div>
+
+    <!--/* Remboursement fait par virement, ou remboursement du prestataire non abouti (V1003) :
+           la phrase du moyen de paiement utilisé se tait, celle-ci dit ce qui s'est passé. */-->
+    <p class="alert alert-info" role="status" th:if="${commande.rembourseParVirementLe() != null}"
+       th:text="#{commande.detail.remboursement-virement(${commande.totalTvac()}, ${#temporals.format(commande.rembourseParVirementLe(), 'dd/MM/yyyy')})}">
+        Le garage vous a remboursé 48,38 € par virement bancaire le 09/12/2026, sans frais pour vous.
+    </p>
+    <p class="alert alert-info" role="status" th:if="${commande.remboursementNonAbouti()}"
+       th:text="#{commande.detail.remboursement-non-abouti(${commande.totalTvac()})}">
+        Le remboursement de 48,38 € n'a pas abouti chez notre prestataire de paiement.
+    </p>
+
+    <section th:if="${planification.aPlanifier() or !planification.rendezVous().isEmpty()}"
+             aria-labelledby="titre-planification">
+        <h2 class="titre-section" id="titre-planification" th:text="#{commande.planification.titre}">Rendez-vous</h2>
+        <p th:if="${planification.aPlanifier()}" th:text="#{commande.planification.a-planifier}">
+            Les prestations payées de cette commande attendent leur rendez-vous.</p>
+        <!--/* Rendez-vous manqué d'une prestation payée : ce que le membre peut faire, véhicule par
+             véhicule. Le remboursement n'est évoqué que si la commande peut encore être annulée
+             en entier, la rétractation que pendant son délai et pour une commande non entamée.
+             Avant le bouton : après une absence, c'est ce message qui dit s'il reste une date à
+             choisir en ligne, et l'invitation générale se tait pour ne pas le contredire. */-->
+        <div th:each="a : ${planification.absences()}" class="message" role="status">
+            <p th:if="${a.choixEnLigne()}"
+               th:text="#{commande.planification.absence.une(${a.vehicule()})}">Absence notée, nouvelle date à choisir.</p>
+            <p th:if="${!a.choixEnLigne() and planification.remboursementPossible()}"
+               th:text="#{commande.planification.absence.deux(${a.vehicule()})}">Deux rendez-vous manqués, contactez le garage.</p>
+            <p th:if="${!a.choixEnLigne() and !planification.remboursementPossible()}"
+               th:text="#{commande.planification.absence.deux-sans-remboursement(${a.vehicule()})}">Deux rendez-vous manqués, contactez le garage.</p>
+            <p><a th:href="@{/mes-messages/nouveau}"
+                  th:text="#{commande.planification.absence.contact}">Écrire au garage</a></p>
+        </div>
+        <p th:if="${planification.aPlanifier() and planification.choixEnLigne() and planification.absences().isEmpty()}"
+           th:text="#{commande.planification.a-planifier.invitation}">Choisissez la date qui vous convient.</p>
+        <p th:if="${planification.aPlanifier() and planification.choixEnLigne()}">
+            <a class="btn btn-action" th:href="@{/commandes/{ref}/rendez-vous(ref=${commande.reference()})}"
+               th:text="#{commande.planification.choisir}">Choisir mon rendez-vous</a></p>
+        <p th:if="${planification.retractationJusquAu() != null}"
+           th:text="#{commande.planification.retractation(${#temporals.format(planification.retractationJusquAu(), 'd MMMM yyyy')})}">Vous pouvez aussi vous rétracter.</p>
+        <ul th:unless="${planification.rendezVous().isEmpty()}">
+            <li th:each="r : ${planification.rendezVous()}">
+                <a th:href="@{/mes-rendez-vous/{ref}(ref=${r.reference()})}"
+                   th:text="#{commande.planification.rendez-vous(${r.numero()}, ${#temporals.format(r.debut(), 'EEEE d MMMM yyyy, HH:mm')}, #{|rdv.membre.statut.${r.statut()}|})}">RDV-2026-0001, le lundi 21 décembre 2026, 09:00 (Confirmé)</a>
+                <a class="d-block" th:href="@{/mes-messages/nouveau(rendezVous=${r.reference()})}"
+                   th:text="#{rdv.detail.ecrire-au-garage}">Écrire au garage à propos de ce rendez-vous</a>
+            </li>
+        </ul>
+    </section>
+
+    <h2 class="titre-section" th:text="#{commande.detail.lignes}">Articles commandés</h2>
+    <p th:text="#{|commande.detail.langue-contrat.${commande.langueContrat()}|}">Articles tels qu'au contrat, en français.</p>
+
+    <div class="table-responsive tableau-site tableau-site--large" tabindex="0" role="region" aria-labelledby="legende-vente-commande-detail">
+        <table class="table mb-0">
             <caption id="legende-vente-commande-detail" th:text="#{commande.detail.lignes.legende}">
                 Articles de cette commande, aux prix appliqués le jour de l'achat
             </caption>
@@ -77,13 +158,17 @@
             <tr>
                 <th scope="col" th:text="#{commande.detail.colonne.article}">Article</th>
                 <th scope="col" th:text="#{commande.detail.colonne.quantite}">Quantité</th>
-                <th scope="col" th:text="#{panier.colonne.prix-unitaire}">Prix unitaire TVAC</th>
-                <th scope="col" th:text="#{commande.detail.colonne.total-tvac}">Total TVAC</th>
+                <th scope="col" th:text="#{panier.colonne.prix-unitaire}">Prix unitaire TVA comprise</th>
+                <th scope="col" th:text="#{commande.detail.colonne.total-tvac}">Total TVA comprise</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="ligne : ${commande.lignes()}">
-                <th scope="row" th:text="${ligne.libelle()}">Plaquettes de frein avant</th>
+                <th scope="row"><span th:lang="${commande.langueContrat()}" th:text="${ligne.libelle()}">Plaquettes de frein avant</span>
+                    <small th:replace="~{fragments/choix-pieces :: mention(${ligne.mentionPieces()})}"></small>
+                    <!--/* Le véhicule de la prestation, dans les mots de la facture (règle 4). */-->
+                    <small class="d-block" th:if="${ligne.plaque() != null}"
+                           th:text="${ligne.chassis() != null} ? #{facture.ligne.vehicule.chassis(${ligne.plaque()}, ${ligne.chassis()})} : #{facture.ligne.vehicule(${ligne.plaque()})}">Véhicule : 1-ABC-123</small></th>
                 <td th:text="${ligne.quantite()}">2</td>
                 <td th:text="${ligne.prixUnitaireTvac()}">24,20 €</td>
                 <td th:text="${ligne.totalTvac()}">48,40 €</td>
@@ -105,16 +190,16 @@
                 <td th:text="${commande.totalTva()}">8,40 €</td>
             </tr>
             <tr>
-                <th scope="row" colspan="3" th:text="#{commande.detail.total-tvac}">Total TVAC</th>
+                <th scope="row" colspan="3" th:text="#{commande.detail.total-tvac}">Total TVA comprise</th>
                 <td th:text="${commande.totalTvac()}">48,40 €</td>
             </tr>
             </tfoot>
         </table>
     </div>
 
-    <h2 th:text="#{commande.detail.documents}">Documents et démarches</h2>
+    <h2 class="titre-section" th:text="#{commande.detail.documents}">Documents et démarches</h2>
 
-    <ul class="liste-actions">
+    <ul class="liste-documents">
         <!--/* Reprise du paiement, même raison qu'à la liste : le bouton de la page de
              confirmation ne sert qu'une fois, et une commande non payée reste payable
              pendant tout son délai RM-21. La condition n'est qu'un affichage : la
@@ -134,10 +219,10 @@
             <form th:action="@{/commande/{ref}/payer(ref=${commande.reference()})}" method="post">
                 <!--/* Même aria-label qu'à la liste, par cohérence : le bouton annonce
                        la commande qu'il paie, sans remplacer son libellé visible. */-->
-                <button type="submit" class="btn-cta" th:unless="${commande.paiementEchoue()}"
+                <button type="submit" class="btn btn-action" th:unless="${commande.paiementEchoue()}"
                         th:aria-label="#{commande.payer.aria(${commande.numero()})}"
                         th:text="#{commande.payer}">Procéder au paiement</button>
-                <button type="submit" class="btn-cta" th:if="${commande.paiementEchoue()}"
+                <button type="submit" class="btn btn-action" th:if="${commande.paiementEchoue()}"
                         th:aria-label="#{commande.payer.reessayer.aria(${commande.numero()})}"
                         th:text="#{commande.payer.reessayer}">Réessayer le paiement</button>
             </form>
@@ -160,7 +245,7 @@
         </li>
 
         <li th:if="${retractation != null and retractation.estEnAttente()}">
-            <span class="badge badge-en_attente" th:text="#{commandes.annulation.en-attente}">Demande en cours</span>
+            <span class="badge statut-suivi" data-etat="attente" th:text="#{commandes.annulation.en-attente}">Demande en cours</span>
         </li>
 
         <!--/* Eligibilite calculee par RetractationService, partagee avec la liste :
@@ -177,15 +262,21 @@
                           or (!retractation.demandable()
                               and !retractation.estEnAttente()
                               and !retractation.aUnAvoir()))}"
-            class="carte-meta" th:text="#{commande.detail.aucun-document}">
+            class="texte-discret" th:text="#{commande.detail.aucun-document}">
             Aucun document ni démarche disponible pour cette commande.
         </li>
     </ul>
 
-    <p><a th:href="@{/retractation/formulaire}" th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></p>
-    <p th:if="${commande.contientDesPieces()}"><a th:href="@{/garantie-legale}" th:text="#{garantie-legale.lien}">Vos droits de garantie légale</a></p>
+    <!--/* Le formulaire de rétractation tant que le droit peut s'exercer : ni pour une commande
+           jamais payée, ni après le délai, ni après l'exécution complète demandée (art. VI.53,
+           1°). La garantie légale pour des pièces vendues, pas pour une commande annulée faute
+           de paiement (règle 3). */-->
+    <p th:if="${retractation != null and retractation.demandable()}"><a th:href="@{/retractation/formulaire}"
+       th:text="#{retractation.formulaire.lien}">Formulaire de rétractation</a></p>
+    <p th:if="${commande.contientDesPieces() and !commande.annuleeFauteDePaiement()}"><a th:href="@{/garantie-legale}"
+       th:text="#{garantie-legale.lien}">Vos droits de garantie légale</a></p>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

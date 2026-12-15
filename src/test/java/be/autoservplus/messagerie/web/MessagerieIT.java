@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -58,14 +59,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Messagerie de bout en bout (BL-5), sur un PostgreSQL reel.
+ * Messagerie de bout en bout (BL-5), sur un PostgreSQL réel.
  *
- * <p>Verifie le cloisonnement entre membres (404 et non 403), la double garde de
- * l ecran garage (URL puis methode), le refus d ecrire dans un fil clos, et la
- * notification croisee de BL-6 qui previent le camp oppose.</p>
+ * <p>Vérifie le cloisonnement entre membres (404 et non 403), la double garde de
+ * l'écran garage (URL puis méthode), le refus d'écrire dans un fil clos, et la
+ * notification croisée de BL-6 qui prévient le camp opposé.</p>
  *
- * <p>Sans {@code @Transactional} de classe : la lecture d un fil marque des messages
- * lus, effet qu une transaction de test rollbackee masquerait.</p>
+ * <p>Sans {@code @Transactional} de classe : la lecture d'un fil marque des messages
+ * lus, effet qu'une transaction de test rollbackée masquerait.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -180,7 +181,7 @@ class MessagerieIT extends SocleIntegration {
                 filDe(marie, "Fil " + i);
             }
 
-            mvc.perform(get("/mes-messages").with(user(marie)).locale(java.util.Locale.FRENCH))
+            mvc.perform(get("/mes-messages").with(user(marie)).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Fil 21")))
                     .andExpect(content().string(not(containsString(">Fil 1<"))))
@@ -272,6 +273,40 @@ class MessagerieIT extends SocleIntegration {
         }
 
         @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("ouvrir un fil marque lues les notifications du lecteur qui y mènent, et elles seules")
+        void notificationLueALOuverture() {
+            String administrateur = "msg-admin" + COMPTEUR.getAndIncrement() + "@exemple.be";
+            Utilisateur compte = new Utilisateur(administrateur, "$2a$12$abcdefghijklmnopqrstuv", "Test",
+                    "Admin", TypeUtilisateur.ADMINISTRATEUR);
+            compte.confirmerAdresseEmail();
+            utilisateurs.save(compte);
+            UUID reference = filDe(marie, "Notification lue");
+            UUID autre = filDe(marie, "Autre fil");
+            adminMessagerie.repondre("admin@autoservplus.be", reference, "Réponse du garage.");
+            adminMessagerie.repondre("admin@autoservplus.be", autre, "Autre réponse.");
+            assertThat(nonLues(marie, reference)).isEqualTo(1);
+            assertThat(nonLues(administrateur, reference)).isEqualTo(1);
+
+            messagerie.lire(marie, reference);
+
+            assertThat(nonLues(marie, reference)).as("fil ouvert par Marie").isZero();
+            assertThat(nonLues(marie, autre)).as("autre fil de Marie").isEqualTo(1);
+            assertThat(nonLues(administrateur, reference)).as("l'ouverture par Marie ne lit rien pour le garage")
+                    .isEqualTo(1);
+
+            adminMessagerie.lire(administrateur, reference);
+
+            assertThat(nonLues(administrateur, reference)).as("fil ouvert au garage").isZero();
+            assertThat(nonLues(administrateur, autre)).as("autre fil, au garage").isEqualTo(1);
+        }
+
+        private long nonLues(String email, UUID fil) {
+            return jdbc.queryForObject("SELECT count(*) FROM notification n JOIN utilisateur u ON u.id = n.membre_id "
+                    + "WHERE u.email = ? AND n.statut = 'NON_LUE' AND n.cible_reference = ?", Long.class, email, fil);
+        }
+
+        @Test
         @WithMockUser
         @DisplayName("lire un fil eteint le compteur du lecteur, pas celui d en face")
         void lectureCiblee() {
@@ -354,7 +389,7 @@ class MessagerieIT extends SocleIntegration {
             mvc.perform(get("/mes-messages/compteur").param("actuel", "1").with(user(marie)))
                     .andExpect(status().isNoContent());
             mvc.perform(get("/mes-messages/compteur").param("actuel", "0").with(user(marie))
-                            .locale(java.util.Locale.FRENCH))
+                            .locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("id=\"compteur-messages\"")))
                     .andExpect(content().string(containsString("actuel=1")));

@@ -10,10 +10,10 @@ Application web monolithique, mono-tenant, destinée à un seul garage.
 | Domaine | Technologie |
 |---|---|
 | Langage | Java 21 (Temurin) |
-| Cadre applicatif | Spring Boot 3.5.3 (Web, Data JPA, Security, Validation, Actuator) |
+| Cadre applicatif | Spring Boot 3.5.16 (Web, Data JPA, Security, Validation, Actuator) |
 | Base de données | PostgreSQL 16, migrations Flyway |
-| Vues | Thymeleaf, HTMX, CSS écrit pour le projet (pas de Bootstrap) |
-| Documents PDF | OpenPDF 2.0.3 |
+| Vues | Thymeleaf, HTMX, Bootstrap 5.3.9 compilé au build (feuille du site), `css/autoservplus.css` pour les écrans pas encore migrés |
+| Documents PDF | OpenPDF 2.0.5 |
 | Internationalisation | FR / NL / EN |
 | Tests | JUnit 5, Mockito, Testcontainers |
 
@@ -48,20 +48,45 @@ démarrer, quel que soit le profil, car elle chiffre les secrets du second facte
 faut la générer une fois et la réutiliser à chaque démarrage. Une clé neuve rendrait
 illisibles les seconds facteurs déjà enrôlés. `openssl` est fourni avec Git pour Windows.
 
+La feuille du site (`static/css/site.css`) et le script de Bootstrap
+(`static/js/bootstrap.bundle.min.js`) ne sont pas dans le dépôt. Maven les produit dans
+`target/classes` à la phase `generate-resources`, depuis les sources Sass de
+`src/main/scss` et la version de Bootstrap du `pom.xml`. `spring-boot:run` et tout build
+Maven passent par cette phase. Lancée autrement, depuis IntelliJ IDEA par exemple,
+l'application les cherche sans les trouver et le site s'affiche sans style. Il suffit
+alors d'un `mvnw generate-resources` (`mvnw.cmd generate-resources` sous Windows) avant le
+premier lancement, puis après chaque modification d'un fichier `.scss`. Dans IntelliJ, la
+même commande peut s'ajouter à la configuration de lancement, en tâche « Run Maven Goal »
+de la liste « Before launch ».
+
 L'application écoute sur <http://localhost:8080>.
 
-Le profil `demo` charge un jeu de données qui couvre tous les parcours : rendez-vous
-dans leurs six statuts, dossiers d'atelier dans leurs six états, une commande payée et
-sa facture, avis, messagerie et notifications.
+Le profil `demo` charge quinze mois d'activité d'un garage, sur deux exercices, qui
+couvrent tous les parcours : 116 clients, 135 véhicules, 32 prestations, 456 rendez-vous
+dans leurs sept statuts, 384 dossiers d'atelier, 478 factures et 29 notes de crédit, 142
+commandes en ligne, 110 devis, 168 avis, messagerie et notifications. Chaque valeur
+est tirée du rang de la ligne, sans hasard, et toute date est relative au jour du
+déploiement. Ce jeu de données de démonstration (seed data) suppose une base vierge :
+une démonstration se rebascule selon
+[`docs/deploiement.md`](docs/deploiement.md#basculer-une-démonstration-sur-une-nouvelle-version).
 
 | Rôle | Adresse | Mot de passe |
 |---|---|---|
-| Administrateur | `admin@autoservplus.be` | `atelier-demonstration-2026` |
+| Administrateur | `admin@bielle-bleue.test` | `bielle-bleue-atelier-2026` |
 | Membre | `marie.dupont@demo.test` | `marie-conduit-une-golf-bleue` |
 
-Le compte administrateur n'est utilisable que sous le profil `demo`. Son mot de passe
-étant publié ici, la migration V45 le suspend sur toute autre base, production comprise,
-et il ne se réactive pas. Un administrateur d'exploitation se crée par lien de
+Les données de démonstration sont fictives : garage, clients, véhicules, articles et
+prix. Les adresses de courriel sont en `.test`, un domaine réservé aux essais qui ne
+joint personne, et celles des comptes anonymisés en `.invalid`, comme l'application les
+écrit. L'historique de démonstration est fictif et couvre quinze mois. Pour qu'il le
+puisse, le jeu de données avance sous `demo` la date d'effet des premières versions des CGV, de la
+politique cookies et du formulaire de rétractation au début de cet historique, alors que
+ces textes ont été rédigés en août 2026. Leur contenu ne change pas.
+
+Le compte administrateur n'existe que sous le profil `demo`, créé par le jeu de données de démonstration (V910).
+L'administrateur d'origine de V10 (`admin@autoservplus.be`), dont le mot de passe a été
+publié, est suspendu sur toute base, par V45 hors du profil `demo` et par V910 sous ce
+profil, et il ne se réactive pas. Un administrateur d'exploitation se crée par lien de
 définition, depuis l'écran des comptes du back-office.
 
 ### Second facteur de l'administrateur de démonstration
@@ -86,28 +111,62 @@ lisible n'est jamais réécrit. La base restaurée depuis le dump démarre sans 
 Sans ce profil, l'application démarre sur une base qui ne contient que les données de
 référence (catalogue, postes d'atelier, horaires) et aucun compte membre.
 
+## API
+
+L'API est servie sous `/api/v1`. Sa documentation interactive est à
+<http://localhost:8080/api/v1/docs>, le contrat OpenAPI 3.1 à `/api/v1/openapi.json` et
+`/api/v1/openapi.yaml`.
+
+La lecture est publique : prestations, produits, garage et créneaux libres, sans clé.
+
+```bash
+curl http://localhost:8080/api/v1/prestations
+```
+
+L'écriture des produits demande une clé d'API. Aucune clé n'est livrée avec le jeu de
+démonstration : une clé publiée dans ce dépôt ouvrirait l'écriture du catalogue à
+quiconque le lit, sur toute instance démarrée avec ce jeu. Elle se crée en une minute :
+
+1. Se connecter au back-office avec le compte administrateur ci-dessus.
+2. Ouvrir « Paramètres », puis « Clés d'API », puis « Nouvelle clé ».
+3. Donner un libellé, cocher « Ajout et modification » et « Suppression », créer.
+4. Copier la clé affichée. Elle ne le sera plus : la base n'en garde que l'empreinte.
+
+La clé se présente dans l'en-tête `Authorization`, et nulle part ailleurs :
+
+```bash
+curl -X POST http://localhost:8080/api/v1/articles   -H "Authorization: Bearer asp_..."   -H "Content-Type: application/json"   -H "Idempotency-Key: 7a3f9c1d-4e8b-4f2a-9c6d-1b5e7f3a2c8d"   -d '{"code":"BOSCH-0986","libelle":"Filtre à huile","codeCategorie":"P_FILTRES","prixHtva":12.50,"quantiteStock":6}'
+```
+
+`docs/api/autoservplus.postman_collection.json` rejoue le parcours complet dans Postman :
+lecture, création, renvoi de la même création, remplacement, retrait, puis les refus
+(sans clé, clé dans l'adresse, champ hors bornes, catégorie inconnue). Il suffit de coller
+la clé dans la variable `clefApi` de la collection. Chaque écriture apparaît au journal
+d'audit du back-office, signée par le début de la clé.
+
 ## Restaurer la base de démonstration
 
-> Le dump publié date d'avant V36 et ne démarre plus selon la procédure ci-dessous.
-> Sans le profil `demo`, Flyway refuse les migrations V36 et suivantes, de numéro inférieur à
-> la graine V900 qu'il porte déjà. Seul le profil `demo` les accepte hors ordre, si bien
-> qu'une base de démonstration persistante n'a pas à être remise à zéro quand une
-> migration s'ajoute. Le dump sera régénéré au gel du code par
-> [`docs/regenerer-dump.sh`](docs/regenerer-dump.sh). D'ici là, employer la commande de
-> démarrage ci-dessus.
-
-Cette procédure remplace la commande précédente, sans passer par Maven ni Flyway :
+[`docs/dump_autoservplus.sql`](docs/dump_autoservplus.sql) contient le schéma et le jeu
+de démonstration de la version 1.1.0, produits le 14 décembre 2026 sur une base vierge
+sous le profil `demo`. Il se restaure sans Maven ni Flyway, puis l'application démarre
+sous le profil `demo`, avec la clé maître définie comme à tout démarrage :
 
 ```bash
 docker compose up -d
 docker exec -i autoservplus-db psql -U autoservplus -d autoservplus < docs/dump_autoservplus.sql
-./mvnw spring-boot:run
+export MFA_CLE_MAITRE='<valeur conservée>'
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-Le dump contient le schéma et les données. L'application démarre ensuite sans le profil
-`demo`, les migrations étant déjà enregistrées. L'en-tête de
-[`docs/dump_autoservplus.sql`](docs/dump_autoservplus.sql) détaille la procédure et ses
-limites.
+Flyway valide les migrations déjà enregistrées et n'en rejoue aucune. Sans le profil
+`demo`, l'application refuse de démarrer : les migrations du jeu (`db/demo`) sont en base
+mais hors du chemin de Flyway, et leur numéro est inférieur à celui des dernières
+migrations de schéma (section « Structure »).
+
+Le dump fige les dates au jour où il a été produit. Restauré plus tard, il montre des
+rendez-vous confirmés déjà passés. Pour un jeu aux dates du jour, la base vierge sous le
+profil `demo` reste la voie à suivre (section « Démarrage »). L'en-tête du dump détaille
+la procédure et ses limites.
 
 ## Déploiement
 
@@ -127,6 +186,10 @@ change. La procédure complète figure dans [`docs/deploiement.md`](docs/deploie
 chargement du jeu de démonstration, mise en service sur un serveur Hetzner, sauvegardes
 et limites connues.
 
+L'instance de démonstration remise au jury délivre réellement ses courriels depuis le
+12 décembre 2026, par un relais SMTP réglé dans ses variables d'environnement. Sans relais,
+le profil `demo` écrit les courriels au journal.
+
 ## Tests
 
 ```bash
@@ -134,7 +197,10 @@ et limites connues.
 ```
 
 La commande exécute les tests unitaires (Surefire, suffixe `Test`), les tests
-d'intégration (Failsafe, suffixe `IT`) et la vérification de couverture.
+d'intégration (Failsafe, suffixe `IT`) et la vérification de couverture. Sur le commit
+`a55e259` de la version 1.1.0, sous Java 21 : 2 243 tests unitaires et 1 593 tests
+d'intégration, sans échec, et 94 % des instructions couvertes pour un seuil de JaCoCo
+de 60 %.
 
 Les tests d'intégration démarrent un seul PostgreSQL 16 par Testcontainers, partagé par
 toutes les classes d'intégration. Docker doit donc être disponible et démarré. Chaque
@@ -171,6 +237,7 @@ src/main/java/be/autoservplus/
 ├── intervention/    dossiers d'atelier, machine à six états, accord sur devis
 ├── catalogue/       prestations, pièces, stock, back-office
 ├── vente/           panier, commande, paiement
+├── devis/           devis tirés du panier, en PDF
 ├── facturation/     factures, notes de crédit, PDF, archivage
 ├── retractation/    demandes d'annulation et remboursements
 ├── legal/           documents contractuels et versionnage du texte
@@ -186,26 +253,27 @@ src/main/java/be/autoservplus/
 ├── journal/         journal d'audit
 ├── comptabilite/    exports comptables
 ├── importcsv/       import de catalogue
-├── api/             API REST publique en lecture seule
+├── api/             API REST : lecture publique, écriture par clé d'API
 ├── stockage/        stockage des fichiers déposés
 ├── i18n/            résolution de la langue
+├── navigation/      fil d'Ariane des pages
 ├── common/          types et exceptions partagés
 └── config/          sécurité, horloge, propriétés
 
 src/main/resources/db/
-├── migration/       schéma et données de référence, toujours appliqués (V1 à V67, sans V34)
-└── demo/            jeu de démonstration, appliqué sous le profil `demo` seulement (V899 à V906)
+├── migration/       schéma et données de référence, toujours appliqués (V1 à V90 et ses sous-versions, puis V993, V997 et V1000 à V1008, sans V34)
+└── demo/            jeu de démonstration, appliqué sous le profil `demo` seulement (V897 à V999_1)
 ```
 
 La séparation entre `migration` et `demo` a une raison. Les tests d'intégration partent
 d'une base sans données transactionnelles, et plusieurs vérifient des états initiaux
 qu'un jeu de démonstration rendrait faux.
 
-Le numéro V34 est libre, et le trou est voulu. La graine de démonstration l'occupait,
-puis elle est devenue `db/demo/V900`. Flyway ne tolère une migration appliquée mais non
+Le numéro V34 est libre, et le trou est voulu. Le jeu de données de démonstration
+l'occupait, puis il est devenu `db/demo/V900`. Flyway ne tolère une migration appliquée mais non
 résolue (ce qu'est `db/demo` pour toute base démarrée sans le profil `demo`) que si son
 numéro dépasse toutes les migrations connues. En dessous, la validation échoue et
-l'application refuse de démarrer. Numérotée 34, la graine n'était tolérée que par un
+l'application refuse de démarrer. Numérotée 34, cette migration n'était tolérée que par un
 hasard de numérotation, et la migration suivante l'aurait fait échouer. Une migration ne
 se renumérote pas après coup, donc le trou reste.
 

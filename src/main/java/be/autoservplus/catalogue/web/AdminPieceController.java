@@ -1,22 +1,29 @@
 package be.autoservplus.catalogue.web;
 
 import be.autoservplus.catalogue.domain.TauxTvaBelge;
+import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.service.AdminCatalogueService;
 import be.autoservplus.catalogue.service.DoublonCatalogueException;
 import be.autoservplus.catalogue.service.SuppressionRefuseeException;
 import be.autoservplus.catalogue.service.dto.ArticleVueAdmin;
 import be.autoservplus.catalogue.service.dto.DonneesPiece;
+import be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin;
 import be.autoservplus.catalogue.service.dto.PropositionSuppression;
 import be.autoservplus.catalogue.web.dto.PieceForm;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.web.PagesBackOffice;
+import be.autoservplus.common.web.PaginationVue;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,12 +33,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.UUID;
 
 /**
- * Ecrans d administration des pieces (A4, A5, A6) sous /admin/catalogue/pieces.
+ * Écrans d'administration des pièces (A4, A5, A6) sous /admin/catalogue/pieces.
  *
- * <p>Structure symetrique d {@link AdminPrestationController} : memes patterns
- * (PRG + flash i18n, erreurs raccrochees au champ, diagnostic RM-29 sur la page
- * de confirmation de retrait), champs propres aux pieces (marque, stock, seuil
- * d alerte, reference fabricant immuable a la place du code).</p>
+ * <p>Structure symetrique d'{@link AdminPrestationController} : mêmes patterns
+ * (PRG + flash i18n, erreurs raccrochées au champ, diagnostic RM-29 sur la page
+ * de confirmation de retrait), champs propres aux pièces (marque, stock, seuil
+ * d'alerte, référence fabricant immuable à la place du code).</p>
  */
 @Controller
 @RequestMapping("/admin/catalogue/pieces")
@@ -42,22 +49,38 @@ public class AdminPieceController {
 
     private final AdminCatalogueService service;
     private final MessageSource messages;
+    private final PagesBackOffice pages;
 
-    public AdminPieceController(AdminCatalogueService service, MessageSource messages) {
+    public AdminPieceController(AdminCatalogueService service, MessageSource messages,
+                                PagesBackOffice pages) {
         this.service = service;
         this.messages = messages;
+        this.pages = pages;
     }
 
     // --- liste ------------------------------------------------------------------------
 
     @GetMapping
-    public String liste(Model modele) {
+    public String liste(@RequestParam(required = false) Rayon rayon,
+                        @RequestParam(required = false) String categorie,
+                        @RequestParam(required = false) Boolean actif,
+                        @RequestParam(required = false) String recherche,
+                        @RequestParam(defaultValue = "1") int page,
+                        HttpServletRequest requete, Model modele) {
+        FiltreArticlesAdmin filtre = new FiltreArticlesAdmin(categorie, actif, recherche);
+        Page<ArticleVueAdmin> resultats = service.piecesPourAdmin(rayon, filtre, pages.demande(page));
         modele.addAttribute("titre", msg("admin.catalogue.pieces.titre"));
-        modele.addAttribute("pieces", service.piecesPourAdmin());
+        modele.addAttribute("pieces", resultats.getContent());
+        modele.addAttribute("pagination", PaginationVue.de(resultats, requete));
+        modele.addAttribute("rayons", Rayon.values());
+        modele.addAttribute("rayonActif", rayon);
+        modele.addAttribute("filtre", filtre);
+        modele.addAttribute("filtreSaisi", rayon != null || filtre.saisi());
+        modele.addAttribute("categories", service.categoriesDePieces());
         return "admin/catalogue/pieces";
     }
 
-    // --- creation (A4) ----------------------------------------------------------------
+    // --- création (A4) ----------------------------------------------------------------
 
     @GetMapping("/nouvelle")
     public String afficherCreation(Model modele) {
@@ -119,7 +142,7 @@ public class AdminPieceController {
 
     // --- retrait (A6, RM-29) ----------------------------------------------------------
 
-    /** Page de confirmation : le diagnostic RM-29 decide de l action proposee. */
+    /** Page de confirmation : le diagnostic RM-29 décide de l'action proposée. */
     @GetMapping("/{reference}/supprimer")
     public String afficherSuppression(@PathVariable UUID reference, Model modele) {
         modele.addAttribute("titre", msg("admin.catalogue.supprimer.titre"));
@@ -171,7 +194,7 @@ public class AdminPieceController {
         modele.addAttribute("reference", reference);
         modele.addAttribute("categories", service.categoriesDePieces());
         modele.addAttribute("tauxAdmis", TauxTvaBelge.TAUX_ADMIS);
-        // BL-7 : voir AdminPrestationController, meme raison.
+        // Voir AdminPrestationController, même raison.
         if (edition) {
             modele.addAttribute("historique", service.historiquePiece(reference));
         }

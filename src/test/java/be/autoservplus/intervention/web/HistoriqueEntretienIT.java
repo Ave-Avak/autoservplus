@@ -52,6 +52,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -151,7 +152,7 @@ class HistoriqueEntretienIT extends SocleIntegration {
         void totalTvacSaufAnnulee() throws Exception {
             mvc.perform(get("/mes-vehicules/{ref}/historique", golf).with(marie()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Total TVAC")))
+                    .andExpect(content().string(containsString("Total TVA comprise")))
                     .andExpect(content().string(containsString("59,29")));
 
             Intervention it = interventions.findByReference(intervention).orElseThrow();
@@ -204,6 +205,48 @@ class HistoriqueEntretienIT extends SocleIntegration {
     }
 
     @Nested
+    @DisplayName("Carnet d'entretien en JSON-LD (F42)")
+    class Carnet {
+
+        @Test
+        @DisplayName("le propriétaire télécharge le carnet, sans la note interne, lien depuis l'historique")
+        void proprietaire() throws Exception {
+            mvc.perform(get("/mes-vehicules/{ref}/historique", golf).with(marie()).locale(Locale.FRENCH))
+                    .andExpect(content().string(containsString("/mes-vehicules/" + golf + "/carnet.jsonld")));
+
+            mvc.perform(get("/mes-vehicules/{ref}/carnet.jsonld", golf).with(marie()).locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith("application/ld+json"))
+                    .andExpect(header().string("Content-Disposition", containsString("attachment")))
+                    .andExpect(content().string(containsString("\"@context\" : \"https://schema.org\"")))
+                    .andExpect(content().string(containsString(numero)))
+                    .andExpect(content().string(containsString("Vidange historique")))
+                    .andExpect(content().string(not(containsString("NOTE-ATELIER-7f3c"))));
+        }
+
+        @Test
+        @DisplayName("véhicule d'autrui ou inconnu : 404, comme l'historique")
+        void autrui() throws Exception {
+            mvc.perform(get("/mes-vehicules/{ref}/carnet.jsonld", clio).with(marie()))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/mes-vehicules/{ref}/carnet.jsonld", UUID.randomUUID()).with(marie()))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("une intervention annulée sort du carnet")
+        void annuleeAbsente() throws Exception {
+            Intervention it = interventions.findByReference(intervention).orElseThrow();
+            it.annuler();
+            interventions.saveAndFlush(it);
+
+            mvc.perform(get("/mes-vehicules/{ref}/carnet.jsonld", golf).with(marie()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString(numero))));
+        }
+    }
+
+    @Nested
     @DisplayName("Back-office")
     class BackOffice {
 
@@ -225,7 +268,7 @@ class HistoriqueEntretienIT extends SocleIntegration {
         void annuleeSansTotal() throws Exception {
             mvc.perform(get("/admin/vehicules/{ref}/historique", golf).with(admin()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Total facturable")));
+                    .andExpect(content().string(containsString("Total des travaux TVAC")));
 
             Intervention it = interventions.findByReference(intervention).orElseThrow();
             it.annuler();
@@ -234,7 +277,7 @@ class HistoriqueEntretienIT extends SocleIntegration {
             mvc.perform(get("/admin/vehicules/{ref}/historique", golf).with(admin()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(numero)))
-                    .andExpect(content().string(not(containsString("Total facturable"))));
+                    .andExpect(content().string(not(containsString("Total des travaux TVAC"))));
             mvc.perform(get("/mes-vehicules/{ref}/historique", golf).with(marie()).locale(Locale.FRENCH))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Annulée")))
@@ -295,6 +338,12 @@ class HistoriqueEntretienIT extends SocleIntegration {
         @WithMockUser(username = MARIE, roles = "MEMBRE")
         @DisplayName("la suppression de compte F23 vide la note, l'intervention reste")
         void anonymisation() {
+            // Un dossier ni terminé ni annulé suspend la suppression du compte (I4-09, b58ad08) :
+            // le dossier du test est annulé d'abord, et l'historique se vérifie comme avant.
+            Intervention dossier = interventions.findByReference(intervention).orElseThrow();
+            dossier.annuler();
+            interventions.saveAndFlush(dossier);
+
             suppression.supprimer(MARIE, MOT_DE_PASSE, "SUPPRIMER");
             assertThat(jdbc.queryForObject(
                     "SELECT count(*) FROM intervention WHERE reference = ?", Integer.class, intervention))

@@ -1,20 +1,26 @@
 package be.autoservplus.catalogue.web;
 
+import be.autoservplus.catalogue.domain.Traductions;
+import be.autoservplus.catalogue.domain.UnitePrestationFixeeException;
 import be.autoservplus.catalogue.service.AdminCatalogueService;
 import be.autoservplus.catalogue.service.DoublonCatalogueException;
 import be.autoservplus.catalogue.service.SuppressionRefuseeException;
 import be.autoservplus.catalogue.service.dto.ArticleVueAdmin;
+import be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin;
 import be.autoservplus.catalogue.service.dto.PropositionSuppression;
+import be.autoservplus.common.web.PagesBackOffice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -28,6 +34,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -43,14 +50,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur admin des prestations. Meme structure que les autres
- * slices web : securite d URL test-only, stub ViewResolver, doReturn/doThrow.
- * Le rendu reel des templates et la securite de bout en bout sont couverts par
+ * WebMvcTest du contrôleur admin des prestations. Même structure que les autres
+ * slices web : sécurité d'URL test-only, stub ViewResolver, doReturn/doThrow.
+ * Le rendu réel des templates et la sécurité de bout en bout sont couverts par
  * {@code AdminCatalogueTemplatesIT}.
  */
 @WebMvcTest(controllers = AdminPrestationController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
-@Import({AdminPrestationControllerTest.SecuriteTest.class, AdminPrestationControllerTest.StubViewResolver.class})
+@Import({AdminPrestationControllerTest.SecuriteTest.class, AdminPrestationControllerTest.StubViewResolver.class,
+        PagesBackOffice.class})
 @DisplayName("AdminPrestationController")
 class AdminPrestationControllerTest {
 
@@ -84,11 +92,11 @@ class AdminPrestationControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         vueVidange = new ArticleVueAdmin(REF, "VID", "Vidange", "Huile et filtre",
                 "ENTRETIEN", "Entretien", new BigDecimal("75.00"), new BigDecimal("90.75"),
                 new BigDecimal("21.00"), 60, null, null, null, true,
-                be.autoservplus.catalogue.domain.Traductions.aucune(), "FORFAIT");
+                Traductions.aucune(), "FORFAIT", null, null, null);
     }
 
     @Nested
@@ -99,12 +107,28 @@ class AdminPrestationControllerTest {
         @WithMockUser(roles = "ADMINISTRATEUR")
         @DisplayName("expose le catalogue complet dans le modele")
         void afficheListe() throws Exception {
-            doReturn(List.of(vueVidange)).when(service).prestationsPourAdmin();
+            doReturn(new PageImpl<>(List.of(vueVidange))).when(service)
+                    .prestationsPourAdmin(eq(FiltreArticlesAdmin.aucun()), any());
 
             mvc.perform(get("/admin/catalogue/prestations"))
                     .andExpect(status().isOk())
                     .andExpect(view().name("admin/catalogue/prestations"))
-                    .andExpect(model().attribute("prestations", List.of(vueVidange)));
+                    .andExpect(model().attribute("prestations", List.of(vueVidange)))
+                    .andExpect(model().attribute("filtreSaisi", false));
+        }
+
+        @Test
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        @DisplayName("catégorie, statut, recherche et page transmis au service")
+        void filtresTransmis() throws Exception {
+            doReturn(new PageImpl<>(List.of(vueVidange))).when(service).prestationsPourAdmin(
+                    eq(new FiltreArticlesAdmin("ENTRETIEN", true, "vid")), argThat(page -> page.getPageNumber() == 2));
+
+            mvc.perform(get("/admin/catalogue/prestations").param("categorie", "ENTRETIEN")
+                            .param("actif", "true").param("recherche", "vid").param("page", "3"))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("prestations", List.of(vueVidange)))
+                    .andExpect(model().attribute("filtreSaisi", true));
         }
 
         @Test
@@ -236,7 +260,7 @@ class AdminPrestationControllerTest {
         @WithMockUser(roles = "ADMINISTRATEUR")
         @DisplayName("une unité changée est refusée sous le champ, le formulaire revient (V72)")
         void uniteChangeeRefusee() throws Exception {
-            doThrow(new be.autoservplus.catalogue.domain.UnitePrestationFixeeException("VID"))
+            doThrow(new UnitePrestationFixeeException("VID"))
                     .when(service).modifierPrestation(eq(REF), any());
 
             mvc.perform(post("/admin/catalogue/prestations/{ref}/modifier", REF).with(csrf())

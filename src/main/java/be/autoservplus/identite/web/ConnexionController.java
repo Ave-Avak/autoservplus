@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <p>La soumission n'est pas traitée ici : Spring Security intercepte le POST vers
  * /connexion avant qu'il n'atteigne un contrôleur. Ce contrôleur ne sert donc qu'à
- * afficher la page et les messages associes.</p>
+ * afficher la page et les messages associés.</p>
  *
  * <p>Le widget Turnstile n'apparaît que lorsque la prochaine tentative l'exigera : d'après
  * l'IP, ou d'après l'adresse saisie à la tentative précédente, que le refus a notée en
@@ -44,12 +44,18 @@ public class ConnexionController {
                                      String delaiMotDePasse,
                                      @RequestParam(name = "session-fermee", required = false)
                                      String sessionFermee,
+                                     @RequestParam(name = "essais-epuises", required = false)
+                                     String essaisEpuises,
+                                     @RequestParam(required = false) String expiree,
                                      HttpServletRequest requete, Model modele) {
+        // Formulaire envoyé après l'expiration de sa session : voir RefusAccesEnEtapes.
+        modele.addAttribute("pageExpiree", expiree != null);
         modele.addAttribute("erreur", erreur != null);
         modele.addAttribute("deconnecte", deconnecte != null);
         modele.addAttribute("delaiCode", delai != null);
         modele.addAttribute("delaiMotDePasse", delaiMotDePasse != null);
         modele.addAttribute("sessionFermee", sessionFermee != null);
+        modele.addAttribute("essaisEpuises", essaisEpuises != null);
         HttpSession session = requete.getSession(false);
         boolean notee = session != null && Boolean.TRUE.equals(
                 session.getAttribute(EchecAuthentificationHandler.VERIFICATION_HUMAINE));

@@ -49,6 +49,22 @@ class DelaiRetractationTest {
     }
 
     @Test
+    @DisplayName("remboursement d'une rétractation demandée un dimanche : quatorzième jour un dimanche, dû le lundi")
+    void remboursementDemandeUnDimanche() {
+        // Demandée le dimanche 6 décembre 2026 : l'échéance n'est pas le dimanche 20.
+        assertThat(DelaiRetractation.dernierJourDuRemboursement(LocalDate.of(2026, 12, 6)))
+                .isEqualTo(LocalDate.of(2026, 12, 21));
+    }
+
+    @Test
+    @DisplayName("remboursement dont le quatorzième jour est férié : dû le lendemain ouvrable")
+    void remboursementJourFerie() {
+        // Demandée le vendredi 11 décembre 2026 : Noël, puis le week-end.
+        assertThat(DelaiRetractation.dernierJourDuRemboursement(LocalDate.of(2026, 12, 11)))
+                .isEqualTo(LocalDate.of(2026, 12, 28));
+    }
+
+    @Test
     @DisplayName("échu le lendemain du dernier jour, pas avant")
     void echeance() {
         LocalDate remise = LocalDate.of(2026, 11, 2);

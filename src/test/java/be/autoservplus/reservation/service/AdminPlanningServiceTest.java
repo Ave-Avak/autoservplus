@@ -1,5 +1,7 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.reservation.repository.RetenueCreneauRepository;
+import org.springframework.transaction.PlatformTransactionManager;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -153,7 +155,8 @@ class AdminPlanningServiceTest {
     private AdminPlanningService service(PlageOuvertureRepository plages) {
         return new AdminPlanningService(plages, mock(PosteAtelierRepository.class),
                 mock(IndisponibiliteRepository.class), mock(RdvRepository.class),
-                mock(ParametreAtelierRepository.class), Clock.systemUTC());
+                mock(RetenueCreneauRepository.class), mock(DisponibiliteService.class),
+                mock(ParametreAtelierRepository.class), mock(PlatformTransactionManager.class), Clock.systemUTC());
     }
 
     private static HorairePlage horaire(int debut, int fin) {

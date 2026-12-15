@@ -15,11 +15,15 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,7 +60,38 @@ class CourrielSortantTest {
                 TypeUtilisateur.MEMBRE);
     }
 
-    /** Les trente-trois envois du contrat, pour un destinataire de la langue donnée. */
+    private static DetailsAbsenceCourriel absence(boolean choixEnLigne, boolean remboursementPossible,
+                                                  LocalDate retractationJusquAu) {
+        return new DetailsAbsenceCourriel("RDV-2026-0001", DIMANCHE, "Volkswagen Golf (1-ABC-123)", "CMD-2026-0007",
+                UUID.fromString("0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01"), choixEnLigne, remboursementPossible,
+                retractationJusquAu);
+    }
+
+    @Test
+    @DisplayName("absence à un rendez-vous payé : véhicule nommé, remboursement et rétractation dits seulement quand ils tiennent")
+    void absencePrestationPayee() {
+        courriel.envoyerAbsencePrestationPayee(marie, absence(true, true, DIMANCHE.toLocalDate().plusDays(10)));
+        courriel.envoyerAbsencePrestationPayee(marie, absence(true, true, null));
+        courriel.envoyerAbsencePrestationPayee(marie, absence(false, true, null));
+        courriel.envoyerAbsencePrestationPayee(marie, absence(false, false, null));
+
+        assertThat(partis).extracting(Courriel::type).containsExactly("absence-payee", "absence-payee",
+                "absence-payee-2", "absence-payee-2-sans-remboursement");
+        assertThat(partis).allSatisfy(parti -> assertThat(parti.corps())
+                .contains("Volkswagen Golf (1-ABC-123)", "CMD-2026-0007", "RDV-2026-0001",
+                        "http://localhost:8080/mes-messages/nouveau")
+                .doesNotContain("vous contactera", "{"));
+        // Première absence : la commande pour choisir la date, la rétractation pendant son délai seulement.
+        assertThat(partis.get(0).corps())
+                .contains("http://localhost:8080/commandes/0d5f1c1e-6f0e-4a57-9d0b-1f1f6a4f8a01")
+                .contains("Vous pouvez aussi vous rétracter de cette commande jusqu'au 23 septembre 2026 inclus");
+        assertThat(partis.get(1).corps()).doesNotContain("rétracter");
+        // Deuxième absence : le remboursement n'est dit que si la commande peut être annulée en entier.
+        assertThat(partis.get(2).corps()).contains("pour fixer le rendez-vous ou être remboursé");
+        assertThat(partis.get(3).corps()).contains("pour fixer le rendez-vous :").doesNotContain("rembours");
+    }
+
+    /** Les trente-six envois du contrat, pour un destinataire de la langue donnée. */
     private Map<String, Consumer<Langue>> tousLesEnvois() {
         DetailsRdvCourriel rdv = new DetailsRdvCourriel("RDV-2026-0001", DIMANCHE);
         DetailsRdvCourriel deplace = new DetailsRdvCourriel("RDV-2026-0001", DIMANCHE.plusDays(2));
@@ -80,6 +115,15 @@ class CourrielSortantTest {
                 Map.entry("rdv-rappel", l -> courriel.envoyerRappelRdv(marie, rdv)),
                 Map.entry("rdv-annule-membre", l -> courriel.envoyerAnnulationParLeMembre(marie, rdv)),
                 Map.entry("rdv-expire", l -> courriel.envoyerExpirationRdv(marie, rdv)),
+                Map.entry("commande-annulee-garage", l -> courriel.envoyerCommandeAnnuleeParLeGarage(
+                        new DetailsRetractationCourriel("marie@exemple.be", "Marie", l, "CMD-2026-0007", "59,29 €",
+                                true, "NC-2026-0001", "Pont élévateur hors service"))),
+                Map.entry("absence-payee", l -> courriel.envoyerAbsencePrestationPayee(marie,
+                        absence(true, true, DIMANCHE.toLocalDate().plusDays(10)))),
+                Map.entry("absence-payee-2", l -> courriel.envoyerAbsencePrestationPayee(marie,
+                        absence(false, true, null))),
+                Map.entry("absence-payee-2-sans-remboursement", l -> courriel.envoyerAbsencePrestationPayee(marie,
+                        absence(false, false, null))),
                 Map.entry("rdv-modifie", l -> courriel.envoyerModificationRdvConfirmee(marie, rdv, deplace, agenda)),
                 Map.entry("rdv-modifie-en-attente", l -> courriel.envoyerModificationRdvEnAttente(
                         marie, rdv, deplace, DIMANCHE.plusDays(1).withHour(12))),
@@ -93,8 +137,8 @@ class CourrielSortantTest {
                         rdv, "Marie Dupont", DIMANCHE.minusDays(1).withHour(12), "/admin/rendez-vous/r")),
                 Map.entry("depassement", l -> courriel.envoyerDemandeValidationDepassement(marie,
                         new DetailsDepassementCourriel("INT-2026-0001", "VW Golf (1-ABC-123)",
-                                "100,00 €", "150,00 €", "181,50 €",
-                                List.of("- Filtre x1 : 50,00 €"), "/mes-interventions/r/validation"))),
+                                "121,00 €", "100,00 €", "181,50 €", "150,00 €",
+                                List.of("- Filtre x1 : 60,50 €"), "/mes-interventions/r/validation"))),
                 Map.entry("intervention-terminee", l -> courriel.envoyerInterventionTerminee(
                         new DetailsInterventionTerminee("marie@exemple.be", "Marie", l,
                                 "INT-2026-0001", "VW Golf", "1-ABC-123", "/mes-avis/r/nouveau"))),
@@ -127,7 +171,40 @@ class CourrielSortantTest {
                 Map.entry("mot-de-passe-modifie", l -> courriel.envoyerAvisMotDePasseModifie(
                         marie, OrigineMotDePasse.REINITIALISATION)),
                 Map.entry("compte-modifie", l -> courriel.envoyerAvisModificationCompte(
-                        marie, List.of(ChampCompte.RUE, ChampCompte.LOCALITE))));
+                        marie, List.of(ChampCompte.RUE, ChampCompte.LOCALITE))),
+                Map.entry("remboursement-virement-apres-annulation", l -> courriel.envoyerAvisRemboursementParVirement(
+                        marie, "CMD-2026-0001", "48,38 €", LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 8), false)),
+                Map.entry("remboursement-virement-apres-echec", l -> courriel.envoyerAvisRemboursementParVirement(
+                        marie, "CMD-2026-0001", "48,38 €", LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 8), true)),
+                Map.entry("remboursement-non-abouti", l -> courriel.envoyerAvisRemboursementNonAbouti(
+                        marie, "CMD-2026-0001", "48,38 €")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Langue.class)
+    @DisplayName("annulation et rétractation remboursées par virement : même objet, corps qui dit le virement et l'accord (V1003)")
+    void decisionsParVirement(Langue langue) {
+        List<Courriel> envoyes = new ArrayList<>();
+        for (boolean annulation : List.of(true, false)) {
+            partis.clear();
+            DetailsRetractationCourriel details = new DetailsRetractationCourriel("marie@exemple.be", "Marie", langue,
+                    "CMD-2026-0007", "59,29 €", true, "NC-2026-0001", annulation ? "Pont élévateur hors service" : null,
+                    LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 8));
+            if (annulation) {
+                courriel.envoyerCommandeAnnuleeParLeGarage(details);
+            } else {
+                courriel.envoyerDecisionRetractation(details);
+            }
+            envoyes.addAll(partis);
+        }
+
+        assertThat(envoyes).extracting(Courriel::type).containsExactly("commande-annulee-garage", "retractation-acceptee");
+        Locale locale = Locale.forLanguageTag(langue.name().toLowerCase(Locale.ROOT));
+        String virement = DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(LocalDate.of(2026, 12, 9));
+        String accord = DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(LocalDate.of(2026, 12, 8));
+        assertThat(envoyes).allSatisfy(parti -> assertThat(parti.corps())
+                .contains(virement).contains(accord).contains("59,29 €").contains("NC-2026-0001")
+                .doesNotContainPattern("\\{\\d}").doesNotContain("''"));
     }
 
     @ParameterizedTest
@@ -136,7 +213,7 @@ class CourrielSortantTest {
     void tousLesTypes(Langue langue) {
         marie.setLangue(langue);
         Map<String, Consumer<Langue>> envois = tousLesEnvois();
-        assertThat(envois).hasSize(36);
+        assertThat(envois).hasSize(43);
 
         envois.forEach((type, envoi) -> {
             partis.clear();
@@ -170,7 +247,7 @@ class CourrielSortantTest {
                 "verrouillage-connexion", "tentative-inscription");
         assertThat(partis).extracting(Courriel::type)
                 .doesNotContainAnyElementsOf(CourrielSortant.HORS_DE_LA_REQUETE)
-                .hasSize(31);
+                .hasSize(38);
     }
 
     @Test
@@ -199,15 +276,17 @@ class CourrielSortantTest {
             boolean prestations, String versionCgv, DetailsConfirmationCommande.RenonciationConfirmee renonciation) {
         List<DetailsConfirmationCommande.LigneCommandee> lignes = new ArrayList<>();
         if (pieces) {
-            lignes.add(new DetailsConfirmationCommande.LigneCommandee("Filtre à huile", 2, "21,78 €", "21"));
+            lignes.add(new DetailsConfirmationCommande.LigneCommandee("Filtre à huile", 2, "21,78 €", "21", null));
         }
         if (prestations) {
-            lignes.add(new DetailsConfirmationCommande.LigneCommandee("Vidange", 1, "58,43 €", "21"));
+            lignes.add(new DetailsConfirmationCommande.LigneCommandee("Vidange", 1, "58,43 €", "21", null));
         }
         return new DetailsConfirmationCommande("marie@exemple.be", "Marie", langue, "CMD-2026-0007",
                 DIMANCHE.toInstant(), DIMANCHE.plusMinutes(5).toInstant(), lignes,
-                "66,29 €", "13,92 €", "80,21 €", pieces, prestations, versionCgv, renonciation,
-                jointes(versionCgv, pieces));
+                "66,29 €", "13,92 €", "80,21 €", pieces, prestations,
+                prestations ? new DetailsConfirmationCommande.PeriodeExecution(
+                        LocalDate.of(2026, 9, 14), LocalDate.of(2026, 10, 13)) : null,
+                versionCgv, renonciation, jointes(versionCgv, pieces));
     }
 
     /** Les pièces jointes telles que ConfirmationCommande les assemble. */
@@ -262,7 +341,7 @@ class CourrielSortantTest {
                         + "Registre des personnes morales : RPM Bruxelles\n"
                         + "Numéro de TVA : BE0123456789\nTéléphone : +32 2 000 00 00\n"
                         + "Courriel : atelier@exemple.be")
-                .contains("Filtre à huile, quantité 2 : 21,78 € TVAC, TVA 21 %")
+                .contains("Filtre à huile, quantité 2 : 21,78 € TVA comprise, TVA 21 %")
                 .contains("Total hors TVA : 66,29 €\nTVA : 13,92 €\nTotal TVA comprise : 80,21 €")
                 .contains("Les pièces sont à retirer au garage, à l'adresse ci-dessus.")
                 .doesNotContain("ne réserve pas de créneau")
@@ -285,7 +364,7 @@ class CourrielSortantTest {
     }
 
     @Test
-    @DisplayName("prestation : date à convenir, renonciation VI.53 confirmée avec son texte, sans garantie des biens")
+    @DisplayName("prestation : période d'exécution, renonciation VI.53 confirmée avec son texte, sans garantie des biens")
     void confirmationAvecRenonciation() {
         avecIdentiteComplete();
         courriel.envoyerConfirmationCommande(confirmation(Langue.fr, false, true, "CGV-2026-04",
@@ -293,13 +372,43 @@ class CourrielSortantTest {
                         "VI53-2026-02", "Je demande l'exécution immédiate.")));
 
         assertThat(partis.get(0).corps())
-                .contains("Le garage vous contacte pour convenir de la date d'exécution, dans son atelier.")
+                .contains("Les prestations sont exécutées dans l'atelier du garage, à partir du 14 septembre 2026.")
                 .contains("Le 13 septembre 2026, vous avez coché la mention suivante (version "
                         + "VI53-2026-02) : « Je demande l'exécution immédiate. »")
                 .doesNotContain("garantie légale de conformité")
                 .doesNotContain("youreurope")
                 .contains("Pièces jointes : les conditions générales de vente acceptées pour cette commande "
                         + "et le modèle de formulaire de rétractation.");
+    }
+
+    @Test
+    @DisplayName("commande de prestation : les deux bornes de la période en toutes lettres, et où trouver le rendez-vous")
+    void commandeDePrestation() {
+        avecIdentiteComplete();
+        courriel.envoyerConfirmationCommande(confirmation(Langue.fr, false, true, "CGV-2026-04", null));
+
+        assertThat(partis.get(0).corps())
+                .contains("Retrait et exécution\nLes prestations sont exécutées dans l'atelier du garage, à partir "
+                        + "du 14 septembre 2026. Le garage s'engage à les exécuter au plus tard le 13 octobre 2026. "
+                        + "Si un rendez-vous a été fixé en commandant, il figure dans « Mes rendez-vous ». Sinon, "
+                        + "choisissez la date depuis la commande, dans « Mes commandes ».")
+                .doesNotContain("ne réserve pas de créneau", "vous contacte", "Les pièces sont à retirer")
+                .doesNotContain("''");
+
+        partis.clear();
+        courriel.envoyerConfirmationCommande(confirmation(Langue.nl, false, true, "CGV-2026-04", null));
+        assertThat(partis.get(0).corps())
+                .contains("vanaf 14 september 2026. De garage verbindt zich ertoe ze uiterlijk op 13 oktober 2026 "
+                        + "uit te voeren.")
+                .contains("staat die in \u201cMijn afspraken\u201d")
+                .contains("in \u201cMijn bestellingen\u201d.");
+
+        partis.clear();
+        courriel.envoyerConfirmationCommande(confirmation(Langue.en, false, true, "CGV-2026-04", null));
+        assertThat(partis.get(0).corps())
+                .contains("from 14 September 2026. The garage undertakes to perform them by 13 October 2026 at the latest.")
+                .contains("it appears in \u201cMy appointments\u201d")
+                .contains("in \u201cMy orders\u201d.");
     }
 
     @Test
@@ -442,7 +551,7 @@ class CourrielSortantTest {
     @DisplayName("les chemins internes deviennent des liens absolus")
     void cheminsAbsolus() {
         courriel.envoyerDemandeValidationDepassement(marie,
-                new DetailsDepassementCourriel("INT-1", "VW Golf (1-ABC-123)", "1 €", "2 €", "3 €", List.of("- x"),
+                new DetailsDepassementCourriel("INT-1", "VW Golf (1-ABC-123)", "1 €", "2 €", "3 €", "4 €", List.of("- x"),
                         "/mes-interventions/r/validation"));
 
         assertThat(partis.get(0).corps())
@@ -453,19 +562,20 @@ class CourrielSortantTest {
     @DisplayName("la demande d'accord (RM-15) nomme l'intervention et le véhicule, sans rendez-vous")
     void depassementAutourDeLIntervention() {
         courriel.envoyerDemandeValidationDepassement(marie,
-                new DetailsDepassementCourriel("INT-2026-0005", "VW Golf (1-ABC-123)", "120,00 €",
-                        "166,50 €", "201,47 €", List.of("- Jeu de plaquettes avant x1 : 46,50 €"),
+                new DetailsDepassementCourriel("INT-2026-0005", "VW Golf (1-ABC-123)", "145,20 €",
+                        "120,00 €", "201,47 €", "166,50 €", List.of("- Jeu de plaquettes avant x1 : 56,27 €"),
                         "/mes-interventions/r/validation"));
 
         Courriel parti = partis.get(0);
         assertThat(parti.sujet()).isEqualTo("Votre accord est demandé pour des travaux supplémentaires");
         assertThat(parti.corps())
                 .contains("Pendant l'intervention INT-2026-0005 sur votre VW Golf (1-ABC-123), le garage propose")
-                .contains("Devis initial, hors TVA : 120,00 €")
-                .contains("Total proposé, hors TVA : 166,50 €")
-                // Le membre accepte un montant à payer : il le lit TVA comprise, comme à l'écran.
-                .contains("Montant à payer, TVA comprise, si vous acceptez : 201,47 €")
-                .contains("- Jeu de plaquettes avant x1 : 46,50 €")
+                // Le membre accepte un prix à payer : il le lit TVA comprise, le hors TVA en regard.
+                .contains("Devis initial, TVA comprise : 145,20 €, soit 120,00 € hors TVA")
+                .contains("Montant à payer, TVA comprise, si vous acceptez : 201,47 €, soit 166,50 € hors TVA")
+                .contains("Travaux soumis à votre accord, TVA comprise :")
+                .contains("- Jeu de plaquettes avant x1 : 56,27 €")
+                .doesNotContain("Total proposé")
                 .contains("http://localhost:8080/mes-interventions/r/validation")
                 .doesNotContain("rendez-vous");
     }

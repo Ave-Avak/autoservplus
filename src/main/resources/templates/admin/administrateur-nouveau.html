@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.administrateurs.nouveau.titre} + ' | AutoServ+'">Nouvel administrateur | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.administrateurs.nouveau.titre} + ' | AutoServ+'">Nouvel administrateur | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 

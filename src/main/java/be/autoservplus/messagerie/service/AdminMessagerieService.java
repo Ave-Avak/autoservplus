@@ -1,10 +1,14 @@
 package be.autoservplus.messagerie.service;
 
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.numerotation.CompteurAnnuel;
+import be.autoservplus.common.numerotation.TypeCompteur;
 import be.autoservplus.common.web.NumeroPage;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.messagerie.domain.Conversation;
 import be.autoservplus.messagerie.domain.RoleExpediteur;
 import be.autoservplus.messagerie.repository.ConversationRepository;
@@ -22,21 +26,22 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Cote garage de la messagerie (BL-5).
+ * Côté garage de la messagerie.
  *
- * <p>Aucun controle de propriete ici, et c est voulu : le garage est le second
+ * <p>Aucun contrôle de propriété ici, et c'est voulu : le garage est le second
  * interlocuteur de <b>tous</b> les fils. Le cloisonnement porte sur le membre, pas sur
- * l administration.</p>
+ * l'administration.</p>
  *
- * <p>{@code @PreAuthorize} de classe en defense en profondeur : la protection d URL
- * {@code /admin/**} filtre deja le role, le service refuse en second.</p>
+ * <p>{@code @PreAuthorize} de classe en défense en profondeur : la protection d'URL
+ * {@code /admin/**} filtre déjà le rôle, le service refuse en second.</p>
  *
- * <p><b>La cloture est reversible</b> : elle ferme le fil sans effacer la trace, et le
- * garage peut rouvrir si le sujet revient. Repondre ne rouvre pas automatiquement :
- * la reouverture est un geste explicite, sans quoi une reponse malencontreuse
+ * <p><b>La clôture est réversible</b> : elle ferme le fil sans effacer la trace, et le
+ * garage peut rouvrir si le sujet revient. Répondre ne rouvre pas automatiquement :
+ * la reouverture est un geste explicite, sans quoi une réponse malencontreuse
  * relancerait un dossier que le garage venait de clore.</p>
  */
 @Service
@@ -51,6 +56,9 @@ public class AdminMessagerieService {
     private final NotificationService notifications;
     private final ServiceCourriel courriels;
     private final Clock horloge;
+    private final InterventionRepository interventions;
+    private final FilDuRendezVous filDuRendezVous;
+    private final CompteurAnnuel compteur;
 
     public AdminMessagerieService(ConversationRepository conversations,
                                   UtilisateurRepository membres,
@@ -58,7 +66,13 @@ public class AdminMessagerieService {
                                   ParametreAtelierRepository parametres,
                                   NotificationService notifications,
                                   ServiceCourriel courriels,
-                                  Clock horloge) {
+                                  Clock horloge,
+                                  InterventionRepository interventions,
+                                  FilDuRendezVous filDuRendezVous,
+                                  CompteurAnnuel compteur) {
+        this.interventions = interventions;
+        this.filDuRendezVous = filDuRendezVous;
+        this.compteur = compteur;
         this.conversations = conversations;
         this.membres = membres;
         this.mapper = mapper;
@@ -83,11 +97,15 @@ public class AdminMessagerieService {
     /** Fils par page au back-office. */
     public static final int TAILLE_PAGE = 50;
 
-    /** Detail d un fil. Ouvrir vaut lecture, comme cote membre. */
+    /**
+     * Détail d'un fil. Ouvrir vaut lecture, comme côté membre : les messages, et les
+     * notifications de l'administrateur qui mènent à ce fil.
+     */
     @Transactional
-    public ConversationVue lire(UUID reference) {
+    public ConversationVue lire(String emailAdministrateur, UUID reference) {
         Conversation fil = charger(reference);
         fil.marquerLuPar(RoleExpediteur.ADMINISTRATEUR, horloge.instant());
+        notifications.marquerLuesCellesDe(emailAdministrateur, CibleNotification.fil(fil.getReference()));
         return mapper.detail(fil, RoleExpediteur.ADMINISTRATEUR, parametres.courants().zone());
     }
 
@@ -99,6 +117,43 @@ public class AdminMessagerieService {
         return mapper.suite(fil, RoleExpediteur.ADMINISTRATEUR, parametres.courants().zone(), apres);
     }
 
+    /** Fil du dossier, ou du rendez-vous qui l'a ouvert, pour le lien de sa page. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> filDuDossier(UUID referenceIntervention) {
+        return interventions.findByReference(referenceIntervention)
+                .flatMap(filDuRendezVous::duDossier)
+                .map(Conversation::getReference);
+    }
+
+    /**
+     * Le garage écrit au client depuis le dossier. Un fil existe déjà pour ce dossier ou son
+     * rendez-vous : le message y entre. Sinon un fil s'ouvre, rattaché au dossier, au nom du
+     * titulaire. Le client est prévenu comme pour une réponse : notification qui mène au fil,
+     * et courriel sans le corps. Le dossier est verrouillé le temps du choix.
+     *
+     * @return le fil où le message est entré
+     */
+    @Transactional
+    public UUID ecrireDepuisLeDossier(String emailAdministrateur, UUID referenceIntervention,
+                                      String sujet, String corps) {
+        var dossier = interventions.verrouiller(referenceIntervention)
+                .orElseThrow(() -> new RessourceIntrouvableException("Intervention", referenceIntervention));
+        var existant = filDuRendezVous.duDossier(dossier);
+        if (existant.isPresent()) {
+            repondre(emailAdministrateur, existant.get().getReference(), corps);
+            return existant.get().getReference();
+        }
+        Utilisateur titulaire = dossier.titulaire();
+        if (titulaire == null) {
+            throw new RessourceIntrouvableException("Intervention", referenceIntervention);
+        }
+        Conversation fil = new Conversation(compteur.prochainNumero(
+                TypeCompteur.FIL), titulaire, dossier, sujet);
+        conversations.save(fil);
+        repondre(emailAdministrateur, fil.getReference(), corps);
+        return fil.getReference();
+    }
+
     @Transactional
     public void repondre(String emailAdministrateur, UUID reference, String corps) {
         Conversation fil = charger(reference);
@@ -106,7 +161,8 @@ public class AdminMessagerieService {
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Utilisateur", emailAdministrateur));
         fil.ajouter(auteur, RoleExpediteur.ADMINISTRATEUR, corps, horloge.instant());
-        notifications.deposer(fil.getMembre(), TypeNotification.MESSAGE_RECU, fil.getSujet());
+        notifications.deposer(fil.getMembre(), TypeNotification.MESSAGE_RECU,
+                CibleNotification.fil(fil.getReference()), fil.getSujet());
         // A26 : le membre est prévenu par courriel, sans le corps du message, après validation.
         courriels.envoyerAvisReponseGarage(fil.getMembre(), fil.getNumero(), fil.getSujet(),
                 fil.getReference());

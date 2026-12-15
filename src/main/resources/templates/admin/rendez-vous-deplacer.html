@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.rdv.modification.titre(${rdv.numero()})} + ' | AutoServ+'">Déplacer le rendez-vous | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.rdv.modification.titre(${rdv.numero()})} + ' | AutoServ+'">Déplacer le rendez-vous | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <!--/* HTMX insère sinon une balise de style pour son indicateur de chargement, que
          la politique de sécurité du contenu (style-src 'self') bloque. */-->
     <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -20,7 +21,7 @@
     <p><a th:href="@{/admin/rendez-vous/{ref}(ref=${rdv.reference()})}"
           th:text="#{admin.rdv.modification.retour}">Retour au rendez-vous</a></p>
 
-    <h1 th:text="#{admin.rdv.modification.titre(${rdv.numero()})}">Déplacer le rendez-vous RDV-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('admin.rdv.modification.titre', rdv.numero()))}">Déplacer le rendez-vous RDV-2026-0001</h1>
 
     <p th:text="#{admin.rdv.modification.actuel(${#temporals.format(rdv.debut(), 'EEEE d MMMM yyyy')}, ${rdv.heureDebut()}, ${rdv.heureFin()}, ${rdv.membreNom()})}">
         Créneau actuel : mercredi 16 septembre 2026, de 10:00 à 11:00, Marie Dupont.

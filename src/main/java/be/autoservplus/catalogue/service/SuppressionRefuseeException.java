@@ -3,9 +3,9 @@ package be.autoservplus.catalogue.service;
 import be.autoservplus.common.exception.RegleMetierException;
 
 /**
- * <b>RM-29</b> : la suppression definitive d un element du catalogue est refusee
- * car un historique (reservation, panier, commande, intervention) le reference
- * encore. Seule la desactivation (RM-28) est alors permise : l element disparait
+ * <b>RM-29</b> : la suppression définitive d'un élément du catalogue est refusée
+ * car un historique (réservation, panier, commande, intervention) le référence
+ * encore. Seule la désactivation (RM-28) est alors permise : l'élément disparaît
  * du catalogue public mais reste lisible depuis les documents qui le citent.
  */
 public class SuppressionRefuseeException extends RegleMetierException {

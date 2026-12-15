@@ -1,5 +1,6 @@
 package be.autoservplus.rgpd.service;
 
+import be.autoservplus.config.HebergeurPlateforme;
 import be.autoservplus.rgpd.service.dto.ExportDonnees;
 import be.autoservplus.rgpd.service.dto.InformationsTraitement;
 import org.springframework.context.MessageSource;
@@ -7,79 +8,110 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Catalogue du rappel legal joint a l export (article 15, paragraphe 1) et des
- * notes d exclusion.
+ * Catalogue du rappel légal joint à l'export (article 15, paragraphe 1) et des
+ * notes d'exclusion.
  *
- * <p>Le contenu est <b>structurel dans le code, textuel dans l i18n</b> : les
- * listes ci-dessous fixent quels traitements, destinataires, durees et droits sont
- * declares (c est une decision de conformite, elle doit se relire d un coup d oeil
- * et se defendre a l oral) tandis que chaque libelle vit dans
- * {@code i18n/messages*.properties} sous le prefixe {@code rgpd.export.*}. Aucune
- * chaine destinee a la personne n est ecrite en dur ici.
+ * <p>Le contenu est <b>structurel dans le code, textuel dans l'i18n</b> : les
+ * listes ci-dessous fixent quels traitements, destinataires, durées et droits sont
+ * déclarés (c'est une décision de conformité, elle doit se relire d'un coup d'œil
+ * et se défendre à l'oral) tandis que chaque libellé vit dans
+ * {@code i18n/messages*.properties} sous le préfixe {@code rgpd.export.*}. Aucune
+ * chaîne destinée à la personne n'est écrite en dur ici.
  *
- * <p>La resolution se fait dans la <b>langue du membre</b> et non dans celle de la
- * requete : l article 12 exige une information intelligible pour la personne
- * concernee, et un fichier telecharge se relit longtemps apres la session qui l a
+ * <p>La résolution se fait dans la <b>langue du membre</b> et non dans celle de la
+ * requête : l'article 12 exige une information intelligible pour la personne
+ * concernée, et un fichier téléchargé se relit longtemps après la session qui l'a
  * produit.
  *
- * <p>Les cles sont resolues sans message par defaut : une cle absente leve
- * {@link org.springframework.context.NoSuchMessageException} plutot que de laisser
- * partir un export ampute d une mention obligatoire.
+ * <p>Les clés sont résolues sans message par défaut : une clé absente lève
+ * {@link org.springframework.context.NoSuchMessageException} plutôt que de laisser
+ * partir un export amputé d'une mention obligatoire.
  */
 @Component
 public class CatalogueTraitements {
 
     /**
-     * Finalites declarees. Chaque code porte deux cles : le libelle et la base
-     * legale de l article 6 qui l autorise.
+     * Finalités declarées. Chaque code porte deux clés : le libellé et la base
+     * légale de l'article 6 qui l'autorise.
+     *
+     * <p>La rétractation et l'annulation par le garage vivent dans la même table
+     * ({@code demande_annulation}, origine MEMBRE ou GARAGE) mais n'ont pas la même base :
+     * la première est imposée par le Code de droit économique (livre VI), la seconde exécute
+     * le contrat (CGV, articles 5 et 6). Une seule ligne aurait déclaré une base fausse pour
+     * l'une des deux.</p>
      */
     private static final List<String> FINALITES = List.of(
-            "compte", "reservation", "intervention", "vente", "devis", "messagerie",
-            "comptabilite", "communication", "marketing", "securite");
+            "compte", "reservation", "agenda", "intervention", "vente", "retractation",
+            "annulation-garage", "devis", "messagerie", "comptabilite", "communication", "marketing",
+            "securite", "statut-compte");
 
-    /** Categories de donnees traitees, alignees sur les sections de l export. */
+    /** Catégories de données traitées, alignées sur les sections de l'export. */
     private static final List<String> CATEGORIES = List.of(
             "identification", "coordonnees", "vehicule", "atelier",
-            "commande", "connexion", "consentement");
+            "commande", "retractation", "connexion", "statut-compte", "consentement");
 
     /**
-     * Sous-traitants et destinataires effectivement mobilises : Mollie pour le
-     * paiement, Brevo pour le courriel, l hebergeur pour l application et la base,
+     * Sous-traitants et destinataires effectivement mobilisés : Mollie pour le
+     * paiement, Brevo pour le courriel, l'hébergeur pour l'application et la base,
      * Cloudflare pour la protection des formulaires publics, Have I Been Pwned pour
-     * le controle des mots de passe compromis. Aucun autre n est declare : la liste
-     * doit rester le miroir de la realite technique, pas une liste de precaution.
+     * le contrôle des mots de passe compromis. Aucun autre n'est déclaré : la liste
+     * doit rester le miroir de la réalité technique, pas une liste de précaution.
      *
-     * <p><b>Have I Been Pwned n est pas un sous-traitant</b> au sens de l article 28 :
-     * il ne traite aucune donnee pour notre compte. Ce qui lui parvient est un
-     * <b>prefixe de cinq caracteres d empreinte</b>, sans adresse ni identifiant, et
-     * il ne peut pas savoir quel mot de passe a ete verifie. Il figure ici parce qu un
-     * flux sortant se declare, meme minime.</p>
+     * <p><b>Have I Been Pwned n'est pas un sous-traitant</b> au sens de l'article 28 :
+     * il ne traite aucune donnée pour notre compte. Ce qui lui parvient est un
+     * <b>préfixe de cinq caractères d'empreinte</b>, sans adresse ni identifiant, et
+     * il ne peut pas savoir quel mot de passe a été vérifié. Il figure ici parce qu'un
+     * flux sortant se déclare, même minime.</p>
      */
     private static final List<String> DESTINATAIRES =
             List.of("mollie", "brevo", "hebergeur", "cloudflare", "hibp");
 
     private static final List<String> CONSERVATIONS = List.of(
-            "compte", "comptable", "atelier", "devis", "messagerie", "consentement", "connexion");
+            "compte", "comptable", "retractation", "atelier", "devis", "messagerie", "agenda", "consentement",
+            "connexion", "statut-compte");
 
     /**
-     * Droits rappeles. Au-dela des cinq droits materiels, le retrait du
-     * consentement (article 7.3) et la reclamation aupres de l autorite de controle
-     * (article 77) sont exiges par l article 15.1.e-f.
+     * Droits rappeles. Au-delà des cinq droits materiels, le retrait du
+     * consentement (article 7.3) et la réclamation auprès de l'autorité de contrôle
+     * (article 77) sont exigés par l'article 15.1.e-f.
      */
     private static final List<String> DROITS = List.of(
             "acces", "rectification", "effacement", "limitation",
             "portabilite", "opposition", "retrait", "reclamation");
 
-    private final MessageSource messages;
+    /**
+     * Droits dont la ligne de l'export parle du fichier que la personne tient en main
+     * (« le présent fichier en est l'exercice »). La politique publique les dit autrement,
+     * sous {@code legal.confidentialite.droit.*} : elle parle de l'export à télécharger.
+     */
+    private static final Set<String> DROITS_DITS_AUTREMENT_SUR_LA_PAGE = Set.of("acces", "portabilite");
 
-    public CatalogueTraitements(MessageSource messages) {
+    private final MessageSource messages;
+    private final HebergeurPlateforme hebergeur;
+
+    public CatalogueTraitements(MessageSource messages, HebergeurPlateforme hebergeur) {
         this.messages = messages;
+        this.hebergeur = hebergeur;
     }
 
-    /** Rappel legal complet, resolu dans la langue demandee. */
+    /** Rappel légal complet, résolu dans la langue demandée, tel qu'il est joint à l'export. */
     public InformationsTraitement informationsTraitement(Locale langue) {
+        return informations(langue, false);
+    }
+
+    /**
+     * Le même rappel pour la politique de confidentialité publique. Tout est commun à
+     * l'export, sauf les lignes de l'accès et de la portabilité, écrites pour un lecteur
+     * qui n'a pas encore téléchargé ses données.
+     */
+    public InformationsTraitement informationsPubliees(Locale langue) {
+        return informations(langue, true);
+    }
+
+    private InformationsTraitement informations(Locale langue, boolean pourLaPage) {
         return new InformationsTraitement(
                 msg("rgpd.export.responsable", langue),
                 FINALITES.stream()
@@ -92,10 +124,7 @@ public class CatalogueTraitements {
                         .map(code -> msg("rgpd.export.categorie." + code, langue))
                         .toList(),
                 DESTINATAIRES.stream()
-                        .map(code -> new InformationsTraitement.Destinataire(
-                                msg("rgpd.export.destinataire." + code + ".nom", langue),
-                                msg("rgpd.export.destinataire." + code + ".role", langue),
-                                msg("rgpd.export.destinataire." + code + ".pays", langue)))
+                        .map(code -> destinataire(code, langue))
                         .toList(),
                 CONSERVATIONS.stream()
                         .map(code -> new InformationsTraitement.DureeConservation(
@@ -104,7 +133,9 @@ public class CatalogueTraitements {
                         .toList(),
                 DROITS.stream()
                         .map(code -> new InformationsTraitement.Droit(
-                                msg("rgpd.export.droit." + code, langue),
+                                msg(pourLaPage && DROITS_DITS_AUTREMENT_SUR_LA_PAGE.contains(code)
+                                        ? "legal.confidentialite.droit." + code
+                                        : "rgpd.export.droit." + code, langue),
                                 msg("rgpd.export.droit." + code + ".article", langue)))
                         .toList(),
                 msg("rgpd.export.exercice", langue),
@@ -112,15 +143,41 @@ public class CatalogueTraitements {
     }
 
     /**
-     * Notes d exclusion. Elles sont affirmatives, pas defensives : la note sur la
-     * carte bancaire enonce une <b>absence de collecte</b> que le membre ne peut
-     * pas deduire d une section vide.
+     * L'hébergeur est nommé par la configuration du déploiement, comme aux mentions légales,
+     * et son pays suit son établissement. Sans hébergeur configuré ({@code dev}), le libellé
+     * générique le désigne.
+     */
+    private InformationsTraitement.Destinataire destinataire(String code, Locale langue) {
+        String cle = "rgpd.export.destinataire." + code;
+        if (!"hebergeur".equals(code)) {
+            return new InformationsTraitement.Destinataire(
+                    msg(cle + ".nom", langue), msg(cle + ".role", langue), msg(cle + ".pays", langue));
+        }
+        return new InformationsTraitement.Destinataire(
+                hebergeur.nomme() ? hebergeur.nom() : msg(cle + ".nom", langue),
+                msg(cle + ".role", langue),
+                msg(cle + (hebergeur.horsUnion() ? ".pays.hors-union" : ".pays"), langue));
+    }
+
+    /**
+     * Notes d'exclusion. Elles sont affirmatives, pas défensives : la note sur la
+     * carte bancaire énonce une <b>absence de collecte</b> que le membre ne peut
+     * pas déduire d'une section vide.
      */
     public ExportDonnees.Exclusions exclusions(Locale langue) {
         return new ExportDonnees.Exclusions(
                 msg("rgpd.export.exclusion.mot-de-passe", langue),
                 msg("rgpd.export.exclusion.carte", langue),
                 msg("rgpd.export.exclusion.secrets", langue));
+    }
+
+    /**
+     * Auteur d'une action restituée par l'export : le membre lui-même, ou le garage, qui parle
+     * d'une seule voix. L'administrateur n'est jamais nommé : son identité n'est pas une donnée
+     * du membre.
+     */
+    public String auteur(boolean parLeMembre, Locale langue) {
+        return msg(parLeMembre ? "rgpd.export.auteur.vous" : "rgpd.export.auteur.garage", langue);
     }
 
     private String msg(String cle, Locale langue) {

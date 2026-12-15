@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.planning.poste.supprimer.titre} + ' | AutoServ+'">Retirer un poste | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.planning.poste.supprimer.titre} + ' | AutoServ+'">Retirer un poste | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -32,7 +33,7 @@
 
     <div th:unless="${proposition.suppressionPossible()}">
         <p class="texte-info"
-           th:text="#{admin.planning.poste.supprimer.reference(${proposition.nombreRendezVous()})}">Ce poste est référencé.</p>
+           th:text="#{admin.planning.poste.supprimer.reference(${proposition.nombreReferences()})}">Ce poste est référencé.</p>
         <form th:if="${proposition.actif()}" method="post"
               th:action="@{/admin/planning/postes/{ref}/desactiver(ref=${proposition.reference()})}">
             <p class="actions-page">

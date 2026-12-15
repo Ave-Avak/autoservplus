@@ -2,6 +2,7 @@ package be.autoservplus.facturation.service;
 
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.facturation.service.dto.DocumentFacture;
+import be.autoservplus.i18n.NomDePays;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -26,6 +27,7 @@ import static be.autoservplus.facturation.service.StylePdf.celluleInvisible;
 import static be.autoservplus.facturation.service.StylePdf.celluleTotal;
 import static be.autoservplus.facturation.service.StylePdf.date;
 import static be.autoservplus.facturation.service.StylePdf.dateCourte;
+import static be.autoservplus.facturation.service.StylePdf.mentionDuLogiciel;
 import static be.autoservplus.facturation.service.StylePdf.montant;
 import static be.autoservplus.facturation.service.StylePdf.nonNul;
 import static be.autoservplus.facturation.service.StylePdf.police;
@@ -65,7 +67,7 @@ public class GenerateurPdfFacture {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         Document pdf = new Document(PageSize.A4, 42, 42, 42, 54);
         try {
-            PdfWriter.getInstance(pdf, sortie);
+            PdfWriter.getInstance(pdf, sortie).setPageEvent(mentionDuLogiciel(libelle(document, "site.propulse")));
             pdf.addTitle(libelle(document, "facture.titre") + " " + document.numero());
             pdf.addCreator(garage.raisonSociale());
             pdf.open();
@@ -132,11 +134,14 @@ public class GenerateurPdfFacture {
                 police(10, Font.NORMAL, GRIS_TEXTE)));
         String adresse = document.client().adresseLisible();
         if (adresse != null) {
-            client.add(new Phrase(adresse + "\n" + nonNul(document.client().pays()) + "\n",
+            // Le pays du client est un texte saisi : il se rend dans la langue du document.
+            client.add(new Phrase(adresse + "\n"
+                            + nonNul(NomDePays.dans(document.client().pays(), document.locale())) + "\n",
                     police(9, Font.NORMAL, GRIS_TEXTE)));
         }
         bloc.addCell(celluleInvisible(client, Element.ALIGN_LEFT));
-        bloc.addCell(celluleInvisible(new Paragraph(), Element.ALIGN_RIGHT));
+        bloc.addCell(celluleInvisible(StylePdf.blocVehicule(document.vehicule(), messages, document.locale()),
+                Element.ALIGN_LEFT));
         return bloc;
     }
 
@@ -152,7 +157,7 @@ public class GenerateurPdfFacture {
                     cle.endsWith("description") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT));
         }
         for (DocumentFacture.LigneFacture ligne : document.lignes()) {
-            table.addCell(cellule(ligne.libelle(), Element.ALIGN_LEFT));
+            table.addCell(cellule(description(document, ligne), Element.ALIGN_LEFT));
             table.addCell(cellule(ligne.quantite(), Element.ALIGN_RIGHT));
             table.addCell(cellule(montant(ligne.prixUnitaireHtva(), document.locale()),
                     Element.ALIGN_RIGHT));
@@ -199,7 +204,7 @@ public class GenerateurPdfFacture {
     private Paragraph mentionsLegales(DocumentFacture document) {
         Paragraph mentions = new Paragraph();
         if (document.estDAtelier()) {
-            // Q-H-49 : rien n'est payé à l'émission, la facture se règle à l'atelier.
+            // Rien n'est payé à l'émission, la facture se règle à l'atelier.
             mentions.add(new Phrase(libelle(document, "facture.mention.a-regler",
                             date(document.echeance(), document.locale())) + "\n",
                     police(9, Font.BOLD, GRIS_TEXTE)));
@@ -232,6 +237,31 @@ public class GenerateurPdfFacture {
     /** L'émetteur tel qu'il s'écrit dans la langue du document. */
     private IdentiteGarage garage(DocumentFacture document) {
         return garage.pour(document.locale());
+    }
+
+    /**
+     * Libellé de la ligne, suivi à la ligne de la mention du choix des pièces dans la langue du
+     * document. Le libellé figé reste le nom de l'article : la mention ne le rallonge pas.
+     */
+    private String avecMention(DocumentFacture document, String libelleLigne, String mentionPieces) {
+        return mentionPieces == null ? libelleLigne : libelleLigne + "\n" + libelle(document, mentionPieces);
+    }
+
+    /**
+     * Description d'une ligne : son libellé, la mention du choix des pièces, puis le
+     * véhicule d'une prestation commandée. Le véhicule vient en dernier, sur sa propre
+     * ligne : une commande peut porter la même prestation pour deux véhicules, et c'est
+     * lui qui distingue alors deux lignes au libellé identique.
+     */
+    private String description(DocumentFacture document, DocumentFacture.LigneFacture ligne) {
+        String texte = avecMention(document, ligne.libelle(), ligne.mentionPieces());
+        DocumentFacture.VehiculeDeLaLigne vehicule = ligne.vehicule();
+        if (vehicule == null) {
+            return texte;
+        }
+        return texte + "\n" + (vehicule.chassis() == null
+                ? libelle(document, "facture.ligne.vehicule", vehicule.plaque())
+                : libelle(document, "facture.ligne.vehicule.chassis", vehicule.plaque(), vehicule.chassis()));
     }
 
     private String libelle(DocumentFacture document, String cle, Object... arguments) {

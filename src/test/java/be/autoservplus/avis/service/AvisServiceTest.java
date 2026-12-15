@@ -2,6 +2,7 @@ package be.autoservplus.avis.service;
 
 import be.autoservplus.avis.domain.Avis;
 import be.autoservplus.avis.repository.AvisRepository;
+import be.autoservplus.avis.service.dto.NotePrestation;
 import be.autoservplus.avis.service.dto.SyntheseAvis;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
@@ -12,10 +13,10 @@ import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.domain.StatutIntervention;
 import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.notification.domain.CibleNotification;
 import be.autoservplus.notification.domain.TypeNotification;
 import be.autoservplus.notification.service.NotificationService;
 import be.autoservplus.reservation.domain.ParametreAtelier;
-import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -31,6 +33,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -83,12 +86,11 @@ class AvisServiceTest {
         Utilisateur proprietaire = emailProprietaire.equals(MARIE) ? marie
                 : new Utilisateur(emailProprietaire, "$2a$12$h", "Martin", "Paul",
                         TypeUtilisateur.MEMBRE);
-        Rdv rdv = org.mockito.Mockito.mock(Rdv.class);
-        when(rdv.getMembre()).thenReturn(proprietaire);
-        Intervention intervention = org.mockito.Mockito.mock(Intervention.class);
-        when(intervention.getRdv()).thenReturn(rdv);
+        Intervention intervention = Mockito.mock(Intervention.class);
+        when(intervention.titulaire()).thenReturn(proprietaire);
         when(intervention.getStatut()).thenReturn(statut);
         when(intervention.getNumero()).thenReturn("ITV-2026-0011");
+        when(intervention.getReference()).thenReturn(REFERENCE);
         when(interventions.findByReference(REFERENCE)).thenReturn(Optional.of(intervention));
         return intervention;
     }
@@ -129,6 +131,27 @@ class AvisServiceTest {
         }
 
         @Test
+        @DisplayName("une intervention sans rendez-vous se note par son titulaire (commande, entrée directe)")
+        void sansRendezVous() {
+            Intervention intervention = interventionDe(MARIE, StatutIntervention.TERMINEE);
+
+            assertThat(intervention.getRdv()).isNull();
+            assertThat(service.peutDeposer(MARIE, REFERENCE)).isTrue();
+            assertThat(service.interventionNotable(MARIE, REFERENCE)).isSameAs(intervention);
+        }
+
+        @Test
+        @DisplayName("sans titulaire, véhicule d'un compte anonymisé, personne ne note")
+        void sansTitulaire() {
+            Intervention intervention = interventionDe(MARIE, StatutIntervention.TERMINEE);
+            when(intervention.titulaire()).thenReturn(null);
+
+            assertThat(service.peutDeposer(MARIE, REFERENCE)).isFalse();
+            assertThatThrownBy(() -> service.interventionNotable(MARIE, REFERENCE))
+                    .isInstanceOf(RessourceIntrouvableException.class);
+        }
+
+        @Test
         @DisplayName("l intervention d autrui remonte en 404, pas en 403")
         void interventionDAutrui() {
             interventionDe(PAUL, StatutIntervention.TERMINEE);
@@ -164,7 +187,8 @@ class AvisServiceTest {
 
             assertThat(depose.getNote()).isEqualTo((short) 5);
             assertThat(depose.getMembre()).isEqualTo(marie);
-            verify(notifications).deposer(patron, TypeNotification.AVIS_DEPOSE, "ITV-2026-0011");
+            verify(notifications).deposer(patron, TypeNotification.AVIS_DEPOSE,
+                    CibleNotification.intervention(REFERENCE), "ITV-2026-0011");
         }
 
         @Test
@@ -177,7 +201,7 @@ class AvisServiceTest {
                     .thenReturn(List.of());
 
             assertThat(service.deposer(MARIE, REFERENCE, (short) 4, null)).isNotNull();
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verify(notifications, never()).deposer(any(), any(), any(), any(String[].class));
         }
 
         @Test
@@ -188,7 +212,7 @@ class AvisServiceTest {
             assertThatThrownBy(() -> service.deposer(MARIE, REFERENCE, (short) 5, null))
                     .isInstanceOf(RegleMetierException.class);
             verify(avis, never()).save(any());
-            verify(notifications, never()).deposer(any(), any(), anyString());
+            verify(notifications, never()).deposer(any(), any(), any(), any(String[].class));
         }
     }
 
@@ -217,6 +241,30 @@ class AvisServiceTest {
 
             assertThat(service.synthese(REFERENCE).moyenneAffichee())
                     .hasToString("4.3");
+        }
+
+        @Test
+        @DisplayName("note affichable hors de la fiche à partir de trois avis publiés")
+        void seuilDeLaNote() {
+            assertThat(new SyntheseAvis(5.0, 1L).noteAffichable()).isFalse();
+            assertThat(new SyntheseAvis(4.5, 2L).noteAffichable()).isFalse();
+            assertThat(new SyntheseAvis(4.3, 3L).noteAffichable()).isTrue();
+            assertThat(SyntheseAvis.vide().noteAffichable()).isFalse();
+        }
+
+        @Test
+        @DisplayName("cartes de la liste : seules les prestations au seuil gardent leur note")
+        void notesDesCartes() {
+            UUID troisAvis = UUID.randomUUID();
+            UUID deuxAvis = UUID.randomUUID();
+            when(avis.notesParPrestation(List.of(troisAvis, deuxAvis))).thenReturn(List.of(
+                    new NotePrestation(troisAvis, 4.67, 3L), new NotePrestation(deuxAvis, 5.0, 2L)));
+
+            Map<UUID, SyntheseAvis> notes = service.notesAffichables(List.of(troisAvis, deuxAvis));
+
+            assertThat(notes).containsOnlyKeys(troisAvis);
+            assertThat(notes.get(troisAvis).moyenneAffichee()).isEqualByComparingTo("4.7");
+            assertThat(service.notesAffichables(List.of())).isEmpty();
         }
     }
 }

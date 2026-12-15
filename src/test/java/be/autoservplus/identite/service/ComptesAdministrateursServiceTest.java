@@ -67,7 +67,7 @@ class ComptesAdministrateursServiceTest {
 
         ArgumentCaptor<String> lien = ArgumentCaptor.forClass(String.class);
         verify(courriel).envoyerLienDefinitionMotDePasse(eq(cree), lien.capture());
-        // Lien absolu : un lien relatif n a pas de sens dans une boite de reception.
+        // Lien absolu : un lien relatif n'a pas de sens dans une boîte de réception.
         assertThat(lien.getValue()).startsWith("http://localhost:8080/compte/definition?jeton=");
         String jeton = lien.getValue().substring(
                 "http://localhost:8080/compte/definition?jeton=".length());

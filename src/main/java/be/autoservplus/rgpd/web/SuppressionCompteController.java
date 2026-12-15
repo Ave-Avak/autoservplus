@@ -1,11 +1,17 @@
 package be.autoservplus.rgpd.web;
 
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.rgpd.service.CommandeAPayerException;
 import be.autoservplus.rgpd.service.ConfirmationSuppressionInvalideException;
+import be.autoservplus.rgpd.service.DossierOuvertException;
+import be.autoservplus.rgpd.service.PrestationPayeeNonExecuteeException;
+import be.autoservplus.rgpd.service.RemboursementDuException;
+import be.autoservplus.rgpd.service.RetractationEnAttenteException;
 import be.autoservplus.rgpd.service.ReauthentificationEchoueeException;
 import be.autoservplus.rgpd.service.SuppressionCompteService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.Authentication;
@@ -50,6 +56,11 @@ public class SuppressionCompteController {
     private static final String ERREUR_MOT_DE_PASSE = "motdepasse";
     private static final String ERREUR_CONFIRMATION = "confirmation";
     private static final String ERREUR_IMPOSSIBLE = "impossible";
+    private static final String ERREUR_PRESTATION_PAYEE = "prestation";
+    private static final String ERREUR_DOSSIER_OUVERT = "dossier";
+    private static final String ERREUR_RETRACTATION_EN_ATTENTE = "retractation";
+    private static final String ERREUR_REMBOURSEMENT_DU = "remboursement";
+    private static final String ERREUR_COMMANDE_A_PAYER = "paiement";
     private static final String ECRAN = "redirect:/supprimer-mon-compte";
 
     private final SuppressionCompteService service;
@@ -61,12 +72,15 @@ public class SuppressionCompteController {
     }
 
     @GetMapping("/supprimer-mon-compte")
-    public String page(@RequestParam(name = "erreur", required = false) String codeErreur,
+    public String page(@AuthenticationPrincipal UserDetails membre,
+                       @RequestParam(name = "erreur", required = false) String codeErreur,
                        Model modele) {
+        modele.addAttribute("blocages", service.blocages(membre.getUsername()));
         modele.addAttribute("titre", msg("suppression.titre"));
-        // Le mot à recopier vient du service : l'écran affiche exactement ce que la
-        // garde attend, il n'en tient pas une copie qui pourrait diverger.
-        modele.addAttribute("motDeConfirmation", SuppressionCompteService.MOT_DE_CONFIRMATION);
+        // Le mot à recopier vient du service, dans la langue de l'écran : l'écran affiche
+        // exactement ce que la garde attend, il n'en tient pas une copie qui pourrait diverger.
+        modele.addAttribute("motDeConfirmation",
+                SuppressionCompteService.motDeConfirmation(LocaleContextHolder.getLocale()));
         messageErreur(codeErreur).ifPresent(erreur -> modele.addAttribute("erreur", erreur));
         return "rgpd/supprimer-mon-compte";
     }
@@ -91,6 +105,16 @@ public class SuppressionCompteController {
             return ECRAN + "?erreur=" + ERREUR_MOT_DE_PASSE;
         } catch (ConfirmationSuppressionInvalideException e) {
             return ECRAN + "?erreur=" + ERREUR_CONFIRMATION;
+        } catch (PrestationPayeeNonExecuteeException e) {
+            return ECRAN + "?erreur=" + ERREUR_PRESTATION_PAYEE;
+        } catch (DossierOuvertException e) {
+            return ECRAN + "?erreur=" + ERREUR_DOSSIER_OUVERT;
+        } catch (RetractationEnAttenteException e) {
+            return ECRAN + "?erreur=" + ERREUR_RETRACTATION_EN_ATTENTE;
+        } catch (RemboursementDuException e) {
+            return ECRAN + "?erreur=" + ERREUR_REMBOURSEMENT_DU;
+        } catch (CommandeAPayerException e) {
+            return ECRAN + "?erreur=" + ERREUR_COMMANDE_A_PAYER;
         } catch (RessourceIntrouvableException | IllegalStateException e) {
             // Compte introuvable, déjà anonymisé, ou compte administrateur : aucun 500
             // brut, l'écran le dit. Même choix que les contrôleurs récents du projet.
@@ -112,14 +136,19 @@ public class SuppressionCompteController {
         return "rgpd/compte-supprime";
     }
 
-    private java.util.Optional<String> messageErreur(String code) {
+    private Optional<String> messageErreur(String code) {
         return switch (code == null ? "" : code) {
-            case ERREUR_MOT_DE_PASSE -> java.util.Optional.of(msg("suppression.erreur.mot-de-passe"));
-            case ERREUR_CONFIRMATION -> java.util.Optional.of(msg("suppression.erreur.confirmation"));
-            case ERREUR_IMPOSSIBLE -> java.util.Optional.of(msg("suppression.erreur.impossible"));
+            case ERREUR_MOT_DE_PASSE -> Optional.of(msg("suppression.erreur.mot-de-passe"));
+            case ERREUR_CONFIRMATION -> Optional.of(msg("suppression.erreur.confirmation"));
+            case ERREUR_IMPOSSIBLE -> Optional.of(msg("suppression.erreur.impossible"));
+            case ERREUR_PRESTATION_PAYEE -> Optional.of(msg("suppression.erreur.prestation-payee"));
+            case ERREUR_DOSSIER_OUVERT -> Optional.of(msg("suppression.erreur.dossier-ouvert"));
+            case ERREUR_RETRACTATION_EN_ATTENTE -> Optional.of(msg("suppression.erreur.retractation-en-attente"));
+            case ERREUR_REMBOURSEMENT_DU -> Optional.of(msg("suppression.erreur.remboursement-du"));
+            case ERREUR_COMMANDE_A_PAYER -> Optional.of(msg("suppression.erreur.commande-a-payer"));
             // Un code inconnu (l'URL est modifiable à la main) ne produit aucun
             // message plutôt qu'une page en erreur.
-            default -> java.util.Optional.empty();
+            default -> Optional.empty();
         };
     }
 

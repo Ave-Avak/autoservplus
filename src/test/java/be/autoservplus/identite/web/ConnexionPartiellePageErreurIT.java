@@ -29,13 +29,13 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Une page d erreur rendue pendant une connexion partielle ne montre ni le lien
- * « Mon compte » ni les compteurs de l en-tete.
+ * Une page d'erreur rendue pendant une connexion partielle ne montre ni le lien
+ * « Mon compte » ni les compteurs de l'en-tête.
  *
- * <p>Le test demarre un vrai serveur. Une erreur que le controleur ne rattrape pas
+ * <p>Le test démarre un vrai serveur. Une erreur que le contrôleur ne rattrape pas
  * repasse par le conteneur ({@code sendError}, puis dispatch {@code ERROR} vers
  * {@code /error}). MockMvc ne fait jamais ce second passage. Deux chemins, donc : la
- * page d erreur du projet, rendue par le controleur, et la page du conteneur, rendue au
+ * page d'erreur du projet, rendue par le contrôleur, et la page du conteneur, rendue au
  * dispatch {@code ERROR}. Toutes deux sous le contexte anonyme de
  * {@code ConnexionPartielleHorsEtapes}, qui filtre aussi ce dispatch.</p>
  */
@@ -87,8 +87,8 @@ class ConnexionPartiellePageErreurIT extends SocleIntegration {
     }
 
     /**
-     * Ni lien vers l espace du compte, ni notifications, ni back-office : ce qu affiche
-     * l en-tete d un administrateur connecte. Pas de panier : cet en-tete n en porte plus.
+     * Ni lien vers l'espace du compte, ni notifications, ni back-office : ce qu'affiche
+     * l'en-tête d'un administrateur connecté. Pas de panier : cet en-tête n'en porte plus.
      */
     private static void sansTraceDeConnexion(HttpResponse<String> page) {
         assertThat(page.body())
@@ -118,18 +118,18 @@ class ConnexionPartiellePageErreurIT extends SocleIntegration {
         // Référence inconnue : le conteneur rend la page d'erreur au dispatch ERROR.
         HttpResponse<String> introuvable = lire("/pieces/" + UUID.randomUUID());
         assertThat(introuvable.statusCode()).isEqualTo(404);
-        assertThat(introuvable.body()).contains("<main id=\"contenu\">");
+        assertThat(introuvable.body()).contains("<main id=\"contenu\"");
         sansTraceDeConnexion(introuvable);
 
         // Paramètre mal formé : même chemin, sous le même contexte anonyme, avec un autre
         // statut. La session partielle survit : l'étape aboutit ensuite.
         HttpResponse<String> conteneur = lire("/recherche?q=filtre&pagePieces=pas-un-nombre");
         assertThat(conteneur.statusCode()).isEqualTo(400);
-        assertThat(conteneur.body()).contains("<main id=\"contenu\">");
+        assertThat(conteneur.body()).contains("<main id=\"contenu\"");
         sansTraceDeConnexion(conteneur);
 
-        // Contre-epreuve : la connexion aboutie, l en-tete montre bien ces liens.
-        // L assertion sait donc les voir.
+        // Contre-épreuve : la connexion aboutie, l'en-tête montre bien ces liens.
+        // L'assertion sait donc les voir.
         HttpResponse<String> aboutie = envoyer("/connexion/etape/second-facteur",
                 csrf(lire("/connexion/etape/second-facteur")),
                 "code", Totp.code(SECRET, Totp.pasDe(horloge.instant())));

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>Fragment avertissement du planning</title></head>
+<body>
+
+<!--/*
+  Avertissement avant un geste du garage qui retire du temps de travail (fermeture, plage
+  réduite ou retirée, poste désactivé) : ce que le geste laisse sans place, calculé par le geste
+  lui-même dans une transaction annulée. Placé DANS le formulaire du geste : la case de
+  confirmation repart avec les champs, et le serveur la vérifie (règle 6, aucun attribut
+  required).
+*/-->
+<section th:fragment="avertissement" th:if="${impact != null}" class="message message-erreur"
+         role="alert" aria-labelledby="titre-impact">
+    <h2 id="titre-impact" th:text="#{admin.planning.impact.titre}">Ce changement touche des rendez-vous ou des commandes</h2>
+    <p th:text="#{admin.planning.impact.explication}">Les rendez-vous restent tels quels.</p>
+
+    <th:block th:unless="${#lists.isEmpty(impact.rendezVous())}">
+        <h3 th:text="#{admin.planning.impact.rendez-vous(${impact.rendezVous().size()})}">Rendez-vous touchés (1)</h3>
+        <ul>
+            <li th:each="c : ${impact.rendezVous()}">
+                <a th:href="@{/admin/rendez-vous/{ref}(ref=${c.reference()})}"
+                   th:utext="${identifiants.html(c.numero())}">RDV-2026-0001</a>
+                <span th:text="${#temporals.format(c.debut(), 'dd/MM/yyyy HH:mm')} + ', ' + ${c.membre()} + ', ' + ${c.poste()}">12/11/2026 10:00, Marie Dupont, Pont 1</span>
+            </li>
+        </ul>
+    </th:block>
+
+    <th:block th:unless="${#lists.isEmpty(impact.commandes())}">
+        <h3 th:text="#{admin.planning.impact.commandes(${impact.commandes().size()})}">Commandes en attente de paiement touchées (1)</h3>
+        <ul>
+            <li th:each="c : ${impact.commandes()}">
+                <a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}"
+                   th:utext="${identifiants.html(c.numero())}">CMD-2026-0001</a>
+                <span th:text="${#temporals.format(c.debut(), 'dd/MM/yyyy HH:mm')} + ', ' + ${c.client()}">12/11/2026 10:00, Marie Dupont</span>
+            </li>
+        </ul>
+    </th:block>
+
+    <p>
+        <input type="checkbox" id="confirme-impact" name="confirmeImpact" value="true">
+        <label for="confirme-impact" th:text="#{admin.planning.impact.confirmer}">Je confirme ce changement.</label>
+    </p>
+</section>
+
+</body>
+</html>

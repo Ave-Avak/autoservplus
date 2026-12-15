@@ -14,11 +14,14 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.core.session.SessionInformation;
@@ -217,6 +220,34 @@ class JetonsHachesIT extends SocleIntegration {
                     .andExpect(model().attribute("succes", true));
             assertThat(relire(email).isEmailVerifie()).isTrue();
         }
+
+        /**
+         * Un lien suivi deux fois (double clic, second appareil) : le compte est actif, la
+         * page refuse le lien comme un lien inconnu, mais dit qu'un lien déjà suivi a
+         * vérifié l'adresse, et mène à la connexion. Le motif part au journal.
+         */
+        @Test
+        @DisplayName("un lien déjà suivi dit que le compte est actif et mène à la connexion, motif au journal")
+        @ExtendWith(OutputCaptureExtension.class)
+        void lienDejaSuivi(CapturedOutput journal) throws Exception {
+            String email = adresse();
+            inscription.inscrire(email, MOT_DE_PASSE, "Dupont", "Marie", Langue.fr, true, "203.0.113.1");
+            String jeton = jetonDuLien(dernierLienDeVerification());
+
+            mvc.perform(get("/inscription/verification").param("jeton", jeton).locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("succes", true));
+            mvc.perform(get("/inscription/verification").param("jeton", jeton).locale(Locale.FRENCH))
+                    .andExpect(status().isNotFound())
+                    .andExpect(model().attribute("succes", false))
+                    .andExpect(content().string(containsString("Si vous avez déjà suivi ce lien, votre adresse est vérifiée")))
+                    .andExpect(content().string(containsString("href=\"/connexion\"")));
+            assertThat(relire(email).isEmailVerifie()).isTrue();
+            // Le lien du courriel, jeton compris, passe aussi dans la sortie : seule la ligne du refus compte.
+            assertThat(journal.getOut().lines().filter(ligne -> ligne.contains("Vérification d'adresse refusée")))
+                    .singleElement().satisfies(ligne -> assertThat(ligne)
+                            .contains("Jeton de verification introuvable").doesNotContain(jeton));
+        }
     }
 
     /**
@@ -281,9 +312,9 @@ class JetonsHachesIT extends SocleIntegration {
             for (Map.Entry<String, List<String>> cas : attendus.entrySet()) {
                 mvc.perform(get(cas.getKey()).param("jeton", "inconnu").locale(Locale.FRENCH))
                         .andExpect(status().isNotFound())
-                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(0) + " | AutoServ+</title>")));
+                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(0) + " | Bielle Bleue</title>")));
                 mvc.perform(get(cas.getKey()).param("jeton", "inconnu").locale(Locale.forLanguageTag("nl")))
-                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(1) + " | AutoServ+</title>")));
+                        .andExpect(content().string(containsString("<title>" + cas.getValue().get(1) + " | Bielle Bleue</title>")));
             }
         }
 

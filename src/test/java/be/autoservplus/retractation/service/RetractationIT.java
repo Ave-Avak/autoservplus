@@ -1,5 +1,6 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.catalogue.domain.Piece;
@@ -17,6 +18,7 @@ import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.support.SocleIntegration;
+import be.autoservplus.vente.domain.DelaiRetractation;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.repository.CommandeRepository;
@@ -40,30 +42,45 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 /**
- * Retractation au bout de la chaine reelle (F30, RM-23) : panier, commande,
- * paiement, facture, demande du membre, decision du garage, puis la note de credit
+ * Rétractation au bout de la chaîne réelle (F30, RM-23) : panier, commande,
+ * paiement, facture, demande du membre, décision du garage, puis la note de crédit
  * et le remboursement.
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, comme
- * {@code EmissionFactureIT} : la facture nait d un listener AFTER_COMMIT, et une
- * transaction englobante rollbackee empecherait tout de se declencher. Consequence :
- * les donnees restent en base du conteneur (jetable, un par classe), d ou les
- * references uniques par test.</p>
+ * {@code EmissionFactureIT} : la facture naît d'un listener AFTER_COMMIT, et une
+ * transaction englobante rollbackee empêcherait tout de se déclencher. Conséquence :
+ * les données restent en base du conteneur (jetable, un par classe), d'où les
+ * références uniques par test.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -71,7 +88,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("Retractation de bout en bout (integration)")
 class RetractationIT extends SocleIntegration {
 
-    /** Sans rollback, chaque test laisse ses donnees : les references doivent differer. */
+    /** Sans rollback, chaque test laisse ses données : les références doivent différer. */
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
 
     private static final String MARIE = "marie@exemple.be";
@@ -81,6 +98,7 @@ class RetractationIT extends SocleIntegration {
     private static final String ADMINISTRATEUR = "ROLE_ADMINISTRATEUR";
 
     @Autowired private MockMvc mvc;
+    @Autowired private Clock horloge;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -111,7 +129,7 @@ class RetractationIT extends SocleIntegration {
         });
     }
 
-    // --- montage de la chaine ------------------------------------------------------------
+    // --- montage de la chaîne ------------------------------------------------------------
 
     private Piece piece(String prixHtva, String tauxTva) {
         return transactions.execute(statut -> {
@@ -123,14 +141,14 @@ class RetractationIT extends SocleIntegration {
         });
     }
 
-    /** Panier, commande, paiement confirme : la commande ressort PAYEE et facturee. */
+    /** Panier, commande, paiement confirmé : la commande ressort PAYEE et facturée. */
     private UUID commandePayee(Piece piece, int quantite) throws Exception {
         panierService.ajouterPiece("marie@exemple.be", piece.getReference(), quantite);
         String redirection = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID reference = UUID.fromString(
-                redirection.replace("/commande/", "").replace("/confirmation", ""));
+                CommandesDeTest.reference(redirection, jdbc));
 
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
@@ -148,7 +166,7 @@ class RetractationIT extends SocleIntegration {
     }
 
     /**
-     * Avoir de la commande, charge avec ses associations : la requete du repository
+     * Avoir de la commande, charge avec ses associations : la requête du repository
      * fetche la facture et son membre, que le test lit hors transaction.
      */
     private Avoir avoirDe(UUID referenceCommande) {
@@ -174,7 +192,7 @@ class RetractationIT extends SocleIntegration {
         validerParAdmin(demande.getReference());
 
         Avoir avoir = avoirDe(commande);
-        // Numero de la suite des avoirs, distincte de celle des factures.
+        // Numéro de la suite des avoirs, distincte de celle des factures.
         assertThat(avoir.getNumero()).matches("AV-2\\d{3}-\\d{4}");
         assertThat(avoir.getNumero()).isNotEqualTo(facture.getNumero());
         // Contre-passation au centime : ce sont les montants de la facture, pas un
@@ -196,7 +214,7 @@ class RetractationIT extends SocleIntegration {
                 SELECT p.reference_remboursement FROM paiement p
                 JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
                 """, String.class, commande)).startsWith("re_fictif_");
-        // La facture d origine reste intacte : c est l avoir qui la corrige.
+        // La facture d'origine reste intacte : c'est l'avoir qui la corrige.
         assertThat(jdbc.queryForObject(
                 "SELECT montant_tvac FROM facture WHERE id = ?", BigDecimal.class, facture.getId()))
                 .isEqualByComparingTo("48.38");
@@ -210,7 +228,7 @@ class RetractationIT extends SocleIntegration {
         validerParAdmin(demande.getReference());
         String numeroInitial = avoirDe(commande).getNumero();
 
-        // Second clic de l administrateur : la machine a etats de la demande refuse.
+        // Second clic de l'administrateur : la machine à états de la demande refuse.
         assertThatThrownBy(() -> validerParAdmin(demande.getReference()))
                 .isInstanceOf(IllegalStateException.class);
 
@@ -269,7 +287,7 @@ class RetractationIT extends SocleIntegration {
     @DisplayName("apres un refus, le membre peut redemander tant que le delai court")
     void redemandeApresRefus() throws Exception {
         // Un refus porte sur un constat date. Il ne prive pas le consommateur de
-        // son droit pour toujours. L index partiel ne contraint que EN_ATTENTE.
+        // son droit pour toujours. L'index partiel ne contraint que EN_ATTENTE.
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
         DemandeAnnulation premiere = demanderAnnulation(commande);
         refuserParAdmin(premiere.getReference(), "Emballage manquant");
@@ -286,8 +304,8 @@ class RetractationIT extends SocleIntegration {
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
         DemandeAnnulation demande = demanderAnnulation(commande);
 
-        // Defense en profondeur : la protection d URL /admin/** n est pas la seule
-        // garde, l appel direct au service est refuse lui aussi.
+        // Défense en profondeur : la protection d'URL /admin/** n'est pas la seule
+        // garde, l'appel direct au service est refusé lui aussi.
         assertThatThrownBy(() -> executerEn(MARIE, MEMBRE, () ->
                 adminRetractations.valider(demande.getReference(), "marie@exemple.be")))
                 .isInstanceOf(AccessDeniedException.class);
@@ -299,11 +317,167 @@ class RetractationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("remboursement refusé par Mollie à la validation : la demande reste en attente, l'écran dit quoi faire")
+    void validationRefuseeParMollie() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+
+        prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post("/admin/retractations/{ref}/valider", demande.getReference())
+                            .with(user(ADMIN).roles("ADMINISTRATEUR")).with(csrf()).locale(Locale.FRENCH))
+                    .andExpect(redirectedUrl("/admin/retractations/" + demande.getReference() + "/virement"))
+                    .andExpect(flash().attribute("erreur", allOf(
+                            containsString("Mollie a refusé de rembourser ce paiement."),
+                            containsString("article VI.50)"))));
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+        assertThat(jdbc.queryForObject("SELECT statut FROM demande_annulation WHERE reference = ?", String.class,
+                demande.getReference())).isEqualTo("EN_ATTENTE");
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("PAYEE");
+    }
+
+    @Test
+    @DisplayName("refus de Mollie puis virement noté : rétractation validée, note de crédit et paiement qui disent le virement (V1003)")
+    void virementApresRefusDeMollie() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        String chezLePrestataire = jdbc.queryForObject("""
+                SELECT p.reference_mollie FROM paiement p JOIN commande c ON c.id = p.commande_id WHERE c.reference = ?
+                """, String.class, commande);
+        var admin = user(ADMIN).roles("ADMINISTRATEUR");
+        LocalDate jour = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+
+        // Avant tout refus, la page du virement renvoie à la liste, sans lien vers elle.
+        mvc.perform(get("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/retractations"));
+        mvc.perform(get("/admin/retractations").with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(not(containsString("/virement"))));
+
+        prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, true);
+        try {
+            mvc.perform(post("/admin/retractations/{ref}/valider", demande.getReference()).with(admin).with(csrf()))
+                    .andExpect(redirectedUrl("/admin/retractations/" + demande.getReference() + "/virement"));
+        } finally {
+            prestataireFictif.programmerRefusDuRemboursement(chezLePrestataire, false);
+        }
+        mvc.perform(get("/admin/retractations").with(admin).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("/admin/retractations/" + demande.getReference() + "/virement")));
+        mvc.perform(get("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("dans les quatorze jours qui suivent sa rétractation")))
+                .andExpect(content().string(containsString("href=\"/admin/commandes/" + commande + "\"")));
+
+        mvc.perform(post("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).with(csrf())
+                        .param("date", jour.toString()).param("reference", "VIR-RET-0001").param("accord", "true")
+                        .param("dateAccord", jour.toString()).locale(Locale.FRENCH))
+                .andExpect(redirectedUrl("/admin/retractations"))
+                .andExpect(flash().attribute("message", containsString("remboursée par virement")));
+
+        assertThat(jdbc.queryForObject("SELECT statut FROM demande_annulation WHERE reference = ?", String.class,
+                demande.getReference())).isEqualTo("VALIDEE");
+        assertThat(jdbc.queryForObject("SELECT statut FROM commande WHERE reference = ?", String.class, commande))
+                .isEqualTo("REMBOURSEE");
+        assertThat(jdbc.queryForObject("SELECT mode_remboursement FROM paiement WHERE reference_mollie = ?",
+                String.class, chezLePrestataire)).isEqualTo("VIREMENT");
+        assertThat(jdbc.queryForObject("""
+                SELECT a.mode_remboursement FROM avoir a JOIN facture f ON f.id = a.facture_id
+                JOIN commande c ON c.id = f.commande_id WHERE c.reference = ?""", String.class, commande))
+                .isEqualTo("VIREMENT");
+        // Une seconde note de virement est refusée : la demande n'est plus en attente.
+        mvc.perform(post("/admin/retractations/{ref}/virement", demande.getReference()).with(admin).with(csrf())
+                        .param("date", jour.toString()).param("reference", "VIR-RET-0002").param("accord", "true")
+                        .param("dateAccord", jour.toString()).locale(Locale.FRENCH))
+                .andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("SELECT reference_virement FROM paiement WHERE reference_mollie = ?",
+                String.class, chezLePrestataire)).isEqualTo("VIR-RET-0001");
+    }
+
+    @Test
+    @DisplayName("la validation au back-office se confirme : la boîte dit le remboursement et la note de crédit")
+    void validationAConfirmer() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        demanderAnnulation(commande);
+
+        String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("formulaire-en-ligne formulaire-suppression")
+                .contains("Valider la rétractation de la commande ")
+                .contains("une note de crédit est émise")
+                .contains("/js/confirmation.js");
+    }
+
+    @Test
+    @DisplayName("la liste dit l'échéance du remboursement, en évidence une fois passée, et le report pour une pièce")
+    void echeanceDuRemboursement() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        LocalDate demandeLe = LocalDate.ofInstant(horloge.instant(), ZoneId.of("Europe/Brussels"));
+        String echeance = enToutesLettres(DelaiRetractation.dernierJourDuRemboursement(demandeLe));
+
+        String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("<p class=\"texte-info\">Si la rétractation est recevable, remboursement au plus tard le "
+                        + echeance + " (CDE, art. VI.50).</p>")
+                .contains("Pour une pièce, le remboursement peut attendre la réception du bien");
+
+        // Vingt jours plus tard, la demande toujours en attente : l'échéance est passée. Quinze ne
+        // suffisaient pas un dimanche ou un lundi, l'échéance tombée un week-end étant reportée
+        // au jour ouvrable suivant.
+        jdbc.update("UPDATE demande_annulation SET date_demande = date_demande - interval '20 days' WHERE reference = ?",
+                demande.getReference());
+        String passee = enToutesLettres(DelaiRetractation.dernierJourDuRemboursement(demandeLe.minusDays(20)));
+        page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
+        // Commande de pièces : l'échéance passée dit quoi vérifier, pas un retard. La liste porte
+        // aussi les demandes des autres cas : seule la carte de celle-ci compte.
+        String carte = page.substring(page.indexOf("/admin/commandes/" + commande));
+        carte = carte.substring(0, carte.indexOf("</li>"));
+        assertThat(carte).contains("<p class=\"texte-erreur\">Quatorze jours sont passés : vérifiez si la pièce")
+                .doesNotContain("Pour une pièce, le remboursement peut attendre la réception du bien")
+                .doesNotContain(passee + " (CDE, art. VI.50) : échéance dépassée.");
+    }
+
+    @Test
+    @DisplayName("une rétractation demandée un dimanche est à rembourser le jour ouvrable qui suit le quatorzième jour")
+    void echeanceDuRemboursementDemandeUnDimanche() throws Exception {
+        UUID commande = commandePayee(piece("10.00", "21.00"), 1);
+        DemandeAnnulation demande = demanderAnnulation(commande);
+        // Le dernier dimanche passé : son quatorzième jour est un dimanche, encore à venir.
+        ZoneId bruxelles = ZoneId.of("Europe/Brussels");
+        LocalDate dimanche = LocalDate.ofInstant(horloge.instant(), bruxelles)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        jdbc.update("UPDATE demande_annulation SET date_demande = ? WHERE reference = ?",
+                Timestamp.from(dimanche.atTime(10, 0).atZone(bruxelles).toInstant()), demande.getReference());
+        LocalDate echeance = DelaiRetractation.dernierJourDuRemboursement(dimanche);
+        assertThat(echeance).isAfter(dimanche.plusDays(14));
+
+        String page = mvc.perform(get("/admin/retractations").with(user(ADMIN).roles("ADMINISTRATEUR"))
+                        .locale(Locale.FRENCH)).andReturn().getResponse().getContentAsString();
+        String carte = page.substring(page.indexOf("/admin/commandes/" + commande));
+        carte = carte.substring(0, carte.indexOf("</li>"));
+        assertThat(carte).contains("remboursement au plus tard le " + enToutesLettres(echeance) + " (CDE, art. VI.50).")
+                .doesNotContain(enToutesLettres(dimanche.plusDays(14)));
+    }
+
+    /** La date comme la carte l'écrit, en toutes lettres comme ses autres dates. */
+    private static String enToutesLettres(LocalDate jour) {
+        return jour.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH));
+    }
+
+    @Test
     @DisplayName("le membre ne demande l'annulation que de ses propres commandes")
     void commandeDAutrui() throws Exception {
         UUID commande = commandePayee(piece("10.00", "21.00"), 1);
 
-        // 404, jamais 403 : un 403 confirmerait a Jean que cette commande existe.
+        // 404, jamais 403 : un 403 confirmerait à Jean que cette commande existe.
         assertThatThrownBy(() -> executerEn(JEAN, MEMBRE, () ->
                 retractations.demander("jean@exemple.be", commande, null)))
                 .isInstanceOf(RessourceIntrouvableException.class);
@@ -322,7 +496,7 @@ class RetractationIT extends SocleIntegration {
                 .andExpect(result -> assertThat(result.getResponse().getContentAsByteArray())
                         .startsWith("%PDF".getBytes()));
 
-        // Le PDF est archive a la premiere demande, puis relu tel quel (sept ans).
+        // Le PDF est archivé à la première demande, puis relu tel quel (sept ans).
         assertThat(jdbc.queryForObject(
                 "SELECT chemin_pdf FROM avoir WHERE reference = ?", String.class, referenceAvoir))
                 .matches("\\d{4}/avoirs/AV-\\d{4}-\\d{4}\\.pdf");
@@ -336,17 +510,17 @@ class RetractationIT extends SocleIntegration {
         validerParAdmin(demande.getReference());
 
         // Jean demande le document de Marie : 404. Un 403 lui apprendrait que cette
-        // note de credit existe, et donc que sa titulaire s est retractee.
+        // note de crédit existe, et donc que sa titulaire s'est rétractée.
         mvc.perform(get("/avoirs/{ref}/pdf", avoirDe(commande).getReference())
                         .with(user(JEAN)))
                 .andExpect(status().isNotFound());
     }
 
-    // --- helpers d execution sous l identite de l administrateur -----------------------------
+    // --- helpers d'exécution sous l'identité de l'administrateur -----------------------------
 
     /**
-     * L administrateur de seed (V10) : il existe reellement en base, ce qui compte,
-     * car la demande stocke son decideur en cle etrangere, et un principal purement fictif
+     * L'administrateur de seed (V10) : il existe réellement en base, ce qui compte,
+     * car la demande stocke son décideur en clé étrangère, et un principal purement fictif
      * ne suffirait pas.
      */
     private void validerParAdmin(UUID referenceDemande) {
@@ -360,17 +534,17 @@ class RetractationIT extends SocleIntegration {
     }
 
     /**
-     * Execute une action de service sous une identite donnee, dans sa transaction.
+     * Exécute une action de service sous une identité donnée, dans sa transaction.
      *
-     * <p>Le contexte de securite est pose <b>explicitement</b> et non herite de
-     * {@code @WithMockUser} : la chaine de filtres vide le {@code SecurityContextHolder}
-     * a la fin de chaque requete MockMvc, si bien qu un appel de service direct
-     * effectue apres un {@code mvc.perform} ne trouverait plus d authentification et
-     * echouerait sur le {@code @PreAuthorize} du service. Poser le contexte ici rend
-     * chaque appel independant de ce qui le precede, et permet d exercer les deux
-     * roles dans un meme test.</p>
+     * <p>Le contexte de sécurité est posé <b>explicitement</b> et non hérité de
+     * {@code @WithMockUser} : la chaîne de filtres vide le {@code SecurityContextHolder}
+     * à la fin de chaque requête MockMvc, si bien qu'un appel de service direct
+     * effectué après un {@code mvc.perform} ne trouverait plus d'authentification et
+     * échouerait sur le {@code @PreAuthorize} du service. Poser le contexte ici rend
+     * chaque appel indépendant de ce qui le précède, et permet d'exercer les deux
+     * rôles dans un même test.</p>
      */
-    private <T> T executerEn(String email, String role, java.util.function.Supplier<T> action) {
+    private <T> T executerEn(String email, String role, Supplier<T> action) {
         SecurityContext contexte = SecurityContextHolder.createEmptyContext();
         List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority(role));
         contexte.setAuthentication(new UsernamePasswordAuthenticationToken(

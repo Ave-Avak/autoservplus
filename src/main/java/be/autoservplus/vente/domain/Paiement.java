@@ -10,6 +10,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -44,6 +45,14 @@ public class Paiement {
 
     @Column(name = "reference_mollie", length = 64)
     private String referenceMollie;
+
+    /**
+     * Page de paiement rendue par le prestataire à la création (V89). Après un essai
+     * manqué, il garde le paiement ouvert mais ne rend plus cette adresse à la relecture :
+     * c'est elle qui ramène alors le membre au choix du moyen.
+     */
+    @Column(name = "url_paiement", columnDefinition = "text")
+    private String urlPaiement;
 
     /**
      * Identifiant du Refund chez le prestataire (V27), contrepartie de
@@ -114,6 +123,33 @@ public class Paiement {
     @Column(name = "rembourse_par", length = 120)
     private String remboursePar;
 
+    /** Comment le paiement a été rendu, renseigné si et seulement s'il est remboursé (V1003). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mode_remboursement", length = 20)
+    private ModeRemboursement modeRemboursement;
+
+    /**
+     * Dernier refus ou échec du remboursement constaté chez le prestataire. C'est lui qui ouvre le
+     * remboursement par virement : le virement reste l'exception (CGV, articles 5 et 6).
+     */
+    @Column(name = "echec_remboursement_le")
+    private Instant echecRemboursementLe;
+
+    @Column(name = "virement_le")
+    private LocalDate virementLe;
+
+    @Column(name = "reference_virement", length = VirementClient.REFERENCE_MAX)
+    private String referenceVirement;
+
+    @Column(name = "accord_virement_le")
+    private LocalDate accordVirementLe;
+
+    @Column(name = "virement_note_le")
+    private Instant virementNoteLe;
+
+    @Column(name = "virement_note_par", length = 120)
+    private String virementNotePar;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -159,6 +195,18 @@ public class Paiement {
         this.referenceMollie = Objects.requireNonNull(referencePrestataire, "referencePrestataire");
     }
 
+    /**
+     * Garde la page de paiement de la tentative, posée UNE fois à l'initiation avec la
+     * référence du prestataire. Elle ne vaut que pour ce paiement : la réécrire enverrait
+     * le membre payer autre chose que sa tentative.
+     */
+    public void garderPageDePaiement(String urlPaiement) {
+        if (this.urlPaiement != null) {
+            throw new IllegalStateException("La page de paiement est déjà posée.");
+        }
+        this.urlPaiement = Objects.requireNonNull(urlPaiement, "urlPaiement");
+    }
+
     // --- transitions -----------------------------------------------------------------
 
     public void mettreEnCours() {
@@ -181,7 +229,8 @@ public class Paiement {
      * commande, elle, ne ressuscite pas.</p>
      */
     public void constaterEncaissementApresAnnulation(Instant maintenant) {
-        if (statut == StatutPaiement.REUSSI || statut == StatutPaiement.REMBOURSE) {
+        if (statut == StatutPaiement.REUSSI || statut == StatutPaiement.REMBOURSE
+                || statut == StatutPaiement.REMBOURSEMENT_ECHOUE) {
             throw new IllegalStateException(
                     "Encaissement déjà constaté pour le paiement %s.".formatted(reference));
         }
@@ -205,6 +254,17 @@ public class Paiement {
         this.remboursePar = Objects.requireNonNull(auteur, "auteur");
     }
 
+    /**
+     * Moment où le client a été remboursé, par le prestataire depuis les paiements à rembourser
+     * ou par un virement noté, ou {@code null} : un remboursement non abouti ne l'a pas été.
+     */
+    public Instant rembourseAuClientLe() {
+        if (statut != StatutPaiement.REMBOURSE) {
+            return null;
+        }
+        return modeRemboursement == ModeRemboursement.VIREMENT ? virementNoteLe : rembourseLe;
+    }
+
     public boolean estRecuApresAnnulation() {
         return recuApresAnnulationLe != null;
     }
@@ -212,6 +272,15 @@ public class Paiement {
     /** Reçu après annulation et pas encore remboursé. */
     public boolean estARembourser() {
         return recuApresAnnulationLe != null && statut == StatutPaiement.REUSSI;
+    }
+
+    /**
+     * Paiement de l'écran « Paiements à rembourser » : reçu après l'annulation de sa commande, ou
+     * remboursé par le prestataire puis non abouti (V1003). Un refus du prestataire au moment d'une
+     * décision se traite sur l'écran de cette décision, qui émet la note de crédit.
+     */
+    public boolean figureAuxPaiementsARembourser() {
+        return recuApresAnnulationLe != null || (referenceRemboursement != null && echecRemboursementLe != null);
     }
 
     public void echouer(Instant maintenant) {
@@ -239,6 +308,59 @@ public class Paiement {
         transitionVers(StatutPaiement.REMBOURSE);
         this.referenceRemboursement =
                 Objects.requireNonNull(referencePrestataire, "referencePrestataire");
+        this.modeRemboursement = ModeRemboursement.PRESTATAIRE;
+    }
+
+    /**
+     * Le prestataire a refusé de rembourser (réponse 4xx) : rien n'est remboursé, mais le garage
+     * peut désormais noter un virement. Seul un paiement encaissé se rembourse.
+     */
+    public void constaterRefusDuRemboursement(Instant maintenant) {
+        if (statut != StatutPaiement.REUSSI) {
+            throw new IllegalStateException(
+                    "Seul un paiement encaissé se rembourse (paiement %s, %s).".formatted(reference, statut));
+        }
+        this.echecRemboursementLe = Objects.requireNonNull(maintenant, "maintenant");
+    }
+
+    /**
+     * Un remboursement accepté a échoué chez le prestataire (statut « failed » ou « canceled » du
+     * Refund). L'argent est revenu au garage : le paiement n'est plus remboursé, et la note de
+     * crédit déjà émise reste telle quelle.
+     */
+    public void constaterEchecDuRemboursement(Instant maintenant) {
+        transitionVers(StatutPaiement.REMBOURSEMENT_ECHOUE);
+        this.modeRemboursement = null;
+        this.echecRemboursementLe = Objects.requireNonNull(maintenant, "maintenant");
+    }
+
+    /** Vrai après un refus ou un échec du prestataire, tant que le paiement n'est pas rendu. */
+    public boolean peutEtreRembourseParVirement() {
+        return echecRemboursementLe != null
+                && (statut == StatutPaiement.REUSSI || statut == StatutPaiement.REMBOURSEMENT_ECHOUE);
+    }
+
+    /**
+     * Le garage note qu'il a rendu le paiement par virement. Proposé seulement après un refus ou
+     * un échec du prestataire, et avec l'accord exprès du client : le même moyen de paiement
+     * reste la règle (CGV, articles 5 à 7).
+     *
+     * @param auteur adresse de l'administrateur, lue du contexte de sécurité
+     */
+    public void rembourserParVirement(VirementClient virement, Instant maintenant, String auteur) {
+        Objects.requireNonNull(virement, "virement");
+        if (!peutEtreRembourseParVirement()) {
+            throw new IllegalStateException(
+                    "Le paiement %s ne se rembourse par virement qu'après un refus ou un échec du prestataire."
+                            .formatted(reference));
+        }
+        transitionVers(StatutPaiement.REMBOURSE);
+        this.modeRemboursement = ModeRemboursement.VIREMENT;
+        this.virementLe = virement.le();
+        this.referenceVirement = virement.reference();
+        this.accordVirementLe = virement.accordLe();
+        this.virementNoteLe = Objects.requireNonNull(maintenant, "maintenant");
+        this.virementNotePar = Objects.requireNonNull(auteur, "auteur");
     }
 
     /**
@@ -277,13 +399,24 @@ public class Paiement {
 
     public boolean estTermine() {
         return statut == StatutPaiement.REUSSI || statut == StatutPaiement.ECHOUE
-                || statut == StatutPaiement.EXPIRE || statut == StatutPaiement.REMBOURSE;
+                || statut == StatutPaiement.EXPIRE || statut == StatutPaiement.REMBOURSE
+                || statut == StatutPaiement.REMBOURSEMENT_ECHOUE;
+    }
+
+    /**
+     * Un remboursement passé par le prestataire, réussi ou échoué depuis : la notification du
+     * paiement peut alors porter un changement de ce remboursement, qu'il faut relire.
+     */
+    public boolean aUnRemboursementChezLePrestataire() {
+        return referenceRemboursement != null
+                && (statut == StatutPaiement.REMBOURSE || statut == StatutPaiement.REMBOURSEMENT_ECHOUE);
     }
 
     public Long getId() { return id; }
     public UUID getReference() { return reference; }
     public Commande getCommande() { return commande; }
     public String getReferenceMollie() { return referenceMollie; }
+    public String getUrlPaiement() { return urlPaiement; }
     public String getReferenceRemboursement() { return referenceRemboursement; }
     public String getCleIdempotence() { return cleIdempotence; }
     public BigDecimal getMontant() { return montant; }
@@ -296,12 +429,20 @@ public class Paiement {
     public Instant getRecuApresAnnulationLe() { return recuApresAnnulationLe; }
     public Instant getRembourseLe() { return rembourseLe; }
     public String getRemboursePar() { return remboursePar; }
+    public ModeRemboursement getModeRemboursement() { return modeRemboursement; }
+    public Instant getEchecRemboursementLe() { return echecRemboursementLe; }
+    public LocalDate getVirementLe() { return virementLe; }
+    public String getReferenceVirement() { return referenceVirement; }
+    public LocalDate getAccordVirementLe() { return accordVirementLe; }
+    public Instant getVirementNoteLe() { return virementNoteLe; }
+    public String getVirementNotePar() { return virementNotePar; }
 
     @Override
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Paiement paiement)) return false;
-        return id != null && id.equals(paiement.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(paiement.getId());
     }
 
     @Override

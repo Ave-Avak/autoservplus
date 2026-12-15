@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -13,11 +14,13 @@ import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PrestatairePaiementFictif;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -40,17 +43,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Detail d une commande passee de bout en bout (F32), sur un PostgreSQL reel.
+ * Détail d'une commande passée de bout en bout (F32), sur un PostgreSQL réel.
  *
- * <p>La commande est fabriquee par la <b>vraie chaine</b> (panier, conversion,
- * paiement, webhook) et non montee a la main : c est ainsi que les lignes portent
- * de vrais prix figes, que le paiement existe reellement et que la facture est
- * emise par son evenement. Un montage direct en base testerait le gabarit, pas
- * l ecran.</p>
+ * <p>La commande est fabriquée par la <b>vraie chaîne</b> (panier, conversion,
+ * paiement, webhook) et non montée à la main : c'est ainsi que les lignes portent
+ * de vrais prix figés, que le paiement existe réellement et que la facture est
+ * émise par son événement. Un montage direct en base testerait le gabarit, pas
+ * l'écran.</p>
  *
- * <p>Sans {@code @Transactional} de classe : l emission de facture pend a un
- * {@code AFTER_COMMIT}, elle n arriverait jamais dans une transaction de test
- * rollbackee. D ou des references uniques par test, les donnees restant dans le
+ * <p>Sans {@code @Transactional} de classe : l'émission de facture pend à un
+ * {@code AFTER_COMMIT}, elle n'arriverait jamais dans une transaction de test
+ * rollbackée. D'où des références uniques par test, les données restant dans le
  * conteneur.</p>
  */
 @SpringBootTest
@@ -100,17 +103,19 @@ class CommandeDetailIT extends SocleIntegration {
         });
     }
 
-    /** Panier converti en commande, pour le membre indique. Rend sa reference. */
+    /** Panier converti en commande, pour le membre indiqué. Rend sa référence. */
     private UUID commander(String email, Piece piece, int quantite) throws Exception {
+        // Une seule commande attend son paiement par client : la précédente du test est soldée.
+        CommandesDeTest.solderLesCommandesEnAttente(jdbc, email);
         panierService.ajouterPiece(email, piece.getReference(), quantite);
         String redirection = mvc.perform(post("/commande").with(user(email).roles("MEMBRE"))
                         .with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        return UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        return UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
     }
 
-    /** Paie jusqu au webhook confirme : c est le commit qui emet la facture. */
+    /** Paie jusqu'au webhook confirmé : c'est le commit qui émet la facture. */
     private void payer(String email, UUID referenceCommande) throws Exception {
         String redirection = mvc.perform(post("/commande/{ref}/payer", referenceCommande)
                         .with(user(email).roles("MEMBRE")).with(csrf()))
@@ -125,6 +130,8 @@ class CommandeDetailIT extends SocleIntegration {
                 .andExpect(status().isOk());
     }
 
+    @Autowired private JdbcTemplate jdbc;
+
     private String detail(String email, UUID reference) throws Exception {
         return mvc.perform(get("/commandes/{ref}", reference)
                         .with(user(email).roles("MEMBRE")).locale(Locale.FRENCH))
@@ -137,8 +144,8 @@ class CommandeDetailIT extends SocleIntegration {
     class Appartenance {
 
         /**
-         * La garde du bloc. Un 403 confirmerait a Jean que cette commande existe.
-         * Seul un 404 ne dit rien : meme code qu une reference inventee.
+         * La garde du bloc. Un 403 confirmerait à Jean que cette commande existe.
+         * Seul un 404 ne dit rien : même code qu'une référence inventée.
          */
         @Test
         @DisplayName("la commande d'un autre membre remonte en 404, jamais en 403")
@@ -184,7 +191,7 @@ class CommandeDetailIT extends SocleIntegration {
             assertContient(page, "Plaquettes de frein avant");
             assertContient(page, "Articles commandés");
             // Le membre lit des prix taxe comprise : 20,00 à 21 %, soit 24,20 l'unité.
-            assertContient(page, "Prix unitaire TVAC");
+            assertContient(page, "Prix unitaire TVA comprise");
             assertContient(page, euros("24,20"));   // prix unitaire TVAC
             assertContient(page, euros("72,60"));   // total de la ligne : 3 x 24,20
             assertNeContientPas(page, "Prix unitaire HTVA");
@@ -199,15 +206,15 @@ class CommandeDetailIT extends SocleIntegration {
 
             assertContient(page, "Total HTVA");
             assertContient(page, "TVA 21 %");
-            assertContient(page, "Total TVAC");
+            assertContient(page, "Total TVA comprise");
             assertContient(page, euros("20,00"));   // HTVA : 2 x 10,00
-            assertContient(page, euros("4,20"));    // TVA a 21 %
+            assertContient(page, euros("4,20"));    // TVA à 21 %
             assertContient(page, euros("24,20"));   // TVAC
         }
 
         /**
-         * RM-30 : le detail doit continuer de concorder avec la facture archivee, qui
-         * est immuable. Un tarif revise apres l achat ne reecrit pas ce qui a ete paye.
+         * RM-30 : le détail doit continuer de concorder avec la facture archivée, qui
+         * est immuable. Un tarif révisé après l'achat ne réécrit pas ce qui a été payé.
          */
         @Test
         @DisplayName("les prix restent ceux figes a la commande, meme si le catalogue change")
@@ -228,13 +235,32 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("moyen constaté chez le prestataire : traduit dans la langue de l'écran, jamais en code")
+        void moyenTraduit() throws Exception {
+            UUID reference = commander(MARIE, piece("Raclette", "8.00"), 1);
+            payer(MARIE, reference);
+            // Le bouchon ne renseigne pas le moyen : il est posé comme le prestataire réel
+            // le rapporte, par son identifiant.
+            jdbc.update("UPDATE paiement SET methode = 'creditcard' WHERE commande_id = "
+                    + "(SELECT id FROM commande WHERE reference = ?)", reference);
+
+            assertContient(detail(MARIE, reference), "Carte de crédit");
+            assertNeContientPas(detail(MARIE, reference), "creditcard");
+            String neerlandais = mvc.perform(get("/commandes/{ref}", reference)
+                            .with(user(MARIE).roles("MEMBRE")).locale(Locale.forLanguageTag("nl")))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertContient(neerlandais, "Kredietkaart");
+        }
+
+        @Test
         @DisplayName("affiche le statut courant et, une fois payee, le paiement")
         void statutEtPaiement() throws Exception {
             UUID reference = commander(MARIE, piece("Balai", "12.00"), 1);
 
             assertContient(detail(MARIE, reference), "En attente de paiement");
-            // Tant qu aucun paiement n a abouti, aucune section paiement : une case
-            // vide donnerait a croire a une information perdue.
+            // Tant qu'aucun paiement n'a abouti, aucune section paiement : une case
+            // vide donnerait à croire à une information perdue.
             assertNeContientPas(detail(MARIE, reference), "Mode de paiement");
 
             payer(MARIE, reference);
@@ -242,9 +268,9 @@ class CommandeDetailIT extends SocleIntegration {
             String apresPaiement = detail(MARIE, reference);
             assertContient(apresPaiement, "Payée");
             assertContient(apresPaiement, "Mode de paiement");
-            // Le bouchon ne renseigne pas le moyen employe : l ecran le dit au lieu
-            // d en inventer un.
-            assertContient(apresPaiement, "moyen non communiqué");
+            // Le bouchon ne renseigne pas le moyen employé : l'écran dit le paiement en
+            // ligne sans inventer de moyen.
+            assertContient(apresPaiement, "Paiement en ligne");
         }
     }
 
@@ -261,10 +287,10 @@ class CommandeDetailIT extends SocleIntegration {
             String page = detail(MARIE, reference);
 
             assertContient(page, "/factures/");
-            assertContient(page, "Télécharger la facture");
+            assertContient(page, "Voir la facture");
             // Lien permanent vers le modèle de formulaire de rétractation (CGV, art. 7).
             assertContient(page, "/retractation/formulaire");
-            // Meme calcul d eligibilite que la liste : commande payee, delai en cours.
+            // Même calcul d'éligibilité que la liste : commande payée, délai en cours.
             assertContient(page, "/commandes/" + reference + "/annulation");
         }
 
@@ -278,9 +304,28 @@ class CommandeDetailIT extends SocleIntegration {
             assertNeContientPas(page, "/factures/");
             assertNeContientPas(page, "/annulation");
             assertContient(page, "/commande/" + reference + "/payer");
-            // La ligne d etat vide ne tient plus : une demarche est disponible. La
+            // La ligne d'état vide ne tient plus : une démarche est disponible. La
             // laisser sous un bouton la contredirait mot pour mot.
             assertNeContientPas(page, "Aucun document ni démarche");
+        }
+
+        @Test
+        @DisplayName("commande annulée faute de paiement : la page dit quand et pourquoi, sans rétractation ni garantie (K23)")
+        void annuleeFauteDePaiement() throws Exception {
+            UUID reference = commander(MARIE, piece("Balai d'essuie-glace", "12.00"), 1);
+            // Ce que l'expiration (RM-21) écrit trente minutes après la commande.
+            jdbc.update("UPDATE commande SET statut = 'ANNULEE', motif_annulation = 'TIMEOUT_PAIEMENT', "
+                    + "date_annulation = now() WHERE reference = ?", reference);
+
+            // Le pied du site porte les mêmes liens pour tout visiteur : seul le contenu compte.
+            String tout = detail(MARIE, reference);
+            String page = tout.substring(tout.indexOf("<main"), tout.indexOf("</main>"));
+
+            assertContient(page, "Cette commande a été annulée le");
+            assertContient(page, "n&#39;est pas arrivé dans les 30 minutes qui suivaient la commande");
+            assertNeContientPas(page, "/retractation/formulaire");
+            assertNeContientPas(page, "/garantie-legale");
+            assertNeContientPas(page, "/payer");
         }
 
         @Test
@@ -293,11 +338,11 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         /**
-         * Le POST avec jeton, qui part vers la passerelle bouchonnee, est deja
-         * exerce par {@link CommandeDetailIT#payer} et par
+         * Le POST avec jeton, qui part vers la passerelle bouchonnée, est déjà
+         * exercé par {@link CommandeDetailIT#payer} et par
          * {@code ParcoursPaiementSimuleIT.urlDePaiement} : inutile de le redire. Le
-         * refus sans jeton, lui, n etait verifie que sur {@code POST /commande} :
-         * ce bouton place la reprise sur deux ecrans de plus, d ou la garde ici.
+         * refus sans jeton, lui, n'était vérifié que sur {@code POST /commande} :
+         * ce bouton place la reprise sur deux écrans de plus, d'où la garde ici.
          */
         @Test
         @DisplayName("la reprise sans jeton CSRF est rejetee")
@@ -331,6 +376,21 @@ class CommandeDetailIT extends SocleIntegration {
         }
 
         @Test
+        @DisplayName("libellés dans la langue du contrat, dite à l'écran et posée en attribut lang")
+        void langueDuContrat() throws Exception {
+            UUID reference = commander(MARIE, piece("Courroie de distribution", "30.00"), 1);
+
+            String page = mvc.perform(get("/commandes/{ref}", reference)
+                            .with(user(MARIE).roles("MEMBRE"))
+                            .locale(Locale.forLanguageTag("nl")))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertContient(page, "Omschrijvingen zoals in het contract, in het Frans.");
+            assertContient(page, "<span lang=\"fr\">Courroie de distribution</span>");
+        }
+
+        @Test
         @DisplayName("la liste mene au detail : le numero est un lien")
         void listeMeneAuDetail() throws Exception {
             UUID reference = commander(MARIE, piece("Bougie", "8.00"), 1);
@@ -342,19 +402,19 @@ class CommandeDetailIT extends SocleIntegration {
     }
 
     /**
-     * Montant tel que le rend {@code FormatageRdv.euros} : le symbole est separe par
-     * une espace <b>insecable</b>, invisible a la relecture. L ecrire en clair ici
-     * evite un test qui echoue sur un caractere qu on ne voit pas.
+     * Montant tel que le rend {@code FormatageRdv.euros} : le symbole est séparé par
+     * une espace <b>insécable</b>, invisible à la relecture. L'écrire en clair ici
+     * évite un test qui échoue sur un caractère qu'on ne voit pas.
      */
     private static String euros(String montant) {
         return montant + " €";
     }
 
     private static void assertContient(String page, String attendu) {
-        org.assertj.core.api.Assertions.assertThat(page).contains(attendu);
+        Assertions.assertThat(page).contains(attendu);
     }
 
     private static void assertNeContientPas(String page, String interdit) {
-        org.assertj.core.api.Assertions.assertThat(page).doesNotContain(interdit);
+        Assertions.assertThat(page).doesNotContain(interdit);
     }
 }

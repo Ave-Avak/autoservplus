@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.ventes.detail.titre(${commande.numero()})} + ' | AutoServ+'">Commande CMD-2026-0001 | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.ventes.detail.titre(${commande.numero()})} + ' | AutoServ+'">Commande CMD-2026-0001 | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -14,7 +15,7 @@
 <header th:replace="~{fragments/back-office :: entete}"></header>
 
 <main id="contenu">
-    <h1 th:text="#{admin.ventes.detail.titre(${commande.numero()})}">Commande CMD-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('admin.ventes.detail.titre', commande.numero()))}">Commande CMD-2026-0001</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Enregistré.</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Refus.</div>
@@ -23,18 +24,26 @@
         <dt th:text="#{admin.ventes.colonne.date}">Date</dt>
         <dd th:text="${#temporals.format(commande.date(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</dd>
         <dt th:text="#{admin.ventes.colonne.statut}">Statut</dt>
-        <dd th:text="#{'commande.statut.' + ${commande.statut()}}">Payée</dd>
+        <dd><span th:replace="~{fragments/statut :: badge(${commande.statut()}, #{'commande.statut.' + ${commande.statut()}})}">
+            Payée</span></dd>
         <dt th:text="#{admin.ventes.colonne.client}">Client</dt>
         <dd>
             <a th:href="@{/admin/comptes/{ref}(ref=${commande.referenceMembre()})}" th:text="${commande.client()}">Marie Dupont</a>
             <br><span th:text="${commande.email()}">marie@exemple.be</span>
         </dd>
+        <!--/* Au back-office, un identifiant que la traduction ne connaît pas s'affiche tel quel : le
+             garage le retrouve dans le tableau de bord du prestataire. Le membre lit « Paiement
+             en ligne ». */-->
         <dt th:text="#{commande.detail.mode-paiement}">Moyen de paiement</dt>
         <dd th:if="${commande.encaisseApresAnnulationLe() == null}"
-            th:text="${commande.methodePaiement()} ?: (${commande.datePaiement() != null} ? #{commande.detail.mode-paiement.inconnu} : #{admin.ventes.detail.aucun-paiement})">creditcard</dd>
+            th:text="${commande.methodePaiement() != null}
+                     ? (${#messages.msgOrNull('paiement.methode.' + commande.methodePaiement())} ?: ${commande.methodePaiement()})
+                     : (${commande.datePaiement() != null} ? #{commande.detail.mode-paiement.inconnu} : #{admin.ventes.detail.aucun-paiement})">Carte de crédit</dd>
         <!--/* Un paiement a bien abouti, après l'annulation : seul son moyen peut manquer. */-->
         <dd th:if="${commande.encaisseApresAnnulationLe() != null}"
-            th:text="${commande.methodePaiement()} ?: #{admin.paiements-tardifs.moyen.inconnu}">bancontact</dd>
+            th:text="${commande.methodePaiement() != null}
+                     ? (${#messages.msgOrNull('paiement.methode.' + commande.methodePaiement())} ?: ${commande.methodePaiement()})
+                     : #{admin.paiements-tardifs.moyen.inconnu}">Bancontact</dd>
         <th:block th:if="${commande.datePaiement() != null and commande.encaisseApresAnnulationLe() == null}">
             <dt th:text="#{commande.detail.date-paiement}">Payée le</dt>
             <dd th:text="${#temporals.format(commande.datePaiement(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:13</dd>
@@ -53,6 +62,21 @@
                 <dt th:text="#{admin.ventes.detail.rembourse-le}">Remboursé le</dt>
                 <dd th:text="${#temporals.format(commande.rembourseApresAnnulationLe(), 'dd/MM/yyyy HH:mm')}">21/11/2026 11:02</dd>
             </th:block>
+        </th:block>
+        <!--/* Remboursement du prestataire non abouti, ou remboursement par virement (V1003) : le
+               garage le lit sur la commande, et rejoint d'ici le paiement à rembourser. */-->
+        <th:block th:if="${commande.remboursementNonAboutiLe() != null}">
+            <dt th:text="#{admin.ventes.detail.remboursement}">Remboursement</dt>
+            <dd>
+                <span th:text="#{admin.paiements-tardifs.non-abouti-le(${#temporals.format(commande.remboursementNonAboutiLe(), 'dd/MM/yyyy HH:mm')})}">Remboursement Mollie non abouti le 22/11/2026 10:12</span>
+                <br><a th:href="@{/admin/paiements-a-rembourser/{ref}(ref=${commande.referencePaiement()})}"
+                       th:text="#{admin.virement.titre}">Remboursé par virement</a>
+            </dd>
+        </th:block>
+        <th:block th:if="${commande.virementLe() != null}">
+            <dt th:text="#{admin.ventes.detail.remboursement}">Remboursement</dt>
+            <dd th:text="#{admin.ventes.detail.virement(${#temporals.format(commande.virementLe(), 'dd/MM/yyyy')}, ${commande.referenceVirement()})}">
+                Par virement le 09/12/2026, référence 2026-123</dd>
         </th:block>
         <th:block th:if="${commande.motifAnnulation() != null}">
             <dt th:text="#{admin.ventes.detail.annulation}">Annulation</dt>
@@ -118,6 +142,7 @@
     </section>
 
     <h2 th:text="#{commande.detail.lignes}">Articles</h2>
+    <p th:text="#{|commande.detail.langue-contrat.${commande.langueContrat()}|}">Articles tels qu'au contrat, en français.</p>
     <div class="defilement" tabindex="0" role="region" aria-labelledby="legende-admin-commande-detail-2">
         <table class="tableau">
             <caption id="legende-admin-commande-detail-2" th:text="#{commande.detail.lignes.legende}">Articles commandés</caption>
@@ -127,12 +152,16 @@
                 <th scope="col" th:text="#{commande.detail.colonne.quantite}">Quantité</th>
                 <th scope="col" th:text="#{commande.detail.colonne.prix-unitaire}">Prix unitaire HTVA</th>
                 <th scope="col" th:text="#{commande.detail.colonne.taux}">TVA</th>
-                <th scope="col" th:text="#{commande.detail.colonne.total-tvac}">Total TVAC</th>
+                <th scope="col" th:text="#{admin.ventes.colonne.total-ligne}">Total TVAC</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="l : ${commande.lignes()}">
-                <td th:text="${l.libelle()}">Plaquettes avant</td>
+                <td><span th:lang="${commande.langueContrat()}" th:text="${l.libelle()}">Plaquettes avant</span>
+                    <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
+                    <!--/* Le véhicule de la prestation, dans les mots de la facture (règle 4). */-->
+                    <small class="d-block" th:if="${l.plaque() != null}"
+                           th:text="${l.chassis() != null} ? #{facture.ligne.vehicule.chassis(${l.plaque()}, ${l.chassis()})} : #{facture.ligne.vehicule(${l.plaque()})}">Véhicule : 1-ABC-123</small></td>
                 <td th:text="${l.quantite()}">2</td>
                 <td th:text="${l.prixUnitaireHtva()}">19,99 €</td>
                 <td th:text="${l.tauxTva()}">21 %</td>
@@ -152,7 +181,7 @@
             <dt th:text="#{commande.detail.total-tva}">TVA</dt>
             <dd th:text="${commande.totalTva()}">8,40 €</dd>
         </th:block>
-        <dt th:text="#{commande.detail.total-tvac}">Total TVAC</dt>
+        <dt th:text="#{admin.ventes.total-tvac}">Total TVAC</dt>
         <dd th:text="${commande.totalTvac()}">48,38 €</dd>
     </dl>
 
@@ -160,13 +189,22 @@
     <p th:if="${facture == null}" th:text="#{commande.detail.aucun-document}">Aucun document pour cette commande.</p>
     <ul th:if="${facture != null}">
         <li><a th:href="@{/admin/factures/{ref}/pdf(ref=${facture.reference()})}"
-               th:text="#{admin.ventes.telecharger.facture(${facture.numero()})}">Télécharger F-2026-0001 (PDF)</a></li>
+               th:utext="${identifiants.html(#messages.msg('admin.ventes.telecharger.facture', facture.numero()))}">Télécharger F-2026-0001 (PDF)</a></li>
         <li th:if="${avoir != null}"><a th:href="@{/admin/avoirs/{ref}/pdf(ref=${avoir.reference()})}"
-               th:text="#{admin.ventes.telecharger.avoir(${avoir.numero()})}">Télécharger NC-2026-0001 (PDF)</a></li>
+               th:utext="${identifiants.html(#messages.msg('admin.ventes.telecharger.avoir', avoir.numero()))}">Télécharger NC-2026-0001 (PDF)</a></li>
     </ul>
 
-    <h2 th:text="#{admin.ventes.detail.retractations}">Demandes d'annulation</h2>
-    <p th:if="${#lists.isEmpty(retractations)}" th:text="#{admin.ventes.detail.retractations.aucune}">Aucune demande d'annulation.</p>
+    <!--/* Le lien seulement si l'annulation aboutirait. Sinon sa raison, sauf si le refus vient
+         d'être affiché en tête de page : un seul message par situation. */-->
+    <p class="actions-page" th:if="${commande.statut().toString() == 'PAYEE' and annulationImpossible == null}">
+        <a th:href="@{/admin/commandes/{ref}/annuler(ref=${commande.reference()})}"
+           th:text="#{admin.commande.annulation.lien}">Annuler et rembourser la commande</a>
+    </p>
+    <p class="texte-info" th:if="${commande.statut().toString() == 'PAYEE' and annulationImpossible != null and erreur == null}"
+       th:text="${annulationImpossible}">Cette commande ne peut pas être annulée en entier.</p>
+
+    <h2 th:text="#{admin.ventes.detail.retractations}">Rétractations et annulations par le garage</h2>
+    <p th:if="${#lists.isEmpty(retractations)}" th:text="#{admin.ventes.detail.retractations.aucune}">Aucune rétractation ni annulation par le garage.</p>
     <div class="defilement" th:unless="${#lists.isEmpty(retractations)}" tabindex="0" role="region" aria-labelledby="legende-admin-commande-detail-3">
         <table class="tableau">
             <caption id="legende-admin-commande-detail-3" th:text="#{admin.ventes.detail.retractations.legende}">Demandes, de la plus récente à la plus ancienne.</caption>

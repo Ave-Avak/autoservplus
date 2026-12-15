@@ -19,7 +19,7 @@ import java.util.OptionalLong;
  * et aucune ne gère ce qui demande réellement du soin ici : la persistance du dernier pas
  * accepté, donc l'anti-rejeu. Le calcul lui-même tient en quelques lignes de
  * {@code javax.crypto} et se vérifie contre les vecteurs de l'annexe B de la RFC :
- * c'est ce qui rend ce choix defendable, pas sa brievete.</p>
+ * c'est ce qui rend ce choix défendable, pas sa brièveté.</p>
  */
 public final class Totp {
 

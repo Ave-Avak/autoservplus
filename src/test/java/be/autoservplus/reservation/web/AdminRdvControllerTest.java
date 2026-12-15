@@ -1,20 +1,28 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
+import be.autoservplus.common.web.PagesBackOffice;
+import be.autoservplus.common.web.PeriodeFiltre;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.AdminRdvService;
 import be.autoservplus.reservation.service.dto.AgendaAdmin;
+import be.autoservplus.reservation.web.dto.MotifForm;
 import be.autoservplus.reservation.web.dto.RdvVueAdmin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -24,10 +32,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.ViewResolver;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -44,22 +57,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Tests web du controleur admin.
+ * Tests web du contrôleur admin.
  *
- * <p>Une config de securite dediee au test reproduit uniquement la regle d URL
+ * <p>Une config de sécurité dédiée au test reproduit uniquement la règle d'URL
  * {@code /admin/**} de {@code SecuriteConfig}, SANS {@code @EnableMethodSecurity} :
- * le {@code @PreAuthorize} du service reste en prod (defense en profondeur), mais
- * n est pas active ici pour eviter que l AOP wrappe le {@link MockitoBean} et
+ * le {@code @PreAuthorize} du service reste en prod (défense en profondeur), mais
+ * n'est pas activé ici pour éviter que l'AOP wrappe le {@link MockitoBean} et
  * cause des appels vers le vrai code depuis les stubbings.</p>
  *
- * <p>Les templates admin n existent pas encore (arrivent au commit suivant).
+ * <p>Les templates admin n'existent pas encore (arrivent au commit suivant).
  * {@code ThymeleafAutoConfiguration} est exclu du slice, et un {@link ViewResolver}
- * stub prend sa place : le test verifie le nom de vue et le contenu du modele,
+ * stub prend sa place : le test vérifie le nom de vue et le contenu du modèle,
  * pas le HTML rendu.</p>
  */
 @WebMvcTest(controllers = AdminRdvController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
-@Import({AdminRdvControllerTest.SecuriteTest.class, AdminRdvControllerTest.StubViewResolver.class})
+@Import({AdminRdvControllerTest.SecuriteTest.class, AdminRdvControllerTest.StubViewResolver.class,
+        PagesBackOffice.class})
 @DisplayName("AdminRdvController")
 class AdminRdvControllerTest {
 
@@ -85,9 +99,9 @@ class AdminRdvControllerTest {
     static class StubViewResolver {
         @Bean
         ViewResolver stubViewResolver() {
-            // Sans Thymeleaf, ce ViewResolver est le seul de la chaine. Il renvoie
+            // Sans Thymeleaf, ce ViewResolver est le seul de la chaîne. Il renvoie
             // pour tout nom de vue une View no-op : le DispatcherServlet appelle
-            // render() qui n ecrit rien, le test verifie modele et view name.
+            // render() qui n'écrit rien, le test vérifie modèle et view name.
             return (viewName, locale) -> (model, request, response) -> { /* no-op */ };
         }
     }
@@ -97,21 +111,22 @@ class AdminRdvControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Reset explicite : le mock adminRdvs est partage entre les @Nested au
-        // sein du meme contexte Spring, et le reset automatique de @MockitoBean
-        // peut ne pas nettoyer les invocations enregistrees si un stubbing via
-        // when() a laisse une invocation « phantom ».
-        org.mockito.Mockito.reset(adminRdvs);
+        // Reset explicite : le mock adminRdvs est partagé entre les @Nested au
+        // sein du même contexte Spring, et le reset automatique de @MockitoBean
+        // peut ne pas nettoyer les invocations enregistrées si un stubbing via
+        // when() a laissé une invocation « phantom ».
+        Mockito.reset(adminRdvs);
         vueEnAttente = new RdvVueAdmin(REF, "RDV-2026-0001",
                 "EN_ATTENTE", "10:00", "10:30",
-                java.time.LocalDateTime.of(2026, 9, 13, 10, 0),
-                java.time.LocalDateTime.of(2026, 9, 13, 10, 30),
+                LocalDateTime.of(2026, 9, 13, 10, 0),
+                LocalDateTime.of(2026, 9, 13, 10, 30),
                 "Pont 1",
                 "Marie Dupont", "marie@exemple.be",
                 "VW Golf (1-ABC-123)",
                 List.of("Vidange"),
+                List.of(new PrestationRetenueVue("Vidange", null, false)),
                 "49,00 €", null, null,
-                true, true, true, false, false, true, false);
+                true, true, true, false, false, true, false, null, null);
         rdvMock = mock(Rdv.class);
         when(rdvMock.getNumero()).thenReturn("RDV-2026-0001");
     }
@@ -142,6 +157,45 @@ class AdminRdvControllerTest {
         void interditAuxMembres() throws Exception {
             mvc.perform(get("/admin/rendez-vous"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("historique")
+    class Historique {
+
+        @Test
+        @DisplayName("statut, dates ISO et numéro de page transmis au service")
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        void filtresTransmis() throws Exception {
+            LocalDate du = LocalDate.of(2026, 9, 1);
+            LocalDate au = LocalDate.of(2026, 9, 30);
+            PeriodeFiltre periode = PeriodeFiltre.de(du, au, LocalDate.of(2026, 10, 1));
+            when(adminRdvs.periodeHistorique(du, au)).thenReturn(periode);
+            when(adminRdvs.historique(eq(StatutRdv.HONORE), eq(periode),
+                    argThat(page -> page.getPageNumber() == 1)))
+                    .thenReturn(new PageImpl<>(List.of(vueEnAttente)));
+
+            mvc.perform(get("/admin/rendez-vous/historique")
+                            .param("statut", "HONORE").param("du", "2026-09-01").param("au", "2026-09-30")
+                            .param("page", "2"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("admin/rendez-vous-historique"))
+                    .andExpect(model().attribute("rendezVous", List.of(vueEnAttente)))
+                    .andExpect(model().attribute("statut", StatutRdv.HONORE));
+        }
+
+        @Test
+        @DisplayName("statut vide : tous les statuts, sans erreur de conversion")
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        void statutVide() throws Exception {
+            PeriodeFiltre periode = PeriodeFiltre.de(null, null, LocalDate.of(2026, 10, 1));
+            when(adminRdvs.periodeHistorique(null, null)).thenReturn(periode);
+            when(adminRdvs.historique(isNull(), eq(periode), any())).thenReturn(Page.empty());
+
+            mvc.perform(get("/admin/rendez-vous/historique").param("statut", ""))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("rendezVous", List.of()));
         }
     }
 
@@ -313,6 +367,30 @@ class AdminRdvControllerTest {
                     .andExpect(flash().attributeExists("message"));
 
             verify(adminRdvs).refuser(REF, "Piece indisponible");
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /admin/rendez-vous/{ref}/modifier")
+    class Deplacer {
+
+        @Test
+        @DisplayName("motif au-delà de la borne : écran rendu avec l'erreur, aucun déplacement")
+        @WithMockUser(roles = "ADMINISTRATEUR")
+        void motifTropLong() throws Exception {
+            when(adminRdvs.vue(REF)).thenReturn(vueEnAttente);
+            when(adminRdvs.aujourdhui()).thenReturn(LocalDate.of(2026, 9, 1));
+
+            mvc.perform(post("/admin/rendez-vous/{ref}/modifier", REF)
+                            .param("motif", "x".repeat(MotifForm.LONGUEUR_MAX + 1))
+                            .param("debut", "2026-09-14T08:00:00Z")
+                            .param("version", "0")
+                            .with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("admin/rendez-vous-deplacer"))
+                    .andExpect(model().attributeExists("erreurMotif"));
+
+            verify(adminRdvs, never()).deplacer(any(), any(), any(), anyLong());
         }
     }
 }

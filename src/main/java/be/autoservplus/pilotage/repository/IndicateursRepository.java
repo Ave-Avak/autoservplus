@@ -9,6 +9,7 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -17,17 +18,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Agregations du tableau de bord (BL-1).
+ * Agrégations du tableau de bord.
  *
- * <p><b>Un composant a {@link EntityManager} plutot qu une interface Spring Data</b> :
- * ces requetes traversent plusieurs agregats (factures, rendez-vous, lignes de panier)
- * et n appartiennent a aucune entite racine. Les accrocher a un
- * {@code JpaRepository<Facture, Long>} laisserait croire qu elles font partie du
+ * <p><b>Un composant a {@link EntityManager} plutôt qu'une interface Spring Data</b> :
+ * ces requêtes traversent plusieurs agregats (factures, rendez-vous, lignes de panier)
+ * et n'appartiennent à aucune entité racine. Les accrocher à un
+ * {@code JpaRepository<Facture, Long>} laisserait croire qu'elles font partie du
  * cycle de vie de la facture.</p>
  *
- * <p>Tout est calcule <b>en base</b>, jamais en memoire : le tableau de bord doit
- * rester constant en cout quand le volume grandit, et charger toutes les factures
- * d un exercice pour en faire la somme cote Java ne tiendrait pas.</p>
+ * <p>Tout est calculé <b>en base</b>, jamais en mémoire : le tableau de bord doit
+ * rester constant en coût quand le volume grandit, et charger toutes les factures
+ * d'un exercice pour en faire la somme côté Java ne tiendrait pas.</p>
  */
 @Repository
 public class IndicateursRepository {
@@ -36,12 +37,12 @@ public class IndicateursRepository {
     private EntityManager em;
 
     /**
-     * Chiffre d affaires facture sur une periode, HTVA et TVAC.
+     * Chiffre d'affaires facture sur une période, HTVA et TVAC.
      *
-     * <p>Assis sur les <b>factures</b> et non sur les commandes payees : la facture
-     * porte le montant legal, fige a l emission, et c est elle qui fait foi devant
-     * l administration. Une commande remboursee garde son montant. C est l avoir qui
-     * la contre-passe, et il est compte a part.</p>
+     * <p>Assis sur les <b>factures</b> et non sur les commandes payées : la facture
+     * porte le montant légal, figé à l'émission, et c'est elle qui fait foi devant
+     * l'administration. Une commande remboursée garde son montant. C'est l'avoir qui
+     * la contre-passe, et il est compté à part.</p>
      */
     public MontantPeriode chiffreAffaireFacture(Instant debut, Instant fin) {
         Object[] ligne = (Object[]) em.createQuery("""
@@ -55,7 +56,7 @@ public class IndicateursRepository {
         return new MontantPeriode((BigDecimal) ligne[0], (BigDecimal) ligne[1], (Long) ligne[2]);
     }
 
-    /** Montant des avoirs emis sur la periode, qui vient en deduction du CA. */
+    /** Montant des avoirs émis sur la période, qui vient en déduction du CA. */
     public MontantPeriode avoirsEmis(Instant debut, Instant fin) {
         Object[] ligne = (Object[]) em.createQuery("""
                         SELECT COALESCE(SUM(a.montantHtva), 0), COALESCE(SUM(a.montantTvac), 0), COUNT(a)
@@ -85,18 +86,18 @@ public class IndicateursRepository {
     }
 
     /**
-     * Minutes de rendez-vous non annules sur la periode, tous postes confondus.
+     * Minutes de rendez-vous non annulés sur la période, tous postes confondus.
      *
      * <p>Les statuts REFUSE, ANNULE et EXPIRE sont exclus : un créneau libéré n'a occupé
-     * personne. ABSENT est <b>conserve</b> : le poste est bien reste bloque, le client
-     * ne s est simplement pas presente, et masquer ce temps ferait croire a une
-     * capacite disponible qui ne l etait pas.</p>
+     * personne. ABSENT est <b>conservé</b> : le poste est bien resté bloqué, le client
+     * ne s'est simplement pas présenté, et masquer ce temps ferait croire à une
+     * capacité disponible qui ne l'était pas.</p>
      */
     public long minutesReservees(Instant debut, Instant fin) {
-        // Requete native : HQL ne sait pas convertir un intervalle en minutes.
-        // FUNCTION('EXTRACT', EPOCH FROM ...) n est pas du HQL valide : l analyseur
-        // s arrete sur le FROM interne. Le projet est PostgreSQL seul (contrainte
-        // d exclusion btree_gist, index partiels), descendre en SQL ici ne ferme
+        // Requête native : HQL ne sait pas convertir un intervalle en minutes.
+        // FUNCTION('EXTRACT', EPOCH FROM ...) n'est pas du HQL valide : l'analyseur
+        // s'arrête sur le FROM interne. Le projet est PostgreSQL seul (contrainte
+        // d'exclusion btree_gist, index partiels), descendre en SQL ici ne ferme
         // aucune porte. Le filtre deleted_at reproduit le @SQLRestriction de Rdv,
         // que le natif court-circuite.
         Number minutes = (Number) em.createNativeQuery("""
@@ -151,9 +152,9 @@ public class IndicateursRepository {
      * dans un même classement additionnerait des chiffres qui ne se facturent pas de la
      * même façon : le garage lit ici ce que sa boutique a vendu.</p>
      *
-     * <p>Même assiette que {@link #chiffreAffaireParCategorie} : les lignes des commandes
-     * facturées pendant la période. Comptées à la date de commande, une commande annulée
-     * ou jamais payée entrait au classement, et son total dépassait le chiffre
+     * <p>Les lignes des commandes facturées pendant la période, la part en ligne de
+     * {@link #chiffreAffaireParCategorie}. Comptées à la date de commande, une commande
+     * annulée ou jamais payée entrait au classement, et son total dépassait le chiffre
      * d'affaires de sa catégorie.</p>
      *
      * <p>Regroupé par pièce, nommée par son libellé courant dans la langue demandée,
@@ -201,13 +202,13 @@ public class IndicateursRepository {
     }
 
     /**
-     * Commandes conclues mais non encore encaissees, avec le montant en jeu.
+     * Commandes conclues mais non encore encaissées, avec le montant en jeu.
      *
-     * <p><b>Et non « factures impayees ».</b> En V1 une facture n est emise que sur
-     * {@code CommandePayeeEvent} et {@code date_echeance} est laissee nulle : toute
-     * facture existante est donc payee par construction, un compteur de factures
-     * impayees vaudrait toujours zero. Ce qui reste reellement a encaisser, ce sont
-     * les commandes en attente de paiement : c est cela qui est affiche.</p>
+     * <p><b>Et non « factures impayées ».</b> En V1 une facture n'est émise que sur
+     * {@code CommandePayeeEvent} et {@code date_echeance} est laissée nulle : toute
+     * facture existante est donc payée par construction, un compteur de factures
+     * impayées vaudrait toujours zéro. Ce qui reste réellement à encaisser, ce sont
+     * les commandes en attente de paiement : c'est cela qui est affiché.</p>
      */
     public MontantPeriode commandesAEncaisser() {
         Object[] ligne = (Object[]) em.createQuery("""
@@ -222,16 +223,21 @@ public class IndicateursRepository {
     /**
      * Rendez-vous annulés de la période, partagés entre le membre et le garage.
      *
-     * <p>Le garage ne peut annuler qu'avec un motif, que {@code Rdv.annulerParLeGarage}
-     * écrit dans {@code motifRefus}. Le membre annule sans motif. Le motif présent ou
-     * absent sur un rendez-vous annulé dit donc qui a annulé, sans colonne de plus.</p>
+     * <p>L'auteur se lit dans {@code origineAnnulation} (V1002), que chaque annulation de
+     * l'entité écrit. Une annulation à la suppression du compte du client compte de son côté :
+     * c'est lui qui l'a provoquée. La présence d'un motif en tenait lieu avant V1002, qui a repris
+     * les lignes existantes sur cette règle.</p>
      *
      * @return deux nombres : annulations par le membre, puis par le garage
      */
     public long[] annulationsMembreEtGarage(Instant debut, Instant fin) {
         Object[] ligne = (Object[]) em.createQuery("""
-                        SELECT COALESCE(SUM(CASE WHEN r.motifRefus IS NULL THEN 1 ELSE 0 END), 0),
-                               COALESCE(SUM(CASE WHEN r.motifRefus IS NULL THEN 0 ELSE 1 END), 0)
+                        SELECT COALESCE(SUM(CASE WHEN r.origineAnnulation
+                                                 = be.autoservplus.reservation.domain.OrigineAnnulation.GARAGE
+                                            THEN 0 ELSE 1 END), 0),
+                               COALESCE(SUM(CASE WHEN r.origineAnnulation
+                                                 = be.autoservplus.reservation.domain.OrigineAnnulation.GARAGE
+                                            THEN 1 ELSE 0 END), 0)
                         FROM Rdv r
                         WHERE r.statut = be.autoservplus.reservation.domain.StatutRdv.ANNULE
                           AND r.debut >= :debut AND r.debut < :fin
@@ -291,26 +297,50 @@ public class IndicateursRepository {
 
     /**
      * Chiffre d'affaires facturé hors TVA par catégorie du catalogue, du plus fort au
-     * plus faible.
+     * plus faible, sur la même assiette que le chiffre d'affaires facturé : les factures
+     * des commandes en ligne et celles de l'atelier.
      *
-     * <p>Les lignes des commandes facturées pendant la période, rangées par la catégorie
-     * de leur pièce ou de leur prestation. Requête native : une ligne porte l'une ou
-     * l'autre, et la catégorie se lit par un COALESCE sur deux jointures externes. Un
-     * article retiré du catalogue garde sa catégorie, le natif ne filtrant pas
-     * {@code deleted_at}. La catégorie porte son libellé dans la langue demandée.</p>
+     * <p>Une facture de commande compte les lignes de la commande. Une facture d'atelier
+     * compte les lignes que {@code Intervention.lignesAFacturer} retient : pour un dossier
+     * né d'un rendez-vous, les lignes du devis et les ajouts acceptés, hors lignes déjà
+     * payées en ligne. Pour un dossier né d'une commande, les seuls ajouts acceptés, le
+     * reste étant sur la facture de la commande. Sans les factures d'atelier, le tableau
+     * de bord annonçait un chiffre d'affaires et, juste en dessous, « aucune vente » par
+     * catégorie sur la même période.</p>
+     *
+     * <p>Requête native : une ligne porte une pièce ou une prestation, et la catégorie se
+     * lit par un COALESCE sur deux jointures externes. Un article retiré du catalogue garde
+     * sa catégorie, le natif ne filtrant pas {@code deleted_at}. La catégorie porte son
+     * libellé dans la langue demandée.</p>
      */
     @SuppressWarnings("unchecked")
     public List<MontantCategorie> chiffreAffaireParCategorie(Instant debut, Instant fin, String langue) {
         List<Object[]> lignes = em.createNativeQuery("""
-                        SELECT %s AS libelle, SUM(l.prix_unitaire_htva * l.quantite) AS htva
-                        FROM facture f
-                        JOIN ligne_panier l ON l.commande_id = f.commande_id
-                        LEFT JOIN piece p ON p.id = l.piece_id
-                        LEFT JOIN service s ON s.id = l.service_id
-                        JOIN categorie cat ON cat.id = COALESCE(p.categorie_id, s.categorie_id)
-                        WHERE f.date_emission >= :debut AND f.date_emission < :fin
-                        GROUP BY cat.id
-                        ORDER BY htva DESC, libelle
+                        SELECT x.libelle, SUM(x.htva) AS htva
+                        FROM (
+                            SELECT cat.id AS categorie, %1$s AS libelle, l.prix_unitaire_htva * l.quantite AS htva
+                            FROM facture f
+                            JOIN ligne_panier l ON l.commande_id = f.commande_id
+                            LEFT JOIN piece p ON p.id = l.piece_id
+                            LEFT JOIN service s ON s.id = l.service_id
+                            JOIN categorie cat ON cat.id = COALESCE(p.categorie_id, s.categorie_id)
+                            WHERE f.date_emission >= :debut AND f.date_emission < :fin
+                            UNION ALL
+                            SELECT cat.id, %1$s, l.prix_unitaire_htva * l.quantite
+                            FROM facture f
+                            JOIN intervention i ON i.id = f.intervention_id
+                            JOIN ligne_intervention l ON l.intervention_id = i.id
+                            LEFT JOIN piece p ON p.id = l.piece_id
+                            LEFT JOIN service s ON s.id = l.service_id
+                            JOIN categorie cat ON cat.id = COALESCE(p.categorie_id, s.categorie_id)
+                            WHERE f.date_emission >= :debut AND f.date_emission < :fin
+                              AND CASE WHEN i.commande_id IS NULL
+                                       THEN (NOT l.ajoutee_en_cours OR l.accord_membre IS TRUE)
+                                            AND l.ligne_panier_id IS NULL
+                                       ELSE l.ajoutee_en_cours AND l.accord_membre IS TRUE END
+                        ) x
+                        GROUP BY x.categorie, x.libelle
+                        ORDER BY htva DESC, x.libelle
                         """.formatted(libelleCourant("cat")))
                 .setParameter("langue", langue)
                 .setParameter("debut", debut)
@@ -343,7 +373,7 @@ public class IndicateursRepository {
                 .getResultList();
         Map<LocalDate, BigDecimal> parJour = new LinkedHashMap<>();
         for (Object[] ligne : lignes) {
-            LocalDate jour = ligne[0] instanceof LocalDate date ? date : ((java.sql.Date) ligne[0]).toLocalDate();
+            LocalDate jour = ligne[0] instanceof LocalDate date ? date : ((Date) ligne[0]).toLocalDate();
             parJour.put(jour, (BigDecimal) ligne[1]);
         }
         return parJour;

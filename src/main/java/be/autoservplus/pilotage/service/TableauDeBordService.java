@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -58,14 +59,14 @@ public class TableauDeBordService {
     private final PosteAtelierRepository postes;
     private final ParametreAtelierRepository parametres;
     private final AdminCatalogueService catalogue;
-    private final java.time.Clock horloge;
+    private final Clock horloge;
 
     public TableauDeBordService(IndicateursRepository indicateurs,
                                 PlageOuvertureRepository plages,
                                 PosteAtelierRepository postes,
                                 ParametreAtelierRepository parametres,
                                 AdminCatalogueService catalogue,
-                                java.time.Clock horloge) {
+                                Clock horloge) {
         this.indicateurs = indicateurs;
         this.plages = plages;
         this.postes = postes;

@@ -4,9 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{intervention.suivi.intervention(${intervention.numero()})} + ' | AutoServ+'">Intervention | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{intervention.suivi.intervention(${intervention.numero()})} + ' | AutoServ+'">Intervention | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -17,14 +18,14 @@
 <main id="contenu">
     <p><a th:href="@{/admin/interventions}" th:text="#{admin.historique.retour}">Retour aux interventions</a></p>
 
-    <h1 th:text="#{intervention.suivi.intervention(${intervention.numero()})}">Intervention INT-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('intervention.suivi.intervention', intervention.numero()))}">Intervention INT-2026-0001</h1>
     <p><a th:href="@{/admin/galerie/interventions/{ref}(ref=${intervention.reference()})}"
           th:text="#{admin.galerie.lien}">Galerie d'images</a></p>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
 
-    <!--/* Q-H-42 : la clôture refuse une facture sans adresse. Le lien mène à la modification
+    <!--/* La clôture refuse une facture sans adresse. Le lien mène à la modification
          du compte, qui revient ici par la seule référence de l'intervention. */-->
     <th:block th:with="compte=${compteACompleter != null ? compteACompleter : compteSansAdresse}">
         <p th:if="${compte != null}" th:classappend="${compteACompleter != null} ? null : 'message'">
@@ -37,8 +38,8 @@
     </th:block>
 
     <p>
-        <span th:class="'badge badge-' + ${#strings.toLowerCase(intervention.statut())}"
-              th:text="#{'admin.historique.statut.' + ${intervention.statut()}}">Planifiée</span>
+        <span th:replace="~{fragments/statut :: badge(${intervention.statut()}, #{'admin.historique.statut.' + ${intervention.statut()}})}">
+            Planifiée</span>
     </p>
 
     <dl class="vehicule-details">
@@ -50,22 +51,50 @@
                     th:text="${intervention.membreEmail()}">marie@exemple.be</a>)
             </dd>
         </div>
-        <div>
+        <div class="vehicule-details__large">
             <dt th:text="#{admin.rdv.colonne.vehicule}">Véhicule</dt>
             <dd>
-                <span th:text="${intervention.vehicule()}">VW Golf (1-ABC-123)</span>
+                <span th:utext="${identifiants.html(intervention.vehicule())}">VW Golf (1-ABC-123)</span>
                 <a th:if="${intervention.vehiculeReference() != null}"
                    th:href="@{/admin/vehicules/{ref}/historique(ref=${intervention.vehiculeReference()})}"
                    th:text="#{admin.intervention.historique.lien}">Historique du véhicule</a>
             </dd>
         </div>
+        <!--/* Deux colonnes ici et au véhicule : le numéro de châssis et la plaque y tiennent sur une
+             ligne, sans coupure. */-->
+        <div th:if="${releve != null}" class="vehicule-details__large">
+            <dt th:text="#{admin.intervention.releve}">Kilométrage relevé</dt>
+            <dd>
+                <span th:text="#{admin.intervention.releve.valeur(${#numbers.formatInteger(releve.kilometrage(), 1, 'WHITESPACE')})}">87 654 km</span>
+                <span th:if="${releve.inferieurConfirmePar() != null}"
+                      th:text="#{admin.intervention.releve.confirme(${releve.inferieurConfirmePar()})}">
+                    Inférieur au relevé précédent, confirmé par admin@exemple.be.</span>
+            </dd>
+            <th:block th:if="${releve.chassis() != null}">
+                <dt th:text="#{admin.intervention.releve.chassis}">Numéro de châssis relevé</dt>
+                <dd th:text="${releve.chassis()}">WVWZZZ1KZ12345678</dd>
+            </th:block>
+            <th:block th:if="${releve.chassisRemplace() != null}">
+                <dt th:text="#{admin.intervention.releve.chassis-remplace}">Numéro de châssis remplacé</dt>
+                <dd th:text="#{admin.intervention.releve.chassis-remplace.valeur(${releve.chassisRemplace()})}">
+                    WVWZZZ1KZ12345678, remplacé à la clôture par le numéro relevé.</dd>
+            </th:block>
+        </div>
+        <!--/* Le document remis au client à la clôture, que le garage peut réimprimer au comptoir. */-->
+        <div th:if="${documentDeCloture}">
+            <dt th:text="#{admin.intervention.document-cloture}">Document de fin de travaux</dt>
+            <dd><a th:href="@{/admin/interventions/{ref}/document-de-cloture.pdf(ref=${intervention.reference()})}"
+                   th:text="#{admin.intervention.document-cloture.pdf}">Télécharger le document (PDF)</a></dd>
+        </div>
         <div th:if="${intervention.rdvNumero() != null}">
             <dt th:text="#{admin.historique.rdv}">Rendez-vous d'origine</dt>
-            <dd th:text="${intervention.rdvNumero()}">RDV-2026-0001</dd>
+            <dd><a th:href="@{/admin/rendez-vous/{ref}(ref=${intervention.rdvReference()})}"
+                   th:utext="${identifiants.html(intervention.rdvNumero())}">RDV-2026-0001</a></dd>
         </div>
         <div th:if="${intervention.commandeNumero() != null}">
             <dt th:text="#{admin.intervention.commande-origine}">Commande d'origine</dt>
-            <dd th:text="${intervention.commandeNumero()}">CMD-2026-0001</dd>
+            <dd><a th:href="@{/admin/commandes/{ref}(ref=${intervention.commandeReference()})}"
+                   th:utext="${identifiants.html(intervention.commandeNumero())}">CMD-2026-0001</a></dd>
         </div>
         <div th:if="${intervention.debutReel() != null}">
             <dt th:text="#{intervention.suivi.demarree}">Démarrée le</dt>
@@ -90,14 +119,60 @@
         </p>
     </div>
 
+    <!--/* RM-15 : le client peut répondre au garage hors du site. Le garage enregistre alors sa
+         réponse et le moyen : la chronologie garde l'auteur et l'heure, le client en reçoit la
+         trace dans son espace. Les deux champs sont toujours obligatoires. */-->
+    <form th:if="${intervention.enAttenteValidationMembre()}"
+          th:action="@{/admin/interventions/{ref}/reponse-du-client(ref=${intervention.reference()})}"
+          method="post" class="formulaire" aria-labelledby="titre-reponse-du-client">
+        <h2 id="titre-reponse-du-client" th:text="#{admin.intervention.reponse.titre}">Réponse du client donnée hors du site</h2>
+        <p class="texte-info" th:text="#{admin.intervention.reponse.aide}">
+            Le client vous a répondu par téléphone ou au comptoir.</p>
+        <fieldset class="choix-reponse">
+            <legend th:text="#{admin.intervention.reponse.legende}">Réponse du client</legend>
+            <div class="choix-reponse-option">
+                <input type="radio" id="reponse-accord" name="reponse" value="ACCORD" required>
+                <label for="reponse-accord" th:text="#{admin.intervention.reponse.accord}">Il accepte les travaux ajoutés</label>
+            </div>
+            <div class="choix-reponse-option">
+                <input type="radio" id="reponse-refus" name="reponse" value="REFUS">
+                <label for="reponse-refus" th:text="#{admin.intervention.reponse.refus}">Il refuse les travaux ajoutés</label>
+            </div>
+        </fieldset>
+        <div class="champ">
+            <label for="moyen-reponse" th:text="#{admin.intervention.reponse.moyen}">Réponse donnée</label>
+            <select id="moyen-reponse" name="moyen" required>
+                <option value="" th:text="#{admin.intervention.reponse.moyen.choisir}">Choisir</option>
+                <option value="TELEPHONE" th:text="#{admin.intervention.reponse.moyen.TELEPHONE}">Par téléphone</option>
+                <option value="COMPTOIR" th:text="#{admin.intervention.reponse.moyen.COMPTOIR}">Au comptoir</option>
+            </select>
+        </div>
+        <button type="submit" class="btn-cta" th:text="#{admin.intervention.reponse.enregistrer}">Enregistrer la réponse du client</button>
+    </form>
+
     <!--/* Transitions : boutons conditionnés par les drapeaux calculés depuis la machine à
          états. La confirmation de l'annulation passe par confirmation.js : un gestionnaire
          onsubmit écrit dans l'attribut serait bloqué par la politique de sécurité du
          contenu, comme un attribut style. */-->
+    <!--/* Dossier né d'une commande payée en ligne : le garage voit si le client a demandé
+         l'exécution pendant le délai de rétractation (CDE, art. VI.46, § 8, et VI.53) et,
+         sinon, la date à partir de laquelle il l'exécute sans risque de la faire gratuitement
+         (art. VI.51, § 4). */-->
+    <p class="message" th:if="${delaiExecution != null and delaiExecution.renonciation()}"
+       th:text="#{admin.intervention.vi53.renonciation}">Le client a demandé l'exécution pendant le délai de rétractation.</p>
+    <p class="message" th:if="${delaiExecution != null and !delaiExecution.renonciation()}"
+       th:text="#{admin.intervention.vi53.sans-renonciation(${#temporals.format(delaiExecution.permiseLe(), 'dd/MM/yyyy')})}">
+        Le client n'a pas demandé l'exécution pendant le délai de rétractation : exécution prévue à partir du 15/12/2026.</p>
     <div class="actions-page">
         <form th:if="${intervention.peutDemarrer()}"
               th:action="@{/admin/interventions/{ref}/demarrer(ref=${intervention.reference()})}"
               method="post">
+            <p th:if="${confirmationDemarrage}">
+                <input type="checkbox" id="confirme-avant-fin-du-delai" name="confirmeAvantFinDuDelai" value="true" required>
+                <label for="confirme-avant-fin-du-delai"
+                       th:text="#{admin.intervention.vi53.confirmer(${#temporals.format(delaiExecution.permiseLe(), 'dd/MM/yyyy')})}">
+                    Je démarre avant le 15/12/2026 : si le client se rétracte, il ne devra rien pour le travail fait.</label>
+            </p>
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.demarrer}">Démarrer</button>
         </form>
         <form th:if="${intervention.peutSuspendre()}"
@@ -110,11 +185,6 @@
               method="post">
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.reprendre}">Reprendre</button>
         </form>
-        <form th:if="${intervention.peutTerminer()}"
-              th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
-              method="post">
-            <button type="submit" class="lien-bouton" th:text="#{admin.intervention.action.terminer}">Terminer</button>
-        </form>
         <form th:if="${intervention.peutAnnuler()}"
               th:action="@{/admin/interventions/{ref}/annuler(ref=${intervention.reference()})}"
               method="post" class="formulaire-suppression"
@@ -124,18 +194,18 @@
     </div>
 
     <!--/* Facture d'atelier émise à la clôture (A15, RM-17). Le PDF est celui de l'émission,
-         le statut se lit ici (Q-H-49). */-->
+         le statut se lit ici. */-->
     <section th:if="${facture != null}" aria-labelledby="titre-admin-facture-atelier">
         <h2 id="titre-admin-facture-atelier" th:text="#{admin.intervention.facture.titre}">Facture d'atelier</h2>
         <p>
-            <span th:text="#{admin.intervention.facture.resume(${facture.numero()}, ${facture.montantTvac()})}">
+            <span th:utext="${identifiants.html(#messages.msg('admin.intervention.facture.resume', facture.numero(), facture.montantTvac()))}">
                 Facture 2026-0042, 117,98 € TVAC</span>
             <span th:unless="${facture.estAnnulee() or facture.estReglee()}" class="badge badge-en_attente"
                   th:text="#{${facture.cleStatut()}}">À régler</span>
             <span th:if="${facture.estReglee() and !facture.estAnnulee()}" class="badge badge-confirme"
                   th:text="#{facture.statut.reglee(${#temporals.format(facture.regleeLe(), 'dd/MM/yyyy')}, ${#messages.msg('encaissement.moyen.' + facture.moyen())})}">Réglée le 25/11/2026 (Espèces)</span>
             <span th:if="${facture.estAnnulee()}" class="badge badge-annule"
-                  th:text="#{facture.statut.annulee(${facture.numeroAvoir()})}">Annulée par la note de crédit AV-2026-0003</span>
+                  th:utext="${identifiants.html(#messages.msg('facture.statut.annulee', facture.numeroAvoir()))}">Annulée par la note de crédit AV-2026-0003</span>
         </p>
         <p th:unless="${facture.estAnnulee() or facture.estReglee()}"
            th:text="#{admin.intervention.facture.echeance(${#temporals.format(facture.echeance(), 'd MMMM yyyy')})}">
@@ -143,12 +213,12 @@
         <p><a th:href="@{/admin/factures/{ref}/pdf(ref=${facture.reference()})}"
               th:text="#{admin.intervention.facture.pdf}">Télécharger la facture</a></p>
         <p th:if="${facture.estAnnulee()}"><a th:href="@{/admin/avoirs/{ref}/pdf(ref=${facture.referenceAvoir()})}"
-              th:text="#{intervention.facture.avoir.pdf(${facture.numeroAvoir()})}">Télécharger la note de crédit AV-2026-0003 (PDF)</a></p>
+              th:utext="${identifiants.html(#messages.msg('intervention.facture.avoir.pdf', facture.numeroAvoir()))}">Télécharger la note de crédit AV-2026-0003 (PDF)</a></p>
         <p th:if="${facture.remboursementHorsApplication()}" class="texte-info"
            th:text="#{admin.intervention.facture.remboursement-hors-application(${#temporals.format(facture.regleeLe(), 'dd/MM/yyyy')})}">
             Facture réglée le 25/11/2026, puis annulée : le remboursement au client se fait hors de l'application.</p>
 
-        <!--/* Q-H-43 à Q-H-45 : règlement au comptoir, total TVAC en une fois, un seul moyen. */-->
+        <!--/* Règlement au comptoir, total TVAC en une fois, un seul moyen. */-->
         <form th:if="${facture.peutEtreEncaissee()}"
               th:action="@{/admin/interventions/{ref}/facture/encaissement(ref=${intervention.reference()})}"
               method="post" class="formulaire">
@@ -172,7 +242,7 @@
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.encaissement.bouton}">Enregistrer le règlement</button>
         </form>
 
-        <!--/* Q-H-43 : une erreur de saisie s'annule, avec un motif, puis le bon règlement s'enregistre. */-->
+        <!--/* Une erreur de saisie s'annule, avec un motif, puis le bon règlement s'enregistre. */-->
         <form th:if="${facture.estReglee() and !facture.estAnnulee()}"
               th:action="@{/admin/interventions/{ref}/facture/encaissement/annulation(ref=${intervention.reference()})}"
               method="post" class="formulaire formulaire-suppression"
@@ -187,7 +257,7 @@
                     th:text="#{admin.intervention.encaissement.annulation.bouton}">Annuler le règlement</button>
         </form>
 
-        <!--/* Q-H-50 : note de crédit totale, précision obligatoire, imprimée telle que saisie. */-->
+        <!--/* Note de crédit totale, précision obligatoire, imprimée telle que saisie. */-->
         <form th:unless="${facture.estAnnulee()}"
               th:action="@{/admin/interventions/{ref}/facture/annulation(ref=${intervention.reference()})}"
               method="post" class="formulaire formulaire-suppression"
@@ -200,7 +270,7 @@
                 <p id="consigne-precision" class="texte-info" th:text="#{admin.intervention.facture.annulation.consigne}">
                     Pas de donnée personnelle : ce texte figure sur une pièce comptable conservée sept ans.</p>
             </div>
-            <!--/* Q-H-46 : la note de crédit reste possible après le règlement, le remboursement se fait hors de l'application. */-->
+            <!--/* La note de crédit reste possible après le règlement, le remboursement se fait hors de l'application. */-->
             <p th:if="${facture.estReglee()}" class="texte-info" th:text="#{admin.intervention.facture.rappel-avoir-reglee}">
                 La facture est réglée : après la note de crédit, le remboursement au client se fait hors de l'application.</p>
             <button type="submit" class="lien-bouton texte-erreur"
@@ -223,12 +293,14 @@
             <tbody>
                 <!--/* Une ligne hors total (en attente ou refusée) reste affichée : c'est le
                      dossier de travail du garage, pas la facture. La classe la distingue. */-->
-                <tr th:each="l : ${intervention.lignes()}"
-                    th:classappend="${l.compteDansLeTotal()} ? null : 'ligne-hors-total'">
+                <th:block th:each="l : ${intervention.lignes()}">
+                <tr th:classappend="${l.compteDansLeTotal()} ? null : 'ligne-hors-total'">
                     <td th:text="#{'historique.type.' + ${l.type()}}">Prestation</td>
                     <td>
                         <span th:text="${l.libelle()}">Vidange</span>
-                        <!--/* Calculée à l'affichage (Q-H-30) : elle disparaît quand le stock
+                        <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
+                        <small th:if="${l.payeeEnLigne()}" th:text="#{ligne.payee-en-ligne}">payée en ligne</small>
+                        <!--/* Calculée à l'affichage : elle disparaît quand le stock
                              saisi couvre les interventions ouvertes. */-->
                         <span th:if="${l.aCommander()}" class="badge badge-en_attente"
                               th:text="#{admin.intervention.ligne.a-commander}">À commander</span>
@@ -238,13 +310,68 @@
                     <td th:text="${l.prixUnitaireHtva()}">49,00 €</td>
                     <td th:text="${l.totalHtva()}">49,00 €</td>
                     <td>
-                        <form th:if="${intervention.estEditable()}"
+                        <!--/* Pas de retrait pour une ligne payée en ligne : le client l'a payée, sa
+                             facture la porte. Elle se défait par l'annulation de la commande. */-->
+                        <form th:if="${intervention.estEditable() and !l.payeeEnLigne()}"
                               th:action="@{/admin/interventions/{ref}/lignes/{id}/supprimer(ref=${intervention.reference()},id=${l.id()})}"
                               method="post">
                             <button type="submit" class="lien-bouton texte-erreur" th:text="#{admin.intervention.ligne.retirer}">Retirer</button>
                         </form>
                     </td>
                 </tr>
+                <!--/* Pièces comprises dans le prix d'un forfait dont le garage fournit les pièces
+                     (V77). Non facturées et absentes de la facture, elles sortent du stock à la
+                     clôture. Le garage les ajuste jusque-là au travail réellement fait. */-->
+                <tr th:if="${l.porteDesPiecesIncluses()}" class="ligne-incluses" th:id="'incluses-' + ${l.id()}">
+                    <td></td>
+                    <td colspan="6">
+                        <p class="mention-pieces" th:text="#{admin.intervention.incluses.titre}">Pièces incluses, non facturées</p>
+                        <p th:if="${#lists.isEmpty(l.piecesIncluses())}" class="aide"
+                           th:text="#{admin.intervention.incluses.aucune}">Aucune pièce incluse.</p>
+                        <ul class="liste-simple" th:unless="${#lists.isEmpty(l.piecesIncluses())}">
+                            <li th:each="p : ${l.piecesIncluses()}">
+                                <!--/* La quantité se lit dans le champ qui la modifie : le libellé seul tant
+                                     que le dossier est modifiable, « libellé : quantité » ensuite. */-->
+                                <span th:text="${intervention.estEditable()} ? ${p.libelle()} : #{admin.intervention.incluses.ligne(${p.libelle()}, ${p.quantite()})}">Filtre à huile</span>
+                                <span th:if="${p.aCommander()}" class="badge badge-en_attente"
+                                      th:text="#{admin.intervention.ligne.a-commander}">À commander</span>
+                                <form th:if="${intervention.estEditable()}" class="formulaire-en-ligne" method="post"
+                                      th:action="@{/admin/interventions/{ref}/lignes/{id}/pieces-incluses(ref=${intervention.reference()},id=${l.id()})}">
+                                    <input type="hidden" name="piece" th:value="${p.referencePiece()}">
+                                    <label class="visuellement-cache" th:for="'quantite-' + ${l.id()} + '-' + ${p.referencePiece()}"
+                                           th:text="#{admin.intervention.incluses.quantite(${p.libelle()})}">Quantité de Filtre à huile</label>
+                                    <input type="number" name="quantite" min="1" required
+                                           class="form-control form-control-sm champ-court"
+                                           th:id="'quantite-' + ${l.id()} + '-' + ${p.referencePiece()}" th:value="${p.quantite()}">
+                                    <button type="submit" class="lien-bouton" th:text="#{admin.intervention.incluses.modifier}">Modifier</button>
+                                </form>
+                                <form th:if="${intervention.estEditable()}" class="formulaire-en-ligne" method="post"
+                                      th:action="@{/admin/interventions/{ref}/lignes/{id}/pieces-incluses/{piece}/retirer(ref=${intervention.reference()},id=${l.id()},piece=${p.referencePiece()})}">
+                                    <button type="submit" class="lien-bouton texte-erreur"
+                                            th:attr="aria-label=#{admin.intervention.incluses.retirer.aria(${p.libelle()})}"
+                                            th:text="#{admin.intervention.ligne.retirer}">Retirer</button>
+                                </form>
+                            </li>
+                        </ul>
+                        <form th:if="${intervention.estEditable()}" class="formulaire-en-ligne" method="post"
+                              th:action="@{/admin/interventions/{ref}/lignes/{id}/pieces-incluses(ref=${intervention.reference()},id=${l.id()})}">
+                            <label th:for="'incluse-piece-' + ${l.id()}" th:text="#{admin.intervention.incluses.ajout}">Ajouter une pièce incluse</label>
+                            <select name="piece" required class="form-select form-select-sm"
+                                    th:id="'incluse-piece-' + ${l.id()}">
+                                <option value="" th:text="#{rdv.formulaire.choisir}">Choisissez</option>
+                                <option th:each="p : ${pieces}" th:value="${p.reference()}"
+                                        th:text="#{admin.intervention.ajout-piece.option(${p.libelle()}, ${p.stock()})}">Filtre à huile (en stock : 3)</option>
+                            </select>
+                            <label class="visuellement-cache" th:for="'incluse-quantite-' + ${l.id()}"
+                                   th:text="#{intervention.suivi.quantite}">Quantité</label>
+                            <input type="number" name="quantite" min="1" value="1" required
+                                   class="form-control form-control-sm champ-court"
+                                   th:id="'incluse-quantite-' + ${l.id()}">
+                            <button type="submit" class="lien-bouton" th:text="#{admin.intervention.ajout.bouton}">Ajouter</button>
+                        </form>
+                    </td>
+                </tr>
+                </th:block>
             </tbody>
             <tfoot>
                 <tr>
@@ -253,8 +380,20 @@
                     <td></td>
                 </tr>
                 <tr>
-                    <td colspan="5"><strong th:text="#{admin.intervention.total-facturable-tvac}">Total facturable TVAC</strong></td>
+                    <td colspan="5"><strong th:text="#{admin.intervention.total-facturable-tvac}">Total des travaux TVAC</strong></td>
                     <td th:text="${intervention.totalTvac()}">59,29 €</td>
+                    <td></td>
+                </tr>
+                <!--/* Dossier né d'une commande payée : ce total compte des travaux déjà facturés
+                     par la commande. Le garage lit ici ce qui reste à facturer à la clôture. */-->
+                <tr th:if="${partPayeeEnLigne != null}">
+                    <td colspan="5" th:text="#{admin.intervention.total-paye-en-ligne}">Déjà payé en ligne</td>
+                    <td th:text="${partPayeeEnLigne.dejaPayee()}">59,29 €</td>
+                    <td></td>
+                </tr>
+                <tr th:if="${partPayeeEnLigne != null}">
+                    <td colspan="5"><strong th:text="#{admin.intervention.total-reste-a-facturer}">Reste à facturer TVAC</strong></td>
+                    <td th:text="${partPayeeEnLigne.resteAFacturer()}">0,00 €</td>
                     <td></td>
                 </tr>
             </tfoot>
@@ -278,7 +417,7 @@
             </div>
             <div class="champ">
                 <label for="quantite" th:text="#{intervention.suivi.quantite}">Quantité</label>
-                <!--/* Décimale pour une prestation à l'heure, au centième (Q-H-37). Le domaine
+                <!--/* Décimale pour une prestation à l'heure, au centième. Le domaine
                      refuse une quantité décimale pour un forfait. */-->
                 <input type="number" id="quantite" name="quantite" min="0.01" step="0.01" value="1" required
                        aria-describedby="aide-quantite">
@@ -286,6 +425,10 @@
                     En unités entières pour un forfait, en heures pour une prestation à l'heure (1,5 pour une heure et demie).
                 </p>
             </div>
+            <!--/* Pièces fournies présélectionnées : le garage saisit ce qu'il a convenu avec le
+                 client. Le choix est ignoré pour une prestation qui ne propose pas la pose seule. */-->
+            <fieldset th:replace="~{fragments/choix-pieces :: boutons(nom='choix', idGroupe='choix-pieces',
+                    legende=#{choix-pieces.legende-admin}, article=null, choisi='FOURNIES_PAR_GARAGE', erreur=null)}"></fieldset>
             <button type="submit" class="btn-cta" th:text="#{admin.intervention.ajout.bouton}">Ajouter</button>
         </form>
 
@@ -322,6 +465,77 @@
             Aucun ajout tant que le client n'a pas répondu sur le dépassement en cours.
         </span>
     </p>
+
+    <!--/* Clôture, après les lignes et les formulaires d'ajout : le garage relit le travail
+         avant de le clore. Le kilométrage et le numéro de châssis se lisent sur le véhicule, que le
+         garage a devant lui : tout document remis pour des travaux doit porter les deux
+         (arrêté royal du 30 septembre 2004, art. 1). Exigés de toute clôture. Le châssis
+         connu est prérempli et reste corrigeable. La case de confirmation n'apparaît
+         qu'après le refus d'un relevé inférieur au précédent. */-->
+    <!--/* La clôture émet la facture d'atelier et décompte le stock, sans retour possible :
+         confirmation.js la fait confirmer, comme l'annulation du dossier. */-->
+    <form th:if="${intervention.peutTerminer()}"
+          th:action="@{/admin/interventions/{ref}/terminer(ref=${intervention.reference()})}"
+          method="post" class="formulaire formulaire-suppression" aria-labelledby="titre-admin-cloture"
+          th:data-message="#{admin.intervention.cloture.confirmation(${intervention.numero()})}">
+        <h2 id="titre-admin-cloture" th:text="#{admin.intervention.cloture.titre}">Clôture</h2>
+        <p class="texte-info" th:text="#{admin.intervention.cloture.aide}">
+            Les documents remis au client portent le kilométrage relevé et le numéro de châssis.</p>
+        <div class="champ">
+            <label for="kilometrage-releve" th:text="#{admin.intervention.cloture.kilometrage}">Kilométrage relevé au compteur</label>
+            <input type="text" inputmode="numeric" id="kilometrage-releve" name="kilometrage" maxlength="9"
+                   autocomplete="off" th:value="${kilometrageSaisi}" required
+                   th:attr="aria-describedby=${cloture.dernierKilometrage() != null} ? 'aide-kilometrage-releve'">
+            <p id="aide-kilometrage-releve" class="texte-info" th:if="${cloture.dernierKilometrage() != null}"
+               th:text="#{admin.intervention.cloture.kilometrage.connu(${#numbers.formatInteger(cloture.dernierKilometrage(), 1, 'WHITESPACE')})}">
+                Dernier kilométrage connu : 120 000 km.</p>
+        </div>
+        <div class="champ">
+            <label for="numero-chassis-releve" th:text="#{admin.intervention.cloture.chassis}">Numéro de châssis</label>
+            <input type="text" id="numero-chassis-releve" name="numeroChassis" maxlength="20" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false"
+                   th:value="${chassisSaisi != null ? chassisSaisi : cloture.chassisConnu()}" required>
+        </div>
+        <!--/* Sans « required » : le garage peut aussi corriger le kilométrage. Le navigateur
+             exigerait la case même pour une valeur qui ne recule plus. Le serveur, lui, ne
+             la demande que si le relevé reste inférieur au précédent. */-->
+        <p th:if="${releveAConfirmer}">
+            <input type="checkbox" id="confirme-releve-inferieur" name="confirmeReleveInferieur" value="true">
+            <label for="confirme-releve-inferieur" th:text="#{admin.intervention.cloture.confirmer-releve}">
+                Je confirme le kilométrage relevé, inférieur au dernier relevé.</label>
+        </p>
+        <!--/* Même règle pour un numéro de châssis qui remplace celui du véhicule : la case ne
+             s'affiche qu'après le refus qui la demande, et le serveur seul l'exige. */-->
+        <p th:if="${chassisAConfirmer != null}">
+            <input type="checkbox" id="confirme-chassis-remplace" name="confirmeChassisRemplace" value="true">
+            <label for="confirme-chassis-remplace"
+                   th:text="#{admin.intervention.cloture.confirmer-chassis(${chassisAConfirmer})}">
+                Je confirme remplacer le numéro de châssis WVWZZZ1KZ12345678 du véhicule par celui saisi.</label>
+        </p>
+        <button type="submit" class="btn-cta" th:text="#{admin.intervention.action.terminer}">Terminer</button>
+    </form>
+
+    <!--/* Un seul fil par dossier : celui du dossier, ou celui que le client a ouvert sur son
+         rendez-vous avant l'ouverture du dossier. Le garage peut aussi l'ouvrir d'ici. */-->
+    <section aria-labelledby="titre-echange">
+        <h3 id="titre-echange" th:text="#{admin.intervention.echange.titre}">Échange avec le client</h3>
+        <p th:if="${filDuDossier != null}">
+            <a th:href="@{/admin/messages/{ref}(ref=${filDuDossier})}" th:text="#{admin.intervention.echange.voir}">Voir l'échange avec le client</a>
+        </p>
+        <form th:if="${filDuDossier == null}"
+              th:action="@{/admin/interventions/{ref}/message(ref=${intervention.reference()})}"
+              method="post" class="formulaire">
+            <div class="champ">
+                <label for="echange-sujet" th:text="#{messagerie.sujet}">Sujet</label>
+                <input type="text" id="echange-sujet" name="sujet" maxlength="150" th:value="${sujetDuFil}">
+            </div>
+            <div class="champ">
+                <label for="echange-corps" th:text="#{admin.intervention.echange.message}">Message au client</label>
+                <textarea id="echange-corps" name="corps" rows="4" maxlength="4000"></textarea>
+            </div>
+            <p><button type="submit" class="btn btn-outline-primary" th:text="#{admin.intervention.echange.ecrire}">Écrire au client</button></p>
+        </form>
+    </section>
 
     <div th:if="${intervention.estEditable()}">
         <h3 th:text="#{admin.intervention.commentaire.titre}">Commentaire pour le client</h3>

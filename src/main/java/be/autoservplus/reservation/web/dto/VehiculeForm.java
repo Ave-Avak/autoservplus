@@ -4,9 +4,9 @@ import be.autoservplus.reservation.domain.Motorisation;
 import jakarta.validation.constraints.*;
 
 /**
- * Donnees saisies aux formulaires d ajout et de modification d un vehicule.
+ * Données saisies aux formulaires d'ajout et de modification d'un véhicule.
  *
- * <p>La plaque n est renseignee qu a l ajout : elle identifie le vehicule et n est pas
+ * <p>La plaque n'est renseignée qu'à l'ajout : elle identifie le véhicule et n'est pas
  * modifiable ensuite.</p>
  */
 public class VehiculeForm {

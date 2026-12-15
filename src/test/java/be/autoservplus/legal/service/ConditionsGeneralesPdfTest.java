@@ -13,6 +13,7 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -29,7 +30,7 @@ class ConditionsGeneralesPdfTest {
             "Rue de l'Atelier", "12", "1000", "Bruxelles", "Belgique",
             "0123.456.789", "RPM Bruxelles", "BE0123456789", "BE68 5390 0754 7034",
             "+32 2 000 00 00", "garage@demo.test");
-    private static final Instant EFFET = Instant.parse("2026-11-17T10:00:00Z");
+    private static final LocalDate EFFET = LocalDate.of(2026, 11, 17);
     private static final Instant ACCEPTATION = Instant.parse("2026-11-18T09:30:00Z");
     private static final String TEXTE = String.join("\n",
             "Conditions générales de vente",

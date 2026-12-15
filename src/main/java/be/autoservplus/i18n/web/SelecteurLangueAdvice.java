@@ -13,32 +13,32 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.Locale;
 
 /**
- * Expose a toutes les vues les liens du selecteur de langue (F6).
+ * Expose à toutes les vues les liens du sélecteur de langue (F6).
  *
  * <p>Un {@code @ControllerAdvice} <b>sans restriction de type</b>, contrairement aux
- * compteurs de panier et de notifications qui sont volontairement bornes : ceux-la
- * n ont de sens que dans un parcours, alors que le choix de la langue doit etre
- * offert sur chaque page. Un ecran oublie serait un cul-de-sac linguistique. On
- * pourrait y arriver en neerlandais et ne plus pouvoir en changer.</p>
+ * compteurs de panier et de notifications qui sont volontairement bornés : ceux-là
+ * n'ont de sens que dans un parcours, alors que le choix de la langue doit être
+ * offert sur chaque page. Un écran oublie serait un cul-de-sac linguistique. On
+ * pourrait y arriver en néerlandais et ne plus pouvoir en changer.</p>
  *
- * <p>Les adresses sont construites <b>au serveur</b> et non ecrites dans le gabarit,
- * pour une raison que le bandeau cookies a deja rencontree : la chaine de requete
- * doit etre conservee. Un lien ecrit {@code href="?lang=nl"} depuis une liste
- * filtree ou paginee renverrait sur la premiere page non filtree, changer de langue
+ * <p>Les adresses sont construites <b>au serveur</b> et non écrites dans le gabarit,
+ * pour une raison que le bandeau cookies a déjà rencontrée : la chaîne de requête
+ * doit être conservée. Un lien écrit {@code href="?lang=nl"} depuis une liste
+ * filtrée ou paginée renverrait sur la première page non filtrée, changer de langue
  * ferait perdre sa place au visiteur.</p>
  *
  * <p>Aucun risque de redirection ouverte : ces adresses ne servent pas de cible de
- * redirection, elles pointent la page courante, et elles sont derivees de la requete
- * elle-meme et non d un parametre recopie.</p>
+ * redirection, elles pointent la page courante, et elles sont dérivées de la requête
+ * elle-même et non d'un paramètre recopié.</p>
  */
 @ControllerAdvice
 public class SelecteurLangueAdvice {
 
     /**
-     * Une langue proposee au selecteur.
+     * Une langue proposée au sélecteur.
      *
-     * @param code    etiquette de langue, employee pour {@code lang} et la cle i18n
-     * @param cle     cle du libelle, ecrit dans sa propre langue et non traduit
+     * @param code    etiquette de langue, employée pour {@code lang} et la clé i18n
+     * @param cle     clé du libellé, écrit dans sa propre langue et non traduit
      * @param adresse page courante, dans cette langue
      * @param active  vrai pour la langue actuellement rendue
      */
@@ -59,10 +59,10 @@ public class SelecteurLangueAdvice {
     }
 
     /**
-     * Page courante avec le parametre de langue remplace. Le parametre est
-     * <b>remplace</b> et non ajoute : sans cela, trois clics successifs produiraient
-     * {@code ?lang=fr&lang=nl&lang=en}, dont seule la premiere valeur serait lue.
-     * Le selecteur cesserait de fonctionner apres le premier usage.
+     * Page courante avec le paramètre de langue remplacé. Le paramètre est
+     * <b>remplacé</b> et non ajouté : sans cela, trois clics successifs produiraient
+     * {@code ?lang=fr&lang=nl&lang=en}, dont seule la première valeur serait lue.
+     * Le sélecteur cesserait de fonctionner après le premier usage.
      */
     private String pageCouranteEn(HttpServletRequest requete, String code) {
         try {
@@ -72,9 +72,9 @@ public class SelecteurLangueAdvice {
                     .build()
                     .toUriString();
         } catch (IllegalArgumentException chaineIllisible) {
-            // La chaine de requete vient du client : une valeur mal encodee ne doit
-            // pas faire echouer le rendu de TOUTES les pages. Le lien perd alors les
-            // parametres, ce qui degrade le confort sans casser la fonction.
+            // La chaîne de requête vient du client : une valeur mal encodée ne doit
+            // pas faire échouer le rendu de TOUTES les pages. Le lien perd alors les
+            // paramètres, ce qui dégrade le confort sans casser la fonction.
             return PageCourante.chemin(requete)
                     + "?" + InternationalisationConfig.PARAMETRE_LANGUE + "=" + code;
         }

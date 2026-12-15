@@ -6,19 +6,26 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Passerelle Mollie : UNIQUE point de contact avec l'API du prestataire
@@ -64,10 +71,10 @@ public class MollieGateway implements PrestatairePaiement {
     /**
      * Moyens proposés sur la page de paiement, quel que soit le réglage du profil
      * Mollie. Le job RM-21 attend le statut définitif d'un paiement qu'il ne peut pas
-     * annuler, et son plafond d'attente vient de l'expiration de ces deux moyens
+     * annuler, et sa limite haute vient de l'expiration de ces deux moyens
      * (carte 15 minutes, Bancontact une heure, documentation Mollie, « Handling payment
      * status »). Un virement expirerait après douze jours : ajouter un moyen ici
-     * suppose de revoir {@code ExpirationCommandesJob.ATTENTE_MAXIMALE}.
+     * suppose de revoir {@code ExpirationCommandesJob.LIMITE_HAUTE}.
      */
     static final List<String> MOYENS_PROPOSES = List.of("bancontact", "creditcard");
 
@@ -213,15 +220,33 @@ public class MollieGateway implements PrestatairePaiement {
             throw new PrestataireIndisponibleException(
                     "Reponse de relecture sans statut pour " + referencePrestataire + ".");
         }
-        // Mollie ne rend la page de paiement que pour un paiement « open » : c'est elle
-        // que la reprise d'une tentative ouverte renvoie au membre.
+        // Mollie ne rend la page de paiement que pour un paiement « open », et plus du tout
+        // après un premier essai manqué, alors que le paiement reste ouvert (rejeu en mode
+        // test du 4 décembre 2026). La reprise se rabat alors sur l'adresse gardée à la
+        // création.
         return etat(reponse);
     }
 
     private EtatPaiement etat(PaiementMollie reponse) {
         // isCancelable est omis d'un paiement clos : absent vaut non.
         return new EtatPaiement(projeter(reponse.status()), reponse.method(),
-                reponse.urlDePaiement(), Boolean.TRUE.equals(reponse.annulable()));
+                reponse.urlDePaiement(), Boolean.TRUE.equals(reponse.annulable()),
+                instant(reponse.expiresAt()));
+    }
+
+    /**
+     * L'expiration ne sert qu'à renseigner le membre : une date illisible vaut une date
+     * absente, et ne fait pas échouer la relecture d'un statut par ailleurs lisible.
+     */
+    private static Instant instant(String dateIso) {
+        if (dateIso == null || dateIso.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(dateIso).toInstant();
+        } catch (DateTimeParseException illisible) {
+            return null;
+        }
     }
 
     // --- annulation -------------------------------------------------------------------
@@ -234,7 +259,7 @@ public class MollieGateway implements PrestatairePaiement {
     @Override
     public EtatPaiement annuler(String referencePrestataire) {
         PaiementMollie reponse = appeler(() -> {
-            var requete = client.method(org.springframework.http.HttpMethod.DELETE)
+            var requete = client.method(HttpMethod.DELETE)
                     .uri("/payments/{id}", referencePrestataire);
             if (proprietes.exigeContexteOrganisation()) {
                 // Pour cet appel, Mollie lit le mode test dans le corps, pas dans l'URL.
@@ -250,10 +275,10 @@ public class MollieGateway implements PrestatairePaiement {
         return etat(reponse);
     }
 
-    private java.util.Optional<Boolean> modeTestEventuel() {
+    private Optional<Boolean> modeTestEventuel() {
         return proprietes.exigeContexteOrganisation()
-                ? java.util.Optional.of(proprietes.modeTest())
-                : java.util.Optional.empty();
+                ? Optional.of(proprietes.modeTest())
+                : Optional.empty();
     }
 
     /**
@@ -316,12 +341,46 @@ public class MollieGateway implements PrestatairePaiement {
                     "Montant rembourse different du montant demande.");
         }
         // Un Refund Mollie naît « pending » et ne devient « refunded » qu'après
-        // exécution bancaire. Le contrat de PrestatairePaiement suppose une réponse
-        // synchrone : l'acceptation du Refund vaut ici engagement. Le passage à
-        // l'asynchrone (webhook de remboursement, statut intermédiaire sur paiement)
-        // reste pour la V2, et il ne se résout pas dans ce fichier. Le contrat synchrone
-        // tient parce que Mollie accepte le Refund sur-le-champ.
+        // exécution bancaire. L'acceptation vaut ici remboursement. Un échec ultérieur
+        // (« failed », compte du client clôturé) arrive par la notification du paiement, qui
+        // relit les remboursements (lireRemboursements) : le paiement passe alors
+        // REMBOURSEMENT_ECHOUE et le garage rembourse par virement (V1003).
         return new RemboursementCree(reponse.id());
+    }
+
+    /**
+     * Remboursements du paiement : {@code GET /v2/payments/{id}/refunds}
+     * (docs.mollie.com/référence/list-refunds). Une page suffit : un paiement n'a ici qu'un
+     * remboursement, total, et la page par défaut en rend cinquante.
+     */
+    @Override
+    public List<EtatRemboursement> lireRemboursements(String referencePrestataire) {
+        ListeRemboursementsMollie reponse = appeler(() -> client.get()
+                        .uri(constructeur -> constructeur.path("/payments/{id}/refunds")
+                                .queryParamIfPresent("testmode", modeTestEventuel())
+                                .build(referencePrestataire))
+                        .retrieve()
+                        .body(ListeRemboursementsMollie.class),
+                "relecture des remboursements du paiement");
+        if (reponse == null || reponse.embarques() == null || reponse.embarques().refunds() == null) {
+            return List.of();
+        }
+        return reponse.embarques().refunds().stream()
+                .map(remboursement -> new EtatRemboursement(remboursement.id(),
+                        projeterRemboursement(remboursement.status())))
+                .toList();
+    }
+
+    /** Statuts d'un Refund (docs.mollie.com/docs/refunds). Un statut inconnu remonte, comme pour un paiement. */
+    private static EtatRemboursement.Statut projeterRemboursement(String statutMollie) {
+        return switch (statutMollie == null ? "" : statutMollie) {
+            case "queued", "pending", "processing" -> EtatRemboursement.Statut.EN_COURS;
+            case "refunded" -> EtatRemboursement.Statut.EFFECTUE;
+            case "failed" -> EtatRemboursement.Statut.ECHOUE;
+            case "canceled" -> EtatRemboursement.Statut.ANNULE;
+            default -> throw new PrestataireIndisponibleException(
+                    "Statut de remboursement inconnu du prestataire : " + statutMollie);
+        };
     }
 
     // --- plomberie --------------------------------------------------------------------
@@ -352,9 +411,14 @@ public class MollieGateway implements PrestatairePaiement {
      * ailleurs. Le message est donc journalisable tel quel. C'est l'affichage à
      * l'écran, lui, qui reste interdit.</p>
      */
-    private <T> T appeler(java.util.function.Supplier<T> appel, String operation) {
+    private <T> T appeler(Supplier<T> appel, String operation) {
         try {
             return appel.get();
+        } catch (HttpClientErrorException refus) {
+            // Réponse 4xx : le prestataire a lu la demande et l'a refusée. Réessayer n'y
+            // changerait rien, l'écran ne doit pas le proposer. Le statut seul.
+            throw new PrestataireRefusException("Refus du prestataire de paiement (" + operation
+                    + ", HTTP " + refus.getStatusCode().value() + ").", refus);
         } catch (RestClientException echec) {
             throw new PrestataireIndisponibleException(
                     "Echec de l appel au prestataire de paiement (" + operation + ").", echec);
@@ -378,6 +442,7 @@ public class MollieGateway implements PrestatairePaiement {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PaiementMollie(String id, String status, String method, MontantMollie amount,
                           @JsonProperty("isCancelable") Boolean annulable,
+                          String expiresAt,
                           @JsonProperty("_links") LiensMollie links) {
 
         /** URL de la page de paiement, absente des paiements déjà aboutis. */
@@ -388,5 +453,13 @@ public class MollieGateway implements PrestatairePaiement {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record RemboursementMollie(String id, String status, MontantMollie amount) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RemboursementsEmbarques(List<RemboursementMollie> refunds) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ListeRemboursementsMollie(@JsonProperty("_embedded") RemboursementsEmbarques embarques) {
     }
 }

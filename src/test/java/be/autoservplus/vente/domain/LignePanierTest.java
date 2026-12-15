@@ -12,16 +12,17 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Immuabilite d une ligne rattachee a une commande : piece comptable, elle ne se
- * modifie plus et ne se supprime plus. La garde vit dans l ENTITE, pas dans une
- * convention d appel. Le scenario adverse est celui de la transaction de
- * conversion : la collection du panier n est pas purgee en session, un appelant y
- * tient donc encore la ligne deplacee. Chaque chemin doit se heurter a la garde.
+ * Immuabilité d'une ligne rattachée à une commande : pièce comptable, elle ne se
+ * modifie plus et ne se supprime plus. La garde vit dans l'ENTITÉ, pas dans une
+ * convention d'appel. Le scénario adverse est celui de la transaction de
+ * conversion : la collection du panier n'est pas purgée en session, un appelant y
+ * tient donc encore la ligne déplacée. Chaque chemin doit se heurter à la garde.
  */
 @DisplayName("LignePanier : immuabilite apres rattachement a une commande")
 class LignePanierTest {
@@ -72,16 +73,16 @@ class LignePanierTest {
                 new BigDecimal("39.98"), new BigDecimal("8.40"), new BigDecimal("48.38"),
                 Instant.parse("2026-09-14T10:00:00Z"));
 
-        assertThatThrownBy(() -> autre.reprendreLignes(java.util.List.of(ligne)))
+        assertThatThrownBy(() -> autre.reprendreLignes(List.of(ligne)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("immuable");
         assertThat(ligne.getCommande()).isSameAs(commande);
     }
 
     /**
-     * Chemin adverse realiste : dans la transaction de conversion, la collection du
-     * panier contient encore la ligne deplacee. La modifier via l agregat doit
-     * echouer sur la garde de l entite, pas reussir en silence.
+     * Chemin adverse réaliste : dans la transaction de conversion, la collection du
+     * panier contient encore la ligne déplacée. La modifier via l'agrégat doit
+     * échouer sur la garde de l'entité, pas reussir en silence.
      */
     @Test
     @DisplayName("via l'agregat panier encore en memoire : la modification echoue aussi")

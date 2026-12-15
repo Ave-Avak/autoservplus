@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.context.support.StaticMessageSource;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -15,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Anonymisation du compte (F23, article 17 RGPD) : ce que l entite garantit
- * elle-meme, sans service ni base.
+ * Anonymisation du compte (F23, article 17 RGPD) : ce que l'entité garantit
+ * elle-même, sans service ni base.
  */
 @DisplayName("Utilisateur : anonymisation")
 class AnonymisationUtilisateurTest {
@@ -63,8 +67,8 @@ class AnonymisationUtilisateurTest {
     void pasDeSuppressionLogique() {
         marie.anonymiser(JETON, HACHAGE, MAINTENANT);
 
-        // Le @SQLRestriction de l entite masquerait la ligne, et une facture
-        // conservee sept ans ne pourrait plus resoudre son titulaire.
+        // Le @SQLRestriction de l'entité masquerait la ligne, et une facture
+        // conservée sept ans ne pourrait plus résoudre son titulaire.
         assertThat(marie.estSupprime()).isFalse();
         assertThat(marie.getDeletedAt()).isNull();
     }
@@ -74,15 +78,15 @@ class AnonymisationUtilisateurTest {
     void marqueurLisible() {
         marie.anonymiser(JETON, HACHAGE, MAINTENANT);
 
-        // nom et prenom portent @NotBlank : une chaine vide echouerait a la
-        // validation. Le couple retenu compose exactement ce qu affichent les
-        // ecrans qui lisent encore ce compte par relation.
+        // nom et prénom portent @NotBlank : une chaîne vide échouerait à la
+        // validation. Le couple retenu compose exactement ce qu'affichent les
+        // écrans qui lisent encore ce compte par relation.
         assertThat(marie.getPrenom()).isNotBlank();
         assertThat(marie.getNom()).isNotBlank();
         assertThat(marie.nomComplet()).isEqualTo("Client supprimé");
-        // pays est NOT NULL : marqueur d absence, PAS un pays de substitution.
-        // Reecrire « Belgique » n anonymiserait pas, cela affirmerait une residence
-        // peut-etre fausse sur un dossier que la personne ne peut plus corriger.
+        // pays est NOT NULL : marqueur d'absence, PAS un pays de substitution.
+        // Réécrire « Belgique » n'anonymiserait pas, cela affirmerait une residence
+        // peut-être fausse sur un dossier que la personne ne peut plus corriger.
         assertThat(marie.getPays())
                 .isEqualTo(Utilisateur.PAYS_ANONYME)
                 .isNotEqualTo("Belgique")
@@ -101,8 +105,8 @@ class AnonymisationUtilisateurTest {
 
         marie.anonymiser(JETON, HACHAGE, MAINTENANT);
 
-        // Apres, le marqueur dans la langue du document : une facture regeneree pour
-        // un client neerlandophone ne doit pas afficher « Client supprime ».
+        // Après, le marqueur dans la langue du document : une facture régénérée pour
+        // un client néerlandophone ne doit pas afficher « Client supprimé ».
         assertThat(marie.nomComplet(messages, Locale.of("nl"))).isEqualTo("Verwijderde klant");
         assertThat(marie.nomComplet(messages, Locale.FRENCH)).isEqualTo("Client supprimé");
     }
@@ -110,14 +114,14 @@ class AnonymisationUtilisateurTest {
     @Test
     @DisplayName("le marqueur stocke et la valeur francaise de la cle ne peuvent pas diverger")
     void marqueurStockeCoherentAvecLaCle() throws Exception {
-        // Le marqueur existe sous deux formes : les constantes stockees en base, que
-        // nomComplet() compose pour le back-office, et la cle i18n que resolvent les
-        // documents. Ce test interdit qu elles s ecartent l une de l autre.
+        // Le marqueur existe sous deux formes : les constantes stockées en base, que
+        // nomComplet() compose pour le back-office, et la clé i18n que résolvent les
+        // documents. Ce test interdit qu'elles s'écartent l'une de l'autre.
         Properties fr = new Properties();
-        try (var flux = new java.io.InputStreamReader(
-                java.nio.file.Files.newInputStream(
-                        java.nio.file.Path.of("src/main/resources/i18n/messages.properties")),
-                java.nio.charset.StandardCharsets.UTF_8)) {
+        try (var flux = new InputStreamReader(
+                Files.newInputStream(
+                        Path.of("src/main/resources/i18n/messages.properties")),
+                StandardCharsets.UTF_8)) {
             fr.load(flux);
         }
 
@@ -137,7 +141,7 @@ class AnonymisationUtilisateurTest {
 
         marie.anonymiser(JETON, HACHAGE, MAINTENANT);
 
-        // Donnees comportementales, pas comptables : elles partent avec le reste.
+        // Données comportementales, pas comptables : elles partent avec le reste.
         assertThat(marie.getDerniereConnexion()).isNull();
         assertThat(marie.getTentativesEchouees()).isZero();
         assertThat(marie.getPremierEchecLe()).isNull();
@@ -164,7 +168,7 @@ class AnonymisationUtilisateurTest {
                 "Garage", "Admin", TypeUtilisateur.ADMINISTRATEUR);
 
         // decide_par sur demande_annulation, auteur_id sur les historiques : vider
-        // ces comptes romprait la tracabilite des decisions du garage.
+        // ces comptes romprait la traçabilité des décisions du garage.
         assertThatThrownBy(() -> admin.anonymiser(JETON, HACHAGE, MAINTENANT))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("administrateur");
@@ -172,14 +176,14 @@ class AnonymisationUtilisateurTest {
     }
 
     /**
-     * <b>Le piege que l ajout de SUPER_ADMINISTRATEUR a failli ouvrir.</b> La garde
-     * reposait sur {@code typeUtilisateur == ADMINISTRATEUR}, egalite stricte : une
-     * troisieme valeur d enumeration l aurait rendue fausse pour le compte le PLUS
-     * sensible du systeme, celui qui cree, suspend et reactive les autres
-     * administrateurs. Rien n aurait casse : la garde aurait simplement cesse de
-     * couvrir ce cas, en silence. Elle repose desormais sur
-     * {@code TypeUtilisateur.estPrivilegie()}, et ce cas echoue si quelqu un revient a
-     * une egalite.
+     * <b>Le piège que l'ajout de SUPER_ADMINISTRATEUR a failli ouvrir.</b> La garde
+     * reposait sur {@code typeUtilisateur == ADMINISTRATEUR}, égalité stricte : une
+     * troisième valeur d'énumération l'aurait rendue fausse pour le compte le PLUS
+     * sensible du système, celui qui crée, suspend et réactive les autres
+     * administrateurs. Rien n'aurait cassé : la garde aurait simplement cessé de
+     * couvrir ce cas, en silence. Elle repose désormais sur
+     * {@code TypeUtilisateur.estPrivilegie()}, et ce cas échoue si quelqu'un revient à
+     * une égalité.
      */
     @Test
     @DisplayName("un super-administrateur ne s'anonymise pas davantage")
@@ -194,9 +198,9 @@ class AnonymisationUtilisateurTest {
     }
 
     /**
-     * Les deux natures privilegiees sont couvertes, le membre ne l est pas : sans ce
+     * Les deux natures privilégiées sont couvertes, le membre ne l'est pas : sans ce
      * dernier point, une garde qui refuserait TOUT le monde satisferait les deux cas
-     * precedents et rendrait la suppression de compte (F23) impossible.
+     * précédents et rendrait la suppression de compte (F23) impossible.
      */
     @Test
     @DisplayName("le membre, lui, reste anonymisable")

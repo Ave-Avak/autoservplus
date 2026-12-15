@@ -23,10 +23,12 @@ import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.messagerie.domain.Conversation;
 import be.autoservplus.messagerie.domain.RoleExpediteur;
 import be.autoservplus.messagerie.repository.ConversationRepository;
+import be.autoservplus.reservation.domain.AbonnementAgenda;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.PosteAtelier;
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.reservation.repository.PosteAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
 import be.autoservplus.reservation.repository.VehiculeRepository;
@@ -46,6 +48,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -72,26 +75,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Export du droit d acces de bout en bout (F22), sur un PostgreSQL reel.
+ * Export du droit d'accès de bout en bout (F22), sur un PostgreSQL réel.
  *
  * <p>Ce que les tests unitaires ne peuvent pas prouver, et qui se joue ici :
  * <ul>
- *   <li>l <b>etancheite</b> reelle, cote SQL. Deux membres ont chacun un vehicule,
+ *   <li>l'<b>étanchéité</b> réelle, côté SQL. Deux membres ont chacun un véhicule,
  *       une commande, un rendez-vous, une intervention et un consentement. Le
- *       document produit pour l un ne doit porter aucune trace de l autre. Les
- *       bouchons d un test unitaire rendent ce qu on leur dicte. Seule une vraie
- *       requete valide les clauses {@code WHERE};</li>
- *   <li>les {@code JOIN FETCH} du module : {@code open-in-view} est desactive et
- *       les entites sont converties en objets de transfert, un chargement paresseux
- *       oublie se verrait ici.</li>
- *   <li>le rendu reel du template et la resolution des cles i18n.</li>
+ *       document produit pour l'un ne doit porter aucune trace de l'autre. Les
+ *       bouchons d'un test unitaire rendent ce qu'on leur dicte. Seule une vraie
+ *       requête valide les clauses {@code WHERE};</li>
+ *   <li>les {@code JOIN FETCH} du module : {@code open-in-view} est désactivé et
+ *       les entités sont converties en objets de transfert, un chargement paresseux
+ *       oublié se verrait ici.</li>
+ *   <li>le rendu réel du template et la résolution des clés i18n.</li>
  * </ul>
  *
  * <p>Chaque test emploie une <b>adresse distincte</b> : la limite de 24 heures vit
  * dans un composant singleton, que le rollback transactionnel de la base ne remet
- * pas a zero entre deux methodes.
+ * pas à zéro entre deux méthodes.
  *
- * <p>Les requetes fixent la locale francaise, MockMvc etant anglophone par defaut.
+ * <p>Les requêtes fixent la locale française, MockMvc étant anglophone par défaut.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -116,14 +119,16 @@ class ExportDonneesIT extends SocleIntegration {
     @Autowired private CommandeRepository commandes;
     @Autowired private PosteAtelierRepository postes;
     @Autowired private RdvRepository rdvs;
+    @Autowired private AbonnementAgendaRepository abonnementsAgenda;
     @Autowired private InterventionRepository interventions;
     @Autowired private FactureService facturation;
     @Autowired private DevisRepository devis;
     @Autowired private ConversationRepository conversations;
+    @Autowired private JdbcTemplate jdbc;
 
     private final ObjectMapper lecteur = new ObjectMapper();
 
-    /** Numero legal attribue a la facture de chaque membre, releve a la creation. */
+    /** Numéro légal attribué à la facture de chaque membre, relevé à la création. */
     private final Map<String, String> numerosFactures = new HashMap<>();
 
     private Piece plaquettes;
@@ -153,10 +158,10 @@ class ExportDonneesIT extends SocleIntegration {
     }
 
     /**
-     * Cree un membre complet : vehicule, consentement horodate avec adresse IP,
-     * commande convertie d un panier, rendez-vous et intervention. Chaque section
-     * de l export a ainsi de quoi se remplir, et de quoi fuir, si l etancheite
-     * etait defaillante.
+     * Crée un membre complet : véhicule, consentement horodaté avec adresse IP,
+     * commande convertie d'un panier, rendez-vous et intervention. Chaque section
+     * de l'export a ainsi de quoi se remplir, et de quoi fuir, si l'étanchéité
+     * était défaillante.
      */
     private Utilisateur membreComplet(String email, String motDePasse, String plaque,
                                       String marque, String numeroDossier, String ip,
@@ -179,19 +184,19 @@ class ExportDonneesIT extends SocleIntegration {
                 Instant.parse("2026-03-01T08:00:00Z")));
         commande.reprendreLignes(panier.getLignes());
         // Les lignes changent de rattachement (panier_id -> commande_id) : le flush
-        // pousse ce changement de cle etrangere avant que l'export ne relise.
+        // pousse ce changement de clé étrangère avant que l'export ne relise.
         paniers.flush();
 
-        // Commande payee puis facturee par le vrai service : la facture porte un
-        // numero legal attribue par le compteur, que le test ne fabrique pas.
+        // Commande payée puis facturée par le vrai service : la facture porte un
+        // numéro légal attribué par le compteur, que le test ne fabrique pas.
         commande.confirmerPaiement(Instant.parse("2026-03-01T08:05:00Z"));
         commandes.saveAndFlush(commande);
         numerosFactures.put(email,
                 facturation.emettrePourCommande(commande.getReference()).getNumero());
 
-        // Article laisse au panier apres la commande : une piece DIFFERENTE, sinon
-        // l'ajout retrouverait la ligne deja rattachee a la commande (la collection
-        // du panier n'est pas purgee) et se heurterait a son immuabilite comptable.
+        // Article laissé au panier après la commande : une pièce DIFFÉRENTE, sinon
+        // l'ajout retrouverait la ligne déjà rattachée à la commande (la collection
+        // du panier n'est pas purgée) et se heurterait à son immuabilité comptable.
         panier.ajouterPiece(ampoule, 3);
         paniers.flush();
 
@@ -210,9 +215,9 @@ class ExportDonneesIT extends SocleIntegration {
                 Instant.parse("2026-03-02T09:00:00Z"), LocalDate.of(2026, 3, 2), Langue.fr));
 
         // Le contexte de persistance est vide avant l'export : en production celui-ci
-        // s'execute dans sa propre transaction et relit tout depuis la base. Sans ce
-        // clear, les collections deja chargees ici (les lignes deplacees du panier
-        // vers la commande, notamment) masqueraient ce que les requetes rendent
+        // s'exécute dans sa propre transaction et relit tout depuis la base. Sans ce
+        // clear, les collections déjà chargées ici (les lignes déplacées du panier
+        // vers la commande, notamment) masqueraient ce que les requêtes rendent
         // vraiment.
         entites.flush();
         entites.clear();
@@ -249,7 +254,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .contains("Message de Volkswagen")
                 .contains("81.240.10.7")
                 .contains(numerosFactures.get("marie@exemple.be"));
-        // Rien de Jean : ni vehicule, ni dossier, ni adresse IP de consentement,
+        // Rien de Jean : ni véhicule, ni dossier, ni adresse IP de consentement,
         // ni surtout sa facture : un document comptable nominatif.
         assertThat(document)
                 .doesNotContain("2-XYZ-789").doesNotContain("Renault")
@@ -298,14 +303,14 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(devisExporte.get(0).path("lignes").size()).isEqualTo(1);
         assertThat(devisExporte.get(0).path("lignes").get(0).path("libelle").asText()).isEqualTo("Ampoule H7");
 
-        // Panier en cours : articles choisis, jamais commandes, mais detenus.
+        // Panier en cours : articles choisis, jamais commandes, mais détenus.
         JsonNode panier = donnees.path("panier_en_cours");
         assertThat(panier.path("nombre_articles").asInt()).isEqualTo(3);
         assertThat(panier.path("lignes").size()).isEqualTo(1);
         assertThat(panier.path("lignes").get(0).path("libelle").asText()).isEqualTo("Ampoule H7");
         assertThat(panier.path("lignes").get(0).path("taux_tva").decimalValue())
                 .isEqualByComparingTo("6.00");
-        // La date d'ajout vient de ligne_panier.created_at, que l'entite n'expose pas.
+        // La date d'ajout vient de ligne_panier.created_at, que l'entité n'expose pas.
         assertThat(panier.path("lignes").get(0).path("date_ajout").asText()).endsWith("Z");
         assertThat(panier.path("total_tvac").decimalValue()).isEqualByComparingTo("31.83");
 
@@ -317,8 +322,8 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(donnees.path("rendez_vous").get(0).path("prestations").size()).isEqualTo(1);
         assertThat(donnees.path("interventions").get(0).path("lignes").size()).isEqualTo(1);
 
-        // Facture : la vraie, celle du module facturation, avec le numero legal
-        // attribue par le compteur, et non un decalque de la commande payee.
+        // Facture : la vraie, celle du module facturation, avec le numéro légal
+        // attribué par le compteur, et non un décalque de la commande payée.
         JsonNode facture = donnees.path("factures").get(0);
         assertThat(facture.path("numero").asText())
                 .isEqualTo(numerosFactures.get("paul@exemple.be"))
@@ -328,10 +333,10 @@ class ExportDonneesIT extends SocleIntegration {
         assertThat(facture.path("montant_tva").decimalValue()).isEqualByComparingTo("8.40");
         assertThat(facture.path("montant_tvac").decimalValue()).isEqualByComparingTo("48.38");
         assertThat(facture.path("date_emission").asText()).endsWith("Z");
-        // Metadonnees seulement : aucun binaire, aucun chemin de fichier.
+        // Metadonnées seulement : aucun binaire, aucun chemin de fichier.
         assertThat(facture.path("pdf_archive").asBoolean()).isFalse();
 
-        // L'IP du consentement est une donnee du membre : elle sort.
+        // L'IP du consentement est une donnée du membre : elle sort.
         assertThat(donnees.path("consentements").get(0).path("adresse_ip").asText())
                 .isEqualTo("81.240.10.9");
 
@@ -345,6 +350,131 @@ class ExportDonneesIT extends SocleIntegration {
 
         assertThat(racine.path("exclusions").path("donnees_bancaires").asText())
                 .containsIgnoringCase("carte bancaire");
+    }
+
+    /**
+     * Les sept tables que l'export ne lisait pas (art. 15) : paiement, rétractation et
+     * correction du garage avec leur commande, créneau retenu comme « créneau choisi »,
+     * chronologie et journal des pièces incluses avec leur dossier, changements de statut avec
+     * le compte. L'administrateur qui a agi n'est jamais nommé.
+     */
+    @Test
+    @WithMockUser(username = "nora@exemple.be")
+    @DisplayName("paiements, rétractations, corrections, créneaux, chronologie et statuts du compte sortent, sans nommer l'administrateur")
+    void suitesDeLaCommandeDuDossierEtDuCompte() throws Exception {
+        Utilisateur nora = membreComplet("nora@exemple.be", MDP_MARIE, "5-NOR-001", "Skoda",
+                "NORA", "81.240.10.11", Instant.parse("2026-06-14T08:00:00Z"));
+        Utilisateur chef = utilisateurs.save(new Utilisateur("chef-export@exemple.be",
+                encodeur.encode(MDP_JEAN), "Garagiste", "Albertine", TypeUtilisateur.ADMINISTRATEUR));
+        utilisateurs.flush();
+        Long commande = jdbc.queryForObject("SELECT id FROM commande WHERE numero = 'CMD-NORA'", Long.class);
+        Long dossier = jdbc.queryForObject("SELECT id FROM intervention WHERE numero = 'INT-NORA'", Long.class);
+        Long vehicule = jdbc.queryForObject("SELECT id FROM vehicule WHERE plaque = '5-NOR-001'", Long.class);
+
+        jdbc.update("""
+                INSERT INTO paiement (commande_id, cle_idempotence, montant, statut, methode, reference_mollie,
+                                      date_finalisation)
+                VALUES (?, 'idem-it-nora', 48.38, 'REUSSI', 'bancontact', 'tr_IT_NORA', now())""", commande);
+        jdbc.update("""
+                INSERT INTO demande_annulation (commande_id, statut, motif_membre, motif_decision, decide_par, decide_le)
+                VALUES (?, 'REFUSEE', 'Je me suis trompé de modèle', 'Pièce déjà montée', ?, now())""",
+                commande, chef.getId());
+        jdbc.update("""
+                INSERT INTO historique_modification_commande (commande_id, champ, valeur_avant, valeur_apres, horodatage, auteur_id)
+                VALUES (?, 'DATE_REMISE', NULL, '2026-03-02', now(), ?)""", commande, chef.getId());
+        jdbc.update("""
+                INSERT INTO retenue_creneau (commande_id, vehicule_id, membre_id, poste_id, debut, fin, liberee_le, motif_liberation)
+                VALUES (?, ?, ?, ?, '2026-06-20T08:00:00Z', '2026-06-20T09:00:00Z', now(), 'PAYEE')""",
+                commande, vehicule, nora.getId(), poste.getId());
+        jdbc.update("""
+                INSERT INTO historique_statut_intervention (intervention_id, statut_avant, statut_apres, horodatage, auteur_id, motif)
+                VALUES (?, 'PLANIFIEE', 'EN_COURS', '2026-06-14T08:05:00Z', ?, NULL),
+                       (?, 'ATTENTE_VALIDATION_MEMBRE', 'EN_COURS', '2026-06-14T09:00:00Z', ?, 'ACCORD_EMAIL')""",
+                dossier, chef.getId(), dossier, nora.getId());
+        jdbc.update("""
+                INSERT INTO historique_piece_incluse (intervention_id, piece_id, evenement, quantite_avant, quantite_apres,
+                                                      horodatage, auteur_id)
+                VALUES (?, ?, 'AJOUT', NULL, 2, now(), ?)""", dossier, plaquettes.getId(), chef.getId());
+        jdbc.update("""
+                INSERT INTO historique_statut_utilisateur (utilisateur_id, statut_avant, statut_apres, horodatage, auteur_id, motif)
+                VALUES (?, 'ACTIF', 'SUSPENDU', '2026-04-01T08:00:00Z', ?, 'Impayé signalé au comptoir'),
+                       (?, 'SUSPENDU', 'ACTIF', '2026-04-02T08:00:00Z', ?, NULL)""",
+                nora.getId(), chef.getId(), nora.getId(), chef.getId());
+
+        String document = exporter(MDP_MARIE);
+        JsonNode donnees = lecteur.readTree(document).path("donnees_personnelles");
+
+        JsonNode suite = donnees.path("commandes").get(0);
+        JsonNode paiement = suite.path("paiements").get(0);
+        assertThat(paiement.path("reference_prestataire").asText()).isEqualTo("tr_IT_NORA");
+        assertThat(paiement.path("moyen").asText()).isEqualTo("bancontact");
+        assertThat(paiement.path("statut").asText()).isEqualTo("REUSSI");
+        assertThat(paiement.path("montant").decimalValue()).isEqualByComparingTo("48.38");
+        JsonNode retractation = suite.path("retractations").get(0);
+        assertThat(retractation.path("motif_membre").asText()).isEqualTo("Je me suis trompé de modèle");
+        assertThat(retractation.path("motif_decision").asText()).isEqualTo("Pièce déjà montée");
+        assertThat(retractation.path("decide_par").asText()).isEqualTo("le garage");
+        JsonNode correction = suite.path("modifications_par_le_garage").get(0);
+        assertThat(correction.path("champ").asText()).isEqualTo("DATE_REMISE");
+        assertThat(correction.path("valeur_apres").asText()).isEqualTo("2026-03-02");
+        assertThat(correction.path("auteur").asText()).isEqualTo("le garage");
+        JsonNode creneau = suite.path("creneaux_choisis").get(0);
+        assertThat(creneau.path("vehicule").asText()).isEqualTo("5-NOR-001");
+        assertThat(creneau.path("debut").asText()).isEqualTo("2026-06-20T08:00:00Z");
+        assertThat(creneau.path("motif_liberation").asText()).isEqualTo("PAYEE");
+
+        JsonNode intervention = donnees.path("interventions").get(0);
+        JsonNode chronologie = intervention.path("chronologie");
+        assertThat(chronologie.size()).isEqualTo(2);
+        assertThat(chronologie.get(0).path("auteur").asText()).isEqualTo("le garage");
+        assertThat(chronologie.get(1).path("motif").asText()).isEqualTo("ACCORD_EMAIL");
+        assertThat(chronologie.get(1).path("auteur").asText()).isEqualTo("vous");
+        JsonNode journal = intervention.path("journal_des_pieces_incluses").get(0);
+        assertThat(journal.path("piece").asText()).isEqualTo("Plaquettes avant");
+        assertThat(journal.path("evenement").asText()).isEqualTo("AJOUT");
+        assertThat(journal.path("quantite_apres").asInt()).isEqualTo(2);
+
+        JsonNode statuts = donnees.path("changements_de_statut_du_compte");
+        assertThat(statuts.size()).isEqualTo(2);
+        assertThat(statuts.get(0).path("statut_apres").asText()).isEqualTo("SUSPENDU");
+        assertThat(statuts.get(0).path("motif").asText()).isEqualTo("Impayé signalé au comptoir");
+        assertThat(statuts.get(0).path("auteur").asText()).isEqualTo("le garage");
+
+        assertThat(document).as("l'administrateur n'est jamais nommé")
+                .doesNotContain("chef-export@exemple.be").doesNotContain("Albertine").doesNotContain("Garagiste");
+        assertThat(document).as("la clé d'idempotence est une clé technique").doesNotContain("idem-it-nora");
+    }
+
+    @Test
+    @WithMockUser(username = "sophie@exemple.be")
+    @DisplayName("les abonnements à l'agenda du membre sortent, révoqués compris, sans empreinte ni ceux d'autrui")
+    void abonnementsAgenda() throws Exception {
+        Utilisateur sophie = membreComplet("sophie@exemple.be", MDP_MARIE, "5-SOP-001", "Peugeot",
+                "SOPHIE", "81.240.10.11", Instant.parse("2026-06-14T08:00:00Z"));
+        Utilisateur tom = membreComplet("tom@exemple.be", MDP_JEAN, "6-TOM-001", "Skoda",
+                "TOM", "195.130.1.2", Instant.parse("2026-06-15T08:00:00Z"));
+        String empreinteRevoquee = "a".repeat(64);
+        String empreinteActive = "b".repeat(64);
+        String empreinteDeTom = "c".repeat(64);
+        AbonnementAgenda revoque = new AbonnementAgenda(sophie, empreinteRevoquee);
+        revoque.revoquer(Instant.parse("2026-10-01T08:00:00Z"));
+        abonnementsAgenda.saveAndFlush(revoque);
+        abonnementsAgenda.saveAndFlush(new AbonnementAgenda(sophie, empreinteActive));
+        abonnementsAgenda.saveAndFlush(new AbonnementAgenda(tom, empreinteDeTom));
+
+        String document = exporter(MDP_MARIE);
+
+        JsonNode exportes = lecteur.readTree(document).path("donnees_personnelles").path("abonnements_agenda");
+        assertThat(exportes.size()).isEqualTo(2);
+        assertThat(exportes.get(0).path("actif").asBoolean()).isFalse();
+        assertThat(exportes.get(0).path("revoque_le").asText()).isEqualTo("2026-10-01T08:00:00Z");
+        assertThat(exportes.get(1).path("actif").asBoolean()).isTrue();
+        assertThat(exportes.get(1).path("revoque_le").isNull()).isTrue();
+        assertThat(exportes.get(1).has("cree_le")).isTrue();
+        assertThat(exportes.get(1).has("dernier_acces_le")).isTrue();
+        assertThat(document)
+                .doesNotContain(empreinteRevoquee).doesNotContain(empreinteActive)
+                .doesNotContain(empreinteDeTom).doesNotContain("empreinte_jeton");
     }
 
     @Test
@@ -366,8 +496,8 @@ class ExportDonneesIT extends SocleIntegration {
                 .doesNotContain("mot_de_passe_hache")
                 .doesNotContain("jeton-it-a-ne-jamais-exporter")
                 .doesNotContain("jeton_verification");
-        // « mot_de_passe » apparait bien dans le document, mais uniquement comme
-        // cle de la note d'exclusion qui explique pourquoi il n'y figure pas.
+        // « mot_de_passe » apparaît bien dans le document, mais uniquement comme
+        // clé de la note d'exclusion qui explique pourquoi il n'y figure pas.
         assertThat(lecteur.readTree(document).path("exclusions").path("mot_de_passe").asText())
                 .isNotBlank();
     }
@@ -385,16 +515,16 @@ class ExportDonneesIT extends SocleIntegration {
 
         JsonNode donnees = lecteur.readTree(exporter(MDP_MARIE)).path("donnees_personnelles");
 
-        // Le vehicule sort malgre le @SQLRestriction de l'entite : la ligne est
-        // toujours en base, donc la donnee est toujours detenue.
+        // Le véhicule sort malgré le @SQLRestriction de l'entité : la ligne est
+        // toujours en base, donc la donnée est toujours détenue.
         JsonNode vehicule = donnees.path("vehicules").get(0);
         assertThat(donnees.path("vehicules").size()).isEqualTo(1);
         assertThat(vehicule.path("plaque").asText()).isEqualTo("8-CHL-001");
         assertThat(vehicule.path("supprime").asBoolean()).isTrue();
         assertThat(vehicule.path("date_suppression").asText()).endsWith("Z");
 
-        // Et son historique d'atelier ne disparait pas avec lui : c'est tout
-        // l'interet d'une suppression logique.
+        // Et son historique d'atelier ne disparaît pas avec lui : c'est tout
+        // l'intérêt d'une suppression logique.
         assertThat(donnees.path("rendez_vous").size()).isEqualTo(1);
         assertThat(donnees.path("rendez_vous").get(0).path("vehicule").asText())
                 .isEqualTo("8-CHL-001");
@@ -416,7 +546,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .andExpect(redirectedUrl("http://localhost/mes-donnees?erreur=motdepasse"))
                 .andExpect(content().string(""));
 
-        // Le quota n'a pas ete consomme : le bon mot de passe aboutit dans la foulee.
+        // Le quota n'a pas été consommé : le bon mot de passe aboutit dans la foulée.
         assertThat(exporter(MDP_MARIE)).contains("5-HUG-001");
     }
 
@@ -453,7 +583,7 @@ class ExportDonneesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("article 15")))
                 .andExpect(content().string(containsString("Ce que le fichier ne contient pas")))
                 .andExpect(content().string(containsString("Exporter mes données")))
-                // Champ de re-authentification present, avec sa protection CSRF.
+                // Champ de re-authentification présent, avec sa protection CSRF.
                 .andExpect(content().string(containsString("name=\"motDePasse\"")))
                 .andExpect(content().string(containsString("_csrf")));
     }

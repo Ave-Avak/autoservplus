@@ -20,7 +20,7 @@ import java.time.Clock;
  *
  * <p><b>Pourquoi un secret publié, et pas une exemption.</b> Le second facteur est
  * obligatoire au back-office. L'exempter sous un profil créerait un chemin de connexion
- * qui le contourne, et ce chemin existerait dans le binaire livre. Publier le secret du
+ * qui le contourne, et ce chemin existerait dans le binaire livré. Publier le secret du
  * compte de démonstration est de même nature que publier son mot de passe, ce que le
  * projet fait déjà, et proscrit déjà en production.</p>
  *
@@ -45,7 +45,7 @@ public class SecondFacteurDemonstration implements ApplicationRunner {
 
     private static final Logger JOURNAL = LoggerFactory.getLogger(SecondFacteurDemonstration.class);
 
-    static final String ADRESSE_ADMIN_DEMO = "admin@autoservplus.be";
+    static final String ADRESSE_ADMIN_DEMO = "admin@bielle-bleue.test";
 
     /** Publié au README. À saisir tel quel dans une application d'authentification. */
     public static final String SECRET_PUBLIE = "IF2XI32TMVZHMK2EMVWW6LKUJ5KFAMRW";

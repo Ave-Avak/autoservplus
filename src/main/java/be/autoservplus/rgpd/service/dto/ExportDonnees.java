@@ -1,25 +1,34 @@
 package be.autoservplus.rgpd.service.dto;
 
+import be.autoservplus.intervention.domain.PieceIncluse;
 import be.autoservplus.avis.domain.Avis;
 import be.autoservplus.devis.domain.Devis;
 import be.autoservplus.devis.domain.LigneDevis;
 import be.autoservplus.identite.domain.Consentement;
+import be.autoservplus.identite.domain.HistoriqueStatutUtilisateur;
 import be.autoservplus.identite.domain.EvenementSecuriteCompte;
 import be.autoservplus.identite.domain.ModificationCompte;
 import be.autoservplus.identite.domain.TypeDocumentConsentement;
 import be.autoservplus.facturation.domain.Encaissement;
 import be.autoservplus.facturation.domain.Facture;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.intervention.domain.HistoriquePieceIncluse;
+import be.autoservplus.intervention.domain.HistoriqueStatutIntervention;
 import be.autoservplus.intervention.domain.Intervention;
 import be.autoservplus.intervention.domain.LigneIntervention;
 import be.autoservplus.messagerie.domain.Conversation;
 import be.autoservplus.messagerie.domain.Message;
 import be.autoservplus.notification.domain.Notification;
+import be.autoservplus.reservation.domain.AbonnementAgenda;
 import be.autoservplus.reservation.domain.LigneRdv;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.RetenueCreneau;
+import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.reservation.domain.Vehicule;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.ModificationCommande;
+import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.Panier;
 
 import java.math.BigDecimal;
@@ -70,13 +79,15 @@ public record ExportDonnees(
             List<FactureExport> factures,
             List<DevisExport> devis,
             List<RdvExport> rendezVous,
+            List<AbonnementAgendaExport> abonnementsAgenda,
             List<InterventionExport> interventions,
             List<FilExport> messagerie,
             List<NotificationExport> notifications,
             List<AvisExport> avis,
             List<ConsentementExport> consentements,
             ConnexionExport connexionEtSecurite,
-            List<ModificationCompteExport> modificationsDuCompte) {
+            List<ModificationCompteExport> modificationsDuCompte,
+            List<ChangementStatutCompteExport> changementsDeStatutDuCompte) {
     }
 
     /**
@@ -249,7 +260,8 @@ public record ExportDonnees(
             BigDecimal tauxTva,
             BigDecimal prixUnitaireTvac,
             BigDecimal totalTvac,
-            Instant dateAjout) {
+            Instant dateAjout,
+            String choixPieces) {
 
         public static LignePanierExport de(LignePanier ligne, Instant dateAjout) {
             return new LignePanierExport(
@@ -259,11 +271,16 @@ public record ExportDonnees(
                     ligne.getTauxTva(),
                     ligne.prixUnitaireTvac(),
                     ligne.totalTvac(),
-                    dateAjout);
+                    dateAjout,
+                    ligne.getChoixPieces().map(Enum::name).orElse(null));
         }
     }
 
-    /** Commande et ses lignes, aux valeurs figées à l'ajout au panier (RM-30). */
+    /**
+     * Commande et ses lignes, aux valeurs figées à l'ajout au panier (RM-30), avec ce qui s'y
+     * rattache : créneaux choisis, tentatives de paiement et remboursements, demandes de
+     * rétractation ou d'annulation, corrections du garage.
+     */
     public record CommandeExport(
             String numero,
             String statut,
@@ -274,9 +291,13 @@ public record ExportDonnees(
             BigDecimal montantHtva,
             BigDecimal montantTva,
             BigDecimal montantTvac,
-            List<LigneCommandeExport> lignes) {
+            List<LigneCommandeExport> lignes,
+            List<CreneauChoisiExport> creneauxChoisis,
+            List<PaiementExport> paiements,
+            List<RetractationExport> retractations,
+            List<ModificationCommandeExport> modificationsParLeGarage) {
 
-        public static CommandeExport de(Commande commande, List<LignePanier> lignes) {
+        public static CommandeExport de(Commande commande, List<LignePanier> lignes, SuiteDeCommande suite) {
             return new CommandeExport(
                     commande.getNumero(),
                     commande.getStatut().name(),
@@ -288,7 +309,123 @@ public record ExportDonnees(
                     commande.getMontantHtva(),
                     commande.getMontantTva(),
                     commande.getMontantTvac(),
-                    lignes.stream().map(LigneCommandeExport::de).toList());
+                    lignes.stream().map(LigneCommandeExport::de).toList(),
+                    suite.creneauxChoisis(),
+                    suite.paiements(),
+                    suite.retractations(),
+                    suite.modifications());
+        }
+    }
+
+    /** Ce qui se rattache à une commande, regroupé par le service avant la composition. */
+    public record SuiteDeCommande(
+            List<CreneauChoisiExport> creneauxChoisis,
+            List<PaiementExport> paiements,
+            List<RetractationExport> retractations,
+            List<ModificationCommandeExport> modifications) {
+
+        public static SuiteDeCommande vide() {
+            return new SuiteDeCommande(List.of(), List.of(), List.of(), List.of());
+        }
+    }
+
+    /**
+     * Créneau choisi au récapitulatif et retenu le temps du paiement (V993). Une retenue n'est
+     * jamais supprimée : libérée, elle dit quand et pourquoi (payée, expirée, remplacée, échouée).
+     */
+    public record CreneauChoisiExport(String vehicule, Instant debut, Instant fin, Instant libereLe,
+                                      String motifLiberation) {
+
+        public static CreneauChoisiExport de(RetenueCreneau retenue, String plaque) {
+            return new CreneauChoisiExport(plaque, retenue.getDebut(), retenue.getFin(), retenue.getLibereeLe(),
+                    retenue.getMotifLiberation() == null ? null : retenue.getMotifLiberation().name());
+        }
+    }
+
+    /**
+     * Tentative de paiement et son éventuel remboursement. Aucune donnée de carte : le
+     * prestataire seul la manipule, la table n'en porte aucune, le moyen n'est qu'un libellé
+     * (Bancontact, carte...). La clé d'idempotence est une clé technique, exclue comme les
+     * autres. L'administrateur qui a remboursé n'est pas nommé : {@code remboursePar} dit
+     * « le garage ».
+     */
+    public record PaiementExport(
+            String referencePrestataire,
+            String pagePaiement,
+            BigDecimal montant,
+            String devise,
+            String moyen,
+            String statut,
+            Instant dateInitiation,
+            Instant dateFinalisation,
+            Instant recuApresAnnulationLe,
+            String modeRemboursement,
+            String referenceRemboursement,
+            Instant rembourseLe,
+            LocalDate accordVirementLe,
+            LocalDate virementLe,
+            String referenceVirement,
+            Instant echecRemboursementLe,
+            String remboursePar) {
+
+        public static PaiementExport de(Paiement paiement, String garage) {
+            boolean rembourse = paiement.getRembourseLe() != null || paiement.getVirementLe() != null;
+            return new PaiementExport(
+                    paiement.getReferenceMollie(),
+                    paiement.getUrlPaiement(),
+                    paiement.getMontant(),
+                    paiement.getDevise(),
+                    paiement.getMethode(),
+                    paiement.getStatut().name(),
+                    paiement.getDateInitiation(),
+                    paiement.getDateFinalisation(),
+                    paiement.getRecuApresAnnulationLe(),
+                    paiement.getModeRemboursement() == null ? null : paiement.getModeRemboursement().name(),
+                    paiement.getReferenceRemboursement(),
+                    paiement.getRembourseLe(),
+                    paiement.getAccordVirementLe(),
+                    paiement.getVirementLe(),
+                    paiement.getReferenceVirement(),
+                    paiement.getEchecRemboursementLe(),
+                    rembourse ? garage : null);
+        }
+    }
+
+    /**
+     * Demande de rétractation (le membre) ou d'annulation (le garage), avec la décision et sa
+     * note de crédit. Le motif du membre est son texte, la décision celui du garage, qui parle
+     * d'une seule voix : {@code decidePar} dit « le garage ».
+     */
+    public record RetractationExport(
+            String origine,
+            String statut,
+            Instant dateDemande,
+            String motifMembre,
+            String motifDecision,
+            String decidePar,
+            Instant decideLe,
+            String noteDeCredit) {
+
+        public static RetractationExport de(DemandeAnnulation demande, String garage) {
+            return new RetractationExport(
+                    demande.getOrigine().name(),
+                    demande.getStatut().name(),
+                    demande.getDateDemande(),
+                    demande.getMotifMembre(),
+                    demande.getMotifDecision(),
+                    demande.getDecidePar() == null ? null : garage,
+                    demande.getDecideLe(),
+                    demande.getAvoir() == null ? null : demande.getAvoir().getNumero());
+        }
+    }
+
+    /** Correction d'une commande par le garage (V60), aujourd'hui la date de remise des pièces. */
+    public record ModificationCommandeExport(Instant horodatage, String champ, String valeurAvant,
+                                             String valeurApres, String auteur) {
+
+        public static ModificationCommandeExport de(ModificationCommande modification, String auteur) {
+            return new ModificationCommandeExport(modification.getHorodatage(), modification.getChamp().name(),
+                    modification.getValeurAvant(), modification.getValeurApres(), auteur);
         }
     }
 
@@ -298,7 +435,10 @@ public record ExportDonnees(
             BigDecimal prixUnitaireHtva,
             BigDecimal tauxTva,
             BigDecimal prixUnitaireTvac,
-            BigDecimal totalTvac) {
+            BigDecimal totalTvac,
+            String choixPieces,
+            String plaqueVehicule,
+            String chassisVehicule) {
 
         public static LigneCommandeExport de(LignePanier ligne) {
             return new LigneCommandeExport(
@@ -307,7 +447,12 @@ public record ExportDonnees(
                     ligne.getPrixUnitaireHtva(),
                     ligne.getTauxTva(),
                     ligne.prixUnitaireTvac(),
-                    ligne.totalTvac());
+                    ligne.totalTvac(),
+                    ligne.getChoixPieces().map(Enum::name).orElse(null),
+                    // Copie figée sur la ligne à la commande (V89_1) : une donnée du membre de
+                    // plus, tenue ailleurs que sur son véhicule.
+                    ligne.getVehiculeFige().map(v -> v.plaque()).orElse(null),
+                    ligne.getVehiculeFige().map(v -> v.numeroChassis()).orElse(null));
         }
     }
 
@@ -365,7 +510,8 @@ public record ExportDonnees(
             BigDecimal prixUnitaireHtva,
             BigDecimal tauxTva,
             BigDecimal prixUnitaireTvac,
-            BigDecimal totalTvac) {
+            BigDecimal totalTvac,
+            String choixPieces) {
 
         public static LigneDevisExport de(LigneDevis ligne) {
             return new LigneDevisExport(
@@ -374,7 +520,8 @@ public record ExportDonnees(
                     ligne.getPrixUnitaireHtva(),
                     ligne.getTauxTva(),
                     ligne.prixUnitaireTvac(),
-                    ligne.totalTvac());
+                    ligne.totalTvac(),
+                    ligne.getChoixPieces().map(Enum::name).orElse(null));
         }
     }
 
@@ -411,17 +558,38 @@ public record ExportDonnees(
 
     /**
      * Notification déposée dans l'espace du membre, telle qu'elle est conservée : son type, le
-     * texte d'origine en français et la valeur qu'elle porte (numéro de dossier, sujet d'un
-     * fil). L'écran compose le texte affiché dans la langue du lecteur.
+     * texte d'origine en français et les valeurs qu'elle porte (numéro de dossier, sujet d'un
+     * fil, motif d'une annulation par le garage depuis V89_6). L'écran compose le texte
+     * affiché dans la langue du lecteur. {@code valeur} garde la première, comme avant V89_6,
+     * {@code autresValeurs} les suivantes : le motif est une donnée du membre, l'export la rend.
      */
-    public record NotificationExport(String type, String titre, String valeur, String statut,
-                                     String canal, Instant dateEnvoi, Instant dateLecture) {
+    public record NotificationExport(String type, String titre, String valeur, List<String> autresValeurs,
+                                     String statut, String canal, Instant dateEnvoi, Instant dateLecture) {
 
         public static NotificationExport de(Notification notification) {
+            List<String> valeurs = notification.valeurs();
             return new NotificationExport(notification.getType().name(), notification.getTitre(),
-                    notification.getCorps(), notification.getStatut().name(),
-                    notification.getCanal().name(), notification.getDateEnvoi(),
-                    notification.getDateLecture());
+                    valeurs.get(0), List.copyOf(valeurs.subList(1, valeurs.size())),
+                    notification.getStatut().name(), notification.getCanal().name(),
+                    notification.getDateEnvoi(), notification.getDateLecture());
+        }
+    }
+
+    /**
+     * Abonnement du membre à l'agenda de ses rendez-vous (F38), actif ou révoqué.
+     *
+     * <p>Ni l'adresse ni l'empreinte de son jeton : l'adresse n'est connue qu'à sa
+     * création et la base ne la garde pas, et l'empreinte est un secret
+     * d'authentification au même titre que celle du mot de passe, voir
+     * {@link Exclusions}. Le dernier accès est un jour, au fuseau du garage, parce que
+     * la base ne garde rien de plus fin.</p>
+     */
+    public record AbonnementAgendaExport(Instant creeLe, Instant revoqueLe, LocalDate dernierAccesLe,
+                                         boolean actif) {
+
+        public static AbonnementAgendaExport de(AbonnementAgenda abonnement) {
+            return new AbonnementAgendaExport(abonnement.getCreatedAt(), abonnement.getRevoqueLe(),
+                    abonnement.getDernierAccesLe(), abonnement.estActif());
         }
     }
 
@@ -571,14 +739,16 @@ public record ExportDonnees(
             String libelle,
             short quantite,
             BigDecimal prixUnitaireHtva,
-            BigDecimal tauxTva) {
+            BigDecimal tauxTva,
+            String choixPieces) {
 
         public static PrestationRdvExport de(LigneRdv ligne) {
             return new PrestationRdvExport(
                     ligne.getPrestation().getLibelle(),
                     ligne.getQuantite(),
                     ligne.getPrixUnitaireHtva(),
-                    ligne.getTauxTva());
+                    ligne.getTauxTva(),
+                    ligne.getChoixPieces().map(Enum::name).orElse(null));
         }
     }
 
@@ -612,16 +782,20 @@ public record ExportDonnees(
             String vehicule,
             Instant debutReel,
             Instant finReelle,
+            Integer kilometrageReleve,
             String commentaireGarage,
             String noteInterneAtelier,
             BigDecimal montantDevisInitialHtva,
             BigDecimal totalFacturableHtva,
             BigDecimal totalFacturableTvac,
             List<LigneInterventionExport> lignes,
-            List<PhotoExport> photos) {
+            List<PhotoExport> photos,
+            List<EtapeDossierExport> chronologie,
+            List<JournalPieceIncluseExport> journalDesPiecesIncluses) {
 
         public static InterventionExport de(Intervention intervention, String plaque,
-                                            List<PhotoExport> photos) {
+                                            List<PhotoExport> photos, List<EtapeDossierExport> chronologie,
+                                            List<JournalPieceIncluseExport> journal) {
             return new InterventionExport(
                     intervention.getNumero(),
                     intervention.getStatut().percuLabel(),
@@ -629,13 +803,44 @@ public record ExportDonnees(
                     plaque,
                     intervention.getDebutReel(),
                     intervention.getFinReelle(),
+                    intervention.getKilometrageReleve(),
                     intervention.getCommentaireAdmin(),
                     intervention.getNoteInterne(),
                     intervention.getMontantDevisInitialHtva(),
                     intervention.totalFacturableHtva(),
                     intervention.totalFacturableTvac(),
                     intervention.getLignes().stream().map(LigneInterventionExport::de).toList(),
-                    photos);
+                    photos,
+                    chronologie,
+                    journal);
+        }
+    }
+
+    /**
+     * Une étape de la chronologie du dossier (V23), celle que le membre suit à l'écran. Les
+     * statuts sont les statuts perçus, pour la raison dite à {@link InterventionExport}
+     * (RM-16). Le motif est un code : accord ou refus d'un dépassement et son moyen, supplément
+     * retiré.
+     */
+    public record EtapeDossierExport(Instant horodatage, String statutAvant, String statutApres,
+                                     String motif, String auteur) {
+
+        public static EtapeDossierExport de(HistoriqueStatutIntervention etape, String auteur) {
+            return new EtapeDossierExport(etape.getHorodatage(),
+                    etape.getStatutAvant() == null ? null : etape.getStatutAvant().percuLabel(),
+                    etape.getStatutApres().percuLabel(), etape.getMotif(), auteur);
+        }
+    }
+
+    /** Une entrée du journal des pièces incluses d'une ligne d'intervention (V77). */
+    public record JournalPieceIncluseExport(Instant horodatage, String ligne, String piece, String evenement,
+                                            Integer quantiteAvant, Integer quantiteApres, String auteur) {
+
+        public static JournalPieceIncluseExport de(HistoriquePieceIncluse entree, String auteur) {
+            return new JournalPieceIncluseExport(entree.getHorodatage(),
+                    entree.getLigne() == null ? null : entree.getLigne().getLibelleFige(),
+                    entree.getPiece().getLibelle(), entree.getEvenement().name(),
+                    entree.getQuantiteAvant(), entree.getQuantiteApres(), auteur);
         }
     }
 
@@ -654,7 +859,11 @@ public record ExportDonnees(
      * {@code null} : c'est la réponse du membre à une demande de dépassement de
      * devis (RM-15), sa décision, donc sa donnée. {@code null} signifie qu'aucune
      * réponse n'est attendue ni donnée. {@code unite} vaut {@code PIECE}, {@code FORFAIT}
-     * ou {@code HEURE}, la seule dont la quantité peut être décimale (V73).
+     * ou {@code HEURE}, la seule dont la quantité peut être décimale (V73). {@code choixPieces}
+     * vaut {@code FOURNIES_PAR_GARAGE} ou {@code APPORTEES_PAR_CLIENT} sur un forfait qui
+     * proposait le choix, {@code null} ailleurs, comme sur les lignes de rendez-vous, de panier,
+     * de commande et de devis (V77). {@code piecesIncluses} restitue les pièces comprises dans
+     * un forfait, vide pour toute autre ligne.
      */
     public record LigneInterventionExport(
             String type,
@@ -665,7 +874,9 @@ public record ExportDonnees(
             BigDecimal tauxTva,
             BigDecimal totalHtva,
             BigDecimal totalTvac,
-            Boolean accordMembre) {
+            Boolean accordMembre,
+            String choixPieces,
+            List<PieceIncluseExport> piecesIncluses) {
 
         public static LigneInterventionExport de(LigneIntervention ligne) {
             return new LigneInterventionExport(
@@ -677,7 +888,20 @@ public record ExportDonnees(
                     ligne.getTauxTva(),
                     ligne.totalHtva(),
                     ligne.totalTvac(),
-                    ligne.getAccordMembre());
+                    ligne.getAccordMembre(),
+                    ligne.getChoixPieces().map(Enum::name).orElse(null),
+                    ligne.getPiecesIncluses().stream().map(PieceIncluseExport::de).toList());
+        }
+    }
+
+    /**
+     * Pièce comprise dans le prix d'un forfait (V77), libellé du catalogue en français, langue
+     * d'origine des articles. Elle n'a pas de prix : celui du forfait la couvre.
+     */
+    public record PieceIncluseExport(String libelle, int quantite) {
+
+        public static PieceIncluseExport de(PieceIncluse incluse) {
+            return new PieceIncluseExport(incluse.getPiece().getLibelle(), incluse.getQuantite());
         }
     }
 
@@ -783,6 +1007,21 @@ public record ExportDonnees(
                     modification.getChamp().name(), modification.getValeurAvant(),
                     modification.getValeurApres(), !modification.parTitulaire(),
                     modification.getMotif());
+        }
+    }
+
+    /**
+     * Un changement de statut du compte (V40) : suspension, réactivation. Le motif est celui
+     * que l'administrateur a écrit, une donnée sur la personne. L'auteur est « vous » ou
+     * « le garage », jamais l'administrateur nommé.
+     */
+    public record ChangementStatutCompteExport(Instant horodatage, String statutAvant, String statutApres,
+                                               String motif, String auteur) {
+
+        public static ChangementStatutCompteExport de(HistoriqueStatutUtilisateur changement, String auteur) {
+            return new ChangementStatutCompteExport(changement.getHorodatage(),
+                    changement.getStatutAvant().name(), changement.getStatutApres().name(),
+                    changement.getMotif(), auteur);
         }
     }
 

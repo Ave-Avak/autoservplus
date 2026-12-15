@@ -1,11 +1,14 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.reservation.service.VehiculeService;
 import be.autoservplus.vente.service.PanierService;
 import be.autoservplus.vente.service.PieceInactiveException;
+import be.autoservplus.vente.service.PrestationInactiveException;
 import be.autoservplus.vente.service.StockInsuffisantException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -82,9 +85,18 @@ public class PanierController {
     public String ajouterService(@AuthenticationPrincipal UserDetails membre,
                                  @RequestParam UUID reference,
                                  @RequestParam int quantite,
+                                 @RequestParam(required = false) ChoixPieces choix,
                                  RedirectAttributes redirection) {
-        return executer(redirection, "panier.message.ajout",
-                () -> service.ajouterService(membre.getUsername(), reference, quantite));
+        try {
+            return executer(redirection, "panier.message.ajout",
+                    () -> service.ajouterService(membre.getUsername(), reference, quantite, choix));
+        } catch (ChoixPiecesRefuseException refus) {
+            // Retour à la fiche, où le groupe de boutons porte l'erreur et le résumé la reprend :
+            // le panier ne montre pas le formulaire à corriger.
+            redirection.addFlashAttribute("erreurChoixPieces", messages.getMessage(refus.getCleMessage(),
+                    refus.getArguments(), LocaleContextHolder.getLocale()));
+            return "redirect:/services/" + reference;
+        }
     }
 
     @PostMapping("/lignes/{id}/quantite")
@@ -94,6 +106,16 @@ public class PanierController {
                                    RedirectAttributes redirection) {
         return executer(redirection, "panier.message.quantite",
                 () -> service.modifierQuantite(membre.getUsername(), id, quantite));
+    }
+
+    /** Véhicule sur lequel se fera une prestation du panier (V84). */
+    @PostMapping("/lignes/{id}/vehicule")
+    public String choisirVehicule(@AuthenticationPrincipal UserDetails membre,
+                                  @PathVariable Long id,
+                                  @RequestParam UUID vehicule,
+                                  RedirectAttributes redirection) {
+        return executer(redirection, "panier.message.vehicule",
+                () -> service.choisirVehicule(membre.getUsername(), id, vehicule));
     }
 
     @PostMapping("/lignes/{id}/retirer")
@@ -131,14 +153,17 @@ public class PanierController {
         } catch (StockInsuffisantException e) {
             redirection.addFlashAttribute("erreur",
                     msg("panier.erreur.stock", e.getQuantiteDisponible()));
-        } catch (PieceInactiveException e) {
+        } catch (PieceInactiveException | PrestationInactiveException e) {
             redirection.addFlashAttribute("erreur", msg("panier.erreur.piece-inactive"));
         } catch (IllegalArgumentException e) {
             redirection.addFlashAttribute("erreur", msg("panier.erreur.quantite"));
         } catch (ConflitConcurrenceException e) {
             redirection.addFlashAttribute("erreur", msg("panier.erreur.conflit"));
+        } catch (ChoixPiecesRefuseException refus) {
+            // Rendu à l'appelant, qui renvoie à la fiche plutôt qu'au panier.
+            throw refus;
         } catch (RefusTraduit refus) {
-            // Refus du domaine qui porte sa clé, une prestation à l'heure par exemple (Q-H-36).
+            // Refus du domaine qui porte sa clé, une prestation à l'heure par exemple.
             redirection.addFlashAttribute("erreur", messages.getMessage(refus.getCleMessage(),
                     refus.getArguments(), LocaleContextHolder.getLocale()));
         }

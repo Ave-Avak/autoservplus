@@ -39,6 +39,16 @@ class CacheDesStatiquesIT extends SocleIntegration {
                 .andExpect(header().string("Cache-Control", "max-age=3600"));
     }
 
+    /** L'icône tirée du monogramme est servie à la racine, sans session, comme une ressource statique. */
+    @Test
+    @DisplayName("l'icône du site est servie à /favicon.ico, sans compte, et se garde une heure")
+    void iconeDuSite() throws Exception {
+        mvc.perform(get("/favicon.ico").with(anonymous()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("icon")))
+                .andExpect(header().string("Cache-Control", "max-age=3600"));
+    }
+
     @Test
     @DisplayName("une page reste hors de tout cache")
     void pagesSansCache() throws Exception {

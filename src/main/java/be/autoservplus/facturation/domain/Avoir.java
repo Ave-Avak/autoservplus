@@ -1,8 +1,11 @@
 package be.autoservplus.facturation.domain;
 
+import be.autoservplus.vente.domain.ModeRemboursement;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -19,6 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -61,7 +65,10 @@ public class Avoir {
     /** Motif légal d'un avoir de rétractation (CDE art. VI.47). Valeur stable, non traduite. */
     public static final String MOTIF_RETRACTATION = "RETRACTATION_F30";
 
-    /** Annulation d'une facture d'atelier par l'administrateur (Q-H-14, Q-H-50). Valeur stable. */
+    /** Commande payée annulée par le garage : libellé de la note de crédit sous {@code avoir.motif.*}. */
+    public static final String MOTIF_ANNULATION_GARAGE = "ANNULATION_GARAGE";
+
+    /** Annulation d'une facture d'atelier par l'administrateur. Valeur stable. */
     public static final String MOTIF_ANNULATION_ATELIER = "ANNULATION_ATELIER";
 
     /** Longueur maximale de la précision, celle de la colonne (V74). */
@@ -104,6 +111,19 @@ public class Avoir {
     @Column(name = "date_emission", nullable = false, updatable = false)
     private Instant dateEmission;
 
+    /**
+     * Comment le montant crédité est rendu, fixé à l'émission (V1003) : la mention imprimée en
+     * dépend, et une note reconstruite après la perte de son archive doit porter la même. Un échec
+     * du remboursement après l'émission ne le change pas. Nul pour une facture d'atelier.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mode_remboursement", length = 20, updatable = false)
+    private ModeRemboursement modeRemboursement;
+
+    /** Jour du virement, pour une note émise avec un remboursement par virement (V1003). */
+    @Column(name = "virement_le", updatable = false)
+    private LocalDate virementLe;
+
     /** Chemin du PDF archivé, posé à la première génération (à la demande). */
     @Column(name = "chemin_pdf", length = 255)
     private String cheminPdf;
@@ -141,13 +161,27 @@ public class Avoir {
         if (MOTIF_ANNULATION_ATELIER.equals(motif)) {
             throw new IllegalArgumentException("Une annulation d'atelier passe par annulantFactureAtelier.");
         }
-        return emis(numero, facture, motif, null, dateEmission);
+        Avoir avoir = emis(numero, facture, motif, null, dateEmission);
+        avoir.modeRemboursement = ModeRemboursement.PRESTATAIRE;
+        return avoir;
+    }
+
+    /**
+     * Même note de crédit, émise quand le garage a remboursé le client par virement, après un
+     * refus du prestataire : sa mention dit le virement et sa date.
+     */
+    public static Avoir contrePassantParVirement(String numero, Facture facture, String motif,
+                                                 Instant dateEmission, LocalDate virementLe) {
+        Avoir avoir = contrePassant(numero, facture, motif, dateEmission);
+        avoir.modeRemboursement = ModeRemboursement.VIREMENT;
+        avoir.virementLe = Objects.requireNonNull(virementLe, "virementLe");
+        return avoir;
     }
 
     /**
      * Note de crédit totale d'une facture d'atelier, émise par l'administrateur avec une
-     * précision obligatoire (Q-H-14, Q-H-50). Elle n'annule que cette facture : celle de la
-     * commande dont l'intervention peut naître se corrige par la rétractation (Q-H-52).
+     * précision obligatoire. Elle n'annule que cette facture : celle de la
+     * commande dont l'intervention peut naître se corrige par la rétractation.
      */
     public static Avoir annulantFactureAtelier(String numero, Facture facture, String precision,
                                                Instant dateEmission) {
@@ -220,12 +254,15 @@ public class Avoir {
     public String getPrecision() { return precision; }
     public Instant getDateEmission() { return dateEmission; }
     public String getCheminPdf() { return cheminPdf; }
+    public ModeRemboursement getModeRemboursement() { return modeRemboursement; }
+    public LocalDate getVirementLe() { return virementLe; }
 
     @Override
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Avoir avoir)) return false;
-        return id != null && id.equals(avoir.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(avoir.getId());
     }
 
     @Override

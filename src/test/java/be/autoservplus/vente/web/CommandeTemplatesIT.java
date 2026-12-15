@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -30,6 +31,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,13 +48,14 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Conversion du panier en commande de bout en bout (F14) : recapitulatif RM-30,
- * mention legale du bouton (art. VI.45 CDE), CGV revalidees serveur, PRG vers la
- * confirmation, preuve d acceptation en base, refus total sur stock insuffisant.
+ * Conversion du panier en commande de bout en bout (F14) : récapitulatif RM-30,
+ * mention légale du bouton (CDE, art. VI.46, § 2), CGV revalidées serveur, PRG vers la
+ * confirmation, preuve d'acceptation en base, refus total sur stock insuffisant.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -62,6 +65,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CommandeTemplatesIT extends SocleIntegration {
 
     @Autowired private MockMvc mvc;
+
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private CategorieRepository categories;
     @Autowired private PieceRepository pieces;
@@ -100,6 +105,38 @@ class CommandeTemplatesIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("prix changé au catalogue : le récapitulatif le dit, et un changement avant l'envoi ramène au récapitulatif sans commande")
+    void prixRevuAuRecapitulatif() throws Exception {
+        remplirLePanier();
+        plaquettes.modifierPrix(new BigDecimal("25.00"));
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/commande").locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Le prix de Plaquettes avant est passé de 24,19")))
+                .andExpect(content().string(containsString("à 30,25")));
+
+        // Le prix baisse entre l'affichage et l'envoi : pas de commande, retour au récapitulatif.
+        jdbc.update("UPDATE piece SET prix_htva = 15.00 WHERE id = ?", plaquettes.getId());
+        entityManager.clear();
+        mvc.perform(post("/commande").with(csrf()).locale(Locale.FRENCH).param("cgv", "true"))
+                .andExpect(redirectedUrl("/commande"));
+        assertThat(commandes.findAll()).isEmpty();
+        mvc.perform(get("/commande").locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Le prix de Plaquettes avant est passé de 30,25")))
+                .andExpect(content().string(containsString("à 18,15")));
+
+        // Validée au prix vu : la commande porte le nouveau prix.
+        mvc.perform(post("/commande").with(csrf()).locale(Locale.FRENCH).param("cgv", "true"))
+                .andExpect(status().is3xxRedirection());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(jdbc.queryForObject("SELECT prix_unitaire_htva FROM ligne_panier WHERE piece_id = ? "
+                + "AND commande_id IS NOT NULL", BigDecimal.class, plaquettes.getId())).isEqualByComparingTo("15.00");
+    }
+
+    @Test
     @DisplayName("GET /commande rend le récapitulatif en prix taxe comprise, la TVA par taux et le bouton à mention légale")
     void recapitulatifRendu() throws Exception {
         remplirLePanier();
@@ -108,7 +145,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Récapitulatif de commande")))
                 // RM-30 : chaque ligne porte son prix unitaire et son total taxe comprise.
-                .andExpect(content().string(containsString("Prix unitaire TVAC")))
+                .andExpect(content().string(containsString("Prix unitaire TVA comprise")))
                 .andExpect(content().string(containsString("10,61")))
                 .andExpect(content().string(containsString("31,83")))
                 .andExpect(content().string(containsString("24,19")))
@@ -123,11 +160,25 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("1,80")))
                 .andExpect(content().string(containsString("TVA 21 %")))
                 .andExpect(content().string(containsString("8,40")))
-                .andExpect(content().string(containsString("Total TVAC")))
+                .andExpect(content().string(containsString("Total TVA comprise")))
                 .andExpect(content().string(containsString("80,21")))
-                // Art. VI.45 CDE : la formule exacte, pas « Valider » ni « Payer ».
-                .andExpect(content().string(containsString("Commande avec obligation de paiement")))
+                // CDE, art. VI.46, § 2 : la formule exacte, pas « Valider » ni « Payer ».
+                .andExpect(content().string(containsString("Payer maintenant")))
                 .andExpect(content().string(containsString("conditions générales de vente")));
+    }
+
+    @Test
+    @DisplayName("moyens de paiement et délai annoncés au panier et au récapitulatif, avant la commande")
+    void moyensDePaiementAnnonces() throws Exception {
+        remplirLePanier();
+        String phrase = "Paiement en ligne par Bancontact ou carte de crédit, dans les 30 minutes";
+
+        mvc.perform(get("/panier").locale(Locale.FRENCH))
+                .andExpect(content().string(containsString(phrase)));
+        mvc.perform(get("/commande").locale(Locale.FRENCH))
+                .andExpect(content().string(containsString(phrase)));
+        mvc.perform(get("/commande").param("lang", "nl"))
+                .andExpect(content().string(containsString("Bancontact of kredietkaart, binnen 30 minuten")));
     }
 
     @Test
@@ -140,7 +191,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(page).containsPattern(
-                "<div class=\"champ champ-case\">\\s*<input type=\"checkbox\" id=\"cgv\"");
+                "<div class=\"champ-site form-check\">\\s*<input class=\"form-check-input\" type=\"checkbox\" id=\"cgv\"");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -178,15 +229,18 @@ class CommandeTemplatesIT extends SocleIntegration {
     void conversionNominale() throws Exception {
         remplirLePanier();
 
-        String urlConfirmation = mvc.perform(post("/commande").with(csrf())
+        // La commande part droit au paiement. La page de confirmation reste celle du repli
+        // et du retour du prestataire : elle se lit par la référence de la commande.
+        String redirection = mvc.perform(post("/commande").with(csrf())
                         .locale(Locale.FRENCH).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("/commande/*/confirmation"))
+                .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
                 .andReturn().getResponse().getRedirectedUrl();
+        String urlConfirmation = "/commande/" + CommandesDeTest.reference(redirection, jdbc) + "/confirmation";
 
         // Artefact de test : toute la classe partage une transaction et un contexte de
-        // persistance, la collection du panier resterait a jour d'avant-conversion.
-        // En production, chaque requete a son propre contexte. flush + clear simulent
+        // persistance, la collection du panier resterait à jour d'avant-conversion.
+        // En production, chaque requête a son propre contexte. flush + clear simulent
         // ce rechargement.
         entityManager.flush();
         entityManager.clear();
@@ -195,7 +249,7 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CMD-")))
                 .andExpect(content().string(containsString("80,21")))
-                // Le module paiement a remplace le placeholder par le vrai depart.
+                // Le module paiement a remplacé le placeholder par le vrai départ.
                 .andExpect(content().string(containsString("Procéder au paiement")));
 
         List<Commande> enBase = commandes.findAll();
@@ -207,21 +261,21 @@ class CommandeTemplatesIT extends SocleIntegration {
                 .findByUtilisateurEmailAndTypeDocument(
                         "marie@exemple.be", TypeDocumentConsentement.CGV);
         assertThat(preuves).hasSize(1);
-        // Comparee a la version REELLEMENT en vigueur et non a un identifiant ecrit ici :
-        // ce que ce test doit etablir, c est que la conversion fige la version du jour,
-        // pas laquelle elle est. Le litteral « CGV-2026-01 » qui figurait la a fait
-        // echouer ce test a la publication de CGV-2026-02 (V35), alors que le
-        // comportement verifie n avait pas bouge : un test couple au calendrier
-        // editorial des conditions generales, ce qui n est pas son sujet.
+        // Comparée à la version RÉELLEMENT en vigueur et non à un identifiant écrit ici :
+        // ce que ce test doit établir, c'est que la conversion fige la version du jour,
+        // pas laquelle elle est. Le littéral « CGV-2026-01 » qui figurait là a fait
+        // échouer ce test à la publication de CGV-2026-02 (V35), alors que le
+        // comportement vérifié n'avait pas bougé : un test couplé au calendrier
+        // editorial des conditions générales, ce qui n'est pas son sujet.
         assertThat(preuves.get(0).getVersionAcceptee())
                 .isEqualTo(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV));
         assertThat(preuves.get(0).isAccorde()).isTrue();
         assertThat(preuves.get(0).getAdresseIp()).isEqualTo("127.0.0.1");
 
-        // Les lignes ont ete DEPLACEES : preuve COTE BASE, apres vidage de la session
-        // (le clear ci-dessus). Le panier RECHARGE depuis PostgreSQL n'a plus aucune
-        // ligne, ce n'est pas un etat d'instance en memoire. La gestion du piege
-        // orphanRemoval est donc verifiee la ou elle compte : sur les FK.
+        // Les lignes ont été DEPLACEES : preuve COTE BASE, après vidage de la session
+        // (le clear ci-dessus). Le panier RECHARGÉ depuis PostgreSQL n'a plus aucune
+        // ligne, ce n'est pas un état d'instance en mémoire. La gestion du piège
+        // orphanRemoval est donc vérifiée là où elle compte : sur les FK.
         Panier recharge = paniers.findByMembreEmail("marie@exemple.be").orElseThrow();
         assertThat(recharge.getLignes())
                 .as("Le panier-contenant survit mais ne contient plus de ligne active")
@@ -236,7 +290,7 @@ class CommandeTemplatesIT extends SocleIntegration {
     @DisplayName("stock devenu insuffisant : refus TOTAL, panier intact, zero commande, zero preuve")
     void stockInsuffisantRefusTotal() throws Exception {
         remplirLePanier();
-        // Un autre membre a rafle le stock entre l ajout au panier et la conversion.
+        // Un autre membre a raflé le stock entre l'ajout au panier et la conversion.
         plaquettes.setQuantiteStock(1);
         pieces.saveAndFlush(plaquettes);
 

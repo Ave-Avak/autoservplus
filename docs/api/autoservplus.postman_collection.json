@@ -1,0 +1,652 @@
+{
+  "info": {
+    "name": "AutoServ+ API v1",
+    "description": "Lecture publique du catalogue, puis écriture des produits avec une clé d'API.\n\nVariables de la collection : `baseUrl` (adresse de l'instance) et `clefApi` (clé créée au back-office, menu Paramètres, Clés d'API, affichée une seule fois). Les requêtes du dossier « Écriture » s'enchaînent : la création retient la référence du produit, que le remplacement et le retrait reprennent.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{clefApi}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "clefApi",
+      "value": ""
+    },
+    {
+      "key": "reference",
+      "value": ""
+    },
+    {
+      "key": "code",
+      "value": ""
+    },
+    {
+      "key": "cleIdempotence",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Lecture (sans clé)",
+      "item": [
+        {
+          "name": "Garage et liens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/garages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "garages"
+              ]
+            },
+            "description": "Point d'entrée : les liens mènent au catalogue."
+          }
+        },
+        {
+          "name": "Prestations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/prestations?page=0&taille=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "prestations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "taille",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Produits d'un rayon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles?rayon=PIECES_AUTO&taille=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "rayon",
+                  "value": "PIECES_AUTO"
+                },
+                {
+                  "key": "taille",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Créneaux libres",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disponibilites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disponibilites"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Contrat OpenAPI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/openapi.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "openapi.json"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Écriture (clé d'API)",
+      "item": [
+        {
+          "name": "Créer un produit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"cleIdempotence\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", function () { pm.response.to.have.status(201); });",
+                  "const produit = pm.response.json();",
+                  "pm.collectionVariables.set(\"reference\", produit.reference);",
+                  "pm.collectionVariables.set(\"code\", produit.code);",
+                  "pm.test(\"Location mène au produit\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.include(produit.reference);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{cleIdempotence}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-{{$timestamp}}\",\n  \"libelle\": \"Filtre à huile de démonstration\",\n  \"codeCategorie\": \"P_FILTRES\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": 12.5,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ]
+            },
+            "description": "201 et Location. Le stock s'écrit mais n'est jamais rendu."
+          }
+        },
+        {
+          "name": "Renvoyer la même création",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"même produit, rien de créé\", function () {",
+                  "    pm.expect(pm.response.json().reference).to.eql(pm.collectionVariables.get(\"reference\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{cleIdempotence}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code}}\",\n  \"libelle\": \"Filtre à huile de démonstration\",\n  \"codeCategorie\": \"P_FILTRES\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": 12.5,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ]
+            },
+            "description": "Même clé d'idempotence, même contenu : le produit déjà créé est rendu."
+          }
+        },
+        {
+          "name": "Lire le produit créé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "nl"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles/{{reference}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles",
+                "{{reference}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Remplacer le produit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code}}\",\n  \"libelle\": \"Filtre à huile de démonstration, lot de deux\",\n  \"codeCategorie\": \"P_FILTRES\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": 21.9,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles/{{reference}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles",
+                "{{reference}}"
+              ]
+            },
+            "description": "Tout ce qui s'écrit est remplacé. La référence du fabricant ne change pas."
+          }
+        },
+        {
+          "name": "Retirer le produit de la vente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles/{{reference}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles",
+                "{{reference}}"
+              ]
+            },
+            "description": "Demande une clé qui porte la suppression. Le produit est désactivé, pas supprimé."
+          }
+        },
+        {
+          "name": "Le produit retiré n'est plus servi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles/{{reference}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles",
+                "{{reference}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refus",
+      "item": [
+        {
+          "name": "Écriture sans clé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-{{$timestamp}}\",\n  \"libelle\": \"Filtre à huile de démonstration\",\n  \"codeCategorie\": \"P_FILTRES\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": 12.5,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Clé dans l'adresse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-{{$timestamp}}\",\n  \"libelle\": \"Filtre à huile de démonstration\",\n  \"codeCategorie\": \"P_FILTRES\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": 12.5,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles?access_token={{clefApi}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "access_token",
+                  "value": "{{clefApi}}"
+                }
+              ]
+            },
+            "description": "La clé ne se présente que dans l'en-tête Authorization."
+          }
+        },
+        {
+          "name": "Champ hors bornes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-{{$timestamp}}\",\n  \"libelle\": \"Filtre à huile de démonstration\",\n  \"codeCategorie\": \"P_FILTRES\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": -1,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Catégorie inconnue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 422\", function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POSTMAN-{{$timestamp}}\",\n  \"libelle\": \"Filtre à huile de démonstration\",\n  \"codeCategorie\": \"N_EXISTE_PAS\",\n  \"marque\": \"Bosch\",\n  \"prixHtva\": 12.5,\n  \"quantiteStock\": 6,\n  \"seuilAlerte\": 2,\n  \"nl\": {\n    \"libelle\": \"Oliefilter voor demonstratie\"\n  },\n  \"en\": {\n    \"libelle\": \"Demonstration oil filter\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "articles"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

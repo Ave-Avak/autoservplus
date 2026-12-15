@@ -1,7 +1,9 @@
 package be.autoservplus.galerie.domain;
 
+import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.TexteLocalise;
 import be.autoservplus.common.entity.BaseEntity;
 import be.autoservplus.intervention.domain.Intervention;
 import jakarta.persistence.Column;
@@ -15,27 +17,28 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.SQLRestriction;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Une image de la galerie (BL-9). Table {@code photo} du socle V7, elargie par V30.
+ * Une image de la galerie. Table {@code photo} du socle V7, élargie par V30.
  *
- * <p><b>Exactement une origine</b> parmi prestation, piece et intervention : invariant
- * porte par le CHECK {@code ck_photo_origine_unique} et redouble ici par des fabriques
- * nommees. Sans lui, une photo sans origine serait orpheline (invisible partout,
- * jamais nettoyee) et une photo a deux origines s afficherait a deux endroits sans
- * qu on sache lequel fait foi.</p>
+ * <p><b>Exactement une origine</b> parmi prestation, pièce, intervention et catégorie
+ * (V79) : invariant porté par le CHECK {@code ck_photo_origine_unique} et redoublé ici par
+ * des fabriques nommées. Sans lui, une photo sans origine serait orpheline (invisible partout,
+ * jamais nettoyée) et une photo a deux origines s'afficherait à deux endroits sans
+ * qu'on sache lequel fait foi.</p>
  *
- * <p><b>Le chemin est relatif</b> a la racine de stockage, comme celui des factures :
+ * <p><b>Le chemin est relatif</b> à la racine de stockage, comme celui des factures :
  * un chemin absolu casserait au premier changement de machine ou de volume. La base ne
- * connait que ce chemin. Le fichier lui-meme vit hors du webroot et n est servi que
- * par un controleur.</p>
+ * connaît que ce chemin. Le fichier lui-même vit hors du webroot et n'est servi que
+ * par un contrôleur.</p>
  *
  * <p><b>Le texte alternatif est obligatoire</b>, colonne {@code NOT NULL} du socle :
- * une image sans alternative textuelle est invisible pour un lecteur d ecran, et
- * WCAG 2.1 AA (critere 1.1.1) l exige. Le rendre facultatif reviendrait a rendre
- * l accessibilite optionnelle.</p>
+ * une image sans alternative textuelle est invisible pour un lecteur d'écran, et
+ * WCAG 2.1 AA (critère 1.1.1) l'exige. Le rendre facultatif reviendrait à rendre
+ * l'accessibilite optionnelle.</p>
  */
 @Entity
 @Table(name = "photo")
@@ -68,14 +71,39 @@ public class Photo extends BaseEntity {
     @JoinColumn(name = "intervention_id", updatable = false)
     private Intervention intervention;
 
+    /** Visuel commun aux articles de la catégorie qui n'ont pas de photo propre (V79). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "categorie_id", updatable = false)
+    private Categorie categorie;
+
     @Column(name = "chemin", length = 255, nullable = false, updatable = false)
     private String chemin;
+
+    /**
+     * Version de 480 pixels de large du même fichier (V79), servie aux écrans étroits.
+     * Nulle pour une photo déposée au back-office : le JDK n'écrit pas le WebP.
+     */
+    @Column(name = "chemin_vignette", length = 255, updatable = false)
+    private String cheminVignette;
 
     @Column(name = "texte_alt", length = LONGUEUR_TEXTE_ALT, nullable = false)
     private String texteAlt;
 
+    @Column(name = "texte_alt_nl", length = LONGUEUR_TEXTE_ALT)
+    private String texteAltNl;
+
+    @Column(name = "texte_alt_en", length = LONGUEUR_TEXTE_ALT)
+    private String texteAltEn;
+
     @Column(name = "ordre", nullable = false)
     private short ordre;
+
+    /** Dimensions lues au dépôt (V79), nulles quand l'en-tête n'a pas pu être lu. */
+    @Column(name = "largeur")
+    private Integer largeur;
+
+    @Column(name = "hauteur")
+    private Integer hauteur;
 
     protected Photo() {
         // requis par JPA
@@ -88,7 +116,7 @@ public class Photo extends BaseEntity {
         this.ordre = ordre;
     }
 
-    /** Illustration d une prestation du catalogue. */
+    /** Illustration d'une prestation du catalogue. */
     public static Photo pourPrestation(Prestation prestation, String chemin, String texteAlt,
                                        short ordre) {
         Photo photo = new Photo(chemin, texteAlt, ordre);
@@ -96,19 +124,43 @@ public class Photo extends BaseEntity {
         return photo;
     }
 
-    /** Illustration d une piece du catalogue. */
+    /** Illustration d'une pièce du catalogue. */
     public static Photo pourPiece(Piece piece, String chemin, String texteAlt, short ordre) {
         Photo photo = new Photo(chemin, texteAlt, ordre);
         photo.piece = Objects.requireNonNull(piece, "piece");
         return photo;
     }
 
-    /** Photo avant / apres d une intervention (V30). */
+    /** Photo avant / après d'une intervention (V30). */
     public static Photo pourIntervention(Intervention intervention, String chemin,
                                          String texteAlt, short ordre) {
         Photo photo = new Photo(chemin, texteAlt, ordre);
         photo.intervention = Objects.requireNonNull(intervention, "intervention");
         return photo;
+    }
+
+    /** Visuel d'une catégorie, montré sur la fiche d'un article qui n'a pas de photo propre (V79). */
+    public static Photo pourCategorie(Categorie categorie, String chemin, String texteAlt, short ordre) {
+        Photo photo = new Photo(chemin, texteAlt, ordre);
+        photo.categorie = Objects.requireNonNull(categorie, "categorie");
+        return photo;
+    }
+
+    /**
+     * Pose les dimensions lues dans l'en-tête du fichier. Les deux vont ensemble, comme
+     * le veut {@code ck_photo_dimensions} : une largeur seule ne réserve aucune place.
+     */
+    public void poserDimensions(int largeur, int hauteur) {
+        if (largeur <= 0 || hauteur <= 0) {
+            throw new IllegalArgumentException("Dimensions d'image strictement positives attendues.");
+        }
+        this.largeur = largeur;
+        this.hauteur = hauteur;
+    }
+
+    /** Texte alternatif dans la langue demandée, ou en français s'il n'y est pas traduit. */
+    public TexteLocalise texteAlt(Locale langue) {
+        return TexteLocalise.choisir(langue, texteAlt, texteAltNl, texteAltEn);
     }
 
     public void renommer(String texteAlt) {
@@ -132,6 +184,10 @@ public class Photo extends BaseEntity {
     public Piece getPiece() { return piece; }
     public Intervention getIntervention() { return intervention; }
     public String getChemin() { return chemin; }
+    public Categorie getCategorie() { return categorie; }
     public String getTexteAlt() { return texteAlt; }
     public short getOrdre() { return ordre; }
+    public String getCheminVignette() { return cheminVignette; }
+    public Integer getLargeur() { return largeur; }
+    public Integer getHauteur() { return hauteur; }
 }

@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${titre} + ' | AutoServ+'">Nouvelle pièce | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + ${titre} + ' | AutoServ+'">Nouvelle pièce | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -39,7 +40,7 @@
 
         <!--/* La reference constructeur est l'ancre d'unicite de la piece : saisissable a
              la creation, affichee mais figee a l'edition (champ cache pour la validation,
-             ignoree par le service). */-->
+             ignoree par le service). Le champ cache n'a pas d'id : le label vise le champ visible. */-->
         <div class="champ" th:unless="${edition}">
             <label for="referenceFabricant" th:text="#{admin.catalogue.champ.reference-fabricant}">Référence constructeur</label>
             <input type="text" id="referenceFabricant" th:field="*{referenceFabricant}"
@@ -51,7 +52,7 @@
             <label for="referenceFabricant" th:text="#{admin.catalogue.champ.reference-fabricant}">Référence constructeur</label>
             <input type="text" id="referenceFabricant" th:value="${formulaire.referenceFabricant}"
                    disabled aria-describedby="aide-reference">
-            <input type="hidden" th:field="*{referenceFabricant}">
+            <input type="hidden" name="referenceFabricant" th:value="${formulaire.referenceFabricant}">
             <p id="aide-reference" class="texte-info"
                th:text="#{admin.catalogue.champ.reference-immuable}">La référence est définitive.</p>
         </div>
@@ -128,7 +129,8 @@
         <div class="champ">
             <label for="tauxTva" th:text="#{admin.catalogue.champ.taux}">Taux de TVA (%)</label>
             <select id="tauxTva" th:field="*{tauxTva}" required>
-                <option th:each="t : ${tauxAdmis}" th:value="${t}" th:text="${t} + ' %'">21 %</option>
+                <option th:each="t : ${tauxAdmis}" th:value="${t}"
+                        th:text="${T(be.autoservplus.reservation.service.support.FormatageRdv).pourcentage(t)}">21 %</option>
             </select>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('tauxTva')}" th:errors="*{tauxTva}"></p>
         </div>
@@ -159,7 +161,7 @@
         </p>
     </form>
 
-    <!--/* BL-7 : historique des modifications de cet article, en consultation seule.
+    <!--/* Historique des modifications de cet article, en consultation seule.
          Affiche uniquement en edition : un article qu'on cree n'a pas de passe. */-->
     <section th:if="${edition and historique != null and !#lists.isEmpty(historique)}">
         <h2 th:text="#{admin.journal.article.titre}">Historique des modifications</h2>
@@ -176,7 +178,7 @@
                 <tbody>
                 <tr th:each="h : ${historique}">
                     <td th:text="${#temporals.format(h.horodatage(), 'dd/MM/yyyy HH:mm')}">23/08/2026 09:12</td>
-                    <td th:text="${h.auteur() != null} ? ${h.auteur()} : #{admin.journal.acteur-inconnu}">Marie Dupont</td>
+                    <td th:text="${h.auteur() != null} ? ${h.auteur()} : (${h.clef() != null} ? #{admin.journal.acteur-clef(${h.clef()})} : #{admin.journal.acteur-inconnu})">Marie Dupont</td>
                     <td th:text="${h.champ()} + ' : ' + (${h.valeurAvant()} ?: #{admin.journal.valeur-vide}) + ' -> ' + (${h.valeurApres()} ?: #{admin.journal.valeur-vide})">prix : 40,00 -> 45,00</td>
                 </tr>
                 </tbody>

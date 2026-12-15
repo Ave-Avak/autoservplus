@@ -1,6 +1,9 @@
 package be.autoservplus.reservation.domain;
 
 import be.autoservplus.common.montant.CalculTva;
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
+import be.autoservplus.catalogue.domain.ConvertisseurChoixPieces;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.PrestationALHeureRefuseeException;
 import jakarta.persistence.*;
@@ -15,18 +18,19 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
- * Prestation retenue dans un rendez-vous, au prix en vigueur lors de la reservation.
+ * Prestation retenue dans un rendez-vous, au prix en vigueur lors de la réservation.
  *
- * <p>Le prix unitaire et le taux de taxe sont recopies depuis le catalogue au moment de
- * la demande. Une hausse tarifaire ulterieure ne modifie donc pas un rendez-vous deja
- * pris : le client paie le prix qui lui a ete annonce, conformement au Livre VI du Code
- * de droit economique. Sans cette recopie, la facture serait recalculee au tarif du jour
- * de l intervention.</p>
+ * <p>Le prix unitaire et le taux de taxe sont recopiés depuis le catalogue au moment de
+ * la demande. Une hausse tarifaire ultérieure ne modifie donc pas un rendez-vous déjà
+ * pris : le client paie le prix qui lui a été annoncé, conformément au Livre VI du Code
+ * de droit économique. Sans cette recopie, la facture serait recalculée au tarif du jour
+ * de l'intervention.</p>
  *
- * <p>La table ne comporte pas de colonnes de suppression logique : une ligne n existe
- * que par son rendez-vous, dont l annulation est portee par le statut.</p>
+ * <p>La table ne comporte pas de colonnes de suppression logique : une ligne n'existe
+ * que par son rendez-vous, dont l'annulation est portée par le statut.</p>
  */
 @Entity
 @Table(name = "rdv_service")
@@ -56,6 +60,19 @@ public class LigneRdv {
     @Column(name = "taux_tva", nullable = false, precision = 5, scale = 2)
     private BigDecimal tauxTva;
 
+    /** Figé avec le prix, nul quand la prestation ne proposait pas de choix (V77). */
+    @Convert(converter = ConvertisseurChoixPieces.class)
+    @Column(name = "pieces_client", updatable = false)
+    private ChoixPieces choixPieces;
+
+    /**
+     * Ligne de commande payée que cette ligne exécute (V82), ou {@code null} pour une
+     * prestation réservée sans paiement en ligne. Un identifiant et non une association :
+     * le module de réservation ne dépend pas de celui de la vente, qui dépend de lui.
+     */
+    @Column(name = "ligne_panier_id", updatable = false)
+    private Long ligneCommandeId;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -76,8 +93,27 @@ public class LigneRdv {
         // requis par JPA
     }
 
-    /** @throws PrestationALHeureRefuseeException prestation à l'heure, qui ne se réserve pas (Q-H-36) */
-    LigneRdv(Rdv rdv, Prestation prestation, short quantite) {
+    /**
+     * @param choix choix des pièces, {@code null} quand la prestation n'en propose pas
+     * @throws PrestationALHeureRefuseeException prestation à l'heure, qui ne se réserve pas
+     * @throws ChoixPiecesRefuseException choix absent alors qu'il est proposé, ou l'inverse
+     */
+    LigneRdv(Rdv rdv, Prestation prestation, short quantite, ChoixPieces choix) {
+        this(rdv, prestation, quantite, prestation.prixHtvaPour(choix), prestation.getTauxTva(), choix, null);
+    }
+
+    /**
+     * Ligne qui exécute une prestation payée en ligne : quantité, prix, taux et choix des
+     * pièces sont ceux de la commande, jamais ceux du catalogue du jour. Une prestation
+     * retirée ou dont le prix a changé depuis l'achat se planifie ainsi au prix payé.
+     */
+    LigneRdv(Rdv rdv, Rdv.LignePayee payee) {
+        this(rdv, payee.prestation(), payee.quantite(), payee.prixUnitaireHtva(), payee.tauxTva(),
+                payee.choix(), payee.ligneCommandeId());
+    }
+
+    private LigneRdv(Rdv rdv, Prestation prestation, short quantite, BigDecimal prixUnitaireHtva,
+                     BigDecimal tauxTva, ChoixPieces choix, Long ligneCommandeId) {
         this.rdv = Objects.requireNonNull(rdv, "rdv");
         this.prestation = Objects.requireNonNull(prestation, "prestation");
         if (prestation.estALHeure()) {
@@ -87,9 +123,19 @@ public class LigneRdv {
             throw new IllegalArgumentException("La quantite doit valoir au moins 1.");
         }
         this.quantite = quantite;
-        this.prixUnitaireHtva = prestation.getPrixHtva();
-        this.tauxTva = prestation.getTauxTva();
+        this.prixUnitaireHtva = Objects.requireNonNull(prixUnitaireHtva, "prixUnitaireHtva");
+        this.choixPieces = choix;
+        this.tauxTva = Objects.requireNonNull(tauxTva, "tauxTva");
+        this.ligneCommandeId = ligneCommandeId;
     }
+
+    /** La prestation est déjà payée en ligne : la facture d'atelier ne la reprendra pas. */
+    public boolean estPayeeEnLigne() {
+        return ligneCommandeId != null;
+    }
+
+    /** Ligne de commande payée que cette ligne exécute, ou {@code null}. */
+    public Long getLigneCommandeId() { return ligneCommandeId; }
 
     public BigDecimal totalHtva() {
         return prixUnitaireHtva.multiply(BigDecimal.valueOf(quantite)).setScale(2, RoundingMode.HALF_UP);
@@ -110,12 +156,14 @@ public class LigneRdv {
     public short getQuantite() { return quantite; }
     public BigDecimal getPrixUnitaireHtva() { return prixUnitaireHtva; }
     public BigDecimal getTauxTva() { return tauxTva; }
+    public Optional<ChoixPieces> getChoixPieces() { return Optional.ofNullable(choixPieces); }
 
     @Override
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof LigneRdv ligne)) return false;
-        return id != null && id.equals(ligne.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(ligne.getId());
     }
 
     @Override

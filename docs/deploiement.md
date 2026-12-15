@@ -24,11 +24,16 @@ prouverait rien de celle qui part en production : elle validerait la répétitio
   `test_...`, ou un jeton d'organisation `access_...` accompagné de son identifiant de
   profil `pfl_...`.
 
-Le compte Mollie n'est pas indispensable. Sans `MOLLIE_API_KEY`, l'application se
-rabat sur une passerelle bouchonnée qui simule le parcours de bout en bout : on peut
-payer une commande, obtenir sa facture et demander un remboursement sans compte chez
-le prestataire. La page de paiement s'annonce alors comme simulée. Le choix se fait
-sur la présence de la clé, pas sur le profil actif.
+Sous `dev` et `demo`, le compte Mollie n'est pas indispensable. Sans `MOLLIE_API_KEY`,
+l'application se rabat sur une passerelle bouchonnée qui simule le parcours de bout en
+bout : on peut payer une commande, obtenir sa facture et demander un remboursement sans
+compte chez le prestataire. La page de paiement s'annonce alors comme simulée.
+
+Sous `prod`, le démarrage est refusé sans `MOLLIE_API_KEY`, avec une clé `test_...`, ou
+avec un jeton d'accès et `MOLLIE_MODE_TEST=true`. Sur la page de test de Mollie, le payeur
+choisit lui-même l'issue du paiement, et une facture numérotée suivrait sans encaissement.
+Une répétition sous `prod` demande donc un compte Mollie activé en mode réel. Le paiement
+de test s'éprouve sous `demo`.
 
 Ni Java ni Maven n'ont à être installés : la compilation a lieu dans l'image.
 
@@ -72,6 +77,10 @@ GARAGE_IBAN=<IBAN du garage>
 GARAGE_TELEPHONE=<téléphone>
 GARAGE_COURRIEL=<courriel>
 GARAGE_LANGUES_DOCUMENTS=<nl en Flandre, fr en Wallonie, fr,nl ou nl,fr à Bruxelles>
+HEBERGEUR_NOM=<dénomination de l'hébergeur>
+HEBERGEUR_ADRESSE=<adresse postale sur une ligne, pays compris>
+HEBERGEUR_SITE=<adresse du site de l'hébergeur>
+HEBERGEUR_HORS_UNION=false
 SMTP_HOTE=host.docker.internal
 SMTP_PORT=1025
 SMTP_STARTTLS=false
@@ -92,11 +101,26 @@ chiffre les secrets du second facteur, obligatoire pour tout compte du back-offi
 La répétition tourne sous `prod`, comme une mise en service réelle, donc avec
 l'identité réelle du garage. Sous ce profil, l'application refuse de démarrer si l'une
 des onze variables obligatoires manque ou est vide, si `GARAGE_RPM` manque alors que
-`GARAGE_FORME_JURIDIQUE` est donnée, ou si le numéro d'entreprise, le numéro de TVA ou
-l'IBAN échoue à sa clé de contrôle. Le message nomme toutes les variables fautives en
-une fois. Restent facultatives `GARAGE_NOM_COMMERCIAL`, que remplace alors la raison
+`GARAGE_FORME_JURIDIQUE` est donnée, si `GARAGE_RPM` ou `GARAGE_RPM_NL` n'a pas la forme
+attendue, ou si le numéro d'entreprise, le numéro de TVA ou l'IBAN échoue à sa clé de
+contrôle. Le message nomme toutes les variables fautives en une fois.
+
+La mention du registre des personnes morales s'écrit « RPM », ou « RPR » en néerlandais,
+suivi du siège du tribunal de l'entreprise dans le ressort duquel la société a son siège
+(Code des sociétés et des associations, art. 2:20) : « RPM Bruxelles », « RPR Gent,
+afdeling Gent », « RPM Hainaut, division Charleroi ». Le contrôle porte sur cette forme,
+en majuscules, et non sur le nom du siège, qui reste libre : une liste des sièges et des
+divisions serait périmée à la première réforme de la carte judiciaire. Restent facultatives `GARAGE_NOM_COMMERCIAL`, que remplace alors la raison
 sociale, ainsi que `GARAGE_FORME_JURIDIQUE` et `GARAGE_RPM`, pour un garage tenu par une
 personne physique.
+
+Les mentions légales nomment l'hébergeur de la plateforme, lu de `HEBERGEUR_NOM`,
+`HEBERGEUR_ADRESSE` et `HEBERGEUR_SITE`, et non de la configuration du garage, qui ne
+choisit pas le déploiement. Sous `prod`, le démarrage est refusé si l'une des trois manque.
+Sous `demo`, elles valent Railway par défaut. `HEBERGEUR_HORS_UNION` dit si l'hébergeur est
+établi hors de l'Union : la politique de confidentialité décrit alors son transfert (cadre de
+protection des données UE-États-Unis pour Railway) et le registre des traitements le déclare
+aux États-Unis. Elle vaut `true` sous `demo` et `false` par défaut, pour Hetzner.
 
 Cinq mentions s'écrivent autrement en néerlandais : la forme juridique, la rue, la
 localité, le pays et la mention du registre des personnes morales. Un siège bruxellois,
@@ -125,6 +149,9 @@ le navigateur, c'est le tunnel, et le tunnel est en HTTPS.
 > ses deux alternatives, rompre devant un client ou simuler en silence alors qu'un
 > identifiant réel a été fourni.
 
+La liste complète des variables, avec leur rôle et leur valeur sous `demo` et sous `prod`,
+est en partie F.
+
 Le commentaire de `.env.example` fait référence pour choisir l'identifiant Mollie (clé
 API `test_`/`live_`, jeton d'organisation `access_` ou jeton d'accès avancé) et pour
 savoir lequel des trois oblige à renseigner `MOLLIE_PROFILE_ID`.
@@ -135,7 +162,7 @@ savoir lequel des trois oblige à renseigner `MOLLIE_PROFILE_ID`.
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-La répétition part d'une base vierge, sans dump ni graine de démonstration, parce que
+La répétition part d'une base vierge, sans dump ni jeu de données de démonstration (seed data), parce que
 c'est ce qu'est une mise en service réelle : Flyway crée le schéma et ses données de
 référence à partir des seules migrations de `db/migration`. Un volume `postgres` resté
 d'une répétition précédente se vide d'abord par `down -v` (étape 6).
@@ -452,6 +479,212 @@ secondes) et l'arrêt est propre : l'ordre d'arrêt atteint bien la machine virt
 Java, qui laisse ses requêtes en cours se terminer et referme proprement son pool de
 connexions.
 
+### Basculer une démonstration sur une nouvelle version
+
+Une démonstration (Railway ou serveur sous `demo`) bascule toujours sur une base vierge,
+jamais sur une base qui a servi. Les données d'amorçage de `db/demo` se jouent sous le seul profil
+`demo` et supposent une base où elles sont seules : V923 pose des rendez-vous à venir sur des
+postes et des heures fixés d'avance, que la contrainte de non-chevauchement refuse dès
+qu'un rendez-vous réel occupe le même poste. V931 et V990 suspendent le déclencheur qui
+protège les factures émises : V990 renumérote toutes les factures de la base dans l'ordre
+de leurs dates, V931 y fige le véhicule et l'adresse du client. Dans le jeu de données d'une
+base vierge, ces factures sont fictives et aucun client ne les a reçues. Sur une base qui a
+servi, ce serait réécrire des factures envoyées. En production réelle (`prod`), `db/demo`
+n'est jamais chargé et aucune migration ne touche au déclencheur.
+
+Avant de commencer, noter le déploiement actif : c'est le point de retour. Mesurer la
+durée de chaque étape.
+
+1. Sauvegarder la base, puis vérifier que le fichier se relit :
+
+   ```bash
+   pg_dump --format=custom --no-owner --file=demo-avant-bascule.dump "$URL_BASE"
+   pg_restore --list demo-avant-bascule.dump | head
+   ```
+
+   `$URL_BASE` est l'adresse de connexion de la base. Sur Railway, la base n'est pas
+   exposée par défaut, et les sauvegardes du service demandent l'offre Pro. Sans offre Pro,
+   la sauvegarde passe par SSH dans le conteneur de la base, qui ne l'expose pas. Il faut
+   une clé enregistrée sur le compte Railway, une seule fois :
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/railway_ed25519
+   railway ssh keys add
+   railway link                  # projet et environnement de la démonstration
+   ```
+
+   `railway ssh` seul échoue au premier accès (« Host key verification failed ») : il ne
+   peut pas faire confirmer la clé du serveur `ssh.railway.com`. Railway ne publie pas
+   l'empreinte de cette clé et indique qu'elle peut changer. La comparer à celle relevée le
+   5 décembre 2026, avant la première connexion :
+
+   ```bash
+   ssh-keyscan -t ed25519 ssh.railway.com | ssh-keygen -lf -
+   # 256 SHA256:+S1xg92FrnHz6pY3bpkmh1OGtWQGNANXilPzlxA7B1g ssh.railway.com (ED25519)
+   ```
+
+   Si elle diffère, s'arrêter et passer par l'accès public décrit plus bas. Sinon, écrire le
+   bloc de connexion du service dans un fichier à part, et accepter la clé du serveur dans
+   un fichier à part aussi, sans toucher au `known_hosts` du poste. Ces commandes se lancent
+   depuis Git Bash, jamais depuis Windows PowerShell : la barre oblique inverse n'y continue
+   pas la ligne, et la redirection `>` y réencode la sortie en UTF-16, ce qui corrompt le
+   fichier de sauvegarde.
+
+   ```bash
+   railway ssh config --service <service PostgreSQL> -i ~/.ssh/railway_ed25519 \
+       --path ./ssh_config_railway
+   ssh -F ./ssh_config_railway -o StrictHostKeyChecking=accept-new \
+       -o UserKnownHostsFile=./known_hosts_railway railway-<service en minuscules> \
+       'pg_dump --format=custom --no-owner -U "$PGUSER" -d "$PGDATABASE"' > demo-avant-bascule.dump
+   pg_restore --list demo-avant-bascule.dump | head
+   ```
+
+   Éprouvé le 5 décembre 2026 sur « recette » : une seconde, 684 194 octets, 760 entrées
+   lues par `pg_restore --list`, et une restauration à blanc qui retrouve le schéma et ses
+   lignes. Ouvrir l'accès public de la base le temps de la sauvegarde est l'autre voie :
+   la base reste derrière son mot de passe, mais elle est joignable d'Internet pendant ce
+   temps. Une démonstration qui n'a reçu que des essais peut se passer de sauvegarde, une
+   base qui a servi devant un tiers non.
+
+2. Arrêter l'application, pour qu'aucune requête n'écrive pendant la remise à zéro (sur
+   Railway, retirer le déploiement actif du service de l'application). Jamais le service
+   PostgreSQL : arrêté, il se relance par un nouveau déploiement de son image, qui garde son
+   volume et ses identifiants, mais la remise à zéro attend alors qu'il soit de nouveau prêt.
+
+3. Vider la base sans supprimer le service qui l'héberge, pour garder ses identifiants
+   et l'adresse que l'application lit. Sur Railway, l'onglet Data du service PostgreSQL
+   permet de lancer les mêmes instructions sans exposer la base :
+
+   ```bash
+   psql "$URL_BASE" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
+   psql "$URL_BASE" -c "\dt"     # aucune table
+   ```
+
+4. Relire les variables de l'application sans les changer : `SPRING_PROFILES_ACTIVE=demo`,
+   Mollie en mode test, `URL_PUBLIQUE`, `MFA_CLE_MAITRE`. Au démarrage, le profil `demo`
+   pose le secret du second facteur publié au README.
+
+5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
+   branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur
+   l'ancienne base. Au démarrage, Flyway crée le schéma et joue le jeu de données de
+   démonstration dans l'ordre des numéros, jusqu'à V999, puis V1000 à V1008, migrations du
+   schéma. Le journal se termine par la version du schéma et le démarrage de l'application.
+
+Contrôles d'après bascule :
+
+```sql
+SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1; -- 1008
+SELECT count(*) FROM flyway_schema_history WHERE NOT success;              -- 0
+SELECT count(*) FROM rdv WHERE statut IN ('HONORE', 'ABSENT', 'EXPIRE')
+   AND fin > now();                                                         -- 0
+SELECT count(*) FROM rdv WHERE statut IN ('EN_ATTENTE', 'CONFIRME')
+   AND debut < now();                                                       -- 0
+SELECT count(*) FROM (SELECT date_emission, lag(date_emission) OVER
+   (PARTITION BY exercice ORDER BY sequence_annuelle) AS precedente FROM facture) f
+ WHERE f.precedente > f.date_emission;                                      -- 0
+```
+
+Puis, dans le navigateur : connexion des deux comptes du README, second facteur compris,
+une réservation qui prend le numéro suivant de l'année, une facture d'atelier en PDF, une
+notification qui ouvre son objet, un paiement en mode test jusqu'au retour de Mollie, les
+photos du catalogue.
+
+Retour arrière, si le déploiement échoue ou qu'un contrôle bloque : vider de nouveau la
+base (étape 3), restaurer la sauvegarde, puis redéployer la version notée au départ.
+
+```bash
+pg_restore --no-owner --dbname="$URL_BASE" demo-avant-bascule.dump
+# sans accès public, par le même bloc de connexion que la sauvegarde :
+ssh -F ./ssh_config_railway -o UserKnownHostsFile=./known_hosts_railway \
+    railway-<service en minuscules> \
+    'pg_restore --no-owner -U "$PGUSER" -d "$PGDATABASE"' < demo-avant-bascule.dump
+```
+
+Éprouvé le 5 décembre 2026 sans toucher à la base de l'application : la sauvegarde prise
+avant la deuxième répétition, restaurée par ce bloc SSH dans une base temporaire du même
+conteneur (`CREATE DATABASE`, `pg_restore -d <base temporaire>`), retrouve en six secondes
+le schéma à V990, 110 comptes, 467 factures, 27 notes de crédit et 456 rendez-vous. La
+base temporaire est ensuite supprimée.
+
+Une migration de `db/demo` ne se joue jamais seule sur une base déjà amorcée. Chacune lit le
+jeu de données tel que les précédentes l'ont laissé au jour du déploiement et date ses lignes
+par rapport à lui. Le 6 décembre 2026, le déploiement de nouvelles migrations de
+démonstration sur la base de « recette », amorcée la veille, a échoué dans V994 (« aucun
+rendez-vous pour le paiement arrivé sur incident »). La base a été vidée et la démonstration
+rebasculée en entier. Sur base vierge, les 139 migrations sont passées sans échec.
+
+La bascule du jury est prévue le samedi 12 décembre 2026 à 10:00. Le jeu de démonstration
+dépend de l'heure où il est joué, et cette heure est l'une des six où `GraineAHeureDecaleeIT`
+le joue à chaque build, sous une horloge de base décalée.
+
+Après la bascule du jury, aucune nouvelle migration de démonstration ne part sur son instance. Une correction du jeu de démonstration demande une nouvelle bascule
+complète, sur base vierge, avec la sauvegarde et les contrôles ci-dessus.
+
+#### Journée du samedi 12 décembre 2026
+
+Avant la bascule, sur l'instance du jury : clés Turnstile émises par Cloudflare pour l'adresse
+de cette instance (`TURNSTILE_CLE_SITE`, `TURNSTILE_CLE_SECRETE`, de la même paire),
+`DB_POOL_MAX` réglé sur l'offre PostgreSQL. Courriels, base, volume et mise en veille sont
+décrits plus bas, dans « Instance du jury sur Railway ». Liste complète des variables en partie F.
+
+L'instance suit la branche `groupe/i-vitrine-demonstration`, déploiement automatique coupé :
+aucune poussée ne la redéploie avant ou pendant la bascule, et la fusion dans `main` vient après.
+
+1. Sauvegarde de la base de l'instance, relue par `pg_restore --list` (étape 1 ci-dessus).
+2. 10:00 : bascule complète sur base vierge, étapes 2 à 5 ci-dessus.
+3. Contrôles d'après bascule : dernière version 1008, aucun échec Flyway, requêtes de contrôle.
+4. Connexion de chaque compte du README sur l'instance, second facteur compris.
+5. Parcours courts : une réservation, un paiement Mollie de test jusqu'au retour, une facture
+   d'atelier en PDF, une notification qui ouvre son objet, les photos du catalogue. La page
+   d'inscription montre le widget Turnstile, et une inscription aboutit : une clé de site sans
+   sa clé secrète, ou émise pour une autre adresse, se voit ici et pas ailleurs. Puis un
+   courriel réel : une demande de réinitialisation du mot de passe vers une boîte que l'on
+   consulte, reçue en moins de cinq minutes, hors du dossier des indésirables, le lien ouvrant
+   la page de l'instance.
+6. Redéploiement de contrôle : les PDF et les photos sont toujours servis, preuve que le
+   volume `/data` est monté.
+7. Commits de documentation (dump régénéré, README, ce guide), sans changement de code.
+8. Fusion dans `main`. Le dernier verify complet porte sur `aaac101`. Les commits suivants ne
+   changent que des commentaires et des documents, et les classes compilées sont identiques
+   octet pour octet, ce que `javap` prouve commit par commit.
+9. Tag `v1.1.0` et archive `.zip` faite sur ce tag.
+10. Retrait de la clé SSH Railway et des deux fichiers de connexion, ci-dessous.
+
+Après la dernière bascule de la démonstration (celle du jury), retirer la clé du compte
+Railway et effacer les deux fichiers de connexion :
+
+```bash
+railway ssh keys remove
+rm ./ssh_config_railway ./known_hosts_railway
+```
+
+#### Instance du jury sur Railway, état au 12 décembre 2026
+
+Ce qui a changé sur l'instance le 12 décembre 2026, sans aucune valeur secrète : les variables
+sont nommées ici, leurs valeurs vivent dans Railway seulement.
+
+- Offre Railway passée de Hobby à Pro le 12 décembre. Hobby bloque le SMTP sortant (ports
+  25, 465, 587 et 2525) : chaque envoi finissait en `SocketTimeoutException` au bout des 5 s
+  de `SMTP_DELAI_CONNEXION`. Retour prévu en Hobby après l'oral. Le relais repasse alors au
+  journal, en retirant `SMTP_HOTE`.
+- Courriels par le relais SMTP de Gmail, `smtp.gmail.com`, port 587, STARTTLS, authentifié par
+  un mot de passe d'application (`SMTP_HOTE`, `SMTP_PORT`, `SMTP_IDENTIFIANT`, `SMTP_SECRET`,
+  `COURRIEL_EXPEDITEUR`). C'est un réglage de démonstration : Brevo reste le relais prévu
+  pour une production réelle (section « Courriels »).
+- Base sur un nouveau service PostgreSQL 16, `Postgres-cJj9`, la version du développement et
+  des tests. `DB_URL`, `DB_USER` et `DB_PASSWORD` sont des références Railway aux variables
+  de ce service, jamais des valeurs recopiées.
+- Volume monté sur `/data` dans le service de l'application (`FACTURES_ARCHIVE=/data/factures`,
+  `MEDIAS_RACINE=/data/uploads`), avec `RAILWAY_RUN_UID=0`. Railway monte ses volumes au nom
+  de root, et le compte sans privilège de l'image (`autoserv`, `Dockerfile`) ne pourrait pas y
+  écrire. L'application tourne donc sous root sur cette instance, écart limité à la
+  démonstration. Preuve du 12 décembre : les factures 2026-0407 et 2026-0408 ont survécu à un
+  redéploiement.
+- Mise en veille coupée sur l'application et sur `Postgres-cJj9`.
+- Point de retour : l'ancien service PostgreSQL (PostgreSQL 18), intact et en veille. Pour
+  revenir, remettre `DB_URL`, `DB_USER` et `DB_PASSWORD` sur ses références, puis redéployer
+  `a941c10`.
+
 ### Sauvegarder
 
 La base et l'archive des factures sont à sauvegarder. La seconde est une obligation
@@ -566,7 +799,7 @@ requête : les délais bornent ce qu'un relais lent fait attendre au visiteur. U
 remise est journalisé avec le type du courriel et la cause, jamais avec son corps, qui
 peut porter un lien à jeton.
 
-**Production : Brevo.** Relais `smtp-relay.brevo.com`, port 587, STARTTLS.
+En production, le relais prévu est Brevo : `smtp-relay.brevo.com`, port 587, STARTTLS.
 L'identifiant et le secret sont ceux de l'onglet SMTP du compte, distincts de la clé
 API. Avant le premier envoi :
 
@@ -585,12 +818,12 @@ Brevo documente aussi des en-têtes SMTP propres à son relais, qui règlent cer
 comportements message par message. L'application n'en émet aucun : le réglage du compte
 fait foi, et changer de fournisseur reste une affaire de variables.
 
-**Serveur de démonstration en ligne : Mailtrap Email Testing**, en option. La boîte de
+Un serveur de démonstration en ligne peut passer par Mailtrap Email Testing. La boîte de
 test capte les courriels sans les délivrer, et chaque message s'y lit avec ses liens :
 `SMTP_HOTE=sandbox.smtp.mailtrap.io`, port 587 ou 2525, identifiants de la boîte. Sans
 relais, le profil `demo` écrit les courriels au journal.
 
-**Poste de développement : Mailpit**, service `mailpit` du `docker-compose.yml`, ports
+Le poste de développement passe par Mailpit, service `mailpit` du `docker-compose.yml`, ports
 liés à `localhost` seulement. `SMTP_HOTE=localhost`, `SMTP_PORT=1025`,
 `SMTP_STARTTLS=false`, boîte sur <http://localhost:8025>.
 
@@ -716,19 +949,22 @@ mémoire, et la base ne les atteint pas.
 Elles sont énumérées ici pour être opposables, non pour être découvertes en
 démonstration.
 
-- Aucun courriel n'est délivré à un vrai destinataire tant que Brevo n'est pas activé.
-  L'application remet ses courriels à tout relais SMTP, mais l'activation de Brevo
-  attend un domaine authentifié (section « Courriels »). D'ici là, la production n'a
-  pas de relais, et un serveur de démonstration écrit ses courriels au journal ou les
+- Brevo n'est pas activé. L'application remet ses courriels à tout relais SMTP, mais
+  l'activation de Brevo attend un domaine authentifié (section « Courriels »). D'ici là,
+  la production n'a pas de relais. L'instance du jury délivre ses courriels par le relais
+  de Gmail depuis le 12 décembre 2026, sous l'offre Pro de Railway (« Instance du jury sur
+  Railway »). Un autre serveur de démonstration écrit ses courriels au journal ou les
   remet à Mailtrap.
 
-- Mollie fonctionne en mode test. `MOLLIE_MODE_TEST=true` : aucun mouvement d'argent
-  réel. Clé absente, une passerelle bouchonnée prend le relais et la chaîne marchande
-  reste parcourable de bout en bout.
+- Mollie fonctionne en mode test sur le serveur de démonstration, sous `demo` :
+  `MOLLIE_MODE_TEST=true`, aucun mouvement d'argent réel. Clé absente, une passerelle
+  bouchonnée prend le relais et la chaîne marchande reste parcourable de bout en bout.
+  Sous `prod`, ni la clé absente ni le mode test ne sont admis.
 
-- Aucun webhook de remboursement. Un remboursement Mollie naît `pending` et n'est
-  `refunded` qu'après exécution bancaire. Le contrat retenu est synchrone : le
-  remboursement est considéré comme acquis dès que le prestataire l'accepte.
+- Un remboursement accepté par Mollie est compté comme fait. Mollie notifie ensuite son
+  passage à `processing`, `refunded` ou `failed` par l'adresse de notification du paiement.
+  Seul l'échec change quelque chose : le paiement passe « remboursement non abouti », le
+  garage et le client sont prévenus, et le garage note un virement (V1003).
 
 - Aucune sauvegarde hors site. Les archives décrites plus haut vivent sur le disque
   de la machine qu'elles sauvegardent. Un serveur perdu les emporte. Les recopier
@@ -749,3 +985,77 @@ démonstration.
 
 - Aucune supervision. Ni métrique, ni alerte, ni identifiant de corrélation dans les
   journaux. Une panne se constate en consultant le site.
+
+## F. Variables d'environnement
+
+Toutes les variables que lit `src/main/resources/application.yml`, relevé du 2026-12-10.
+`application-dev.yml` n'en lit aucune. Sous `demo`, les variables `GARAGE_` et
+`COURRIEL_EXPEDITEUR` valent l'identité de démonstration, et les quatre `HEBERGEUR_` valent
+Railway, quand elles ne sont pas écrites. Sous `prod`, une variable obligatoire absente ou
+vide fait refuser le démarrage, et le message les nomme toutes. Une ligne présente mais vide
+n'est pas une ligne absente (partie B.1) : renseigner, ou ne pas écrire.
+
+| Variable | Rôle | Sous `demo` | Sous `prod` | Obligatoire |
+|---|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | Profil de l'application. `demo` sème le jeu de démonstration, `prod` exige l'identité réelle et refuse les réglages de test. | `demo` | `prod` | oui, `dev` sinon |
+| `SERVER_PORT` | Port d'écoute de l'application dans son conteneur, celui que vise le proxy (Caddy, ou le routage de Railway). | 8080 | 8080 | non, 8080 |
+| `URL_PUBLIQUE` | Adresse publique du site, reprise dans les liens des courriels et dans les adresses de retour et de notification remises à Mollie. | adresse de l'instance | adresse du site, en `https://` | oui en ligne |
+| `COOKIE_SECURE` | Cookie de session marqué Secure, envoyé en HTTPS seulement. | `true` | `true` | oui en HTTPS, `false` sinon |
+| `DB_URL` | Adresse JDBC de la base PostgreSQL. | celle du service PostgreSQL (Railway), ou `jdbc:postgresql://postgres:5432/autoservplus` sous Compose | idem | oui hors poste local |
+| `DB_USER` | Compte de la base. Sous Compose, il crée aussi le compte dans le conteneur PostgreSQL. | celui du service PostgreSQL | idem | oui hors poste local |
+| `DB_PASSWORD` | Mot de passe de ce compte, sans caractère dollar. | secret | secret long, propre à la machine | oui hors poste local |
+| `DB_POOL_MAX` | Connexions ouvertes au plus par l'application, à régler sur l'offre PostgreSQL de l'hébergeur. | selon l'offre | selon l'offre | non, 10 |
+| `MFA_CLE_MAITRE` | Clé AES-256 qui chiffre les secrets du second facteur (`openssl rand -base64 32`). | clé propre à l'instance | clé propre à la machine, sauvegardée à part | oui, démarrage refusé sans elle |
+| `MFA_CLE_VERSION` | Version de la clé maître courante, pour sa rotation. | 1 | 1, puis incrémentée à chaque rotation | non, 1 |
+| `MFA_CLES_PRECEDENTES` | Anciennes clés maîtres pendant une rotation, au format décrit sous « Clé maître du second facteur ». | vide | vide hors rotation | non |
+| `EXPLOITANT_EMAIL` | Adresse du compte d'exploitation créé au premier démarrage s'il n'existe pas. Jamais réappliquée ensuite. | vide, la graine porte ses comptes | adresse de l'exploitant | non |
+| `EXPLOITANT_MOT_DE_PASSE` | Mot de passe initial de ce compte, à changer au premier accès. | vide | mot de passe initial | avec `EXPLOITANT_EMAIL` |
+| `EXPLOITANT_NOM` | Nom de ce compte. | vide | nom | non, « Exploitant » |
+| `EXPLOITANT_PRENOM` | Prénom de ce compte. | vide | prénom | non, « AutoServ+ » |
+| `GARAGE_RAISON_SOCIALE` | Dénomination légale, sur les factures, notes de crédit et mentions légales. | identité de démonstration par défaut | dénomination réelle | oui sous `prod` |
+| `GARAGE_NOM_COMMERCIAL` | Enseigne affichée, à défaut la raison sociale. | idem | enseigne, ou absente | non |
+| `GARAGE_FORME_JURIDIQUE` | SRL, SA..., absente pour une personne physique. | idem | forme réelle | non |
+| `GARAGE_RUE` | Rue du siège. | idem | rue réelle | oui sous `prod` |
+| `GARAGE_NUMERO_RUE` | Numéro du siège. | idem | numéro réel | oui sous `prod` |
+| `GARAGE_CODE_POSTAL` | Code postal du siège. | idem | code réel | oui sous `prod` |
+| `GARAGE_LOCALITE` | Localité du siège. | idem | localité réelle | oui sous `prod` |
+| `GARAGE_PAYS` | Pays du siège. | idem | Belgique | oui sous `prod` |
+| `GARAGE_BCE` | Numéro d'entreprise, contrôlé par sa clé. | idem | numéro réel | oui sous `prod` |
+| `GARAGE_RPM` | « RPM » ou « RPR » suivi du siège du tribunal de l'entreprise. | idem | mention réelle | oui avec une forme juridique |
+| `GARAGE_TVA` | Numéro de TVA, contrôlé par sa clé. | idem | numéro réel | oui sous `prod` |
+| `GARAGE_IBAN` | IBAN du garage, imprimé sur les factures. Aucun IBAN de client n'est gardé. | idem | IBAN réel | oui sous `prod` |
+| `GARAGE_TELEPHONE` | Téléphone de l'atelier. | idem | téléphone réel | oui sous `prod` |
+| `GARAGE_COURRIEL` | Courriel de l'atelier, destinataire des avis au garage. | idem | courriel réel | oui sous `prod` |
+| `GARAGE_LANGUES_DOCUMENTS` | Langues des documents émis : `nl` en Flandre, `fr` en Wallonie, `fr,nl` ou `nl,fr` à Bruxelles. | `fr,nl` | selon le siège | non, `fr` |
+| `GARAGE_FORME_JURIDIQUE_NL` | Forme juridique en néerlandais (BV...). | idem | siège bruxellois | non |
+| `GARAGE_RUE_NL` | Rue en néerlandais. | idem | siège bruxellois | non |
+| `GARAGE_LOCALITE_NL` | Localité en néerlandais. | idem | siège bruxellois | non |
+| `GARAGE_PAYS_NL` | Pays en néerlandais. | idem | siège bruxellois | non |
+| `GARAGE_RPM_NL` | « RPR » ou « RPM » suivi du siège, en néerlandais. | idem | siège bruxellois | non |
+| `HEBERGEUR_NOM` | Hébergeur de la plateforme, dans les mentions légales. | Railway par défaut | hébergeur réel | oui sous `prod` |
+| `HEBERGEUR_ADRESSE` | Son adresse postale sur une ligne, pays compris. | idem | adresse réelle | oui sous `prod` |
+| `HEBERGEUR_SITE` | Son site. | idem | site réel | oui sous `prod` |
+| `HEBERGEUR_HORS_UNION` | L'hébergeur est établi hors de l'Union : choisit le texte des transferts de la politique de confidentialité et le pays déclaré de l'hébergeur. | `true` (Railway, États-Unis) | `false` (Hetzner, Allemagne) | non, `false` |
+| `SMTP_HOTE` | Relais SMTP des courriels. Sans relais, les courriels partent au journal. | `smtp.gmail.com` pour l'instance du jury | relais réel | oui sous `prod` |
+| `SMTP_PORT` | Port du relais. | 587 | 587 | non, 587 |
+| `SMTP_IDENTIFIANT` | Identifiant du relais. | adresse du compte Gmail | identifiant réel | selon le relais |
+| `SMTP_SECRET` | Secret du relais. | mot de passe d'application Gmail | secret réel | selon le relais |
+| `SMTP_STARTTLS` | Chiffrement STARTTLS vers le relais. | `true` | `true` | non, `true` |
+| `SMTP_DELAI_CONNEXION` | Attente maximale de la connexion au relais. | 5s | 5s | non, 5s |
+| `SMTP_DELAI_LECTURE` | Attente maximale d'une réponse du relais. | 10s | 10s | non, 10s |
+| `COURRIEL_EXPEDITEUR` | Adresse d'expédition, vérifiée chez le relais. | adresse du compte Gmail | expéditeur vérifié | oui sous `prod` |
+| `MOLLIE_API_KEY` | Clé ou jeton Mollie. Absente sous `demo`, une passerelle simulée prend le relais. | clé `test_...` ou jeton, ou absente | clé `live_...` ou jeton | oui sous `prod` |
+| `MOLLIE_PROFILE_ID` | Profil `pfl_...`, lu au tableau de bord Mollie. | avec un jeton | avec un jeton | oui avec un jeton `access_` |
+| `MOLLIE_MODE_TEST` | Mode test de Mollie avec un jeton d'organisation. | `true` | `false` | non, `true` |
+| `TURNSTILE_CLE_SITE` | Clé publique du widget Turnstile (Cloudflare) des formulaires publics, émise pour l'adresse du site. | clé émise pour l'adresse de l'instance du jury | clé émise pour le domaine | non, sans elle pas de widget |
+| `TURNSTILE_CLE_SECRETE` | Clé secrète de la vérification côté serveur. Sans elle, avertissement au démarrage hors `demo`, et la connexion n'exige plus de vérification humaine après trois échecs. | clé de la même paire | clé de la même paire | non, recommandée sous `prod` |
+| `FACTURES_ARCHIVE` | Répertoire de l'archive des factures et notes de crédit PDF, conservées sept ans. Sur un volume sauvegardé. | `/data/factures`, volume monté sur `/data` | `/data/factures`, volume nommé | oui en ligne, sinon `./data/factures` |
+| `MEDIAS_RACINE` | Répertoire des photos déposées au back-office, hors webroot. | `/data/uploads` | `/data/uploads` | oui en ligne, sinon `./data/uploads` |
+| `MEDIAS_TAILLE_MAX` | Taille maximale d'une photo, en octets. | 5242880 | 5242880 | non, 5 Mo |
+| `MEDIAS_TAILLE_MAX_HTTP` | Taille maximale d'un fichier reçu par le conteneur. | 25MB | 25MB | non, 25MB |
+| `MEDIAS_REQUETE_MAX` | Taille maximale d'une requête reçue par le conteneur. | 25MB | 25MB | non, 25MB |
+| `FACTURATION_PLAFOND_ESPECES` | Total TVAC au-delà duquel une facture ne se règle pas en espèces (loi du 18 septembre 2017, art. 67). | 3000.00 | 3000.00 | non, à changer avec la loi seulement |
+
+`docker-compose.prod.yml` lit en plus `DOMAINE` (adresse servie par Caddy) et `DB_NOM` (nom de la
+base créée), et le `Dockerfile` lit `JAVA_OPTS` (options de la JVM). Toutes trois sont décrites
+dans `.env.example`, aucune n'est lue par l'application.

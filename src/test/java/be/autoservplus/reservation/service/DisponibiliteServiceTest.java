@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.*;
@@ -24,14 +25,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests du calcul des disponibilites, avec horloge fixe.
+ * Tests du calcul des disponibilités, avec horloge fixe.
  *
- * <p>Repere temporel : nous sommes le lundi 14 septembre 2026 a 08:00 UTC. Le garage
- * est a Bruxelles (UTC+2 en septembre). Une plage 08:00-12:00 locale correspond donc
- * a 06:00-10:00 UTC.</p>
+ * <p>Repère temporel : nous sommes le lundi 14 septembre 2026 à 08:00 UTC. Le garage
+ * est à Bruxelles (UTC+2 en septembre). Une plage 08:00-12:00 locale correspond donc
+ * à 06:00-10:00 UTC.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("DisponibiliteService")
@@ -46,6 +48,7 @@ class DisponibiliteServiceTest {
     @Mock private PosteAtelierRepository postes;
     @Mock private IndisponibiliteRepository indisponibilites;
     @Mock private RdvRepository rdvs;
+    @Mock private RetenueCreneauRepository retenues;
 
     private final ParametreAtelier reglages = new ParametreAtelier();
     private final PosteAtelier pont1 = new PosteAtelier("Pont 1");
@@ -55,7 +58,7 @@ class DisponibiliteServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DisponibiliteService(parametres, plages, postes, indisponibilites, rdvs,
+        service = new DisponibiliteService(parametres, plages, postes, indisponibilites, rdvs, retenues,
                 new EcheanceReponse(plages, indisponibilites), Clock.fixed(MAINTENANT, ZoneOffset.UTC));
         lenient().when(parametres.courants()).thenReturn(reglages);
         lenient().when(indisponibilites.chevauchant(any(), any())).thenReturn(List.of());
@@ -99,7 +102,7 @@ class DisponibiliteServiceTest {
             assertThat(service.estReservable(local(MERCREDI, 9, 0), local(MERCREDI, 10, 0))).isTrue();
 
             DisponibiliteService mardiApresMidi = new DisponibiliteService(parametres, plages, postes,
-                    indisponibilites, rdvs, new EcheanceReponse(plages, indisponibilites),
+                    indisponibilites, rdvs, retenues, new EcheanceReponse(plages, indisponibilites),
                     Clock.fixed(local(MERCREDI.minusDays(1), 15, 0), ZoneOffset.UTC));
             assertThat(mardiApresMidi.creneauxDuJour(MERCREDI, 60)).isEmpty();
             assertThat(mardiApresMidi.estReservable(local(MERCREDI, 9, 0), local(MERCREDI, 10, 0))).isFalse();
@@ -270,6 +273,60 @@ class DisponibiliteServiceTest {
     }
 
     @Nested
+    @DisplayName("créneaux retenus pendant un paiement (V993)")
+    class Retenues {
+
+        private static final long MARIE = 41L;
+        private static final long JEAN = 42L;
+
+        @BeforeEach
+        void postesIdentifies() {
+            ReflectionTestUtils.setField(pont1, "id", 1L);
+            ReflectionTestUtils.setField(pont2, "id", 2L);
+        }
+
+        private RetenueCreneau retenuePar(long membre, PosteAtelier poste, Instant debut) {
+            return new RetenueCreneau(7L, 9L, membre, poste.getId(), debut, debut.plus(Duration.ofHours(1)));
+        }
+
+        @Test
+        @DisplayName("le créneau qu'un autre client retient sort des disponibilités, tampon compris")
+        void retenueDUnAutre() {
+            ouvertLeMercrediDe8a12();
+            when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1));
+            when(retenues.activesChevauchant(any(), any()))
+                    .thenReturn(List.of(retenuePar(JEAN, pont1, local(MERCREDI, 8, 0))));
+
+            assertThat(debuts(service.creneauxDuJour(MERCREDI, 60, MARIE)))
+                    .containsExactly(local(MERCREDI, 9, 30), local(MERCREDI, 10, 0),
+                            local(MERCREDI, 10, 30), local(MERCREDI, 11, 0));
+        }
+
+        @Test
+        @DisplayName("le client voit encore le créneau qu'il retient lui-même")
+        void retenueDuClient() {
+            ouvertLeMercrediDe8a12();
+            when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1));
+            when(retenues.activesChevauchant(any(), any()))
+                    .thenReturn(List.of(retenuePar(MARIE, pont1, local(MERCREDI, 8, 0))));
+
+            assertThat(debuts(service.creneauxDuJour(MERCREDI, 60, MARIE))).first().isEqualTo(local(MERCREDI, 8, 0));
+            assertThat(debuts(service.creneauxDuJour(MERCREDI, 60))).doesNotContain(local(MERCREDI, 8, 0));
+        }
+
+        @Test
+        @DisplayName("l'attribution d'un poste verrouille l'agenda, puis saute le poste retenu")
+        void attributionSousVerrou() {
+            when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1, pont2));
+            when(retenues.activesChevauchant(any(), any()))
+                    .thenReturn(List.of(retenuePar(JEAN, pont1, local(MERCREDI, 8, 0))));
+
+            assertThat(service.premierPosteLibre(local(MERCREDI, 8, 0), local(MERCREDI, 9, 0))).contains(pont2);
+            verify(retenues).verrouillerLAgenda();
+        }
+    }
+
+    @Nested
     @DisplayName("rendez-vous existants")
     class RendezVous {
 
@@ -289,7 +346,7 @@ class DisponibiliteServiceTest {
             when(rdvs.actifsChevauchant(any(), any(), any()))
                     .thenReturn(List.of(rdvSur(pont1, local(MERCREDI, 8, 0)))); // 08:00-09:00
 
-            // Tampon de 10 min : un depart a 09:00 empiete sur [07:50, 09:10) -> exclu.
+            // Tampon de 10 min : un départ à 09:00 empiète sur [07:50, 09:10) -> exclu.
             assertThat(debuts(service.creneauxDuJour(MERCREDI, 60)))
                     .containsExactly(local(MERCREDI, 9, 30), local(MERCREDI, 10, 0),
                             local(MERCREDI, 10, 30), local(MERCREDI, 11, 0));
@@ -361,6 +418,31 @@ class DisponibiliteServiceTest {
         void pasReservableHorsPlage() {
             ouvertLeMercrediDe8a12();
             assertThat(service.estReservable(local(MERCREDI, 11, 30), local(MERCREDI, 12, 30))).isFalse();
+        }
+
+        @Test
+        @DisplayName("un départ hors de la grille du pas n'est pas réservable, ni par le membre ni par le garage")
+        void pasReservableHorsGrille() {
+            ouvertLeMercrediDe8a12();
+            assertThat(service.estReservable(local(MERCREDI, 9, 7), local(MERCREDI, 10, 7))).isFalse();
+            assertThat(service.estReservable(local(MERCREDI, 9, 7), local(MERCREDI, 10, 7), ReglesDeCreneau.GARAGE))
+                    .isFalse();
+            assertThat(service.estReservable(local(MERCREDI, 9, 30), local(MERCREDI, 10, 30))).isTrue();
+        }
+
+        @Test
+        @DisplayName("la grille part de l'ouverture de la plage, pas de l'heure pleine")
+        void grilleDepuisLOuverture() {
+            Duration pas = Duration.ofMinutes(30);
+            assertThat(DisponibiliteService.surLaGrille(LocalTime.of(8, 15), LocalTime.of(9, 45), pas)).isTrue();
+            assertThat(DisponibiliteService.surLaGrille(LocalTime.of(8, 15), LocalTime.of(9, 30), pas)).isFalse();
+        }
+
+        @Test
+        @DisplayName("une fraction de seconde suffit à sortir de la grille")
+        void fractionDeSeconde() {
+            assertThat(DisponibiliteService.surLaGrille(LocalTime.of(8, 0), LocalTime.of(9, 0, 0, 500_000_000),
+                    Duration.ofMinutes(30))).isFalse();
         }
 
         @Test
@@ -466,7 +548,7 @@ class DisponibiliteServiceTest {
             when(postes.findByActifTrueOrderByOrdreAscLibelleAsc()).thenReturn(List.of(pont1));
             Rdv deplace = rdvSur(pont1, local(MERCREDI, 11, 0));
             DisponibiliteService mardiApresMidi = new DisponibiliteService(parametres, plages, postes,
-                    indisponibilites, rdvs, new EcheanceReponse(plages, indisponibilites),
+                    indisponibilites, rdvs, retenues, new EcheanceReponse(plages, indisponibilites),
                     Clock.fixed(local(MERCREDI.minusDays(1), 15, 0), ZoneOffset.UTC));
 
             assertThat(mardiApresMidi.creneauxPourDeplacer(deplace, MERCREDI, ReglesDeCreneau.MEMBRE)).isEmpty();

@@ -4,15 +4,23 @@ import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.HistoriqueModificationCatalogue;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.domain.TypeEntiteCatalogue;
+import be.autoservplus.catalogue.domain.UnitePrestation;
+import be.autoservplus.catalogue.domain.UnitePrestationFixeeException;
 import be.autoservplus.catalogue.repository.CategorieRepository;
+import be.autoservplus.catalogue.repository.CategorieRepository.OccupationCategorie;
+import be.autoservplus.catalogue.service.dto.CategorieVueAdmin;
+import be.autoservplus.catalogue.service.dto.DonneesCategorie;
+import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.catalogue.repository.HistoriqueModificationCatalogueRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.catalogue.service.dto.ArticleVueAdmin;
 import be.autoservplus.catalogue.service.dto.DonneesPiece;
 import be.autoservplus.catalogue.service.dto.DonneesPrestation;
+import be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin;
 import be.autoservplus.catalogue.service.dto.ModificationCatalogueVue;
 import be.autoservplus.catalogue.service.dto.PropositionSuppression;
 import be.autoservplus.common.exception.RegleMetierException;
@@ -20,6 +28,8 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.AuteurCourant;
+import be.autoservplus.stockage.service.StockageMedia;
+import be.autoservplus.support.FuseauxDeTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -29,14 +39,20 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,11 +67,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests unitaires du back-office catalogue : creation (A1, A4) et modification
- * (A2, A5), unicites, coherence de type des categories, stock.
+ * Tests unitaires du back-office catalogue : création (A1, A4) et modification
+ * (A2, A5), unicités, cohérence de type des catégories, stock.
  *
- * <p>La securite {@code @PreAuthorize} n est pas evaluee ici (pas de contexte
- * Spring) : elle est prouvee en integration par {@code AdminCatalogueServiceIT},
+ * <p>La sécurité {@code @PreAuthorize} n'est pas évaluée ici (pas de contexte
+ * Spring) : elle est prouvée en intégration par {@code AdminCatalogueServiceIT},
  * comme pour {@code AdminRdvService}.</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -69,6 +85,7 @@ class AdminCatalogueServiceTest {
     @Mock private PieceRepository pieces;
     @Mock private HistoriqueModificationCatalogueRepository historiques;
     @Mock private AuteurCourant auteurCourant;
+    @Mock private StockageMedia stockage;
 
     private AdminCatalogueService service;
 
@@ -77,13 +94,20 @@ class AdminCatalogueServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Horloge figee : l horodatage du journal des modifications (A2, A5) est une
+        // Horloge figée : l'horodatage du journal des modifications (A2, A5) est une
         // valeur attendue du test, pas un instant subi.
         service = new AdminCatalogueService(categories, prestations, pieces, historiques,
-                auteurCourant, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")));
+                auteurCourant, stockage, Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
+                FuseauxDeTest.bruxelles());
     }
 
-    /** Les lignes d historique ecrites par l appel qui vient de se produire, dans l ordre. */
+    /** Comme la base : l'entité enregistrée reçoit son identifiant, que la ligne d'historique exige. */
+    private static <T> T enregistre(T entite) {
+        ReflectionTestUtils.setField(entite, "id", 11L);
+        return entite;
+    }
+
+    /** Les lignes d'historique écrites par l'appel qui vient de se produire, dans l'ordre. */
     private List<HistoriqueModificationCatalogue> lignesHistorisees() {
         ArgumentCaptor<HistoriqueModificationCatalogue> capture =
                 ArgumentCaptor.forClass(HistoriqueModificationCatalogue.class);
@@ -141,10 +165,15 @@ class AdminCatalogueServiceTest {
             when(prestations.existsByCode("VID")).thenReturn(false);
             when(prestations.existsByLibelleIgnoreCase("Vidange")).thenReturn(false);
             when(categories.findByCode("ENTRETIEN")).thenReturn(Optional.of(entretien));
-            when(prestations.save(any(Prestation.class))).thenAnswer(i -> i.getArgument(0));
+            when(prestations.save(any(Prestation.class))).thenAnswer(i -> enregistre(i.getArgument(0)));
 
             Prestation resultat = service.creerPrestation(donneesVidange());
 
+            assertThat(lignesHistorisees()).singleElement().satisfies(ligne -> {
+                assertThat(ligne.getTypeEntite()).isEqualTo(TypeEntiteCatalogue.PRESTATION);
+                assertThat(ligne.getChampModifie()).isEqualTo("creation");
+                assertThat(ligne.getValeurApres()).isEqualTo("VID");
+            });
             assertThat(resultat.getCode()).isEqualTo("VID");
             assertThat(resultat.getCategorie()).isEqualTo(entretien);
             assertThat(resultat.getDescription()).isEqualTo("Huile et filtre");
@@ -160,7 +189,7 @@ class AdminCatalogueServiceTest {
             when(prestations.existsByCode("VID")).thenReturn(false);
             when(prestations.existsByLibelleIgnoreCase("Vidange")).thenReturn(false);
             when(categories.findByCode("ENTRETIEN")).thenReturn(Optional.of(entretien));
-            when(prestations.save(any(Prestation.class))).thenAnswer(i -> i.getArgument(0));
+            when(prestations.save(any(Prestation.class))).thenAnswer(i -> enregistre(i.getArgument(0)));
 
             Prestation resultat = service.creerPrestation(new DonneesPrestation(
                     "ENTRETIEN", "VID", "Vidange", null,
@@ -247,8 +276,8 @@ class AdminCatalogueServiceTest {
         private Prestation vidangeExistante() {
             Prestation prestation = new Prestation(entretien, "VID", "Vidange",
                     new BigDecimal("75.00"), 60);
-            // Le journal des modifications designe sa cible par son id : une entite
-            // chargee depuis la base en a toujours un, une entite de test doit se le
+            // Le journal des modifications désigne sa cible par son id : une entité
+            // chargée depuis la base en a toujours un, une entité de test doit se le
             // voir poser.
             ReflectionTestUtils.setField(prestation, "id", 7L);
             when(prestations.findByReference(prestation.getReference()))
@@ -276,7 +305,7 @@ class AdminCatalogueServiceTest {
             assertThat(prestation.getTauxTva()).isEqualByComparingTo(new BigDecimal("6.00"));
             assertThat(prestation.getDureeMinutes()).isEqualTo(45);
             assertThat(prestation.isActif()).isFalse();
-            // Le code est l identite technique de la prestation : il reste inchange.
+            // Le code est l'identité technique de la prestation : il reste inchangé.
             assertThat(prestation.getCode()).isEqualTo("VID");
         }
 
@@ -288,11 +317,11 @@ class AdminCatalogueServiceTest {
             assertThatThrownBy(() -> service.modifierPrestation(prestation.getReference(),
                     new DonneesPrestation("ENTRETIEN", "VID", "Vidange modifiée", null,
                             new BigDecimal("75.00"), new BigDecimal("21.00"), 60, true, null,
-                            be.autoservplus.catalogue.domain.UnitePrestation.HEURE)))
-                    .isInstanceOf(be.autoservplus.catalogue.domain.UnitePrestationFixeeException.class);
+                            UnitePrestation.HEURE)))
+                    .isInstanceOf(UnitePrestationFixeeException.class);
 
             assertThat(prestation.getLibelle()).isEqualTo("Vidange");
-            assertThat(prestation.getUnite()).isEqualTo(be.autoservplus.catalogue.domain.UnitePrestation.FORFAIT);
+            assertThat(prestation.getUnite()).isEqualTo(UnitePrestation.FORFAIT);
         }
 
         @Test
@@ -363,10 +392,19 @@ class AdminCatalogueServiceTest {
         void creeUnePiece() {
             when(pieces.existsByReferenceFabricant("F-001")).thenReturn(false);
             when(categories.findByCode("P_FILTRES")).thenReturn(Optional.of(filtres));
-            when(pieces.save(any(Piece.class))).thenAnswer(i -> i.getArgument(0));
+            when(pieces.save(any(Piece.class))).thenAnswer(i -> enregistre(i.getArgument(0)));
 
             Piece resultat = service.creerPiece(donneesFiltre());
 
+            // La création entre à l'historique : qui a mis l'article au catalogue, et quand.
+            assertThat(lignesHistorisees()).singleElement().satisfies(ligne -> {
+                assertThat(ligne.getTypeEntite()).isEqualTo(TypeEntiteCatalogue.PIECE);
+                assertThat(ligne.getEntiteId()).isEqualTo(11L);
+                assertThat(ligne.getChampModifie()).isEqualTo("creation");
+                assertThat(ligne.getValeurAvant()).isNull();
+                assertThat(ligne.getValeurApres()).isEqualTo("F-001");
+                assertThat(ligne.getHorodatage()).isEqualTo(MAINTENANT);
+            });
             assertThat(resultat.getReferenceFabricant()).isEqualTo("F-001");
             assertThat(resultat.getMarque()).isEqualTo("Bosch");
             assertThat(resultat.getQuantiteStock()).isEqualTo(8);
@@ -427,7 +465,7 @@ class AdminCatalogueServiceTest {
             assertThat(piece.getQuantiteStock()).isEqualTo(20);
             assertThat(piece.getSeuilAlerte()).isEqualTo(5);
             assertThat(piece.isActif()).isFalse();
-            // La reference fabricant est l ancre d unicite de la piece : inchangee.
+            // La référence fabricant est l'ancre d'unicité de la pièce : inchangée.
             assertThat(piece.getReferenceFabricant()).isEqualTo("F-001");
         }
     }
@@ -463,7 +501,7 @@ class AdminCatalogueServiceTest {
             return piece;
         }
 
-        /** Les donnees de la prestation persistee, avec le seul prix modifie. */
+        /** Les données de la prestation persistée, avec le seul prix modifié. */
         private DonneesPrestation vidangeAvecPrix(String prixHtva) {
             return new DonneesPrestation("ENTRETIEN", "VID", "Vidange", "Huile et filtre",
                     new BigDecimal(prixHtva), new BigDecimal("21.00"), 60, true);
@@ -483,9 +521,9 @@ class AdminCatalogueServiceTest {
                 assertThat(ligne.getChampModifie()).isEqualTo("prixHtva");
                 assertThat(ligne.getValeurAvant()).isEqualTo("75.00");
                 assertThat(ligne.getValeurApres()).isEqualTo("89.00");
-                // Le « quand » vient de l horloge injectee, jamais d un Instant.now().
+                // Le « quand » vient de l'horloge injectée, jamais d'un Instant.now().
                 assertThat(ligne.getHorodatage()).isEqualTo(MAINTENANT);
-                // Le « qui » vient du contexte de securite, jamais d un parametre de requete.
+                // Le « qui » vient du contexte de sécurité, jamais d'un paramètre de requête.
                 assertThat(ligne.getAuteur()).isSameAs(paul);
             });
         }
@@ -524,7 +562,7 @@ class AdminCatalogueServiceTest {
         void aucuneLignePourUneEchelleDifferente() {
             Prestation prestation = vidangePersistee();
 
-            // Le formulaire renvoie « 75 » la ou la base stocke « 75.00 » : meme montant.
+            // Le formulaire renvoie « 75 » là où la base stocke « 75.00 » : même montant.
             service.modifierPrestation(prestation.getReference(), vidangeAvecPrix("75"));
 
             verifyNoInteractions(historiques);
@@ -582,8 +620,8 @@ class AdminCatalogueServiceTest {
                         assertThat(ligne.getEntiteId()).isEqualTo(9L);
                     })
                     .extracting(HistoriqueModificationCatalogue::getChampModifie)
-                    // La description, seule inchangee, est absente. La reference
-                    // fabricant est immuable, elle n est jamais comparee.
+                    // La description, seule inchangée, est absente. La référence
+                    // fabricant est immuable, elle n'est jamais comparée.
                     .containsExactly("categorie", "libelle", "marque", "prixHtva", "tauxTva",
                             "quantiteStock", "seuilAlerte", "actif");
         }
@@ -619,7 +657,8 @@ class AdminCatalogueServiceTest {
                 assertThat(vue.champ()).isEqualTo("prixHtva");
                 assertThat(vue.valeurAvant()).isEqualTo("75.00");
                 assertThat(vue.valeurApres()).isEqualTo("89.00");
-                assertThat(vue.horodatage()).isEqualTo(MAINTENANT);
+                // 10 h 15 UTC, lu à l'heure du garage : 12 h 15 à Bruxelles en été.
+                assertThat(vue.horodatage()).isEqualTo(LocalDateTime.of(2026, 8, 22, 12, 15));
                 assertThat(vue.auteur()).isEqualTo("Paul Garage");
             });
         }
@@ -635,13 +674,38 @@ class AdminCatalogueServiceTest {
             Prestation inactive = new Prestation(entretien, "VID", "Vidange",
                     new BigDecimal("75.00"), 60);
             inactive.desactiver();
-            when(prestations.catalogueComplet()).thenReturn(List.of(inactive));
+            PageRequest page = PageRequest.of(0, 50);
+            when(prestations.pourAdmin("", Set.of(true, false), "%%", page))
+                    .thenReturn(new PageImpl<>(List.of(inactive), page, 1));
 
-            List<ArticleVueAdmin> vues = service.prestationsPourAdmin();
+            List<ArticleVueAdmin> vues = service.prestationsPourAdmin(FiltreArticlesAdmin.aucun(), page).getContent();
 
             assertThat(vues).hasSize(1);
             assertThat(vues.get(0).actif()).isFalse();
             assertThat(vues.get(0).identifiant()).isEqualTo("VID");
+        }
+
+        @Test
+        @DisplayName("filtres des prestations : catégorie, statut et terme échappé passés à la requête")
+        void filtresDesPrestations() {
+            PageRequest page = PageRequest.of(1, 50);
+            when(prestations.pourAdmin("ENTRETIEN", Set.of(false), "%vid!_1%", page)).thenReturn(Page.empty(page));
+
+            assertThat(service.prestationsPourAdmin(new FiltreArticlesAdmin(" ENTRETIEN ", false, " VID_1 "), page))
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("filtres des pièces : sans rayon, tous les rayons")
+        void filtresDesPieces() {
+            PageRequest page = PageRequest.of(0, 50);
+            when(pieces.pourAdmin(EnumSet.allOf(Rayon.class), "", Set.of(true), "%bosch%", page))
+                    .thenReturn(Page.empty(page));
+            when(pieces.pourAdmin(EnumSet.of(Rayon.ACCESSOIRES), "", Set.of(true, false), "%%", page))
+                    .thenReturn(Page.empty(page));
+
+            assertThat(service.piecesPourAdmin(null, new FiltreArticlesAdmin(null, true, "Bosch"), page)).isEmpty();
+            assertThat(service.piecesPourAdmin(Rayon.ACCESSOIRES, FiltreArticlesAdmin.aucun(), page)).isEmpty();
         }
     }
 
@@ -652,6 +716,7 @@ class AdminCatalogueServiceTest {
         private Prestation vidangePersistee() {
             Prestation prestation = new Prestation(entretien, "VID", "Vidange",
                     new BigDecimal("75.00"), 60);
+            ReflectionTestUtils.setField(prestation, "id", 7L);
             when(prestations.findByReference(prestation.getReference()))
                     .thenReturn(Optional.of(prestation));
             return prestation;
@@ -668,7 +733,7 @@ class AdminCatalogueServiceTest {
                     .hasFieldOrPropertyWithValue("codeRegle", "RM-29")
                     .hasMessageContaining("desactivation");
 
-            // Jamais de suppression physique d une entite referencee.
+            // Jamais de suppression physique d'une entité référencée.
             verify(prestations, never()).delete(any());
         }
 
@@ -714,7 +779,7 @@ class AdminCatalogueServiceTest {
         void traduitLaCourseEnRefusMetier() {
             Prestation prestation = vidangePersistee();
             when(prestations.nombreReferencesHistoriques(any())).thenReturn(0L);
-            // La FK ON DELETE RESTRICT joue son role de seconde ligne au flush.
+            // La FK ON DELETE RESTRICT joue son rôle de seconde ligne au flush.
             doThrow(new DataIntegrityViolationException("fk_rdv_service_svc"))
                     .when(prestations).flush();
 
@@ -735,15 +800,34 @@ class AdminCatalogueServiceTest {
         }
 
         @Test
+        @DisplayName("la bascule actif ou inactif entre à l'historique, une ligne par changement réel")
+        void basculeHistorisee() {
+            Prestation prestation = vidangePersistee();
+
+            service.desactiverPrestation(prestation.getReference());
+            service.desactiverPrestation(prestation.getReference());
+            service.activerPrestation(prestation.getReference());
+
+            assertThat(lignesHistorisees())
+                    .extracting(HistoriqueModificationCatalogue::getChampModifie,
+                            HistoriqueModificationCatalogue::getValeurAvant,
+                            HistoriqueModificationCatalogue::getValeurApres)
+                    .containsExactly(tuple("actif", "true", "false"), tuple("actif", "false", "true"));
+        }
+
+        @Test
         @DisplayName("reactive un element desactive")
         void reactive() {
             Piece piece = new Piece(filtres, "F-001", "Filtre a huile", new BigDecimal("12.50"));
             piece.desactiver();
+            ReflectionTestUtils.setField(piece, "id", 9L);
             when(pieces.findByReference(piece.getReference())).thenReturn(Optional.of(piece));
 
             service.activerPiece(piece.getReference());
 
             assertThat(piece.isActif()).isTrue();
+            assertThat(lignesHistorisees()).singleElement()
+                    .satisfies(ligne -> assertThat(ligne.getValeurApres()).isEqualTo("true"));
         }
 
         @Test
@@ -791,6 +875,151 @@ class AdminCatalogueServiceTest {
             when(pieces.enAlerteDeStock()).thenReturn(List.of(piece));
 
             assertThat(service.piecesEnAlerteDeStock()).containsExactly(piece);
+        }
+    }
+
+    @Nested
+    @DisplayName("catégories (D11, RM-29)")
+    class Categories {
+
+        private Categorie huiles;
+
+        @BeforeEach
+        void preparer() {
+            huiles = new Categorie("P_HUILES", "Huiles", Rayon.ENTRETIEN);
+            ReflectionTestUtils.setField(huiles, "id", 12L);
+        }
+
+        private OccupationCategorie occupation(long id, long articles, long actifs) {
+            return new OccupationCategorie() {
+                @Override public Long getCategorie() { return id; }
+                @Override public long getArticles() { return articles; }
+                @Override public long getActifs() { return actifs; }
+            };
+        }
+
+        private DonneesCategorie donnees(TypeCategorie type, Rayon rayon) {
+            return new DonneesCategorie("P_LAVE_GLACE", type, rayon, "Lave-glace", "Ruitenvloeistof", " ",
+                    "  Liquides d'hiver  ", (short) 4);
+        }
+
+        @Test
+        @DisplayName("la liste lit le décompte de chaque catégorie, zéro quand elle n'en a pas")
+        void listeAvecDecompte() {
+            ReflectionTestUtils.setField(entretien, "id", 3L);
+            when(categories.findAllByOrderByTypeDescOrdreAscLibelleAsc()).thenReturn(List.of(entretien, huiles));
+            when(categories.occupations()).thenReturn(List.of(occupation(12L, 5, 2)));
+
+            List<CategorieVueAdmin> vues = service.categoriesPourAdmin();
+
+            assertThat(vues).extracting(CategorieVueAdmin::code, CategorieVueAdmin::articles,
+                            CategorieVueAdmin::articlesActifs, CategorieVueAdmin::suppressionPossible)
+                    .containsExactly(tuple("ENTRETIEN", 0L, 0L, true), tuple("P_HUILES", 5L, 2L, false));
+        }
+
+        @Test
+        @DisplayName("création d'une catégorie de produits : rayon, traductions, description nettoyée")
+        void creationProduits() {
+            when(categories.save(any(Categorie.class))).thenAnswer(appel -> appel.getArgument(0));
+
+            Categorie creee = service.creerCategorie(donnees(TypeCategorie.PIECE, Rayon.ACCESSOIRES));
+
+            assertThat(creee.getRayon()).contains(Rayon.ACCESSOIRES);
+            assertThat(creee.getLibelleNl()).isEqualTo("Ruitenvloeistof");
+            assertThat(creee.getLibelleEn()).isNull();
+            assertThat(creee.getDescription()).isEqualTo("Liquides d'hiver");
+            assertThat(creee.getOrdre()).isEqualTo((short) 4);
+        }
+
+        @Test
+        @DisplayName("création : une catégorie de produits sans rayon est refusée, une de prestations ignore le rayon")
+        void rayon() {
+            assertThatThrownBy(() -> service.creerCategorie(donnees(TypeCategorie.PIECE, null)))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getCleMessage())
+                    .isEqualTo("admin.categories.erreur.rayon");
+            when(categories.save(any(Categorie.class))).thenAnswer(appel -> appel.getArgument(0));
+
+            assertThat(service.creerCategorie(donnees(TypeCategorie.SERVICE, Rayon.ACCESSOIRES)).getRayon()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("création : un code déjà pris est refusé sur le champ code")
+        void codeEnDouble() {
+            when(categories.existsByCode("P_LAVE_GLACE")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.creerCategorie(donnees(TypeCategorie.PIECE, Rayon.ENTRETIEN)))
+                    .isInstanceOf(DoublonCatalogueException.class);
+            verify(categories, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("modification : libellé, rayon et ordre changent, le code reste")
+        void modification() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+
+            service.modifierCategorie("P_HUILES", donnees(TypeCategorie.SERVICE, Rayon.PIECES_AUTO));
+
+            assertThat(huiles.getCode()).isEqualTo("P_HUILES");
+            assertThat(huiles.getLibelle()).isEqualTo("Lave-glace");
+            assertThat(huiles.getRayon()).contains(Rayon.PIECES_AUTO);
+            assertThat(huiles.getType()).isEqualTo(TypeCategorie.PIECE);
+        }
+
+        @Test
+        @DisplayName("désactivation refusée tant qu'un article actif s'y rattache, permise sinon")
+        void desactivation() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 3, 2), occupation(12L, 3, 0));
+
+            assertThatThrownBy(() -> service.desactiverCategorie("P_HUILES"))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getArguments()[0])
+                    .isEqualTo(2L);
+            assertThat(huiles.isActif()).isTrue();
+
+            service.desactiverCategorie("P_HUILES");
+            assertThat(huiles.isActif()).isFalse();
+        }
+
+        @Test
+        @DisplayName("RM-29 : suppression refusée dès qu'un article s'y rattache, même archivé")
+        void suppressionRefusee() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 1, 0));
+
+            assertThatThrownBy(() -> service.supprimerCategorie("P_HUILES"))
+                    .isInstanceOf(RefusTraduit.class)
+                    .extracting(e -> ((RefusTraduit) e).getCodeRegle())
+                    .isEqualTo("RM-29");
+            verify(categories, never()).delete(any());
+            verifyNoInteractions(stockage);
+        }
+
+        @Test
+        @DisplayName("suppression d'une catégorie vide : ligne effacée, puis fichiers de ses photos")
+        void suppression() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 0, 0));
+            when(categories.fichiersDesPhotos(12L)).thenReturn(List.of("categories/a.webp", "categories/a-vignette.webp"));
+
+            service.supprimerCategorie("P_HUILES");
+
+            verify(categories).delete(huiles);
+            verify(stockage).supprimer("categories/a.webp");
+            verify(stockage).supprimer("categories/a-vignette.webp");
+        }
+
+        @Test
+        @DisplayName("suppression : un article rattaché pendant l'opération donne le même refus, aucun fichier effacé")
+        void suppressionConcurrente() {
+            when(categories.findByCode("P_HUILES")).thenReturn(Optional.of(huiles));
+            when(categories.occupation(12L)).thenReturn(occupation(12L, 0, 0));
+            when(categories.fichiersDesPhotos(12L)).thenReturn(List.of("categories/a.webp"));
+            doThrow(new DataIntegrityViolationException("fk_piece_categorie")).when(categories).flush();
+
+            assertThatThrownBy(() -> service.supprimerCategorie("P_HUILES")).isInstanceOf(RefusTraduit.class);
+            verifyNoInteractions(stockage);
         }
     }
 }

@@ -5,14 +5,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Le bouchon est le prestataire des tests : deterministe, programmable, sans
- * reseau. La passerelle Mollie reelle, elle, doit rester une frontiere fermee
- * tant qu elle n est pas implementee : jamais exercee par les tests.
+ * Le bouchon est le prestataire des tests : déterministe, programmable, sans
+ * réseau. La passerelle Mollie réelle, elle, doit rester une frontière fermée
+ * tant qu'elle n'est pas implementee : jamais exercée par les tests.
  */
 @DisplayName("PrestatairePaiement : bouchon et frontiere Mollie")
 class PrestatairePaiementFictifTest {
@@ -71,7 +73,7 @@ class PrestatairePaiementFictifTest {
     @DisplayName("le remboursement refuse toujours une reference inconnue")
     void remboursementReferenceInconnue() {
         assertThatThrownBy(() -> new PrestatairePaiementFictif().rembourser(
-                new DemandeRemboursement("tr_inconnu", new java.math.BigDecimal("80.21"), "EUR",
+                new DemandeRemboursement("tr_inconnu", new BigDecimal("80.21"), "EUR",
                         "remboursement-x")))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -93,9 +95,9 @@ class PrestatairePaiementFictifTest {
     @Test
     @DisplayName("la cle d'idempotence est honoree : deux appels ne remboursent qu'une fois")
     void remboursementIdempotent() {
-        // C est la garantie sur laquelle repose la validation d une retractation :
-        // si le commit echoue apres un remboursement accepte, rejouer la validation
-        // renvoie la meme cle et le prestataire ne rend pas l argent deux fois.
+        // C'est la garantie sur laquelle repose la validation d'une rétractation :
+        // si le commit échoue après un remboursement accepté, rejouer la validation
+        // renvoie la même clé et le prestataire ne rend pas l'argent deux fois.
         PrestatairePaiementFictif fictif = new PrestatairePaiementFictif();
         PaiementCree cree = fictif.creerPaiement(demande);
         fictif.programmerStatut(cree.referencePrestataire(), StatutPaiement.REUSSI);
@@ -111,7 +113,7 @@ class PrestatairePaiementFictifTest {
     @DisplayName("le bouchon refuse de rembourser un paiement jamais encaisse")
     void remboursementSansEncaissement() {
         // Le vrai prestataire refuserait aussi : masquer le cas ferait passer des
-        // tests sur une chaine impossible en production.
+        // tests sur une chaîne impossible en production.
         PrestatairePaiementFictif fictif = new PrestatairePaiementFictif();
         PaiementCree cree = fictif.creerPaiement(demande);
 
@@ -128,8 +130,8 @@ class PrestatairePaiementFictifTest {
     void referencesUniquesAuRedemarrage() {
         // L'ancien compteur repartait de 1 à chaque instance : la première référence du
         // second démarrage était celle du premier, déjà en base.
-        java.util.Set<String> paiements = new java.util.HashSet<>();
-        java.util.Set<String> remboursementsAccordes = new java.util.HashSet<>();
+        Set<String> paiements = new HashSet<>();
+        Set<String> remboursementsAccordes = new HashSet<>();
         for (int demarrage = 0; demarrage < 2; demarrage++) {
             PrestatairePaiementFictif fictif = new PrestatairePaiementFictif();
             for (int i = 0; i < 500; i++) {

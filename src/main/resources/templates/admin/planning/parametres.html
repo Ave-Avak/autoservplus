@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.parametres.titre} + ' | AutoServ+'">Paramètres de réservation | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.parametres.titre} + ' | AutoServ+'">Paramètres de réservation | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -67,6 +68,14 @@
                    required aria-describedby="aide-rappel">
             <p id="aide-rappel" class="texte-info" th:text="#{admin.parametres.delai-rappel.aide}">Aide</p>
             <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('delaiRappelHeures')}" th:errors="*{delaiRappelHeures}"></p>
+        </div>
+
+        <div class="champ">
+            <label for="delaiEngagementJours" th:text="#{admin.parametres.delai-engagement}">Délai d'engagement sur une prestation payée en ligne (jours)</label>
+            <input type="number" id="delaiEngagementJours" th:field="*{delaiEngagementJours}" min="15" max="365" step="1"
+                   required aria-describedby="aide-engagement">
+            <p id="aide-engagement" class="texte-info" th:text="#{admin.parametres.delai-engagement.aide}">Aide</p>
+            <p role="alert" class="texte-erreur" th:if="${#fields.hasErrors('delaiEngagementJours')}" th:errors="*{delaiEngagementJours}"></p>
         </div>
 
         <p class="actions-page">

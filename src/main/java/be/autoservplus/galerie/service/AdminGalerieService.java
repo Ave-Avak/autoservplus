@@ -16,21 +16,21 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Alimentation des galeries par le garage (BL-9).
+ * Alimentation des galeries par le garage.
  *
- * <p>{@code @PreAuthorize} de classe en defense en profondeur : la protection d URL
- * {@code /admin/**} filtre deja le role, le service refuse en second.</p>
+ * <p>{@code @PreAuthorize} de classe en défense en profondeur : la protection d'URL
+ * {@code /admin/**} filtre déjà le rôle, le service refuse en second.</p>
  *
- * <p><b>Ordre d ecriture : fichier puis base.</b> Le fichier est ecrit avant la ligne
- * pour qu un echec de stockage (disque plein, droits) fasse echouer la transaction
- * avant qu elle ne cree une ligne pointant un fichier absent. L inverse laisserait des
- * images cassees en base. Le cas residuel (transaction annulee apres ecriture du
- * fichier) laisse un fichier orphelin sur le disque : c est un cout de place, pas une
- * incoherence visible, et c est le sens dans lequel il vaut mieux se tromper.</p>
+ * <p><b>Ordre d'écriture : fichier puis base.</b> Le fichier est écrit avant la ligne
+ * pour qu'un échec de stockage (disque plein, droits) fasse échouer la transaction
+ * avant qu'elle ne crée une ligne pointant un fichier absent. L'inverse laisserait des
+ * images cassées en base. Le cas residuel (transaction annulée après écriture du
+ * fichier) laisse un fichier orphelin sur le disque : c'est un coût de place, pas une
+ * incohérence visible, et c'est le sens dans lequel il vaut mieux se tromper.</p>
  *
- * <p><b>Suppression : base puis fichier.</b> Symetriquement, la ligne part d abord.
- * Si le fichier resiste, {@code StockageMedia.supprimer} journalise sans lever, et
- * l image a deja disparu de l ecran.</p>
+ * <p><b>Suppression : base puis fichier.</b> Symétriquement, la ligne part d'abord.
+ * Si le fichier résiste, {@code StockageMedia.supprimer} journalise sans lever, et
+ * l'image a déjà disparu de l'écran.</p>
  */
 @Service
 @Transactional
@@ -56,10 +56,10 @@ public class AdminGalerieService {
     }
 
     /**
-     * Ajoute plusieurs images a la galerie d une prestation.
+     * Ajoute plusieurs images à la galerie d'une prestation.
      *
-     * <p>Les fichiers vides sont ignores : un formulaire multi-fichiers envoie une
-     * entree vide par champ non rempli, et les refuser ferait echouer un depot
+     * <p>Les fichiers vides sont ignorés : un formulaire multi-fichiers envoie une
+     * entrée vide par champ non rempli, et les refuser ferait échouer un dépôt
      * partiel parfaitement valable.</p>
      */
     public int ajouterAPrestation(UUID reference, List<MultipartFile> fichiers, String texteAlt) {
@@ -69,7 +69,7 @@ public class AdminGalerieService {
         int ajoutees = 0;
         for (MultipartFile fichier : nonVides(fichiers)) {
             String chemin = stockage.enregistrer(fichier, "prestations");
-            photos.save(Photo.pourPrestation(prestation, chemin, texteAlt, ordre++));
+            photos.save(avecDimensions(Photo.pourPrestation(prestation, chemin, texteAlt, ordre++), chemin));
             ajoutees++;
         }
         return ajoutees;
@@ -82,13 +82,13 @@ public class AdminGalerieService {
         int ajoutees = 0;
         for (MultipartFile fichier : nonVides(fichiers)) {
             String chemin = stockage.enregistrer(fichier, "pieces");
-            photos.save(Photo.pourPiece(piece, chemin, texteAlt, ordre++));
+            photos.save(avecDimensions(Photo.pourPiece(piece, chemin, texteAlt, ordre++), chemin));
             ajoutees++;
         }
         return ajoutees;
     }
 
-    /** Photos avant / apres d une intervention (V30). */
+    /** Photos avant / après d'une intervention (V30). */
     public int ajouterAIntervention(UUID reference, List<MultipartFile> fichiers, String texteAlt) {
         var intervention = interventions.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Intervention", reference));
@@ -96,7 +96,7 @@ public class AdminGalerieService {
         int ajoutees = 0;
         for (MultipartFile fichier : nonVides(fichiers)) {
             String chemin = stockage.enregistrer(fichier, "interventions");
-            photos.save(Photo.pourIntervention(intervention, chemin, texteAlt, ordre++));
+            photos.save(avecDimensions(Photo.pourIntervention(intervention, chemin, texteAlt, ordre++), chemin));
             ajoutees++;
         }
         return ajoutees;
@@ -129,6 +129,16 @@ public class AdminGalerieService {
         String chemin = photo.getChemin();
         photos.delete(photo);
         stockage.supprimer(chemin);
+    }
+
+    /**
+     * Dimensions lues dans l'en-tête du fichier enregistré. Un en-tête illisible laisse la
+     * photo sans dimensions : elle reste affichable, sa place n'est simplement pas
+     * réservée.
+     */
+    private Photo avecDimensions(Photo photo, String chemin) {
+        stockage.dimensionsDe(chemin).ifPresent(d -> photo.poserDimensions(d.largeur(), d.hauteur()));
+        return photo;
     }
 
     private static List<MultipartFile> nonVides(List<MultipartFile> fichiers) {

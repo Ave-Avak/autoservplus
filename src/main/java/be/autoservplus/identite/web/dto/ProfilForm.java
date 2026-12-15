@@ -8,12 +8,12 @@ import jakarta.validation.constraints.Size;
 /**
  * Champs modifiables du profil membre.
  *
- * <p>L adresse de courriel n y figure pas : elle est l identifiant de connexion et
- * suit une procedure de verification propre.</p>
+ * <p>L'adresse de courriel n'y figure pas : elle est l'identifiant de connexion et
+ * suit une procédure de vérification propre.</p>
  *
- * <p>Les longueurs maximales reprennent <b>exactement</b> celles du schema (V1) : les
- * laisser diverger ferait echouer l enregistrement au niveau de la base, avec une
- * erreur technique la ou le formulaire aurait du dire ce qui depasse.</p>
+ * <p>Les longueurs maximales reprennent <b>exactement</b> celles du schéma (V1) : les
+ * laisser diverger ferait échouer l'enregistrement au niveau de la base, avec une
+ * erreur technique là où le formulaire aurait dû dire ce qui dépasse.</p>
  */
 public class ProfilForm {
 
@@ -62,13 +62,13 @@ public class ProfilForm {
     /**
      * Les trois champs que la facture exige sont fournis <b>ensemble</b>.
      *
-     * <p>Une adresse partielle n a pas de sens : {@code adresseLisible()} de la
-     * facture rend {@code null} des qu il en manque un, et le document sortirait sans
+     * <p>Une adresse partielle n'a pas de sens : {@code adresseLisible()} de la
+     * facture rend {@code null} dès qu'il en manque un, et le document sortirait sans
      * adresse, mention pourtant obligatoire (AR n°1, art. 5). Autant le dire au
      * moment de la saisie.</p>
      *
-     * <p>Le numero de rue n en fait pas partie : la facture s en passe, et certaines
-     * adresses belges n en ont pas.</p>
+     * <p>Le numéro de rue n'en fait pas partie : la facture s'en passe, et certaines
+     * adresses belges n'en ont pas.</p>
      */
     public boolean adresseCoherente() {
         return adresseVide() || adresseComplete();

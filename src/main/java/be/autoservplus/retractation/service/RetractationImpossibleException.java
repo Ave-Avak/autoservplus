@@ -1,12 +1,12 @@
 package be.autoservplus.retractation.service;
 
 /**
- * Le controle automatique refuse la demande de retractation (F30, RM-23).
+ * Le contrôle automatique refuse la demande de rétractation (F30, RM-23).
  *
- * <p>Porte le {@link MotifRefusRetractation} plutot qu un texte : le message
- * utilisateur est fabrique par la couche web, dans la langue de la session. Meme
+ * <p>Porte le {@link MotifRefusRetractation} plutôt qu'un texte : le message
+ * utilisateur est fabriqué par la couche web, dans la langue de la session. Même
  * patron que {@code StockInsuffisantException} et {@code PieceInactiveException} du
- * module vente, dont les ecrans sont deja entierement traduits.</p>
+ * module vente, dont les écrans sont déjà entièrement traduits.</p>
  */
 public class RetractationImpossibleException extends RuntimeException {
 

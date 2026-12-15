@@ -15,12 +15,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Format du fichier remis a la personne : nommage des champs, dates, montants et
- * encodage. Ce sont des engagements vis-a-vis d un destinataire exterieur au
- * projet, pas des details d implementation : d ou un test dedie.
+ * Format du fichier remis à la personne : nommage des champs, dates, montants et
+ * encodage. Ce sont des engagements vis-à-vis d'un destinataire extérieur au
+ * projet, pas des détails d'implémentation : d'où un test dédié.
  *
- * <p>Les assertions portent sur l arbre JSON relu, pas sur la chaine brute :
- * l indentation ne doit pas rendre le test cassant, seule la structure compte.
+ * <p>Les assertions portent sur l'arbre JSON relu, pas sur la chaîne brute :
+ * l'indentation ne doit pas rendre le test cassant, seule la structure compte.
  */
 @DisplayName("SerialiseurExportJson")
 class SerialiseurExportJsonTest {
@@ -43,19 +43,19 @@ class SerialiseurExportJsonTest {
                                 Instant.parse("2026-03-01T08:00:00Z"),
                                 Instant.parse("2026-03-01T08:05:00Z"), null, null,
                                 new BigDecimal("39.98"), new BigDecimal("8.40"),
-                                new BigDecimal("48.38"), List.of())),
+                                new BigDecimal("48.38"), List.of(), List.of(), List.of(), List.of(), List.of())),
                         List.of(new ExportDonnees.FactureExport("2026-0007",
                                 Instant.parse("2026-03-01T08:05:00Z"),
                                 new BigDecimal("39.98"), new BigDecimal("8.40"),
                                 new BigDecimal("48.38"), "CMD-2026-0001", null, false, "Marie", "Dupont",
                                 new ExportDonnees.AdresseExport("Rue Neuve", "12", "1000",
                                         "Bruxelles", "Belgique"), List.of())),
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         new ExportDonnees.ConnexionExport(
                                 Instant.parse("2026-08-20T06:00:00Z"), true,
                                 Instant.parse("2026-08-19T10:00:00Z"), null, (short) 0, null,
                                 null, false, null, List.of()),
-                        List.of()),
+                        List.of(), List.of()),
                 new InformationsTraitement("Responsable", List.of(), List.of(), List.of(),
                         List.of(), List.of(), "Exercice", "Note"),
                 new ExportDonnees.Exclusions("mot de passe", "carte", "secrets"));
@@ -81,7 +81,7 @@ class SerialiseurExportJsonTest {
                 .isTrue();
         assertThat(racine.path("donnees_personnelles").path("profil").path("adresse")
                 .has("code_postal")).isTrue();
-        // Le nom Java ne doit jamais transparaitre dans le document livre.
+        // Le nom Java ne doit jamais transparaître dans le document livré.
         assertThat(texte()).doesNotContain("donneesPersonnelles").doesNotContain("codePostal");
     }
 
@@ -101,8 +101,8 @@ class SerialiseurExportJsonTest {
     void montantsNumeriques() throws Exception {
         JsonNode commande = arbre().path("donnees_personnelles").path("commandes").get(0);
 
-        // Un montant entre guillemets ne serait plus exploitable a la reprise
-        // (portabilite, article 20) sans reparsing.
+        // Un montant entre guillemets ne serait plus exploitable à la reprise
+        // (portabilité, article 20) sans reparsing.
         assertThat(commande.path("montant_htva").isNumber()).isTrue();
         assertThat(commande.path("montant_htva").decimalValue()).isEqualByComparingTo("39.98");
         assertThat(commande.path("montant_tva").decimalValue()).isEqualByComparingTo("8.40");
@@ -119,15 +119,15 @@ class SerialiseurExportJsonTest {
         assertThat(facture.path("numero_commande").asText()).isEqualTo("CMD-2026-0001");
         assertThat(facture.path("montant_tvac").decimalValue()).isEqualByComparingTo("48.38");
         assertThat(facture.path("pdf_archive").asBoolean()).isFalse();
-        // Metadonnees seulement : ni binaire encode, ni emplacement sur le serveur.
+        // Métadonnées seulement : ni binaire encodé, ni emplacement sur le serveur.
         assertThat(texte()).doesNotContain(".pdf");
     }
 
     @Test
     @DisplayName("conserve les champs vides plutot que de les omettre")
     void champsNulsConserves() throws Exception {
-        // Une absence explicite informe la personne que la donnee n est pas
-        // detenue. Un champ escamote laisse croire a un oubli.
+        // Une absence explicite informe la personne que la donnée n'est pas
+        // détenue. Un champ escamoté laisse croire à un oubli.
         JsonNode commande = arbre().path("donnees_personnelles").path("commandes").get(0);
 
         assertThat(commande.has("date_annulation")).isTrue();

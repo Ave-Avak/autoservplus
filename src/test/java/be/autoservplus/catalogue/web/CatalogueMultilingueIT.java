@@ -94,14 +94,14 @@ class CatalogueMultilingueIT extends SocleIntegration {
         assertThat(lienFrancais.text()).isEqualTo("Alpha joint zqx");
         assertThat(lienFrancais.attr("lang")).isEqualTo("fr");
 
-        assertThat(page.select(".carte-description").eachText())
+        assertThat(page.select(".carte-article__description").eachText())
                 .containsExactly("Patroon voor dieselmotor", "Joint de bouchon");
-        assertThat(page.select(".carte-description").get(1).attr("lang")).isEqualTo("fr");
+        assertThat(page.select(".carte-article__description").get(1).attr("lang")).isEqualTo("fr");
         assertThat(page.html().indexOf("Aanbod oliefilter zqx"))
                 .as("« Aanbod » avant « Alpha » : tri sur le libellé affiché")
                 .isLessThan(page.html().indexOf("Alpha joint zqx"));
 
-        Element filtre = page.selectFirst("a.filtre[href*=ZQX_ML]");
+        Element filtre = page.selectFirst(".filtres-catalogue a[href*=ZQX_ML]");
         assertThat(filtre.text()).isEqualTo("Filtratie zqx");
         assertThat(filtre.hasAttr("lang")).isFalse();
     }
@@ -111,10 +111,10 @@ class CatalogueMultilingueIT extends SocleIntegration {
     void listeFrancaise() throws Exception {
         Document page = ouvrir("/pieces?categorie=ZQX_ML", Locale.FRENCH);
 
-        assertThat(page.select(".carte a[href*=/pieces/]").eachText())
+        assertThat(page.select(".carte-article a[href*=/pieces/]").eachText())
                 .containsExactly("Alpha joint zqx", "Zeta filtre zqx");
-        assertThat(page.select(".carte [lang]")).isEmpty();
-        assertThat(page.selectFirst("a.filtre[href*=ZQX_ML]").text()).isEqualTo("Filtration zqx");
+        assertThat(page.select(".carte-article [lang]")).isEmpty();
+        assertThat(page.selectFirst(".filtres-catalogue a[href*=ZQX_ML]").text()).isEqualTo("Filtration zqx");
     }
 
     @Test
@@ -122,11 +122,11 @@ class CatalogueMultilingueIT extends SocleIntegration {
     void ficheAnglaise() throws Exception {
         Document fiche = ouvrir("/pieces/" + traduite.getReference(), Locale.ENGLISH);
 
-        assertThat(fiche.title()).isEqualTo("Oil filter zqx | AutoServ+");
+        assertThat(fiche.title()).isEqualTo("Oil filter zqx | Bielle Bleue");
         assertThat(fiche.selectFirst("h1").text()).isEqualTo("Oil filter zqx");
         assertThat(fiche.selectFirst("h1").hasAttr("lang")).isFalse();
-        assertThat(fiche.selectFirst(".fiche-description").text()).isEqualTo("Cartridge for diesel engines");
-        Element categorie = fiche.selectFirst(".fiche-categorie");
+        assertThat(fiche.selectFirst(".fiche-article__texte p").text()).isEqualTo("Cartridge for diesel engines");
+        Element categorie = fiche.selectFirst(".carte-action__categorie");
         assertThat(categorie.text()).isEqualTo("Filtration zqx");
         assertThat(categorie.attr("lang")).isEqualTo("fr");
         assertThat(fiche.selectFirst("script[type=application/ld+json]").data()).contains("Oil filter zqx");
@@ -141,18 +141,18 @@ class CatalogueMultilingueIT extends SocleIntegration {
     void rechercheDansLesTroisLangues() throws Exception {
         // Terme néerlandais sur une page française : l'article est trouvé, en français.
         Document enFrancais = ouvrir("/recherche?q=oliefilter zqx", Locale.FRENCH);
-        assertThat(enFrancais.select("#pieces .carte a[href*=/pieces/]").eachText()).containsExactly("Zeta filtre zqx");
+        assertThat(enFrancais.select("#pieces .carte-article a[href*=/pieces/]").eachText()).containsExactly("Zeta filtre zqx");
 
         // Terme français sur une page néerlandaise : trouvé, en néerlandais.
         Document enNeerlandais = ouvrir("/recherche?q=zeta filtre", NL);
-        assertThat(enNeerlandais.select("#pieces .carte a[href*=/pieces/]").eachText())
+        assertThat(enNeerlandais.select("#pieces .carte-article a[href*=/pieces/]").eachText())
                 .containsExactly("Aanbod oliefilter zqx");
 
         // Description anglaise et libellé traduit de la catégorie sont cherchés aussi.
         assertThat(ouvrir("/recherche?q=cartridge for diesel", Locale.FRENCH)
-                .select("#pieces .carte a[href*=/pieces/]").eachText()).containsExactly("Zeta filtre zqx");
+                .select("#pieces .carte-article a[href*=/pieces/]").eachText()).containsExactly("Zeta filtre zqx");
         assertThat(ouvrir("/recherche?q=filtratie zqx", NL)
-                .select("#pieces .carte a[href*=/pieces/]").eachText())
+                .select("#pieces .carte-article a[href*=/pieces/]").eachText())
                 .containsExactly("Aanbod oliefilter zqx", "Alpha joint zqx");
     }
 

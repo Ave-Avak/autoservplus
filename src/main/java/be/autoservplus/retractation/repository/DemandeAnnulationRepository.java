@@ -14,16 +14,16 @@ import java.util.UUID;
 public interface DemandeAnnulationRepository extends JpaRepository<DemandeAnnulation, Long> {
 
     /**
-     * Une demande pendante existe-t-elle deja sur cette commande ? Controle applicatif
-     * de l idempotence. L index partiel {@code uq_demande_annulation_en_attente}
-     * tranche la course entre deux soumissions simultanees.
+     * Une demande pendante existe-t-elle déjà sur cette commande ? Contrôle applicatif
+     * de l'idempotence. L'index partiel {@code uq_demande_annulation_en_attente}
+     * tranche la course entre deux soumissions simultanées.
      */
     boolean existsByCommandeAndStatut(Commande commande, StatutDemandeAnnulation statut);
 
     /**
-     * Toutes les demandes d une commande, de la plus recente a la plus ancienne. Le
-     * membre peut en avoir plusieurs : un refus n eteint pas son droit, il peut
-     * redemander. L ecran ne montre que la derniere, l historique reste consultable.
+     * Toutes les demandes d'une commande, de la plus récente à la plus ancienne. Le
+     * membre peut en avoir plusieurs : un refus n'éteint pas son droit, il peut
+     * redemander. L'écran ne montre que la dernière, l'historique reste consultable.
      */
     @Query("""
             SELECT d FROM DemandeAnnulation d
@@ -33,10 +33,10 @@ public interface DemandeAnnulationRepository extends JpaRepository<DemandeAnnula
     List<DemandeAnnulation> historiqueDe(@Param("commande") Commande commande);
 
     /**
-     * File de traitement du garage : les demandes non tranchees, de la plus ancienne
-     * a la plus recente. Le delai legal de remboursement court a partir de la demande
-     * (14 jours, CDE art. VI.50) : c est donc la plus vieille qui presse, pas la
-     * derniere arrivee.
+     * File de traitement du garage : les demandes non tranchées, de la plus ancienne
+     * à la plus récente. Le délai légal de remboursement court à partir de la demande
+     * (14 jours, CDE art. VI.50) : c'est donc la plus vieille qui presse, pas la
+     * dernière arrivée.
      */
     @Query("""
             SELECT d FROM DemandeAnnulation d
@@ -48,8 +48,8 @@ public interface DemandeAnnulationRepository extends JpaRepository<DemandeAnnula
     List<DemandeAnnulation> enAttente();
 
     /**
-     * Demande adressee par sa reference publique, avec de quoi trancher sans requete
-     * supplementaire : la commande, son membre, et l avoir eventuel.
+     * Demande adressée par sa référence publique, avec de quoi trancher sans requête
+     * supplémentaire : la commande, son membre, et l'avoir éventuel.
      */
     @Query("""
             SELECT d FROM DemandeAnnulation d
@@ -61,9 +61,9 @@ public interface DemandeAnnulationRepository extends JpaRepository<DemandeAnnula
     Optional<DemandeAnnulation> findByReference(@Param("reference") UUID reference);
 
     /**
-     * Demandes du membre connecte, pour pastiller sa liste de commandes. Le membre
-     * est identifie par son courriel, comme partout ailleurs a partir du contexte de
-     * securite : jamais par un identifiant de requete.
+     * Demandes du membre connecté, pour pastiller sa liste de commandes. Le membre
+     * est identifié par son courriel, comme partout ailleurs à partir du contexte de
+     * sécurité : jamais par un identifiant de requête.
      */
     @Query("""
             SELECT d FROM DemandeAnnulation d

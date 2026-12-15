@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,29 +41,29 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
- * Navigation des ecrans : chaque route GET est classee, chaque menu s ouvre, chaque
- * ecran est atteignable par des clics.
+ * Navigation des écrans : chaque route GET est classee, chaque menu s'ouvre, chaque
+ * écran est atteignable par des clics.
  *
- * <p>Le tableau de bord du back-office n avait aucun lien
- * entrant, cinq ecrans n etaient atteints que par leur adresse, un lien menait un
- * administrateur a un 403 et un autre a un 404. Le {@code verify} restait vert, aucun
- * test n ouvrant ce qu un utilisateur ouvre. Trois volets :</p>
+ * <p>Le tableau de bord du back-office n'avait aucun lien
+ * entrant, cinq écrans n'étaient atteints que par leur adresse, un lien menait un
+ * administrateur à un 403 et un autre à un 404. Le {@code verify} restait vert, aucun
+ * test n'ouvrant ce qu'un utilisateur ouvre. Trois volets :</p>
  * <ol>
  *   <li>Balayage : les routes GET sont lues dans le mapping de Spring MVC et
- *       confrontees a la table {@link #ROUTES}. Une route absente de la table, ou une
- *       entree sans route, fait echouer le test : une route neuve doit etre classee.
- *       Le statut attendu est verifie pour chaque role : anonyme, membre,
- *       administrateur, super-administrateur. Les variables de chemin recoivent une
- *       reference aleatoire : le role autorise recoit 404, le role refuse 403. Le
- *       refus precede toute recherche, ce que le volet « refus sans oracle » verifie
- *       avec une ressource reelle.</li>
- *   <li>Coherence des menus : la page d arrivee de chaque role est rendue, ses
- *       liens d en-tete, de menu et de cartes sont ouverts un a un. Aucun ne doit
- *       repondre 403, 404 ou 500.</li>
- *   <li>Atteignabilite : chaque ecran sans variable figure dans un menu d un role
- *       autorise, ou dans {@link #ATTEINTS_DEPUIS}, qui nomme la page qui y mene.
- *       Le test verifie que cette page porte bien le lien. Les ecrans qu aucun clic
- *       n atteint par construction (lien de courriel, etape de connexion) sont dans
+ *       confrontées à la table {@link #ROUTES}. Une route absente de la table, ou une
+ *       entrée sans route, fait échouer le test : une route neuve doit être classee.
+ *       Le statut attendu est vérifié pour chaque rôle : anonyme, membre,
+ *       administrateur, super-administrateur. Les variables de chemin reçoivent une
+ *       référence aléatoire : le rôle autorisé reçoit 404, le rôle refusé 403. Le
+ *       refus précède toute recherche, ce que le volet « refus sans oracle » vérifie
+ *       avec une ressource réelle.</li>
+ *   <li>Cohérence des menus : la page d'arrivée de chaque rôle est rendue, ses
+ *       liens d'en-tête, de menu et de cartes sont ouverts un à un. Aucun ne doit
+ *       répondre 403, 404 ou 500.</li>
+ *   <li>Atteignabilité : chaque écran sans variable figure dans un menu d'un rôle
+ *       autorisé, ou dans {@link #ATTEINTS_DEPUIS}, qui nomme la page qui y mène.
+ *       Le test vérifie que cette page porte bien le lien. Les écrans qu'aucun clic
+ *       n'atteint par construction (lien de courriel, étape de connexion) sont dans
  *       {@link #HORS_NAVIGATION}, avec leur motif.</li>
  * </ol>
  */
@@ -80,10 +81,10 @@ class NavigationEcransIT extends SocleIntegration {
     /**
      * Une route GET classee.
      *
-     * @param appel           adresse concrete appelee (variables remplacees, parametres requis)
+     * @param appel           adresse concrète appelée (variables remplacées, paramètres requis)
      * @param ecran           page HTML de navigation. {@code false} pour un fichier, un
      *                        fragment HTMX ou un retour de prestataire
-     * @param statutAutorise  statut attendu pour un role autorise
+     * @param statutAutorise  statut attendu pour un rôle autorisé
      */
     record Route(String patron, String appel, Acces acces, boolean ecran, int statutAutorise) {
 
@@ -101,6 +102,10 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/accueil", Acces.PUBLIC),
             ecran("/services", Acces.PUBLIC),
             ecran("/pieces", Acces.PUBLIC),
+            ecran("/accessoires", Acces.PUBLIC),
+            ecran("/entretien", Acces.PUBLIC),
+            // Ancienne adresse d'un catalogue unique, redirigée vers les prestations.
+            new Route("/catalogue", "/catalogue", Acces.PUBLIC, false, 302),
             ecran("/recherche", Acces.PUBLIC),
             ecran("/contact", Acces.PUBLIC),
             ecran("/cookies", Acces.PUBLIC),
@@ -123,17 +128,23 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/changement-adresse/confirmation", "/changement-adresse/confirmation?jeton=inconnu",
                     Acces.PUBLIC, true, 404),
             new Route("/compte/definition", "/compte/definition?jeton=inconnu", Acces.PUBLIC, true, 404),
+            // Abonnement à l'agenda (F38) : lu par un client de calendrier, sans session. Un
+            // jeton bien formé mais inconnu répond 404, comme un jeton révoqué.
+            new Route("/agenda/{jeton}.ics", "/agenda/" + "A".repeat(43) + ".ics", Acces.PUBLIC, false, 404),
             variable("/services/{reference}", Acces.PUBLIC),
             variable("/pieces/{reference}", Acces.PUBLIC),
+            variable("/accessoires/{reference}", Acces.PUBLIC),
+            variable("/entretien/{reference}", Acces.PUBLIC),
             new Route("/documents/{type}/{version}", "/documents/CGV/inconnue", Acces.PUBLIC, true, 404),
             new Route("/retractation/formulaire/pdf", "/retractation/formulaire/pdf", Acces.PUBLIC, false, 200),
             new Route("/images/galerie/{reference}", "/images/galerie/" + REF, Acces.PUBLIC, false, 404),
-            // --- etapes de connexion : une connexion aboutie est renvoyee a sa page d arrivee
+            new Route("/images/galerie/{reference}/vignette", "/images/galerie/" + REF + "/vignette", Acces.PUBLIC, false, 404),
+            // --- étapes de connexion : une connexion aboutie est renvoyée à sa page d'arrivée
             ecran("/connexion/etape", Acces.ETAPE),
             ecran("/connexion/etape/second-facteur", Acces.ETAPE),
             ecran("/connexion/etape/mot-de-passe", Acces.ETAPE),
             ecran("/connexion/etape/enrolement", Acces.ETAPE),
-            // --- espace connecte
+            // --- espace connecté
             ecran("/mon-compte", Acces.CONNECTE),
             ecran("/mon-profil", Acces.CONNECTE),
             ecran("/mon-profil/adresse", Acces.CONNECTE),
@@ -145,10 +156,14 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/mes-vehicules/nouveau", Acces.CONNECTE),
             variable("/mes-vehicules/{reference}/modifier", Acces.CONNECTE),
             variable("/mes-vehicules/{reference}/historique", Acces.CONNECTE),
+            new Route("/mes-vehicules/{reference}/carnet.jsonld", "/mes-vehicules/" + REF + "/carnet.jsonld",
+                    Acces.CONNECTE, false, 404),
             ecran("/mes-rendez-vous", Acces.CONNECTE),
+            ecran("/mes-rendez-vous/abonnement", Acces.CONNECTE),
             ecran("/mes-rendez-vous/nouveau", Acces.CONNECTE),
             new Route("/mes-rendez-vous/nouveau/creneaux", "/mes-rendez-vous/nouveau/creneaux?date=2026-01-05",
                     Acces.CONNECTE, false, 200),
+            new Route("/mes-rendez-vous/nouveau/jours", "/mes-rendez-vous/nouveau/jours", Acces.CONNECTE, false, 200),
             variable("/mes-rendez-vous/{reference}", Acces.CONNECTE),
             variable("/mes-rendez-vous/{reference}/modifier", Acces.CONNECTE),
             new Route("/mes-rendez-vous/{reference}/modifier/creneaux",
@@ -161,6 +176,8 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/mes-interventions/depuis-rdv/{rdvReference}", "/mes-interventions/depuis-rdv/" + REF,
                     Acces.CONNECTE, true, 404),
             variable("/mes-interventions/{reference}/validation", Acces.CONNECTE),
+            new Route("/mes-interventions/{reference}/document-de-cloture.pdf",
+                    "/mes-interventions/" + REF + "/document-de-cloture.pdf", Acces.CONNECTE, false, 404),
             new Route("/mes-interventions/{reference}/photos/{photo}",
                     "/mes-interventions/" + REF + "/photos/" + REF, Acces.CONNECTE, false, 404),
             variable("/mes-avis/{reference}/nouveau", Acces.CONNECTE),
@@ -172,6 +189,12 @@ class NavigationEcransIT extends SocleIntegration {
                     Acces.CONNECTE, false, 404),
             new Route("/mes-messages/compteur", "/mes-messages/compteur", Acces.CONNECTE, false, 200),
             ecran("/mes-notifications", Acces.CONNECTE),
+            // Fragment HTMX du récapitulatif : sans jour choisi, il invite à en choisir un.
+            new Route("/commande/creneaux", "/commande/creneaux?vehicule=" + REF, Acces.CONNECTE, false, 200),
+            new Route("/commande/jours", "/commande/jours?vehicule=" + REF, Acces.CONNECTE, false, 200),
+            // Ouvre l'objet de la notification : une notification inconnue répond 404.
+            new Route("/mes-notifications/{id}/ouvrir", "/mes-notifications/999999999/ouvrir",
+                    Acces.CONNECTE, false, 404),
             ecran("/mes-donnees", Acces.CONNECTE),
             ecran("/supprimer-mon-compte", Acces.CONNECTE),
             ecran("/panier", Acces.CONNECTE),
@@ -182,8 +205,14 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/commandes", Acces.CONNECTE),
             variable("/commandes/{reference}", Acces.CONNECTE),
             variable("/commandes/{reference}/annulation", Acces.CONNECTE),
+            variable("/commandes/{reference}/rendez-vous", Acces.CONNECTE),
+            new Route("/commandes/{reference}/rendez-vous/creneaux",
+                    "/commandes/" + REF + "/rendez-vous/creneaux?date=2026-01-05", Acces.CONNECTE, false, 404),
+            new Route("/commandes/{reference}/rendez-vous/jours",
+                    "/commandes/" + REF + "/rendez-vous/jours", Acces.CONNECTE, false, 404),
             new Route("/factures/{reference}/pdf", "/factures/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             ecran("/mes-devis", Acces.CONNECTE),
+            ecran("/mes-documents", Acces.CONNECTE),
             new Route("/mes-devis/{reference}/pdf", "/mes-devis/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             new Route("/avoirs/{reference}/pdf", "/avoirs/" + REF + "/pdf", Acces.CONNECTE, false, 404),
             new Route("/paiement-fictif/{referencePrestataire}", "/paiement-fictif/inconnue",
@@ -192,6 +221,7 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/admin", Acces.BACK_OFFICE),
             ecran("/admin/rendez-vous", Acces.BACK_OFFICE),
             ecran("/admin/rendez-vous/agenda", Acces.BACK_OFFICE),
+            ecran("/admin/rendez-vous/historique", Acces.BACK_OFFICE),
             variable("/admin/rendez-vous/{reference}", Acces.BACK_OFFICE),
             variable("/admin/rendez-vous/{reference}/refuser", Acces.BACK_OFFICE),
             variable("/admin/rendez-vous/{reference}/annuler", Acces.BACK_OFFICE),
@@ -200,6 +230,8 @@ class NavigationEcransIT extends SocleIntegration {
                     "/admin/rendez-vous/" + REF + "/modifier/creneaux?date=2026-01-05", Acces.BACK_OFFICE, false, 404),
             ecran("/admin/interventions", Acces.BACK_OFFICE),
             variable("/admin/interventions/{reference}", Acces.BACK_OFFICE),
+            new Route("/admin/interventions/{reference}/document-de-cloture.pdf",
+                    "/admin/interventions/" + REF + "/document-de-cloture.pdf", Acces.BACK_OFFICE, false, 404),
             new Route("/admin/interventions/{reference}/photos/{photo}",
                     "/admin/interventions/" + REF + "/photos/" + REF, Acces.BACK_OFFICE, false, 404),
             variable("/admin/vehicules/{reference}/historique", Acces.BACK_OFFICE),
@@ -213,6 +245,10 @@ class NavigationEcransIT extends SocleIntegration {
             ecran("/admin/catalogue/pieces/nouvelle", Acces.BACK_OFFICE),
             variable("/admin/catalogue/pieces/{reference}/modifier", Acces.BACK_OFFICE),
             variable("/admin/catalogue/pieces/{reference}/supprimer", Acces.BACK_OFFICE),
+            ecran("/admin/catalogue/categories", Acces.BACK_OFFICE),
+            ecran("/admin/catalogue/categories/nouvelle", Acces.BACK_OFFICE),
+            variable("/admin/catalogue/categories/{code}/modifier", Acces.BACK_OFFICE),
+            variable("/admin/catalogue/categories/{code}/supprimer", Acces.BACK_OFFICE),
             ecran("/admin/planning/plages", Acces.BACK_OFFICE),
             ecran("/admin/planning/plages/nouvelle", Acces.BACK_OFFICE),
             // Les plages n'ont pas de référence publique : identifiant numérique inconnu.
@@ -245,6 +281,7 @@ class NavigationEcransIT extends SocleIntegration {
                     Acces.BACK_OFFICE, false, 200),
             ecran("/admin/retractations", Acces.BACK_OFFICE),
             variable("/admin/retractations/{reference}/refuser", Acces.BACK_OFFICE),
+            variable("/admin/retractations/{reference}/virement", Acces.BACK_OFFICE),
             ecran("/admin/messages", Acces.BACK_OFFICE),
             variable("/admin/messages/{reference}", Acces.BACK_OFFICE),
             new Route("/admin/messages/{reference}/messages", "/admin/messages/" + REF + "/messages?apres=0",
@@ -255,6 +292,7 @@ class NavigationEcransIT extends SocleIntegration {
             variable("/admin/comptes/{reference}/modification", Acces.BACK_OFFICE),
             ecran("/admin/commandes", Acces.BACK_OFFICE),
             variable("/admin/commandes/{reference}", Acces.BACK_OFFICE),
+            variable("/admin/commandes/{reference}/annuler", Acces.BACK_OFFICE),
             ecran("/admin/paiements-a-rembourser", Acces.BACK_OFFICE),
             variable("/admin/paiements-a-rembourser/{reference}", Acces.BACK_OFFICE),
             ecran("/admin/factures", Acces.BACK_OFFICE),
@@ -262,20 +300,23 @@ class NavigationEcransIT extends SocleIntegration {
             new Route("/admin/factures/{reference}/pdf", "/admin/factures/" + REF + "/pdf", Acces.BACK_OFFICE, false, 404),
             new Route("/admin/avoirs/{reference}/pdf", "/admin/avoirs/" + REF + "/pdf", Acces.BACK_OFFICE, false, 404),
             ecran("/admin/journal", Acces.BACK_OFFICE),
+            ecran("/admin/cles-api", Acces.BACK_OFFICE),
+            ecran("/admin/cles-api/nouvelle", Acces.BACK_OFFICE),
+            variable("/admin/cles-api/{reference}/revoquer", Acces.BACK_OFFICE),
             ecran("/admin/comptes/administrateurs", Acces.SUPER),
             ecran("/admin/comptes/administrateurs/nouveau", Acces.SUPER));
 
     /**
-     * Routes GET qui ne sont pas des ecrans de l application : API publique et sa
-     * documentation, page d erreur du conteneur. Classees pour que le balayage reste
+     * Routes GET qui ne sont pas des écrans de l'application : API publique et sa
+     * documentation, page d'erreur du conteneur. Classées pour que le balayage reste
      * exhaustif. Leur comportement est tenu ailleurs ({@code ApiPubliqueIT},
      * {@code PagesErreurIT}).
      */
-    private static final Set<String> HORS_ECRANS_PREFIXES = Set.of("/api/", "/v3/api-docs", "/swagger-ui", "/error");
+    private static final Set<String> HORS_ECRANS_PREFIXES = Set.of("/api/", "/error");
 
     /**
-     * Ecrans sans variable atteints depuis une autre page que la page d arrivee : la
-     * route, la page qui porte le lien, et le role qui l ouvre. Le test rend la page et y
+     * Écrans sans variable atteints depuis une autre page que la page d'arrivée : la
+     * route, la page qui porte le lien, et le rôle qui l'ouvre. Le test rend la page et y
      * cherche le lien.
      */
     private static final Map<String, Atteinte> ATTEINTS_DEPUIS = new LinkedHashMap<>();
@@ -284,7 +325,14 @@ class NavigationEcransIT extends SocleIntegration {
     }
 
     static {
+        // L'en-tête du site ne mène qu'à /catalogue, redirection temporaire sans page à
+        // elle, où le test ne peut lire aucun lien. Les prestations sont atteintes depuis
+        // l'accueil, les pièces par les onglets des prestations.
+        ATTEINTS_DEPUIS.put("/services", new Atteinte("/", Role.ANONYME));
+        ATTEINTS_DEPUIS.put("/pieces", new Atteinte("/services", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/recherche", new Atteinte("/services", Role.ANONYME));
+        ATTEINTS_DEPUIS.put("/accessoires", new Atteinte("/services", Role.ANONYME));
+        ATTEINTS_DEPUIS.put("/entretien", new Atteinte("/services", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/inscription/renvoyer-verification", new Atteinte("/connexion", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/mot-de-passe/oublie", new Atteinte("/connexion", Role.ANONYME));
         ATTEINTS_DEPUIS.put("/cookies", new Atteinte("/", Role.ANONYME));
@@ -299,24 +347,30 @@ class NavigationEcransIT extends SocleIntegration {
         ATTEINTS_DEPUIS.put("/mon-profil/securite/enrolement", new Atteinte("/mon-profil/securite", Role.MEMBRE));
         ATTEINTS_DEPUIS.put("/mes-vehicules/nouveau", new Atteinte("/mes-vehicules", Role.MEMBRE));
         ATTEINTS_DEPUIS.put("/mes-messages/nouveau", new Atteinte("/mes-messages", Role.MEMBRE));
+        ATTEINTS_DEPUIS.put("/mes-rendez-vous/abonnement", new Atteinte("/mes-rendez-vous", Role.MEMBRE));
         ATTEINTS_DEPUIS.put("/admin/catalogue/prestations/nouvelle",
                 new Atteinte("/admin/catalogue/prestations", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/catalogue/pieces/nouvelle",
                 new Atteinte("/admin/catalogue/pieces", Role.ADMINISTRATEUR));
+        ATTEINTS_DEPUIS.put("/admin/catalogue/categories/nouvelle",
+                new Atteinte("/admin/catalogue/categories", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/planning/plages/nouvelle",
                 new Atteinte("/admin/planning/plages", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/planning/postes/nouveau",
                 new Atteinte("/admin/planning/postes", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/planning/indisponibilites/nouvelle",
                 new Atteinte("/admin/planning/indisponibilites", Role.ADMINISTRATEUR));
+        ATTEINTS_DEPUIS.put("/admin/rendez-vous/historique",
+                new Atteinte("/admin/rendez-vous", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/avoirs", new Atteinte("/admin/factures", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/paiements-a-rembourser",
                 new Atteinte("/admin/commandes", Role.ADMINISTRATEUR));
+        ATTEINTS_DEPUIS.put("/admin/cles-api/nouvelle", new Atteinte("/admin/cles-api", Role.ADMINISTRATEUR));
         ATTEINTS_DEPUIS.put("/admin/comptes/administrateurs/nouveau",
                 new Atteinte("/admin/comptes/administrateurs", Role.SUPER_ADMINISTRATEUR));
     }
 
-    /** Ecrans sans variable qu aucun clic n atteint, par construction, avec leur motif. */
+    /** Écrans sans variable qu'aucun clic n'atteint, par construction, avec leur motif. */
     private static final Map<String, String> HORS_NAVIGATION = Map.ofEntries(
             Map.entry("/accueil", "alias de « / »"),
             Map.entry("/compte-supprime", "redirection après la suppression du compte"),
@@ -413,7 +467,7 @@ class NavigationEcransIT extends SocleIntegration {
         return HORS_ECRANS_PREFIXES.stream().anyMatch(route::startsWith);
     }
 
-    /** Statut attendu pour un role. Une redirection est notee 302. */
+    /** Statut attendu pour un rôle. Une redirection est notée 302. */
     private static int attendu(Route route, Role role) {
         boolean anonyme = role == Role.ANONYME;
         return switch (route.acces()) {
@@ -429,7 +483,7 @@ class NavigationEcransIT extends SocleIntegration {
         return statut != 403 && !(role == Role.ANONYME && route.acces() != Acces.PUBLIC);
     }
 
-    /** Liens internes d une page : en-tete, menus et pied, ou la page entiere. */
+    /** Liens internes d'une page : en-tête, menus et pied, ou la page entière. */
     private static Set<String> liens(String html, boolean pageEntiere) {
         Document page = Jsoup.parse(html);
         String selecteur = pageEntiere
@@ -492,8 +546,10 @@ class NavigationEcransIT extends SocleIntegration {
                         continue;
                     }
                     int attendu = attendu(route, role);
+                    // Une redirection d'anonyme mène à la connexion, sauf sur une route
+                    // publique qui redirige elle-même (/catalogue).
                     boolean conforme = reponse.getStatus() == attendu
-                            && (attendu != 302 || role != Role.ANONYME
+                            && (attendu != 302 || role != Role.ANONYME || route.acces() == Acces.PUBLIC
                                 || String.valueOf(reponse.getRedirectedUrl()).endsWith("/connexion"));
                     if (!conforme) {
                         ecarts.add(role + " " + route.appel() + " : " + reponse.getStatus()
@@ -503,13 +559,38 @@ class NavigationEcransIT extends SocleIntegration {
             }
             assertThat(ecarts).as("statuts inattendus").isEmpty();
         }
+
+        /**
+         * Garde de la mise en page : chaque écran public, ouvert en anonyme, et chaque écran
+         * du membre, ouvert par le membre, rend l'en-tête de la vitrine, page d'erreur
+         * comprise. Complète {@code GabaritVitrineTest}, qui lit les gabarits : celui-ci lit
+         * ce que le navigateur reçoit.
+         */
+        @Test
+        @DisplayName("chaque écran public ou membre rend l'en-tête de la vitrine")
+        void ecransDansLaVitrine() throws Exception {
+            List<String> horsVitrine = new ArrayList<>();
+            for (Route route : ROUTES) {
+                if (!route.ecran() || (route.acces() != Acces.PUBLIC && route.acces() != Acces.CONNECTE)) {
+                    continue;
+                }
+                Role role = route.acces() == Acces.PUBLIC ? Role.ANONYME : Role.MEMBRE;
+                MockHttpServletResponse reponse = ouvrir(route.appel(), role);
+                String type = String.valueOf(reponse.getContentType());
+                if (type.startsWith("text/html")
+                        && !reponse.getContentAsString(StandardCharsets.UTF_8).contains("<header class=\"entete-site\">")) {
+                    horsVitrine.add(role + " " + route.appel() + " (" + reponse.getStatus() + ")");
+                }
+            }
+            assertThat(horsVitrine).as("écrans sans l'en-tête de la vitrine").isEmpty();
+        }
     }
 
     /**
-     * Le refus precede toute recherche : sans quoi la difference entre 403 (la ressource
-     * existe) et 404 (elle n existe pas) dirait au role refuse quelles references
-     * existent. Verifie avec une ressource reelle, pour chaque ecran a variable du
-     * back-office dont la ressource se cree en une ligne.
+     * Le refus précède toute recherche : sans quoi la différence entre 403 (la ressource
+     * existe) et 404 (elle n'existe pas) dirait au rôle refusé quelles références
+     * existent. Vérifié avec une ressource réelle, pour chaque écran à variable du
+     * back-office dont la ressource se crée en une ligne.
      */
     @Nested
     @DisplayName("refus sans oracle")
@@ -526,7 +607,7 @@ class NavigationEcransIT extends SocleIntegration {
             assertThat(ouvrir(inventee, Role.MEMBRE).getStatus()).isEqualTo(403);
         }
 
-        /** Aucun ecran a variable n est garde au seul service : le refus est toujours celui de l URL. */
+        /** Aucun écran à variable n'est gardé au seul service : le refus est toujours celui de l'URL. */
         @Test
         @DisplayName("les seuls refus posés au service portent sur des écrans sans variable")
         void gardesDeServiceSansVariable() {
@@ -558,7 +639,7 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * Le droit d acces (art. 15) vaut pour tout titulaire. La suppression, non : un
+         * Le droit d'accès (art. 15) vaut pour tout titulaire. La suppression, non : un
          * compte du back-office se ferme par le super-administrateur.
          */
         @Test
@@ -573,8 +654,26 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * L administrateur ne commande pas (CdC 8.4) et lit ses messages au back-office.
-         * Il recoit en revanche des notifications (avis deposes, messages recus).
+         * Le back-office mène à « Mon compte » par sa barre latérale. La liste des
+         * interventions ajoutait en bas de page « Retour à mon compte », qui sortait du
+         * back-office au milieu d'une tâche.
+         */
+        @Test
+        @DisplayName("back-office : aucun lien vers « Mon compte » dans le contenu des pages")
+        void aucunRetourAuCompteDansLeBackOffice() throws Exception {
+            for (Role role : List.of(Role.ADMINISTRATEUR, Role.SUPER_ADMINISTRATEUR)) {
+                List<String> ecrans = ecransOuvertsA(role).stream().filter(e -> e.startsWith("/admin")).toList();
+                assertThat(ecrans).as(role.name()).contains("/admin/interventions");
+                for (String ecran : ecrans) {
+                    Document page = Jsoup.parse(ouvrir(ecran, role).getContentAsString());
+                    assertThat(page.select("main a[href=/mon-compte]")).as(role + ", " + ecran).isEmpty();
+                }
+            }
+        }
+
+        /**
+         * L'administrateur ne commande pas (CdC 8.4) et lit ses messages au back-office.
+         * Il reçoit en revanche des notifications (avis déposés, messages reçus).
          * Le super-administrateur n'en reçoit aucune, l'exploitant n'étant pas le garage :
          * son en-tête ne porte pas le lien, qui menait à une liste toujours vide.
          */
@@ -595,25 +694,29 @@ class NavigationEcransIT extends SocleIntegration {
         }
 
         /**
-         * Motif « Disclosure Navigation » : le bouton nait cache et replie, il designe le
-         * panneau qui porte les liens, et le script qui le revele est externe. Le rendu
-         * replie lui-meme releve du navigateur ({@code lot/tests-navigateur}).
+         * Tiroir de Bootstrap sur le site comme au back-office : le bouton désigne le panneau
+         * qui porte les liens, et le script est externe. Le rendu replié lui-même relève du
+         * navigateur ({@code lot/tests-navigateur}).
          */
         @Test
-        @DisplayName("menu repliable : bouton caché sans script, lié au panneau des liens, script externe")
+        @DisplayName("menu repliable : tiroir lié au panneau des liens, script externe")
         void menuRepliable() throws Exception {
             for (Role role : Role.values()) {
                 Document page = Jsoup.parse(ouvrir(PAGES_ARRIVEE.get(role), role).getContentAsString());
                 Element bouton = page.selectFirst("header button.bouton-menu");
                 assertThat(bouton).as(role.name()).isNotNull();
                 assertThat(bouton.attr("type")).isEqualTo("button");
-                assertThat(bouton.hasAttr("hidden")).as("caché tant que le script ne l'a pas révélé").isTrue();
-                assertThat(bouton.attr("aria-expanded")).isEqualTo("false");
                 assertThat(bouton.text()).isEqualTo("Menu");
                 Element panneau = page.getElementById(bouton.attr("aria-controls"));
                 assertThat(panneau).as("panneau désigné par aria-controls").isNotNull();
                 assertThat(panneau.select("a[href=/mon-compte], a[href=/connexion]")).as(role.name()).isNotEmpty();
-                assertThat(page.select("header script[src=/js/menu.js]")).hasSize(1);
+                // Site et back-office : tiroir de Bootstrap, script servi par l'application.
+                // Sans script, la feuille déplie le menu et cache le bouton (scripting:
+                // none), ce que le passage sans script vérifie dans le navigateur.
+                assertThat(bouton.attr("data-bs-toggle")).as(role.name()).isEqualTo("offcanvas");
+                assertThat(panneau.hasClass("offcanvas-lg")).as(role.name()).isTrue();
+                assertThat(page.select("script[src=/js/bootstrap.bundle.min.js]")).as(role.name()).hasSize(1);
+                assertThat(page.select("script[src=/js/menu.js]")).as(role.name()).isEmpty();
                 assertThat(page.select("script:not([src])").stream()
                         .filter(s -> !"application/ld+json".equals(s.attr("type")))).as("script en ligne").isEmpty();
             }

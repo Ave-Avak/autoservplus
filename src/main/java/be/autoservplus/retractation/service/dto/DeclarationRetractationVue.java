@@ -17,5 +17,11 @@ public record DeclarationRetractationVue(UUID reference,
                                          String numeroCommande,
                                          String totalTvac,
                                          String nomMembre,
-                                         String adresseConfirmation) {
+                                         String adresseConfirmation,
+                                         /**
+                                          * Commande de prestations où le client a demandé l'exécution pendant
+                                          * le délai (VI.53) : la page dit ce que coûte une rétractation après
+                                          * le début des travaux.
+                                          */
+                                         boolean executionDemandee) {
 }

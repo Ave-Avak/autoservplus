@@ -8,6 +8,7 @@ import be.autoservplus.stockage.service.TypeFichierRefuseException;
 import be.autoservplus.support.SocleIntegration;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,12 +34,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Galerie de bout en bout (BL-9), sur un PostgreSQL reel.
+ * Galerie de bout en bout (BL-9), sur un PostgreSQL réel.
  *
- * <p>Deux choses ne se verifient qu ici : le nouveau CHECK
- * {@code ck_photo_origine_unique} pose par V30, qui doit refuser une photo sans
- * origine comme une photo a deux origines, et le service des images par notre propre
- * controleur. C est lui qui permet a la CSP de rester {@code img-src 'self'}.</p>
+ * <p>Deux choses ne se vérifient qu'ici : le nouveau CHECK
+ * {@code ck_photo_origine_unique} posé par V30, qui doit refuser une photo sans
+ * origine comme une photo à deux origines, et le service des images par notre propre
+ * contrôleur. C'est lui qui permet à la CSP de rester {@code img-src 'self'}.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -86,10 +87,10 @@ class GalerieIT extends SocleIntegration {
                             VALUES ('orpheline.jpg', 'sans origine', 0)
                             """).executeUpdate()))
                     .as("une photo sans porteur serait invisible partout et jamais nettoyee")
-                    // La cause racine est l'exception du pilote : une requete native
-                    // passee par l'EntityManager ne traverse pas la traduction
+                    // La cause racine est l'exception du pilote : une requête native
+                    // passée par l'EntityManager ne traverse pas la traduction
                     // d'exceptions de Spring. C'est le NOM de la contrainte qui compte,
-                    // il prouve que c'est bien celle de V30 qui a refuse.
+                    // il prouve que c'est bien celle de V30 qui a refusé.
                     .rootCause()
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("ck_photo_origine_unique");
@@ -98,8 +99,8 @@ class GalerieIT extends SocleIntegration {
         @Test
         @DisplayName("la base refuse une photo a deux origines")
         void deuxOrigines() {
-            // Le seed ne cree AUCUNE piece : sans celle-ci, piece_id vaudrait NULL,
-            // num_nonnulls tomberait a 1 et l'insert passerait, et le test verifierait
+            // Le seed ne crée AUCUNE pièce : sans celle-ci, piece_id vaudrait NULL,
+            // num_nonnulls tomberait à 1 et l'insert passerait, et le test vérifierait
             // alors exactement le contraire de ce qu'il annonce.
             Long piece = creerPieceDeTest();
 
@@ -127,7 +128,7 @@ class GalerieIT extends SocleIntegration {
         @Test
         @DisplayName("la colonne intervention_id ajoutee par V30 est bien une origine admise")
         void interventionAdmise() {
-            // Verifie que le CHECK reecrit accepte reellement la troisieme origine :
+            // Vérifie que le CHECK réécrit accepte réellement la troisième origine :
             // c'est tout l'objet de la migration.
             Long compte = transactions.execute(statut -> ((Number) em.createNativeQuery("""
                     SELECT count(*) FROM information_schema.columns
@@ -199,7 +200,7 @@ class GalerieIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Content-Type", "image/jpeg"))
                     .andExpect(header().string("Cache-Control",
-                            org.hamcrest.Matchers.containsString("max-age")));
+                            Matchers.containsString("max-age")));
         }
 
         @Test

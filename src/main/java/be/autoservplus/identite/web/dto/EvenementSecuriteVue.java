@@ -4,23 +4,25 @@ import be.autoservplus.identite.domain.EvenementSecuriteCompte;
 import be.autoservplus.identite.domain.TypeEvenementSecurite;
 import be.autoservplus.identite.domain.Utilisateur;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
- * Une ligne du journal de securite d un compte. Meme regle que
- * {@link EvenementStatutVue} pour l auteur : son nom, jamais son adresse. Trois cas a
- * l ecran : le titulaire ({@code parTitulaire}), le systeme ({@code auteur} nul), ou un
+ * Une ligne du journal de sécurité d'un compte. Même règle que
+ * {@link EvenementStatutVue} pour l'auteur : son nom, jamais son adresse. Trois cas à
+ * l'écran : le titulaire ({@code parTitulaire}), le système ({@code auteur} nul), ou un
  * autre compte nomme.
  */
-public record EvenementSecuriteVue(Instant horodatage, TypeEvenementSecurite type,
+public record EvenementSecuriteVue(LocalDateTime horodatage, TypeEvenementSecurite type,
                                    boolean parTitulaire, String auteur) {
 
-    public static EvenementSecuriteVue de(EvenementSecuriteCompte evenement) {
+    /** {@code zone} : fuseau du garage, celui où l'heure de l'événement se lit. */
+    public static EvenementSecuriteVue de(EvenementSecuriteCompte evenement, ZoneId zone) {
         Utilisateur auteur = evenement.getAuteur();
         boolean parTitulaire = auteur != null
                 && auteur.getId().equals(evenement.getUtilisateur().getId());
         return new EvenementSecuriteVue(
-                evenement.getHorodatage(),
+                LocalDateTime.ofInstant(evenement.getHorodatage(), zone),
                 evenement.getType(),
                 parTitulaire,
                 auteur == null || parTitulaire ? null : auteur.nomComplet());

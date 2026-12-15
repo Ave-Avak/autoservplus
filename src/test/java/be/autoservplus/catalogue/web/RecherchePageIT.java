@@ -36,7 +36,7 @@ class RecherchePageIT extends SocleIntegration {
 
     @BeforeEach
     void semer() {
-        jdbc.update("INSERT INTO categorie (code, libelle, type) VALUES ('ZQX_PIECES', 'Visserie zqx', 'PIECE')");
+        jdbc.update("INSERT INTO categorie (code, libelle, type, rayon) VALUES ('ZQX_PIECES', 'Visserie zqx', 'PIECE', 'PIECES_AUTO')");
         jdbc.update("INSERT INTO categorie (code, libelle, type) VALUES ('ZQX_SERVICES', 'Contrôle zqx', 'SERVICE')");
         for (int i = 1; i <= 14; i++) {
             jdbc.update("""
@@ -55,9 +55,9 @@ class RecherchePageIT extends SocleIntegration {
     void resultatsEnFrancais() throws Exception {
         String page = ouvrir("/recherche?q=ecrou zqx", Locale.FRENCH);
 
-        assertThat(page).contains("<title>Recherche : ecrou zqx | AutoServ+</title>");
+        assertThat(page).contains("<title>Recherche : ecrou zqx | Bielle Bleue</title>");
         assertThat(page).contains("14 résultats pour « ecrou zqx ».");
-        assertThat(page).contains("Pièces détachées (14)");
+        assertThat(page).contains("Pièces auto (14)");
         assertThat(page).doesNotContain("id=\"prestations\"");
         assertThat(page).contains("Écrou zqx 01").contains("Écrou zqx 12").doesNotContain("Écrou zqx 13");
         assertThat(page).contains("1 493,75 €");
@@ -67,31 +67,31 @@ class RecherchePageIT extends SocleIntegration {
     @DisplayName("la page se rend en néerlandais et en anglais, titre et prix compris")
     void autresLangues() throws Exception {
         String neerlandais = ouvrir("/recherche?q=zqx", Locale.of("nl"));
-        assertThat(neerlandais).contains("<title>Zoeken: zqx | AutoServ+</title>");
+        assertThat(neerlandais).contains("<title>Zoeken: zqx | Bielle Bleue</title>");
         assertThat(neerlandais).contains("15 resultaten voor &quot;zqx&quot;.");
-        assertThat(neerlandais).contains("Diensten (1)").contains("Onderdelen (14)");
+        assertThat(neerlandais).contains("Diensten (1)").contains("Auto-onderdelen (14)");
         assertThat(neerlandais).contains("1.493,75 €");
         assertThat(neerlandais).doesNotContain("Recherche").doesNotContain("résultat");
 
         String anglais = ouvrir("/recherche?q=zqx", Locale.ENGLISH);
-        assertThat(anglais).contains("<title>Search: zqx | AutoServ+</title>");
+        assertThat(anglais).contains("<title>Search: zqx | Bielle Bleue</title>");
         assertThat(anglais).contains("15 results for &quot;zqx&quot;.");
         assertThat(anglais).contains("1,493.75 €");
     }
 
     @Test
-    @DisplayName("chaque section a ses liens de page, qui gardent le terme et la page de l'autre section")
+    @DisplayName("chaque section a ses liens de page, qui gardent le terme et la page des autres sections")
     void paginationParSection() throws Exception {
         String premiere = ouvrir("/recherche?q=zqx", Locale.FRENCH);
         assertThat(premiere).contains("Page 1 sur 2");
-        assertThat(premiere).contains("href=\"/recherche?q=zqx&amp;pagePrestations=1&amp;pagePieces=2#pieces\"");
+        assertThat(premiere).contains("href=\"/recherche?q=zqx&amp;pagePrestations=1&amp;pagePieces=2&amp;pageAccessoires=1&amp;pageEntretien=1#pieces\"");
         assertThat(premiere).doesNotContain("rel=\"prev\"");
         assertThat(premiere).doesNotContain("Pages des prestations trouvées");
 
         String seconde = ouvrir("/recherche?q=zqx&pagePieces=2", Locale.FRENCH);
         assertThat(seconde).contains("Page 2 sur 2");
         assertThat(seconde).contains("Écrou zqx 13").contains("Écrou zqx 14").doesNotContain("Écrou zqx 12");
-        assertThat(seconde).contains("href=\"/recherche?q=zqx&amp;pagePrestations=1&amp;pagePieces=1#pieces\"");
+        assertThat(seconde).contains("href=\"/recherche?q=zqx&amp;pagePrestations=1&amp;pagePieces=1&amp;pageAccessoires=1&amp;pageEntretien=1#pieces\"");
         assertThat(seconde).doesNotContain("rel=\"next\"");
         assertThat(seconde).as("la prestation reste sur sa première page").contains("Serrage zqx au couple");
     }
@@ -113,8 +113,6 @@ class RecherchePageIT extends SocleIntegration {
         String trop = "zqx" + "a".repeat(147);
         String page = ouvrir("/recherche?q=" + trop, Locale.FRENCH);
 
-        assertThat(ouvrir("/services", Locale.FRENCH))
-                .contains("id=\"recherche-entete\" name=\"q\" maxlength=\"100\"");
         assertThat(page).contains("id=\"q\" name=\"q\" maxlength=\"100\"");
         assertThat(page).contains("value=\"" + trop.substring(0, 100) + "\"");
         // L'adresse d'origine reste dans les liens du sélecteur de langue : le terme
@@ -130,7 +128,7 @@ class RecherchePageIT extends SocleIntegration {
         assertThat(page).contains("Saisissez au moins 2 caractères.");
         assertThat(page).contains("aria-invalid=\"true\"").contains("aria-describedby=\"recherche-erreur\"");
         assertThat(page).contains("value=\"z\"");
-        assertThat(page).doesNotContain("résultat").doesNotContain("class=\"carte\"");
+        assertThat(page).doesNotContain("résultat").doesNotContain("class=\"carte-article\"");
 
         assertThat(ouvrir("/recherche?q=z", Locale.of("nl"))).contains("Voer minstens 2 tekens in.");
     }
@@ -140,7 +138,7 @@ class RecherchePageIT extends SocleIntegration {
     void sansTerme() throws Exception {
         String page = ouvrir("/recherche", Locale.FRENCH);
 
-        assertThat(page).contains("<title>Recherche | AutoServ+</title>");
+        assertThat(page).contains("<title>Recherche | Bielle Bleue</title>");
         assertThat(page).doesNotContain("recherche-erreur").doesNotContain("résultat");
         assertThat(ouvrir("/recherche?q=%20%20", Locale.FRENCH)).doesNotContain("recherche-erreur");
     }
@@ -163,23 +161,26 @@ class RecherchePageIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("l'en-tête public porte la recherche, sauf sur la page de recherche et au back-office")
+    @DisplayName("l'en-tête public mène à la recherche, sauf sur la page de recherche elle-même")
     void barreDeLEnTete() throws Exception {
         String barre = "id=\"recherche-entete\"";
+        // Un lien vers la page de recherche, en icône dans la zone utilitaire, décision du
+        // 2026-11-25. L'ancien en-tête, qui portait un champ, a disparu avec la migration.
+        String lien = "class=\"nav-link lien-icone\" href=\"/recherche\"";
 
-        assertThat(ouvrir("/services", Locale.FRENCH)).contains(barre)
-                .contains("<form class=\"recherche-entete\" action=\"/recherche\" method=\"get\" role=\"search\"");
-        assertThat(ouvrir("/services", Locale.of("nl"))).contains("placeholder=\"Een dienst of onderdeel zoeken\"");
-        assertThat(ouvrir("/recherche?q=zqx", Locale.FRENCH)).doesNotContain(barre);
+        assertThat(ouvrir("/services", Locale.FRENCH)).contains(lien).doesNotContain(barre);
+        assertThat(ouvrir("/contact", Locale.FRENCH)).contains(lien).doesNotContain(barre);
+        assertThat(ouvrir("/mentions-legales", Locale.FRENCH)).contains(lien).doesNotContain(barre);
+        assertThat(ouvrir("/recherche?q=zqx", Locale.FRENCH)).doesNotContain(barre).doesNotContain(lien);
 
         String membre = mvc.perform(get("/pieces").with(user("membre@exemple.be").roles("MEMBRE")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(membre).contains(barre);
+        assertThat(membre).contains(lien);
 
         String backOffice = mvc.perform(get("/admin/catalogue/pieces")
                         .with(user("admin@exemple.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(backOffice).doesNotContain(barre);
+        assertThat(backOffice).doesNotContain(barre).doesNotContain(lien);
     }
 
     private String ouvrir(String adresse, Locale langue) throws Exception {

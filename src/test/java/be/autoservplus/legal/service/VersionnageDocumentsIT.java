@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Resolution des versions de documents sur la base reellement migree (F24).
+ * Résolution des versions de documents sur la base réellement migrée (F24).
  */
 @SpringBootTest
 @DisplayName("Versionnage des documents (integration)")
@@ -37,12 +37,13 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("gele les trois documents consentis dans les trois langues, versions remplacees comprises")
         void troisLanguesParVersion() {
-            // Une version = un jeu de trois textes publies ensemble. Le compte total croit
-            // donc de trois a chaque publication, et non de un : V33 amorce trois documents,
+            // Une version = un jeu de trois textes publiés ensemble. Le compte total croît
+            // donc de trois à chaque publication, et non de un : V33 amorce trois documents,
             // V35 publie une seconde version des CGV, V43 une nouvelle version des trois,
-            // V53 une quatrieme version des CGV.
+            // V53 une quatrième version des CGV, V84_1 une troisième version des cookies,
+            // V1004 une cinquième version des CGV, V1005 une sixième.
             assertThat(versions.count())
-                    .isEqualTo((2L * TypeDocumentVersionne.values().length + 2)
+                    .isEqualTo((2L * TypeDocumentVersionne.values().length + 5)
                             * Langue.values().length);
 
             for (TypeDocumentVersionne type : TypeDocumentVersionne.values()) {
@@ -58,9 +59,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @DisplayName("n ouvre le CHECK qu aux documents pour lesquels une preuve est reellement ecrite")
         void checkFermeSurLesTroisTypes() {
             // POLITIQUE_CONFIDENTIALITE et NEWSLETTER existent au CHECK de consentement
-            // sans qu aucune ligne ne soit jamais ecrite pour eux : leur versionner un
-            // texte creerait une version qu aucune preuve ne resout, et laisserait croire
-            // l inverse. Le refus vient de la base, pas d une convention de code.
+            // sans qu'aucune ligne ne soit jamais écrite pour eux : leur versionner un
+            // texte créerait une version qu'aucune preuve ne résout, et laisserait croire
+            // l'inverse. Le refus vient de la base, pas d'une convention de code.
             assertThatThrownBy(() -> jdbc.update("""
                     INSERT INTO version_document
                         (type_document, version, langue, date_effet, contenu, empreinte)
@@ -88,13 +89,16 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("resout la version en vigueur, y compris apres une publication")
         void continuite() {
-            // CGV a change de version avec V35 (article 9, conservation portee a dix ans),
+            // CGV a changé de version avec V35 (article 9, conservation portée à dix ans),
             // puis les trois documents avec V43 (typographie), puis CGV avec V53 (annexe 1
-            // du livre VI, confirmation du contrat).
+            // du livre VI, confirmation du contrat), puis les cookies avec V84_1 (introduction
+            // du bandeau raccourcie), puis CGV avec V1004 (paiement, créneau retenu, annulation
+            // par le garage, conservation ramenée à sept ans), puis CGV avec V1005 (prix repris
+            // du catalogue au récapitulatif).
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
-                    .isEqualTo("CGV-2026-04");
+                    .isEqualTo("CGV-2026-06");
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.COOKIES))
-                    .isEqualTo("COOKIES-2026-02");
+                    .isEqualTo("COOKIES-2026-03");
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.RENONCIATION_RETRACTATION))
                     .isEqualTo("VI53-2026-02");
         }
@@ -102,8 +106,8 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("une version retiree du jeu resolvable n est plus servie comme courante")
         void versionRetireeNonResolue() {
-            // actif = false ne supprime pas : la ligne reste consultable a l archive. Ce qui
-            // doit cesser, c est qu elle soit proposee comme le texte du jour.
+            // actif = false ne supprime pas : la ligne reste consultable à l'archive. Ce qui
+            // doit cesser, c'est qu'elle soit proposée comme le texte du jour.
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                     .isNotEqualTo("CGV-2026-01");
             assertThat(versionsDocuments.archive(TypeDocumentVersionne.CGV, "CGV-2026-01",
@@ -113,10 +117,10 @@ class VersionnageDocumentsIT extends SocleIntegration {
         }
 
         /**
-         * Le point que F24 devait rendre vrai : une preuve de consentement ne designe plus
-         * un numero en l air. On confronte ici l ENSEMBLE des valeurs distinctes
-         * reellement presentes en base (celles du seed comme celles ecrites par les
-         * parcours) a la table des versions.
+         * Le point que F24 devait rendre vrai : une preuve de consentement ne désigne plus
+         * un numéro en l'air. On confronte ici l'ENSEMBLE des valeurs distinctes
+         * réellement présentes en base (celles du seed comme celles écrites par les
+         * parcours) à la table des versions.
          */
         @Test
         @Transactional
@@ -147,10 +151,10 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Transactional
         @DisplayName("une version datee dans le futur n est pas encore en vigueur")
         void publicationAnticipee() {
-            // Publier a l avance est la pratique attendue quand un changement de conditions
-            // doit etre annonce avant de s appliquer. Sans le filtre sur date_effet, la
-            // nouvelle version prendrait effet a l instant de son insertion, et des
-            // membres accepteraient un texte annonce comme pas encore applicable.
+            // Publier à l'avance est la pratique attendue quand un changement de conditions
+            // doit être annoncé avant de s'appliquer. Sans le filtre sur date_effet, la
+            // nouvelle version prendrait effet à l'instant de son insertion, et des
+            // membres accepteraient un texte annoncé comme pas encore applicable.
             for (Langue langue : Langue.values()) {
                 jdbc.update("""
                         INSERT INTO version_document
@@ -162,7 +166,7 @@ class VersionnageDocumentsIT extends SocleIntegration {
 
             assertThat(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                     .as("La version annoncee pour dans trente jours ne s applique pas aujourd hui")
-                    .isEqualTo("CGV-2026-04");
+                    .isEqualTo("CGV-2026-06");
         }
     }
 
@@ -197,9 +201,9 @@ class VersionnageDocumentsIT extends SocleIntegration {
         @Test
         @DisplayName("sert encore le texte d origine d une version remplacee")
         void versionRemplacee() {
-            // Le point que V35 met a l epreuve : apres publication de CGV-2026-02, la preuve
-            // d un membre qui a accepte 2026-01 doit toujours pouvoir montrer CE qu il a
-            // accepte, donc l ancienne redaction, celle qui annoncait sept ans.
+            // Le point que V35 met à l'épreuve : après publication de CGV-2026-02, la preuve
+            // d'un membre qui a accepté 2026-01 doit toujours pouvoir montrer CE qu'il a
+            // accepté, donc l'ancienne rédaction, celle qui annonçait sept ans.
             TexteArchiveVue vue = versionsDocuments
                     .archive(TypeDocumentVersionne.CGV, "CGV-2026-01", Locale.FRENCH)
                     .orElseThrow();
@@ -209,10 +213,26 @@ class VersionnageDocumentsIT extends SocleIntegration {
                     .as("Elle est archivee, donc plus en vigueur, et le lecteur doit le savoir")
                     .isFalse();
 
-            TexteArchiveVue courante = versionsDocuments
+            TexteArchiveVue precedente = versionsDocuments
                     .archive(TypeDocumentVersionne.CGV, "CGV-2026-04", Locale.FRENCH)
                     .orElseThrow();
-            assertThat(courante.contenu()).contains("conservées dix ans");
+            assertThat(precedente.contenu()).contains("conservées dix ans");
+            assertThat(precedente.actif()).isFalse();
+
+            TexteArchiveVue prixFiges = versionsDocuments
+                    .archive(TypeDocumentVersionne.CGV, "CGV-2026-05", Locale.FRENCH)
+                    .orElseThrow();
+            assertThat(prixFiges.contenu()).contains("figés au moment où il est ajouté au panier");
+            assertThat(prixFiges.actif()).isFalse();
+
+            TexteArchiveVue courante = versionsDocuments
+                    .archive(TypeDocumentVersionne.CGV, "CGV-2026-06", Locale.FRENCH)
+                    .orElseThrow();
+            assertThat(courante.contenu())
+                    .contains("conservées sept ans à compter du 1er janvier de l'année qui suit leur date")
+                    .contains("ceux du catalogue au moment où la commande est validée")
+                    .doesNotContain("dix ans")
+                    .doesNotContain("figés au moment où il est ajouté au panier");
             assertThat(courante.actif()).isTrue();
         }
 

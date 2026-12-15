@@ -1,7 +1,10 @@
 package be.autoservplus.reservation.web;
 
 import be.autoservplus.common.exception.RefusTraduit;
+import be.autoservplus.common.web.RetourInterne;
 import be.autoservplus.intervention.service.HistoriqueEntretienService;
+import be.autoservplus.intervention.service.dto.CarnetEntretien;
+import be.autoservplus.intervention.web.CarnetEntretienJsonLd;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.service.VehiculeService;
 import be.autoservplus.reservation.web.dto.VehiculeForm;
@@ -9,6 +12,10 @@ import be.autoservplus.reservation.web.dto.VehiculeVue;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -17,14 +24,15 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Gestion du parc de vehicules par le membre.
+ * Gestion du parc de véhicules par le membre.
  *
- * <p>Toutes les routes sont derriere authentification. L identite du membre provient du
- * contexte de securite, jamais d un parametre de requete : sans cela, il suffirait de
- * modifier un champ cache pour agir au nom d autrui.</p>
+ * <p>Toutes les routes sont derrière authentification. L'identité du membre provient du
+ * contexte de sécurité, jamais d'un paramètre de requête : sans cela, il suffirait de
+ * modifier un champ caché pour agir au nom d'autrui.</p>
  */
 @Controller
 @RequestMapping("/mes-vehicules")
@@ -32,18 +40,21 @@ public class VehiculeController {
 
     private final VehiculeService service;
     private final HistoriqueEntretienService historiques;
+    private final CarnetEntretienJsonLd carnets;
     private final MessageSource messages;
 
     public VehiculeController(VehiculeService service, HistoriqueEntretienService historiques,
-                              MessageSource messages) {
+                              CarnetEntretienJsonLd carnets, MessageSource messages) {
         this.service = service;
         this.historiques = historiques;
+        this.carnets = carnets;
         this.messages = messages;
     }
 
     @GetMapping
     public String lister(@AuthenticationPrincipal UserDetails membre, Model modele) {
         modele.addAttribute("vehicules", service.vuesDuMembre(membre.getUsername()));
+        modele.addAttribute("retraitsImpossibles", service.retraitsImpossibles(membre.getUsername()));
         return "reservation/vehicules";
     }
 
@@ -56,8 +67,26 @@ public class VehiculeController {
         return "reservation/vehicule-historique";
     }
 
+    /**
+     * Carnet d'entretien du véhicule en JSON-LD (F42), en pièce jointe : le fichier est fait
+     * pour être remis à une autre application, pas lu dans le navigateur. Même règle d'accès
+     * que l'historique, 404 pour un véhicule d'autrui.
+     */
+    @GetMapping("/{reference}/carnet.jsonld")
+    public ResponseEntity<byte[]> carnet(@AuthenticationPrincipal UserDetails membre,
+                                         @PathVariable UUID reference,
+                                         Locale langue) {
+        CarnetEntretien carnet = historiques.carnetPourMembre(reference, membre.getUsername());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/ld+json;charset=UTF-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(CarnetEntretienJsonLd.nomFichier(carnet)).build().toString())
+                .body(carnets.rediger(carnet, langue));
+    }
+
     @GetMapping("/nouveau")
-    public String afficherAjout(Model modele) {
+    public String afficherAjout(@RequestParam(required = false) String retour, Model modele) {
+        RetourInterne.permis(retour).ifPresent(adresse -> modele.addAttribute("retour", adresse));
         modele.addAttribute("formulaire", new VehiculeForm());
         modele.addAttribute("motorisations", Motorisation.values());
         modele.addAttribute("modeAjout", true);
@@ -68,9 +97,11 @@ public class VehiculeController {
     public String ajouter(@AuthenticationPrincipal UserDetails membre,
                           @Valid @ModelAttribute("formulaire") VehiculeForm formulaire,
                           BindingResult erreurs,
+                          @RequestParam(required = false) String retour,
                           Model modele,
                           RedirectAttributes redirection) {
 
+        RetourInterne.permis(retour).ifPresent(adresse -> modele.addAttribute("retour", adresse));
         if (erreurs.hasErrors()) {
             return retourFormulaire(modele, true);
         }
@@ -87,7 +118,8 @@ public class VehiculeController {
         }
 
         redirection.addFlashAttribute("message", msg("vehicule.message.ajoute"));
-        return "redirect:/mes-vehicules";
+        // Ajout fait en plein rendez-vous ou en plein devis : retour au parcours quitté.
+        return "redirect:" + RetourInterne.permis(retour).orElse("/mes-vehicules");
     }
 
     @GetMapping("/{reference}/modifier")
@@ -152,8 +184,14 @@ public class VehiculeController {
     public String supprimer(@AuthenticationPrincipal UserDetails membre,
                             @PathVariable UUID reference,
                             RedirectAttributes redirection) {
-        service.supprimer(reference, membre.getUsername());
-        redirection.addFlashAttribute("message", msg("vehicule.message.retire"));
+        try {
+            service.supprimer(reference, membre.getUsername());
+            redirection.addFlashAttribute("message", msg("vehicule.message.retire"));
+        } catch (RefusTraduit refus) {
+            // Rendez-vous à venir ou dossier ouvert : l'écran masque déjà le bouton, le refus
+            // reste pour une page restée ouverte pendant qu'un rendez-vous se prenait.
+            redirection.addFlashAttribute("erreur", msg(refus.getCleMessage()));
+        }
         return "redirect:/mes-vehicules";
     }
 

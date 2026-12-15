@@ -2,8 +2,11 @@ package be.autoservplus.identite.web;
 
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
+import be.autoservplus.common.web.PagesBackOffice;
+import be.autoservplus.common.web.PaginationVue;
 import be.autoservplus.identite.domain.ChampCompte;
 import be.autoservplus.identite.domain.Langue;
+import be.autoservplus.identite.domain.StatutUtilisateur;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.service.ComptesAdministrateursService;
@@ -17,9 +20,11 @@ import be.autoservplus.identite.web.dto.ModificationCompteForm;
 import be.autoservplus.identite.web.dto.ModificationCompteVue;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.vente.service.AdminCommandeService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -33,26 +38,28 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Gestion des comptes depuis le back-office (CdC 5.2.3).
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR. Le service
- * redouble par {@code @PreAuthorize}, et c est lui qui porte l exclusivite des
- * pouvoirs sur les comptes privilegies. Le controleur n arbitre rien : il affiche,
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR. Le service
+ * redouble par {@code @PreAuthorize}, et c'est lui qui porte l'exclusivité des
+ * pouvoirs sur les comptes privilégiés. Le contrôleur n'arbitre rien : il affiche,
  * transmet, et traduit les refus.</p>
  *
- * <p>Toutes les mutations passent par POST puis redirection : un rafraichissement ne
- * doit pas rejouer une suspension, et le message de confirmation doit survivre a la
- * redirection sans que l URL en porte la trace.</p>
+ * <p>Toutes les mutations passent par POST puis redirection : un rafraîchissement ne
+ * doit pas rejouer une suspension, et le message de confirmation doit survivre à la
+ * redirection sans que l'URL en porte la trace.</p>
  */
 @Controller
 @RequestMapping("/admin/comptes")
 public class AdminComptesController {
 
     private final GestionComptesService service;
+    private final PagesBackOffice pages;
     private final ComptesAdministrateursService administrateurs;
     private final JournalSecuriteCompte journalSecurite;
     private final AdminCommandeService commandes;
@@ -64,8 +71,9 @@ public class AdminComptesController {
                                   JournalSecuriteCompte journalSecurite,
                                   AdminCommandeService commandes,
                                   ParametreAtelierRepository parametres,
-                                  MessageSource messages) {
+                                  MessageSource messages, PagesBackOffice pages) {
         this.service = service;
+        this.pages = pages;
         this.administrateurs = administrateurs;
         this.journalSecurite = journalSecurite;
         this.commandes = commandes;
@@ -78,15 +86,20 @@ public class AdminComptesController {
     }
 
     @GetMapping
-    public String liste(@RequestParam(required = false) String recherche, Model modele) {
-        modele.addAttribute("comptes", service.membres(recherche).stream()
-                .map(CompteVue::de)
-                .toList());
+    public String liste(@RequestParam(required = false) String recherche,
+                        @RequestParam(required = false) StatutUtilisateur statut,
+                        @RequestParam(defaultValue = "1") int page,
+                        HttpServletRequest requete, Model modele) {
+        Page<CompteVue> comptes = service.membres(recherche, statut, pages.demande(page)).map(CompteVue::de);
+        modele.addAttribute("comptes", comptes.getContent());
+        modele.addAttribute("pagination", PaginationVue.de(comptes, requete));
         modele.addAttribute("recherche", recherche);
+        modele.addAttribute("statut", statut);
+        modele.addAttribute("statuts", StatutUtilisateur.values());
         return "admin/comptes";
     }
 
-    /** Comptes du back-office. La garde est au service : lui seul connaît l auteur. */
+    /** Comptes du back-office. La garde est au service : lui seul connaît l'auteur. */
     @GetMapping("/administrateurs")
     public String administrateurs(Model modele) {
         modele.addAttribute("comptes", service.comptesPrivilegies().stream()
@@ -99,18 +112,20 @@ public class AdminComptesController {
     public String detail(@PathVariable UUID reference, Model modele) {
         Utilisateur compte = service.parReference(reference);
         modele.addAttribute("compte", CompteVue.de(compte));
-        // À l'heure de l'atelier, et non du serveur : un conteneur tourne souvent en UTC.
+        // À l'heure de l'atelier, et non du serveur : un conteneur tourne souvent en UTC. Vaut
+        // pour la dernière connexion comme pour les trois journaux de la fiche.
+        ZoneId zone = parametres.courants().zone();
         modele.addAttribute("derniereConnexion", compte.getDerniereConnexion() == null ? null
-                : LocalDateTime.ofInstant(compte.getDerniereConnexion(), parametres.courants().zone()));
+                : LocalDateTime.ofInstant(compte.getDerniereConnexion(), zone));
         List<EvenementStatutVue> journal = service.historiqueDe(compte).stream()
-                .map(EvenementStatutVue::de)
+                .map(ligne -> EvenementStatutVue.de(ligne, zone))
                 .toList();
         modele.addAttribute("journal", journal);
         modele.addAttribute("journalSecurite", journalSecurite.evenementsDe(compte).stream()
-                .map(EvenementSecuriteVue::de)
+                .map(evenement -> EvenementSecuriteVue.de(evenement, zone))
                 .toList());
         modele.addAttribute("modifications", service.modificationsDe(compte).stream()
-                .map(ModificationCompteVue::de)
+                .map(modification -> ModificationCompteVue.de(modification, zone))
                 .toList());
         modele.addAttribute("commandes", compte.getTypeUtilisateur() == TypeUtilisateur.MEMBRE
                 ? commandes.commandesDuMembre(compte.getReference())
@@ -163,7 +178,7 @@ public class AdminComptesController {
                 redirection.addFlashAttribute("message", msg(champs.isEmpty()
                         ? "admin.compte.modification.inchangee"
                         : "admin.compte.modification.enregistree"));
-                // Venue d'une clôture refusée faute d'adresse (Q-H-42) : retour à l'intervention.
+                // Venue d'une clôture refusée faute d'adresse : retour à l'intervention.
                 return retour == null ? "redirect:/admin/comptes/" + reference
                         : "redirect:/admin/interventions/" + retour;
             } catch (RefusTraduit refus) {
@@ -202,9 +217,9 @@ public class AdminComptesController {
     }
 
     /**
-     * Formulaire de creation d un administrateur. La garde est posee ICI, et non au seul
-     * service : ce GET n appelle aucun service, et sans elle un administrateur ordinaire
-     * verrait le formulaire avant d etre refuse a l envoi.
+     * Formulaire de création d'un administrateur. La garde est posée ICI, et non au seul
+     * service : ce GET n'appelle aucun service, et sans elle un administrateur ordinaire
+     * verrait le formulaire avant d'être refusé à l'envoi.
      */
     @GetMapping("/administrateurs/nouveau")
     @PreAuthorize("hasRole('SUPER_ADMINISTRATEUR')")
@@ -214,7 +229,7 @@ public class AdminComptesController {
         return "admin/administrateur-nouveau";
     }
 
-    /** Meme garde qu au GET : un envoi invalide re-rend le formulaire avant tout appel au service. */
+    /** Même garde qu'au GET : un envoi invalide re-rend le formulaire avant tout appel au service. */
     @PostMapping("/administrateurs/nouveau")
     @PreAuthorize("hasRole('SUPER_ADMINISTRATEUR')")
     public String creerAdministrateur(
@@ -266,7 +281,7 @@ public class AdminComptesController {
             service.suspendre(reference, motif);
             redirection.addFlashAttribute("message", msg("admin.comptes.suspendu"));
         } catch (RefusTraduit refus) {
-            // Le refus PORTE sa cle : le controleur traduit, sans table a tenir.
+            // Le refus PORTE sa clé : le contrôleur traduit, sans table à tenir.
             redirection.addFlashAttribute("erreur", msg(refus.getCleMessage()));
         }
         return "redirect:/admin/comptes/" + reference;

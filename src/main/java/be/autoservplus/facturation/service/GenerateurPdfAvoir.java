@@ -3,6 +3,7 @@ package be.autoservplus.facturation.service;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.facturation.service.dto.DocumentAvoir;
 import be.autoservplus.facturation.service.dto.DocumentFacture;
+import be.autoservplus.i18n.NomDePays;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -25,6 +26,7 @@ import static be.autoservplus.facturation.service.StylePdf.celluleEntete;
 import static be.autoservplus.facturation.service.StylePdf.celluleInvisible;
 import static be.autoservplus.facturation.service.StylePdf.celluleTotal;
 import static be.autoservplus.facturation.service.StylePdf.date;
+import static be.autoservplus.facturation.service.StylePdf.mentionDuLogiciel;
 import static be.autoservplus.facturation.service.StylePdf.montant;
 import static be.autoservplus.facturation.service.StylePdf.nonNul;
 import static be.autoservplus.facturation.service.StylePdf.police;
@@ -65,7 +67,7 @@ public class GenerateurPdfAvoir {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         Document pdf = new Document(PageSize.A4, 42, 42, 42, 54);
         try {
-            PdfWriter.getInstance(pdf, sortie);
+            PdfWriter.getInstance(pdf, sortie).setPageEvent(mentionDuLogiciel(libelle(document, "site.propulse")));
             pdf.addTitle(libelle(document, "avoir.titre") + " " + document.numero());
             pdf.addCreator(garage.raisonSociale());
             pdf.open();
@@ -139,11 +141,14 @@ public class GenerateurPdfAvoir {
                 police(10, Font.NORMAL, GRIS_TEXTE)));
         String adresse = document.client().adresseLisible();
         if (adresse != null) {
-            client.add(new Phrase(adresse + "\n" + nonNul(document.client().pays()) + "\n",
+            // Le pays du client est un texte saisi : il se rend dans la langue du document.
+            client.add(new Phrase(adresse + "\n"
+                            + nonNul(NomDePays.dans(document.client().pays(), document.locale())) + "\n",
                     police(9, Font.NORMAL, GRIS_TEXTE)));
         }
         bloc.addCell(celluleInvisible(client, Element.ALIGN_LEFT));
-        bloc.addCell(celluleInvisible(new Paragraph(), Element.ALIGN_RIGHT));
+        bloc.addCell(celluleInvisible(StylePdf.blocVehicule(document.vehicule(), messages, document.locale()),
+                Element.ALIGN_LEFT));
         return bloc;
     }
 
@@ -164,7 +169,7 @@ public class GenerateurPdfAvoir {
                     cle.endsWith("description") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT));
         }
         for (DocumentFacture.LigneFacture ligne : document.lignes()) {
-            table.addCell(cellule(ligne.libelle(), Element.ALIGN_LEFT));
+            table.addCell(cellule(description(document, ligne), Element.ALIGN_LEFT));
             table.addCell(cellule(ligne.quantite(), Element.ALIGN_RIGHT));
             table.addCell(cellule(montant(ligne.prixUnitaireHtva(), document.locale()),
                     Element.ALIGN_RIGHT));
@@ -219,9 +224,13 @@ public class GenerateurPdfAvoir {
                     police(9, Font.NORMAL, GRIS_TEXTE)));
         }
         // Une facture d'atelier se règle au comptoir : aucun moyen de paiement en ligne à recréditer.
-        mentions.add(new Phrase(libelle(document, document.estDAtelier()
-                        ? "avoir.mention.remboursement-atelier" : "avoir.mention.remboursement") + "\n",
-                police(8, Font.NORMAL, GRIS_TEXTE)));
+        // Une commande remboursée par virement, après un refus du prestataire, le dit avec sa date.
+        String remboursement = document.estDAtelier()
+                ? libelle(document, "avoir.mention.remboursement-atelier")
+                : document.virementLe() != null
+                ? libelle(document, "avoir.mention.remboursement-virement", date(document.virementLe(), document.locale()))
+                : libelle(document, "avoir.mention.remboursement");
+        mentions.add(new Phrase(remboursement + "\n", police(8, Font.NORMAL, GRIS_TEXTE)));
         // Mention de restitution : c'est elle qui autorise l'émetteur à récupérer la
         // TVA déjà déclarée sur la facture d'origine.
         mentions.add(new Phrase(libelle(document, "avoir.mention.tva") + "\n",
@@ -241,6 +250,28 @@ public class GenerateurPdfAvoir {
     /** L'émetteur tel qu'il s'écrit dans la langue du document. */
     private IdentiteGarage garage(DocumentAvoir document) {
         return garage.pour(document.locale());
+    }
+
+    /** Libellé de la ligne et mention du choix des pièces, comme sur la facture annulée. */
+    private String avecMention(DocumentAvoir document, String libelleLigne, String mentionPieces) {
+        return mentionPieces == null ? libelleLigne : libelleLigne + "\n" + libelle(document, mentionPieces);
+    }
+
+    /**
+     * Description d'une ligne : son libellé, la mention du choix des pièces, puis le
+     * véhicule d'une prestation commandée. Le véhicule vient en dernier, sur sa propre
+     * ligne : une commande peut porter la même prestation pour deux véhicules, et c'est
+     * lui qui distingue alors deux lignes au libellé identique.
+     */
+    private String description(DocumentAvoir document, DocumentFacture.LigneFacture ligne) {
+        String texte = avecMention(document, ligne.libelle(), ligne.mentionPieces());
+        DocumentFacture.VehiculeDeLaLigne vehicule = ligne.vehicule();
+        if (vehicule == null) {
+            return texte;
+        }
+        return texte + "\n" + (vehicule.chassis() == null
+                ? libelle(document, "facture.ligne.vehicule", vehicule.plaque())
+                : libelle(document, "facture.ligne.vehicule.chassis", vehicule.plaque(), vehicule.chassis()));
     }
 
     private String libelle(DocumentAvoir document, String cle, Object... arguments) {

@@ -10,8 +10,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.Optional;
 
 /**
- * Alimente automatiquement les colonnes created_by et updated_by a partir de
- * l utilisateur authentifie. Les traitements automatiques sont attribues au systeme.
+ * Alimente automatiquement les colonnes created_by et updated_by à partir de
+ * l'utilisateur authentifie. Les traitements automatiques sont attribués au système.
  */
 @Configuration
 @EnableJpaAuditing(auditorAwareRef = "auditorProvider")

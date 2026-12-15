@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.planning.postes.titre} + ' | AutoServ+'">Postes d'atelier | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.planning.postes.titre} + ' | AutoServ+'">Postes d'atelier | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -20,6 +21,7 @@
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
     <section th:replace="~{fragments/planning-conflits :: liste}"></section>
+    <section th:replace="~{fragments/planning-conflits :: commandes}"></section>
 
     <p class="actions-page">
         <a class="btn-cta" th:href="@{/admin/planning/postes/nouveau}"

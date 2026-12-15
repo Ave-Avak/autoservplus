@@ -2,6 +2,8 @@ package be.autoservplus.vente.service;
 
 import be.autoservplus.vente.domain.StatutPaiement;
 
+import java.time.Instant;
+
 /**
  * Ce que le prestataire rapporte d'un paiement quand on le relit : son statut
  * authentique, le moyen effectivement employé s'il est déjà connu, et l'adresse de
@@ -30,22 +32,31 @@ import be.autoservplus.vente.domain.StatutPaiement;
  *                    n'annule que sur cette foi : la plupart des moyens ne le
  *                    permettent pas une fois le client parti chez sa banque, et le
  *                    prestataire ne rapporte rien pour un paiement clos.
+ * @param expireLe    moment où le prestataire fermera de lui-même un paiement encore
+ *                    ouvert, ou {@code null} s'il ne le dit pas. Il sert à dire au
+ *                    membre quand une tentative qu'il ne peut pas reprendre cessera de
+ *                    bloquer la suivante.
  */
 public record EtatPaiement(StatutPaiement statut, String methode, String urlPaiement,
-                           boolean annulable) {
+                           boolean annulable, Instant expireLe) {
+
+    /** État d'un paiement dont le prestataire ne dit pas l'expiration. */
+    public EtatPaiement(StatutPaiement statut, String methode, String urlPaiement, boolean annulable) {
+        this(statut, methode, urlPaiement, annulable, null);
+    }
 
     /** État d'un paiement que le prestataire ne dit pas annulable. */
     public EtatPaiement(StatutPaiement statut, String methode, String urlPaiement) {
-        this(statut, methode, urlPaiement, false);
+        this(statut, methode, urlPaiement, false, null);
     }
 
     /** État sans page de paiement ouverte. */
     public EtatPaiement(StatutPaiement statut, String methode) {
-        this(statut, methode, null, false);
+        this(statut, methode, null, false, null);
     }
 
     /** État sans moyen connu ni page ouverte. */
     public static EtatPaiement de(StatutPaiement statut) {
-        return new EtatPaiement(statut, null, null, false);
+        return new EtatPaiement(statut, null, null, false, null);
     }
 }

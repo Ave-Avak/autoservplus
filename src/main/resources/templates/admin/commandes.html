@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.ventes.commandes.titre} + ' | AutoServ+'">Commandes | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.ventes.commandes.titre} + ' | AutoServ+'">Commandes | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -19,7 +20,7 @@
     <p>
         <a th:href="@{/admin/factures}" th:text="#{admin.ventes.factures.titre}">Factures</a>
         <span aria-hidden="true">|</span>
-        <a th:href="@{/admin/avoirs}" th:text="#{admin.ventes.avoirs.titre}">Avoirs</a>
+        <a th:href="@{/admin/avoirs}" th:text="#{admin.ventes.avoirs.titre}">Notes de crédit</a>
         <span aria-hidden="true">|</span>
         <a th:href="@{/admin/paiements-a-rembourser}" th:text="#{admin.paiements-tardifs.titre}">Paiements à rembourser</a>
     </p>
@@ -65,10 +66,11 @@
             </thead>
             <tbody>
             <tr th:each="c : ${resultats.content}">
-                <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a></td>
+                <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:utext="${identifiants.html(c.numero())}">CMD-2026-0001</a></td>
                 <td th:text="${#temporals.format(c.date(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                 <td><span th:text="${c.client()}">Marie Dupont</span><br><span th:text="${c.email()}">marie@exemple.be</span></td>
-                <td th:text="#{'commande.statut.' + ${c.statut()}}">Payée</td>
+                <td><span th:replace="~{fragments/statut :: badge(${c.statut()}, #{'commande.statut.' + ${c.statut()}})}">
+                    Payée</span></td>
                 <td th:text="${c.totalTvac()}">48,38 €</td>
             </tr>
             </tbody>

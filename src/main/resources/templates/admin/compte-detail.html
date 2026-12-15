@@ -4,9 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.compte.titre} + ' | AutoServ+'">Fiche du compte | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.compte.titre} + ' | AutoServ+'">Fiche du compte | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -121,7 +122,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="c : ${commandes}">
-                    <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:text="${c.numero()}">CMD-2026-0001</a></td>
+                    <td><a th:href="@{/admin/commandes/{ref}(ref=${c.reference()})}" th:utext="${identifiants.html(c.numero())}">CMD-2026-0001</a></td>
                     <td th:text="${#temporals.format(c.date(), 'dd/MM/yyyy HH:mm')}">20/11/2026 10:12</td>
                     <td th:text="#{'commande.statut.' + ${c.statut()}}">Payée</td>
                     <td th:text="${c.totalTvac()}">48,38 €</td>
@@ -148,7 +149,7 @@
             </thead>
             <tbody>
             <tr th:each="e : ${journal}">
-                <td th:text="${e.horodatage()}">2026-09-22</td>
+                <td th:text="${#temporals.format(e.horodatage(), 'dd/MM/yyyy HH:mm')}">22/09/2026 10:12</td>
                 <td th:text="${#messages.msg('admin.compte.journal.passage',
                                              #messages.msg('admin.comptes.statut.' + e.statutAvant()),
                                              #messages.msg('admin.comptes.statut.' + e.statutApres()))}">Actif, puis Suspendu</td>

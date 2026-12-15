@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Acces aux preuves d acceptation. Table append-only : ce repository sert a
- * ecrire une preuve et a la relire, jamais a la modifier ni a la supprimer.
+ * Accès aux preuves d'acceptation. Table append-only : ce repository sert a
+ * écrire une preuve et à la relire, jamais à la modifier ni à la supprimer.
  */
 public interface ConsentementRepository extends JpaRepository<Consentement, Long> {
 

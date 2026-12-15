@@ -65,7 +65,7 @@ class DestinationApresConnexionTest {
     }
 
     @Test
-    @DisplayName("ni un envoi de formulaire, ni un fragment demandé par HTMX")
+    @DisplayName("ni un envoi de formulaire, ni un fragment HTMX qui ne nomme pas sa page")
     void niEnvoiNiFragment() {
         assertThat(DestinationApresConnexion.pageDemandee(sauvegardee(demande("POST", "/panier/lignes")), ""))
                 .isNull();
@@ -73,6 +73,41 @@ class DestinationApresConnexionTest {
         MockHttpServletRequest fragment = demande("GET", "/mes-rendez-vous/creneaux");
         fragment.addHeader("HX-Request", "true");
         assertThat(DestinationApresConnexion.pageDemandee(sauvegardee(fragment), "")).isNull();
+    }
+
+    @Test
+    @DisplayName("un fragment HTMX mène à la page où il s'affichait, jamais à lui-même, envoi compris")
+    void fragmentRendSaPage() {
+        MockHttpServletRequest fragment = demande("GET", "/notifications/compteur");
+        fragment.addHeader("HX-Request", "true");
+        fragment.addHeader("HX-Current-URL", "https://garage.exemple.be/commandes?page=2");
+        assertThat(DestinationApresConnexion.pageDemandee(sauvegardee(fragment), ""))
+                .isEqualTo("/commandes?page=2");
+
+        MockHttpServletRequest envoi = demande("POST", "/panier/lignes");
+        envoi.addHeader("HX-Request", "true");
+        envoi.addHeader("HX-Current-URL", "https://garage.exemple.be/panier");
+        assertThat(DestinationApresConnexion.pageDemandee(sauvegardee(envoi), "")).isEqualTo("/panier");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"https://site-pirate.example//autre-site", "https://garage.exemple.be/connexion",
+            "pas une adresse : <>", "https://garage.exemple.be/images/logo.svg"})
+    @DisplayName("la page nommée par HTMX suit les mêmes règles : hôte ignoré, adresses écartées refusées")
+    void pageHtmxEcartee(String courante) {
+        MockHttpServletRequest fragment = demande("GET", "/notifications/compteur");
+        fragment.addHeader("HX-Request", "true");
+        fragment.addHeader("HX-Current-URL", courante);
+        assertThat(DestinationApresConnexion.pageDemandee(sauvegardee(fragment), "")).isNull();
+    }
+
+    @Test
+    @DisplayName("l'hôte de la page nommée par HTMX n'est pas repris")
+    void hotePageHtmxIgnore() {
+        MockHttpServletRequest fragment = demande("GET", "/notifications/compteur");
+        fragment.addHeader("HX-Request", "true");
+        fragment.addHeader("HX-Current-URL", "https://site-pirate.example/mes-rendez-vous");
+        assertThat(DestinationApresConnexion.pageDemandee(sauvegardee(fragment), "")).isEqualTo("/mes-rendez-vous");
     }
 
     @Test

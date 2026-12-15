@@ -24,11 +24,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rendu reel des ecrans de suppression de compte (F23) contre le contexte Spring
- * complet : c est ici qu une cle i18n manquante se voit, pas dans un
+ * Rendu réel des écrans de suppression de compte (F23) contre le contexte Spring
+ * complet : c'est ici qu'une clé i18n manquante se voit, pas dans un
  * {@code @WebMvcTest} qui court-circuite le gabarit.
  *
- * <p>Les requetes fixent la locale : MockMvc est anglophone par defaut, et un test
+ * <p>Les requêtes fixent la locale : MockMvc est anglophone par défaut, et un test
  * qui ne la fixerait pas ne prouverait rien sur les fichiers FR et NL.</p>
  */
 @SpringBootTest
@@ -57,9 +57,9 @@ class SuppressionCompteTemplatesIT extends SocleIntegration {
                 // promettrait un effacement total serait fausse.
                 .andExpect(content().string(containsString("sept ans")))
                 .andExpect(content().string(containsString("irréversible")))
-                // Le mot a recopier vient du service, pas d'une copie du gabarit.
+                // Le mot à recopier vient du service, pas d'une copie du gabarit.
                 .andExpect(content().string(containsString("SUPPRIMER")))
-                // Rappel de portabilite : exporter avant d'effacer.
+                // Rappel de portabilité : exporter avant d'effacer.
                 .andExpect(content().string(containsString("/mes-donnees")))
                 .andExpect(content().string(not(containsString("??suppression"))));
     }
@@ -70,20 +70,23 @@ class SuppressionCompteTemplatesIT extends SocleIntegration {
         mvc.perform(get("/supprimer-mon-compte").locale(Locale.of("nl")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Mijn account verwijderen")))
-                .andExpect(content().string(containsString("SUPPRIMER")))
+                // Le mot de la langue de l'écran, et plus le mot français.
+                .andExpect(content().string(containsString("Typ VERWIJDEREN om te bevestigen")))
+                .andExpect(content().string(not(containsString("SUPPRIMER"))))
                 .andExpect(content().string(not(containsString("??suppression"))));
 
         mvc.perform(get("/supprimer-mon-compte").locale(Locale.ENGLISH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Delete my account")))
                 .andExpect(content().string(containsString("right to erasure")))
+                .andExpect(content().string(containsString("Type DELETE to confirm")))
                 .andExpect(content().string(not(containsString("??suppression"))));
     }
 
     @Test
     @DisplayName("un code d'erreur inconnu n'affiche rien plutot qu'une page en erreur")
     void codeErreurInconnu() throws Exception {
-        // L'URL est modifiable a la main : un code invente ne doit pas casser l'ecran.
+        // L'URL est modifiable à la main : un code inventé ne doit pas casser l'écran.
         mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
                         .param("erreur", "inconnu"))
                 .andExpect(status().isOk())
@@ -102,13 +105,22 @@ class SuppressionCompteTemplatesIT extends SocleIntegration {
         mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
                         .param("erreur", "impossible"))
                 .andExpect(content().string(containsString("ne peut pas être supprimé")));
+        mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
+                        .param("erreur", "dossier"))
+                .andExpect(content().string(containsString("une intervention sur votre véhicule est en cours")));
+        mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
+                        .param("erreur", "retractation"))
+                .andExpect(content().string(containsString("pas encore été traitée par le garage")));
+        mvc.perform(get("/supprimer-mon-compte").locale(Locale.FRENCH)
+                        .param("erreur", "paiement"))
+                .andExpect(content().string(containsString("une commande attend votre paiement")));
     }
 
     @Test
     @DisplayName("la page de confirmation est PUBLIQUE : la session vient d'etre invalidee")
     void confirmationAccessibleSansSession() throws Exception {
-        // A l'instant ou elle s'affiche, le compte n'existe plus. Une page
-        // authentifiee renverrait vers un formulaire de connexion que plus aucun
+        // À l'instant où elle s'affiche, le compte n'existe plus. Une page
+        // authentifiée renverrait vers un formulaire de connexion que plus aucun
         // identifiant ne satisfait.
         mvc.perform(get("/compte-supprime").with(anonymous()).locale(Locale.FRENCH))
                 .andExpect(status().isOk())

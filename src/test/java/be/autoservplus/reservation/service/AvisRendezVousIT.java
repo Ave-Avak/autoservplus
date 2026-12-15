@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -42,6 +43,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -126,8 +129,8 @@ class AvisRendezVousIT extends SocleIntegration {
         for (DayOfWeek jour : DayOfWeek.values()) {
             plages.save(new PlageOuverture(jour, LocalTime.of(8, 0), LocalTime.of(18, 0)));
         }
-        marie = utilisateurs.save(new Utilisateur("marie.avis@exemple.be", "$2a$12$h",
-                "Dupont", "Marie", TypeUtilisateur.MEMBRE));
+        marie = utilisateurs.save(MembresDeTest.membre("marie.avis@exemple.be", "$2a$12$h",
+                "Dupont", "Marie"));
         Utilisateur administrateur = new Utilisateur("admin.avis@exemple.be", "$2a$12$h",
                 "Atelier", "Chef", TypeUtilisateur.ADMINISTRATEUR);
         administrateur.setStatut(StatutUtilisateur.ACTIF);
@@ -135,8 +138,8 @@ class AvisRendezVousIT extends SocleIntegration {
         golf = vehicules.save(new Vehicule(marie, "1-AVI-001", "VW", "Golf", Motorisation.DIESEL));
         // Les demandes insérées directement sont à Paul : Marie garde sa marge sous le
         // plafond de demandes en attente pour les réservations par le service.
-        paul = utilisateurs.save(new Utilisateur("paul.avis@exemple.be", "$2a$12$h",
-                "Martin", "Paul", TypeUtilisateur.MEMBRE));
+        paul = utilisateurs.save(MembresDeTest.membre("paul.avis@exemple.be", "$2a$12$h",
+                "Martin", "Paul"));
         clio = vehicules.save(new Vehicule(paul, "1-AVI-002", "Renault", "Clio", Motorisation.ESSENCE));
         Categorie entretien = categories.save(new Categorie("IT-AVI", "Entretien", TypeCategorie.SERVICE));
         vidange = prestations.save(new Prestation(entretien, "IT-AVI-VID", "Vidange", new BigDecimal("49.00"), 60));
@@ -174,7 +177,7 @@ class AvisRendezVousIT extends SocleIntegration {
         verify(courriel).envoyerAccuseRdvConfirme(any(), argThat(d -> d.numero().equals(rdv.getNumero())),
                 argThat(piece -> piece != null && piece.nomFichier().endsWith(".ics")
                         && piece.typeMime().equals("text/calendar")
-                        && new String(piece.contenu(), java.nio.charset.StandardCharsets.UTF_8).contains("BEGIN:VEVENT")));
+                        && new String(piece.contenu(), StandardCharsets.UTF_8).contains("BEGIN:VEVENT")));
         verify(courriel, never()).envoyerAccuseDemandeRdv(any(), any(), any());
         verify(courriel).envoyerAvisNouvelleDemandeAuGarage(any(), any(), eq(true), any());
     }
@@ -272,7 +275,7 @@ class AvisRendezVousIT extends SocleIntegration {
     void relanceAMiDelai() {
         Rdv rdv = enAttente("RDV-AVI-0201", MAINTENANT.plus(Duration.ofDays(5)), MAINTENANT.plus(Duration.ofHours(2)));
         // Demande faite il y a quatre heures : l'attente commence avec elle.
-        java.sql.Timestamp ilYAQuatreHeures = java.sql.Timestamp.from(MAINTENANT.minus(Duration.ofHours(4)));
+        Timestamp ilYAQuatreHeures = Timestamp.from(MAINTENANT.minus(Duration.ofHours(4)));
         jdbc.update("UPDATE rdv SET created_at = ?, en_attente_depuis = ? WHERE id = ?",
                 ilYAQuatreHeures, ilYAQuatreHeures, rdv.getId());
 

@@ -1,0 +1,66 @@
+// Règles communes posées après Bootstrap.
+
+// Anneau de focus (écart à la charte, inscrit au registre) : bleu secondaire de 3 px,
+// décalé de l'élément, visible au clavier seulement. Sur un fond bleu marine, il passe
+// au blanc pour garder 3:1 (WCAG 1.4.11).
+// Les composants de Bootstrap remettent outline à 0 sur leur propre :focus-visible
+// (boutons, liens de navigation, bouton du menu, champs) et comptent sur une ombre que le
+// thème retire : ils sont nommés ici, à spécificité égale et après Bootstrap, sans quoi
+// l'anneau disparaît justement sur les boutons (WCAG 2.4.7).
+:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+.navbar-toggler:focus-visible,
+.dropdown-item:focus-visible,
+.btn-close:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.page-link:focus-visible {
+  outline: 3px solid $bleu-secondaire;
+  outline-offset: 2px;
+}
+
+.fond-marine :focus-visible,
+.fond-marine .btn:focus-visible,
+.fond-marine .nav-link:focus-visible {
+  outline-color: $white;
+}
+
+// Numéros, montants et plaques en chiffres de largeur fixe (écart à la charte : Inter
+// seule, sans police à chasse fixe).
+.chiffres {
+  font-variant-numeric: tabular-nums;
+}
+
+// Un mot composé néerlandais (« Onderhoudsproducten ») ne tenait pas à 320 px dans un
+// titre et faisait défiler la page : un mot plus large que la ligne se coupe. Sans césure
+// automatique, écartée : elle coupait aussi à 1280 px des mots qui tenaient sur la ligne
+// suivante (« com-mande »). Seul le mot qui ne tient sur aucune ligne est coupé.
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+// Lignes d'un titre équilibrées : un titre sur deux lignes ne laisse plus un mot seul sur la
+// seconde. Sans effet dans un navigateur qui ne connaît pas la propriété.
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+// Un identifiant (numéro de commande, de dossier, de rendez-vous, plaque) ne se coupe pas à
+// son tiret : « CMD- » et « 2026-0001 » sur deux lignes se lisaient comme deux valeurs.
+// Posé par IdentifiantsInsecables dans les titres.
+.identifiant {
+  white-space: nowrap;
+}
+
+// Une plage d'ouverture (« 13:00 - 18:00 ») ne se coupe pas : au téléphone, « 13:00 - » au
+// bout d'une ligne et « 18:00 » sur la suivante se lisaient comme deux heures. Posé par le
+// fragment des plages du site.
+.plage-horaire {
+  white-space: nowrap;
+}

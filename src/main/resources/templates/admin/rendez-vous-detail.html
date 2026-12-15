@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.rdv.detail.titre(${rdv.numero()})} + ' | AutoServ+'">Rendez-vous | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.rdv.detail.titre(${rdv.numero()})} + ' | AutoServ+'">Rendez-vous | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -19,14 +20,14 @@
         <a th:href="@{/admin/rendez-vous}" th:text="#{admin.rdv.detail.retour-liste}">Rendez-vous à traiter</a>
     </p>
 
-    <h1 th:text="#{admin.rdv.detail.titre(${rdv.numero()})}">Rendez-vous RDV-2026-0001</h1>
+    <h1 th:utext="${identifiants.html(#messages.msg('admin.rdv.detail.titre', rdv.numero()))}">Rendez-vous RDV-2026-0001</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
 
     <p>
-        <span th:class="'badge badge-' + ${#strings.toLowerCase(rdv.statut())}"
-              th:text="#{'rdv.statut.' + ${rdv.statut()}}">En attente</span>
+        <span th:replace="~{fragments/statut :: badge(${rdv.statut()}, ${rdv.origineAnnulation() != null} ? #{'rdv.annulation.' + ${rdv.origineAnnulation()}} : #{'rdv.statut.' + ${rdv.statut()}})}">
+            En attente</span>
     </p>
 
     <dl class="vehicule-details">
@@ -51,11 +52,17 @@
         </div>
         <div>
             <dt th:text="#{admin.rdv.colonne.vehicule}">Véhicule</dt>
-            <dd th:text="${rdv.vehicule()}">VW Golf (1-ABC-123)</dd>
+            <dd th:utext="${identifiants.html(rdv.vehicule())}">VW Golf (1-ABC-123)</dd>
         </div>
         <div>
             <dt th:text="#{admin.rdv.colonne.prestations}">Prestations</dt>
-            <dd th:text="${#strings.listJoin(rdv.prestations(), ', ')}">Vidange</dd>
+            <dd>
+                <ul class="liste-simple">
+                    <li th:each="p : ${rdv.lignes()}"><span th:text="${p.libelle()}">Vidange</span>
+                        <small th:replace="~{fragments/choix-pieces :: mention(${p.mentionPieces()})}"></small>
+                        <small th:if="${p.payeeEnLigne()}" th:text="#{ligne.payee-en-ligne}">payée en ligne</small></li>
+                </ul>
+            </dd>
         </div>
         <div>
             <dt th:text="#{admin.rdv.detail.montant}">Montant TVAC</dt>
@@ -68,6 +75,16 @@
         <div th:if="${rdv.motifRefus()}">
             <dt th:text="#{admin.rdv.detail.motif}">Motif communiqué au membre</dt>
             <dd th:text="${rdv.motifRefus()}">Atelier fermé</dd>
+        </div>
+        <div th:if="${dossier != null}">
+            <dt th:text="#{admin.rdv.detail.dossier}">Dossier d'atelier</dt>
+            <dd><a th:href="@{/admin/interventions/{ref}(ref=${dossier.reference()})}" th:utext="${identifiants.html(dossier.numero())}">INT-2026-0020</a></dd>
+        </div>
+        <!--/* Rendez-vous honoré à la clôture de son dossier, avant sa date : le créneau prévu
+             reste lisible, la date affichée étant celle des travaux. */-->
+        <div th:if="${rdv.debutPrevu() != null}">
+            <dt th:text="#{admin.rdv.detail.prevu}">Prévu le</dt>
+            <dd th:text="#{admin.rdv.detail.prevu.avance(${#temporals.format(rdv.debutPrevu(), 'dd/MM/yyyy HH:mm')})}">19/12/2026 09:00, avancé à la clôture du dossier</dd>
         </div>
     </dl>
 

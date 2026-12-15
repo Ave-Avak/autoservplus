@@ -2,11 +2,15 @@ package be.autoservplus.reservation.repository;
 
 import be.autoservplus.reservation.domain.Rdv;
 import be.autoservplus.reservation.domain.StatutRdv;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -14,6 +18,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface RdvRepository extends JpaRepository<Rdv, Long> {
+
+    /** Verrou du rendez-vous, pris le temps d'un choix qui ne doit pas se faire deux fois. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Rdv r WHERE r.id = :id")
+    Optional<Rdv> verrouillerParId(@Param("id") Long id);
+
+    /** Rendez-vous à venir (en attente ou confirmés) qui exécutent au moins une de ces lignes de commande. */
+    @Query("""
+            SELECT DISTINCT r FROM Rdv r JOIN r.lignes l
+            WHERE l.ligneCommandeId IN :lignes
+              AND r.statut IN (be.autoservplus.reservation.domain.StatutRdv.EN_ATTENTE,
+                               be.autoservplus.reservation.domain.StatutRdv.CONFIRME)
+            """)
+    List<Rdv> aVenirQuiExecutent(@Param("lignes") Collection<Long> lignes);
+
 
     @Query("""
             SELECT DISTINCT r FROM Rdv r
@@ -32,9 +51,9 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
             """)
     List<Rdv> findByMembre(@Param("email") String email);
     /**
-     * Rendez-vous actifs chevauchant la fenetre [debut, fin), tous postes confondus.
-     * Sert au calcul des disponibilites : une seule requete pour toute la fenetre
-     * affichee, le filtrage par poste se faisant ensuite en memoire.
+     * Rendez-vous actifs chevauchant la fenêtre [debut, fin), tous postes confondus.
+     * Sert au calcul des disponibilités : une seule requête pour toute la fenêtre
+     * affichee, le filtrage par poste se faisant ensuite en mémoire.
      */
     @Query("""
             SELECT r FROM Rdv r JOIN FETCH r.poste
@@ -45,6 +64,32 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
     List<Rdv> actifsChevauchant(@Param("debut") Instant debut,
                                 @Param("fin") Instant fin,
                                 @Param("statutsActifs") Collection<StatutRdv> statutsActifs);
+
+    /**
+     * Rendez-vous d'un membre commencés depuis un instant, tous statuts, avec véhicule et
+     * prestations. Sert au calendrier d'abonnement (F38), qui publie aussi les annulés.
+     */
+    @Query("""
+            SELECT DISTINCT r FROM Rdv r
+            JOIN FETCH r.vehicule
+            LEFT JOIN FETCH r.lignes l LEFT JOIN FETCH l.prestation
+            WHERE r.membre.id = :membre AND r.debut >= :depuis
+            ORDER BY r.debut
+            """)
+    List<Rdv> duMembreDepuis(@Param("membre") Long membreId, @Param("depuis") Instant depuis);
+
+    /**
+     * Rendez-vous en attente ou confirmés d'un membre dont le début est à venir : ceux que la
+     * suppression de son compte annule.
+     */
+    @Query("""
+            SELECT r FROM Rdv r
+            WHERE r.membre.id = :membre AND r.debut > :maintenant
+              AND r.statut IN (be.autoservplus.reservation.domain.StatutRdv.EN_ATTENTE,
+                               be.autoservplus.reservation.domain.StatutRdv.CONFIRME)
+            ORDER BY r.debut
+            """)
+    List<Rdv> aVenirDuMembre(@Param("membre") Long membreId, @Param("maintenant") Instant maintenant);
 
     long countByMembreEmailAndStatut(String email, StatutRdv statut);
 
@@ -112,6 +157,38 @@ public interface RdvRepository extends JpaRepository<Rdv, Long> {
             ORDER BY r.debut
             """)
     List<Rdv> agenda(@Param("depuis") Instant depuis, @Param("avant") Instant avant);
+
+    /**
+     * Historique du back-office : rendez-vous des statuts demandés dont le début tombe dans
+     * [depuis, avant), du plus récent au plus ancien, par page. Les prestations ne sont pas
+     * chargées ici : une jointure de collection dans une requête paginée ferait paginer
+     * Hibernate en mémoire, sur toutes les lignes. {@link #chargerLignes} les lit ensuite
+     * pour la seule page.
+     */
+    @Query(value = """
+            SELECT r FROM Rdv r
+            JOIN FETCH r.membre JOIN FETCH r.vehicule JOIN FETCH r.poste
+            WHERE r.statut IN :statuts AND r.debut >= :depuis AND r.debut < :avant
+            ORDER BY r.debut DESC, r.id DESC
+            """,
+            countQuery = """
+            SELECT count(r) FROM Rdv r JOIN r.membre JOIN r.vehicule JOIN r.poste
+            WHERE r.statut IN :statuts AND r.debut >= :depuis AND r.debut < :avant
+            """)
+    Page<Rdv> historique(@Param("statuts") Collection<StatutRdv> statuts,
+                         @Param("depuis") Instant depuis, @Param("avant") Instant avant,
+                         Pageable pagination);
+
+    /**
+     * Charge les lignes et leurs prestations des rendez-vous donnés, déjà présents dans la
+     * transaction : une seule requête pour toute la page au lieu d'une par rendez-vous.
+     */
+    @Query("""
+            SELECT DISTINCT r FROM Rdv r
+            LEFT JOIN FETCH r.lignes l LEFT JOIN FETCH l.prestation
+            WHERE r IN :rdvs
+            """)
+    List<Rdv> chargerLignes(@Param("rdvs") Collection<Rdv> rdvs);
 
     /**
      * Rendez-vous confirmés dont le rappel est dû : début dans l'avenir, au plus tard à

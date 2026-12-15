@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Règlement d'une facture d'atelier au comptoir (RM-20 révisée, Q-H-43 à Q-H-45).
+ * Règlement d'une facture d'atelier au comptoir (RM-20 révisée).
  *
  * <p><b>Un encaissement règle la facture entière</b>, par un seul moyen : ni paiement
  * partiel ni paiement mixte en V1. Le montant est donc le total TVAC de la facture, et le
@@ -178,7 +178,8 @@ public class Encaissement {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Encaissement e)) return false;
-        return reference != null && reference.equals(e.reference);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return reference != null && reference.equals(e.getReference());
     }
 
     @Override

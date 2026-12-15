@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,11 +48,26 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
      */
     private final Set<String> nonAnnulables = ConcurrentHashMap.newKeySet();
 
+    /**
+     * Paiements ouverts dont la relecture ne rend plus la page, comme le prestataire réel
+     * après un premier essai manqué : le paiement reste ouvert, sans adresse où retourner.
+     */
+    private final Set<String> sansPage = ConcurrentHashMap.newKeySet();
+
     /** Paiements dont tout appel échoue, comme pendant une panne du prestataire. */
     private final Set<String> enPanne = ConcurrentHashMap.newKeySet();
 
+    /** Création de paiement en panne, comme un prestataire injoignable au moment de payer. */
+    private volatile boolean creationEnPanne;
+
     /** Remboursements déjà accordés, indexés par clé d'idempotence. */
     private final Map<String, String> remboursements = new ConcurrentHashMap<>();
+
+    /** Paiements dont le remboursement est refusé, comme Mollie refuse un paiement trop ancien. */
+    private final Set<String> remboursementsRefuses = ConcurrentHashMap.newKeySet();
+
+    /** Remboursement accepté de chaque paiement, et son statut tel qu'une relecture le rendrait. */
+    private final Map<String, EtatRemboursement> remboursementsDuPaiement = new ConcurrentHashMap<>();
 
     /**
      * Référence au hasard, et non un compteur. Un compteur en mémoire repartait de 1 à
@@ -66,6 +82,9 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
 
     @Override
     public PaiementCree creerPaiement(DemandePaiement demande) {
+        if (creationEnPanne) {
+            throw new PrestataireIndisponibleException("Panne simulee du prestataire a la creation.");
+        }
         String reference = referenceAleatoire("tr_fictif_");
         statuts.put(reference, StatutPaiement.INITIE);
         // URL factice, locale : aucun service externe dans les profils hors prod.
@@ -91,7 +110,8 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
             return EtatPaiement.de(StatutPaiement.EXPIRE);
         }
         boolean ouvert = statut == StatutPaiement.INITIE;
-        String page = ouvert ? "/paiement-fictif/" + referencePrestataire : null;
+        String page = ouvert && !sansPage.contains(referencePrestataire)
+                ? "/paiement-fictif/" + referencePrestataire : null;
         return new EtatPaiement(statut, null, page,
                 ouvert && !nonAnnulables.contains(referencePrestataire));
     }
@@ -137,6 +157,10 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
     @Override
     public RemboursementCree rembourser(DemandeRemboursement demande) {
         exigerDisponible(demande.referencePrestataire());
+        if (remboursementsRefuses.contains(demande.referencePrestataire())) {
+            throw new PrestataireRefusException(
+                    "Refus simule du remboursement de " + demande.referencePrestataire() + ".");
+        }
         StatutPaiement statut = statuts.get(demande.referencePrestataire());
         if (statut == null) {
             throw new IllegalStateException(
@@ -149,7 +173,29 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
         String reference = remboursements.computeIfAbsent(demande.cleIdempotence(),
                 cle -> referenceAleatoire("re_fictif_"));
         statuts.put(demande.referencePrestataire(), StatutPaiement.REMBOURSE);
+        remboursementsDuPaiement.putIfAbsent(demande.referencePrestataire(),
+                new EtatRemboursement(reference, EtatRemboursement.Statut.EN_COURS));
         return new RemboursementCree(reference);
+    }
+
+    @Override
+    public List<EtatRemboursement> lireRemboursements(String referencePrestataire) {
+        exigerDisponible(referencePrestataire);
+        EtatRemboursement remboursement = remboursementsDuPaiement.get(referencePrestataire);
+        return remboursement == null ? List.of() : List.of(remboursement);
+    }
+
+    /**
+     * Fait passer le remboursement accepté de ce paiement au statut donné, comme Mollie le
+     * rapporterait à la relecture suivante (tests, démonstration d'un remboursement échoué).
+     */
+    public void programmerStatutDuRemboursement(String referencePrestataire, EtatRemboursement.Statut statut) {
+        EtatRemboursement actuel = remboursementsDuPaiement.get(referencePrestataire);
+        if (actuel == null) {
+            throw new IllegalStateException("Aucun remboursement accepté pour " + referencePrestataire + ".");
+        }
+        remboursementsDuPaiement.put(referencePrestataire,
+                new EtatRemboursement(actuel.referencePrestataire(), statut));
     }
 
     /**
@@ -170,6 +216,29 @@ public class PrestatairePaiementFictif implements PrestatairePaiement {
             nonAnnulables.remove(referencePrestataire);
         } else {
             nonAnnulables.add(referencePrestataire);
+        }
+    }
+
+    /** Fait rendre ou non sa page de paiement à la relecture d'un paiement ouvert. */
+    public void programmerPageRendue(String referencePrestataire, boolean rendue) {
+        if (rendue) {
+            sansPage.remove(referencePrestataire);
+        } else {
+            sansPage.add(referencePrestataire);
+        }
+    }
+
+    /** Met en panne ou rétablit la création de tout nouveau paiement (tests). */
+    public void programmerPanneALaCreation(boolean panne) {
+        this.creationEnPanne = panne;
+    }
+
+    /** Fait refuser, ou non, le remboursement de ce paiement, le reste répondant (tests). */
+    public void programmerRefusDuRemboursement(String referencePrestataire, boolean refus) {
+        if (refus) {
+            remboursementsRefuses.add(referencePrestataire);
+        } else {
+            remboursementsRefuses.remove(referencePrestataire);
         }
     }
 

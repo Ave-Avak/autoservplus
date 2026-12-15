@@ -11,11 +11,11 @@ public interface HistoriqueStatutUtilisateurRepository
         extends JpaRepository<HistoriqueStatutUtilisateur, Long> {
 
     /**
-     * Chronologie d un compte, du plus recent au plus ancien.
+     * Chronologie d'un compte, du plus récent au plus ancien.
      *
-     * <p>L auteur est charge en JOIN FETCH : l ecran le nomme pour chaque ligne, et
-     * le laisser paresseux produirait une requete par ligne, le defaut N+1 sur un
-     * ecran dont l interet est precisement de lister plusieurs evenements.</p>
+     * <p>L'auteur est chargé en JOIN FETCH : l'écran le nomme pour chaque ligne, et
+     * le laisser paresseux produirait une requête par ligne, le défaut N+1 sur un
+     * écran dont l'intérêt est précisément de lister plusieurs événements.</p>
      */
     @Query("""
            select h from HistoriqueStatutUtilisateur h

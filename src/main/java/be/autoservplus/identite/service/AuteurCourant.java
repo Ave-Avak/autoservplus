@@ -7,24 +7,24 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Resolution de l utilisateur derriere l action en cours, pour les journaux qui
- * doivent porter une vraie cle etrangere vers {@code utilisateur}.
+ * Résolution de l'utilisateur derrière l'action en cours, pour les journaux qui
+ * doivent porter une vraie clé étrangère vers {@code utilisateur}.
  *
- * <p>L identite vient <b>toujours</b> du contexte de securite, jamais d un parametre
- * de requete : un identifiant d auteur soumis par le client serait falsifiable, et un
- * journal falsifiable ne vaut rien. Memes gardes que
+ * <p>L'identité vient <b>toujours</b> du contexte de sécurité, jamais d'un paramètre
+ * de requête : un identifiant d'auteur soumis par le client serait falsifiable, et un
+ * journal falsifiable ne vaut rien. Mêmes gardes que
  * {@code JpaAuditingConfig#auditorProvider}, qui alimente {@code created_by} avec le
- * meme principal. La difference est le niveau de detail : l audit se contente du nom,
- * un journal metier remonte a l entite pour poser la FK.</p>
+ * même principal. La différence est le niveau de détail : l'audit se contente du nom,
+ * un journal métier remonte à l'entité pour poser la FK.</p>
  *
- * <p>Retourne {@code null} pour un traitement sans utilisateur authentifie (tache
- * planifiee, webhook de paiement) ou pour un principal sans compte en base : la trace
- * doit exister meme sans auteur identifiable, les colonnes {@code auteur_id} des
+ * <p>Retourne {@code null} pour un traitement sans utilisateur authentifié (tâche
+ * planifiée, webhook de paiement) ou pour un principal sans compte en base : la trace
+ * doit exister même sans auteur identifiable, les colonnes {@code auteur_id} des
  * journaux sont nullables pour cette raison.</p>
  *
- * <p>Vit dans {@code identite}, module proprietaire de {@code Utilisateur} : les
- * modules qui journalisent (intervention, catalogue) en dependent deja, l inverse
- * serait une inversion de dependance.</p>
+ * <p>Vit dans {@code identite}, module propriétaire de {@code Utilisateur} : les
+ * modules qui journalisent (intervention, catalogue) en dépendent déjà, l'inverse
+ * serait une inversion de dépendance.</p>
  */
 @Component
 public class AuteurCourant {
@@ -37,7 +37,7 @@ public class AuteurCourant {
         this.utilisateurs = utilisateurs;
     }
 
-    /** @return l utilisateur authentifie, ou {@code null} s il n y en a pas */
+    /** @return l'utilisateur authentifié, ou {@code null} s'il n'y en a pas */
     public Utilisateur resoudre() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || PRINCIPAL_ANONYME.equals(auth.getPrincipal())) {

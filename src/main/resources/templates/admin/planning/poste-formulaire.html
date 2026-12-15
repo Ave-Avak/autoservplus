@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="(${edition} ? #{admin.planning.poste.modifier.titre} : #{admin.planning.poste.creer.titre}) + ' | AutoServ+'">Nouveau poste | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + (${edition} ? #{admin.planning.poste.modifier.titre} : #{admin.planning.poste.creer.titre}) + ' | AutoServ+'">Nouveau poste | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 

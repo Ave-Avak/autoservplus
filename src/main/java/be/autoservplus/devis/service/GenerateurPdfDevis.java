@@ -29,6 +29,7 @@ import static be.autoservplus.facturation.service.StylePdf.cellule;
 import static be.autoservplus.facturation.service.StylePdf.celluleEntete;
 import static be.autoservplus.facturation.service.StylePdf.celluleInvisible;
 import static be.autoservplus.facturation.service.StylePdf.celluleTotal;
+import static be.autoservplus.facturation.service.StylePdf.mentionDuLogiciel;
 import static be.autoservplus.facturation.service.StylePdf.montant;
 import static be.autoservplus.facturation.service.StylePdf.nonNul;
 import static be.autoservplus.facturation.service.StylePdf.police;
@@ -69,7 +70,7 @@ public class GenerateurPdfDevis {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         Document pdf = new Document(PageSize.A4, 42, 42, 42, 54);
         try {
-            PdfWriter.getInstance(pdf, sortie);
+            PdfWriter.getInstance(pdf, sortie).setPageEvent(mentionDuLogiciel(libelle(langue, "site.propulse")));
             pdf.addTitle(libelle(langue, "devis.pdf.titre") + " " + devis.getNumero());
             pdf.addCreator(garage.raisonSociale());
             pdf.open();
@@ -156,7 +157,7 @@ public class GenerateurPdfDevis {
                     cle.endsWith("description") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT));
         }
         for (LigneDevis ligne : devis.getLignes()) {
-            table.addCell(cellule(ligne.getLibelle(), Element.ALIGN_LEFT));
+            table.addCell(cellule(avecMention(devis, ligne), Element.ALIGN_LEFT));
             table.addCell(cellule(String.valueOf(ligne.getQuantite()), Element.ALIGN_RIGHT));
             table.addCell(cellule(montant(ligne.prixUnitaireTvac(), langue), Element.ALIGN_RIGHT));
             table.addCell(cellule(pourcentage(ligne.getTauxTva()), Element.ALIGN_RIGHT));
@@ -213,6 +214,13 @@ public class GenerateurPdfDevis {
 
     private static String date(LocalDate jour, Locale langue) {
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(langue).format(jour);
+    }
+
+    /** Libellé de la ligne et mention du choix des pièces, dans la langue du devis. */
+    private String avecMention(Devis devis, LigneDevis ligne) {
+        return ligne.getChoixPieces()
+                .map(choix -> ligne.getLibelle() + "\n" + libelle(Locale.forLanguageTag(devis.getLangueDocument().name()), choix.cleMention()))
+                .orElse(ligne.getLibelle());
     }
 
     private String libelle(Locale langue, String cle, Object... arguments) {

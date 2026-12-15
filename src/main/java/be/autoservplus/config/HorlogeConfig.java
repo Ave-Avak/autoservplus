@@ -6,10 +6,10 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 /**
- * Fournit une horloge injectable plutot que des appels directs a Instant.now().
+ * Fournit une horloge injectable plutôt que des appels directs a Instant.now().
  *
- * <p>Les services qui dependent du temps peuvent ainsi etre testes de facon
- * deterministe, en substituant une horloge figee.</p>
+ * <p>Les services qui dépendent du temps peuvent ainsi être testes de façon
+ * déterministe, en substituant une horloge figée.</p>
  */
 @Configuration
 public class HorlogeConfig {

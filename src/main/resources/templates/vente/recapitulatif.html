@@ -2,119 +2,215 @@
 <html th:lang="${#locale.language}" lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{commande.recap.titre} + ' | AutoServ+'">Récapitulatif de commande | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{commande.recap.titre} + ' | ' + ${garageSite.enseigne()}">Récapitulatif de commande | Bielle Bleue</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: ressources}"></th:block>
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
 </head>
 <body>
 
-<a class="lien-evitement" href="#contenu" th:text="#{accessibilite.evitement}">Aller au contenu principal</a>
+<th:block th:replace="~{fragments/site :: entete}"></th:block>
 
-<header th:replace="~{fragments/entete :: entete}"></header>
+<main id="contenu" class="container page-membre" tabindex="-1">
+    <p class="page-membre__precedent"><a th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a></p>
 
-<main id="contenu">
-    <p><a th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a></p>
+    <h1 id="titre-vente-recapitulatif" class="page-membre__titre mb-4" th:text="#{commande.recap.titre}">Récapitulatif de commande</h1>
 
-    <h1 id="titre-vente-recapitulatif" th:text="#{commande.recap.titre}">Récapitulatif de commande</h1>
-
-    <!--/* Refus de conversion lies aux lignes (stock, piece inactive) : le message
-         actionnable s affiche au-dessus du tableau concerne. */-->
-    <div class="message message-erreur" th:if="${erreurLignes}" role="alert"
+    <!--/* Refus de conversion liés aux lignes (stock, pièce inactive) : le message
+         actionnable s'affiche au-dessus du tableau concerné. */-->
+    <div class="alert alert-danger" th:if="${erreurLignes}" role="alert"
          th:text="${erreurLignes}">Erreur</div>
+
+    <!--/* Une seule commande attend son paiement par client : la précédente a un paiement
+         ouvert, ou le prestataire ne dit pas où il en est. Le panier reste intact, le client
+         reprend le paiement de la précédente ou réessaie. */-->
+    <div class="alert alert-danger" th:if="${erreurCommandeEnAttente}" role="alert">
+        <p class="mb-1" th:text="${erreurCommandeEnAttente}">Votre commande CMD-2026-0001 attend encore son paiement.</p>
+        <a th:href="@{/commandes/{ref}(ref=${commandeEnAttente})}"
+           th:utext="${identifiants.html(#messages.msg('commande.erreur.commande-en-attente.lien', commandeEnAttenteNumero))}">Reprendre le paiement de CMD-2026-0001</a>
+    </div>
+
+    <!--/* Aucun créneau dans la fenêtre annoncée (F14, CDE, art. VI.45, § 1er, 7°) : la
+         commande n'est pas passée, et les deux sorties sont proposées ici, sans retour au
+         panier pour les chercher. */-->
+    <!--/* Prix repris du catalogue à l'affichage : le membre voit chaque changement avant de
+         valider, et ne paie que le prix affiché ici. */-->
+    <div class="alert alert-warning" th:unless="${#lists.isEmpty(prixRevus)}" role="status">
+        <p class="mb-1" th:each="p : ${prixRevus}"
+           th:text="#{commande.recap.prix-revu(${p.libelle()}, ${p.ancien()}, ${p.nouveau()})}">Le prix de Vidange est passé de 59,29 € à 62,92 €.</p>
+        <p class="mb-0" th:text="#{commande.recap.prix-revu.verifier}">Vérifiez le total avant de valider.</p>
+    </div>
+
+    <div class="alert alert-danger" th:if="${erreurCreneau}" role="alert">
+        <p class="mb-1" th:text="${erreurCreneau}">Aucun créneau assez long n'est libre.</p>
+        <ul class="mb-0">
+            <li><a th:href="@{/panier}" th:text="#{commande.recap.aucun-creneau.scinder}">Retirer des prestations de mon panier et les commander en deux fois</a></li>
+            <li><a th:href="@{/mes-messages/nouveau(sujet=#{commande.recap.aucun-creneau.sujet})}"
+                   th:text="#{commande.recap.aucun-creneau.ecrire}">Écrire au garage, qui fixe la date avec vous</a></li>
+        </ul>
+    </div>
+
+    <div class="alert alert-warning" th:if="${panier.prestationSansVehicule()}" role="alert">
+        <p class="mb-1" th:text="#{panier.avertissement.vehicule}">Choisissez pour chaque prestation le véhicule.</p>
+        <p class="mb-0"><a th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a></p>
+    </div>
 
     <!--/* La facture imprime l'adresse du client (AR n°1, art. 5) : sans elle, la commande
          est refusée au serveur, et l'écran le dit avant l'envoi. */-->
-    <div class="message message-erreur" th:if="${adresseIncomplete}" role="alert">
-        <p th:text="${erreurAdresse} ?: #{commande.recap.adresse-incomplete}">Renseignez votre adresse avant de commander.</p>
-        <p><a th:href="@{/mon-profil}" th:text="#{commande.recap.adresse-lien}">Compléter mon adresse</a></p>
+    <div class="alert alert-danger" th:if="${adresseIncomplete}" role="alert">
+        <p class="mb-1" th:text="${erreurAdresse} ?: #{commande.recap.adresse-incomplete}">Renseignez votre adresse avant de commander.</p>
+        <p class="mb-0"><a th:href="@{/mon-profil(retour='/commande')}" th:text="#{commande.recap.adresse-lien}">Compléter mon adresse</a></p>
     </div>
 
-    <div class="message message-erreur" th:if="${panier.contientPieceInactive()}" role="alert"
+    <div class="alert alert-warning" th:if="${panier.contientPieceInactive()}" role="alert"
          th:text="#{panier.avertissement.piece-inactive}">Certains articles ne sont plus vendus.</div>
 
-    <!--/* RM-30 : detail HTVA / TVA / TVAC par ligne et en totaux, valeurs figees. */-->
-    <div class="defilement" tabindex="0" role="region" aria-labelledby="titre-vente-recapitulatif">
-        <table class="tableau">
+    <!--/* RM-30 : détail HTVA, TVA et TVAC par ligne et en totaux, valeurs figées. */-->
+    <div class="table-responsive tableau-site tableau-site--large" tabindex="0" role="region" aria-labelledby="titre-vente-recapitulatif">
+        <table class="table mb-0">
             <thead>
             <tr>
                 <th scope="col" th:text="#{panier.colonne.article}">Article</th>
-                <th scope="col" th:text="#{panier.colonne.quantite}">Quantité</th>
-                <th scope="col" th:text="#{panier.colonne.prix-unitaire}">Prix unitaire TVAC</th>
-                <th scope="col" th:text="#{panier.colonne.total-tvac}">Total TVAC</th>
+                <th scope="col" class="text-end" th:text="#{panier.colonne.quantite}">Quantité</th>
+                <th scope="col" class="text-end" th:text="#{panier.colonne.prix-unitaire}">Prix unitaire TVA comprise</th>
+                <th scope="col" class="text-end" th:text="#{panier.colonne.total-tvac}">Total TVA comprise</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="l : ${panier.lignes()}">
                 <td>
-                    <span th:text="${l.libelle()}">Plaquettes avant</span>
-                    <span class="texte-erreur" th:unless="${l.pieceActive()}"
+                    <span class="panier__article" th:text="${l.libelle()}">Plaquettes avant</span>
+                    <small th:replace="~{fragments/choix-pieces :: mention(${l.mentionPieces()})}"></small>
+                    <small class="d-block" th:if="${l.vehiculeDesignation() != null}"
+                           th:text="#{panier.vehicule.pour(${l.vehiculeDesignation()})}">Pour Volkswagen Golf (1-ABC-123)</small>
+                    <span class="texte-erreur d-block" th:unless="${l.pieceActive()}"
                           th:text="#{panier.piece-inactive}">N'est plus vendu</span>
+                    <span class="texte-erreur d-block" th:if="${l.prestation() and l.vehicule() == null}"
+                          th:text="#{panier.vehicule.a-choisir}">Choisissez le véhicule avant de commander.</span>
                 </td>
-                <td th:text="${l.quantite()}">2</td>
-                <td th:text="${l.prixUnitaireTvac()}">24,19 €</td>
-                <td th:text="${l.totalTvac()}">48,38 €</td>
+                <td class="text-end chiffres" th:text="${l.quantite()}">2</td>
+                <td class="text-end chiffres" th:text="${l.prixUnitaireTvac()}">24,19 €</td>
+                <td class="text-end chiffres" th:text="${l.totalTvac()}">48,38 €</td>
             </tr>
             </tbody>
             <tfoot>
             <tr>
-                <th scope="row" colspan="3" th:text="#{panier.total.htva}">Total HTVA</th>
-                <td th:text="${panier.totalHtva()}">66,29 €</td>
+                <th scope="row" colspan="3" class="text-end" th:text="#{panier.total.htva}">Total HTVA</th>
+                <td class="text-end chiffres" th:text="${panier.totalHtva()}">66,29 €</td>
             </tr>
             <tr th:each="t : ${panier.tvaParTaux()}">
-                <th scope="row" colspan="3" th:text="#{panier.total.tva-taux(${t.taux()})}">TVA 21 %</th>
-                <td th:text="${t.montant()}">13,92 €</td>
+                <th scope="row" colspan="3" class="text-end" th:text="#{panier.total.tva-taux(${t.taux()})}">TVA 21 %</th>
+                <td class="text-end chiffres" th:text="${t.montant()}">13,92 €</td>
             </tr>
-            <tr>
-                <th scope="row" colspan="3" th:text="#{panier.total.tvac}">Total TVAC</th>
-                <td><strong th:text="${panier.totalTvac()}">80,21 €</strong></td>
+            <tr class="tableau-site__total">
+                <th scope="row" colspan="3" class="text-end" th:text="#{panier.total.tvac}">Total TVA comprise</th>
+                <td class="text-end chiffres"><strong th:text="${panier.totalTvac()}">80,21 €</strong></td>
             </tr>
             </tfoot>
         </table>
     </div>
 
-    <!--/* F24 : acceptation des CGV exigee avant la commande, revalidee cote serveur.
-         Le bouton porte la mention imposee par l'art. VI.45 CDE (cle commande.bouton) :
-         « Commande avec obligation de paiement ». */-->
-    <form th:action="@{/commande}" method="post" class="formulaire" novalidate>
-        <div class="champ champ-case">
-            <input type="checkbox" id="cgv" name="cgv" value="true" required
-                   th:aria-invalid="${erreurCgv != null} ? 'true'"
-                   th:aria-describedby="${erreurCgv != null} ? 'cgv-erreur'">
-            <label for="cgv">
+    <!--/* Date d'exécution annoncée avant l'engagement (CDE, art. VI.45, § 1er, 7°). La date
+         de chaque rendez-vous se choisit dans le formulaire, dans la fenêtre dite ici, et
+         reste retenue au client tant que la commande attend son paiement : l'échéance RM-21, le seul délai annoncé. Le premier
+         jour annoncé est le premier de la liste des jours, jamais un jour fermé ou complet. */-->
+    <section th:if="${fenetreSansDemande != null}" aria-labelledby="titre-execution">
+        <h2 class="titre-section" id="titre-execution" th:text="#{commande.recap.execution.titre}">Exécution</h2>
+        <!--/* La date suit la case VI.53 : la réponse HTMX des jours la remplace hors bande. Le texte
+             passé au message n'est qu'une date mise en forme, sans saisie. */-->
+        <p th:utext="${#messages.msg('commande.recap.execution.fenetre',
+                         '<span id=&quot;recap-a-partir-du&quot;>' + #temporals.format(premierJourSansDemande, 'EEEE d MMMM yyyy') + '</span>',
+                         #temporals.format(fenetreSansDemande.auPlusTard(), 'EEEE d MMMM yyyy'), minutesDeRetenue)}">
+            Vous choisirez votre rendez-vous après le paiement, à partir du mardi 22 décembre 2026. Le garage s'engage à exécuter ces prestations au plus tard le lundi 4 janvier 2027.</p>
+        <p th:text="#{commande.recap.execution.avec-demande(${#temporals.format(premierJourAvecDemande, 'EEEE d MMMM yyyy')})}">
+            Si vous demandez l'exécution pendant le délai de rétractation, le premier rendez-vous possible est le jeudi 3 décembre 2026.</p>
+    </section>
+
+    <!--/* F24 : acceptation des CGV exigée avant la commande, revalidée côté serveur.
+         Le bouton porte la mention imposée par le CDE, art. VI.46, § 2 (clé commande.bouton) :
+         « Payer maintenant ». */-->
+    <form th:action="@{/commande}" method="post" class="recapitulatif__formulaire" novalidate>
+        <div class="champ-site form-check" th:with="cgvEnFaute=${erreurCgv != null}">
+            <input class="form-check-input" th:classappend="${cgvEnFaute} ? 'is-invalid'"
+                   type="checkbox" id="cgv" name="cgv" value="true" required
+                   th:aria-invalid="${cgvEnFaute} ? 'true'"
+                   th:aria-describedby="${cgvEnFaute} ? 'cgv-erreur'">
+            <label class="form-check-label" for="cgv">
                 <span th:text="#{commande.cgv.prefixe}">J'ai lu et j'accepte les</span>
                 <a th:href="@{/cgv}" th:text="#{commande.cgv.lien}">conditions générales de vente</a>
                 <span th:text="#{commande.cgv.version(${versionCgv})}">(version CGV-2026-04).</span>
             </label>
-            <p id="cgv-erreur" class="texte-erreur" th:if="${erreurCgv}" role="alert"
+            <p id="cgv-erreur" class="invalid-feedback" th:if="${erreurCgv}" role="alert"
                th:text="${erreurCgv}">Erreur</p>
         </div>
 
-        <!--/* F12 / art. VI.53 CDE : présentée UNIQUEMENT si le panier contient un
+        <!--/* F12 et art. VI.53 CDE : présentée UNIQUEMENT si le panier contient un
              service, et JAMAIS pré-cochée, une case pré-cochée vaudrait consentement
              implicite. Elle n'est pas non plus « required » : le client reste libre de
              conserver son droit de rétractation. Son état est enregistré dans les DEUX
              cas, sans quoi l'absence de trace serait ambiguë entre « a refusé » et
-             « jamais interrogé ». La présentation est revalidée côté serveur. */-->
-        <div class="champ" th:if="${panier.contientService()}">
-            <input type="checkbox" id="renonciationVi53" name="renonciationVi53" value="true">
-            <label for="renonciationVi53" th:text="#{commande.vi53.libelle}">
+             « jamais interrogé ». La présentation est revalidée côté serveur. Elle vient
+             avant le choix de la date : elle fixe le premier jour proposé. */-->
+        <div class="champ-site form-check" th:if="${panier.contientService()}">
+            <!--/* name et value en dernier : RenonciationVi53IT lit la balise jusqu'à son chevron
+                 pour s'assurer qu'elle ne porte pas checked. */-->
+            <input class="form-check-input" type="checkbox" id="renonciationVi53" aria-describedby="renonciationVi53-aide"
+                   name="renonciationVi53" value="true">
+            <label class="form-check-label" for="renonciationVi53" th:text="#{commande.vi53.libelle}">
                 Je demande l'exécution immédiate et renonce à mon droit de rétractation.
             </label>
-            <p class="carte-meta" th:text="#{commande.vi53.explication}">
+            <p id="renonciationVi53-aide" class="form-text mb-0" th:text="#{commande.vi53.explication}">
                 Sans cette case, vous conservez 14 jours pour vous rétracter.
             </p>
         </div>
-        <p class="actions-page">
-            <button type="submit" class="btn-cta"
-                    th:text="#{commande.bouton}">Commande avec obligation de paiement</button>
-            <a th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a>
-        </p>
+
+        <!--/* Un créneau par véhicule, choisi parmi les jours qui ont une heure libre, dans la
+             fenêtre que fixe la case VI.53 au-dessus : la cocher ou la décocher recharge les jours,
+             puis les heures du jour coché. Le créneau choisi est retenu pour le client dès le clic
+             sur « Payer maintenant », le temps du paiement (V993). Sans script,
+             les heures ne se chargent pas et la date se choisit après le paiement. */-->
+        <th:block th:if="${panier.contientService()}">
+        <fieldset class="bloc-formulaire" th:each="v : ${vehiculesARendezVous}">
+            <legend class="bloc-formulaire__titre"
+                    th:utext="${identifiants.html(#messages.msg('commande.recap.creneau.pour', v.designation()))}">Rendez-vous pour Volkswagen Golf (1-ABC-123)</legend>
+            <div class="champ-site" th:id="${'jours-' + v.reference()}"
+                 th:hx-get="@{/commande/jours(vehicule=${v.reference()})}"
+                 hx-trigger="change from:#renonciationVi53"
+                 hx-include="#renonciationVi53"
+                 hx-target="this"
+                 hx-swap="innerHTML">
+                <fieldset th:replace="~{reservation/fragments/jours :: liste(${'jour-' + v.reference()},
+                          #{commande.rendez-vous.date}, ${joursParVehicule[v.reference()]})}"></fieldset>
+            </div>
+            <div th:id="${'creneaux-' + v.reference()}"
+                 th:hx-get="@{/commande/creneaux(vehicule=${v.reference()})}"
+                 th:hx-trigger="${'load, change from:#jours-' + v.reference() + ', htmx:afterSettle from:#jours-' + v.reference()}"
+                 th:hx-include="${'#jours-' + v.reference() + ', #renonciationVi53'}"
+                 hx-target="this"
+                 hx-swap="innerHTML"
+                 aria-live="polite">
+                <p class="aide" th:text="#{commande.recap.creneau.choisir-jour}">Choisissez un jour pour voir les heures proposées.</p>
+            </div>
+            <noscript><p class="aide" th:text="#{commande.recap.creneau.sans-script}">
+                Vous choisirez l'heure après le paiement.</p></noscript>
+        </fieldset>
+        </th:block>
+        <!--/* Moyens de paiement et délai annoncés avant que la commande ne lie le membre
+             (art. VI.46, § 3, CDE). Le délai est celui qu'applique l'annulation automatique. */-->
+        <p class="form-text" id="moyens-paiement"
+           th:text="#{commande.moyens-paiement(${T(be.autoservplus.vente.service.ExpirationCommandesJob).DELAI_PAIEMENT.toMinutes()})}">
+            Paiement en ligne par Bancontact ou carte de crédit, dans les 30 minutes qui suivent la commande.</p>
+        <div class="actions-formulaire">
+            <button type="submit" class="btn btn-action btn-lg"
+                    th:text="#{commande.bouton}">Payer maintenant</button>
+            <a class="btn btn-outline-primary btn-lg" th:href="@{/panier}" th:text="#{commande.recap.retour}">Retour au panier</a>
+        </div>
         <!--/* Près du bouton : la notice est une information due avant que le membre soit lié. */-->
-        <p th:if="${panier.contientDesPieces()}"><a th:href="@{/garantie-legale}" th:text="#{garantie-legale.lien}">Vos droits de garantie légale</a></p>
+        <p class="mt-3" th:if="${panier.contientDesPieces()}"><a th:href="@{/garantie-legale}" th:text="#{garantie-legale.lien}">Vos droits de garantie légale</a></p>
     </form>
 </main>
 
-<div th:replace="~{fragments/pied :: pied}"></div>
+<script th:src="@{/js/htmx.min.js}"></script>
+<th:block th:replace="~{fragments/site :: pied}"></th:block>
 </body>
 </html>

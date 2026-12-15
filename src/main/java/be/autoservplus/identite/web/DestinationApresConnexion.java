@@ -9,6 +9,8 @@ import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -61,19 +63,31 @@ public class DestinationApresConnexion {
 
     /** Chemin interne de la requête sauvegardée, ou {@code null} si elle ne se reprend pas. */
     static String pageDemandee(SavedRequest sauvegardee, String contexte) {
-        if (!(sauvegardee instanceof DefaultSavedRequest demande)
-                || !"GET".equalsIgnoreCase(demande.getMethod())
-                // Un fragment demandé par HTMX n'est pas une page : affiché seul, il n'a ni
-                // en-tête ni style.
-                || !demande.getHeaderValues("HX-Request").isEmpty()) {
+        if (!(sauvegardee instanceof DefaultSavedRequest demande)) {
             return null;
         }
-        String chemin = demande.getRequestURI();
+        String chemin;
+        String parametres;
+        if (!demande.getHeaderValues(RenvoiALaConnexion.EN_TETE_HTMX).isEmpty()) {
+            // Un fragment demandé par HTMX n'est pas une page : affiché seul, il n'a ni en-tête
+            // ni style. La page où il devait s'afficher, que HTMX nomme dans HX-Current-URL, en
+            // tient lieu. Son hôte est ignoré comme celui de toute requête sauvegardée.
+            URI courante = pageCouranteHtmx(demande);
+            if (courante == null) {
+                return null;
+            }
+            chemin = courante.getRawPath();
+            parametres = courante.getRawQuery();
+        } else if ("GET".equalsIgnoreCase(demande.getMethod())) {
+            chemin = demande.getRequestURI();
+            parametres = demande.getQueryString();
+        } else {
+            return null;
+        }
         if (chemin == null || !chemin.startsWith(contexte)) {
             return null;
         }
         chemin = chemin.substring(contexte.length());
-        String parametres = demande.getQueryString();
         String page = parametres == null || parametres.isBlank() ? chemin : chemin + "?" + parametres;
         if (page.startsWith("//") || !CHEMIN_LOCAL.matcher(page).matches()
                 || ECARTEES.stream().anyMatch(chemin::startsWith)
@@ -81,6 +95,18 @@ public class DestinationApresConnexion {
             return null;
         }
         return page;
+    }
+
+    private static URI pageCouranteHtmx(DefaultSavedRequest demande) {
+        List<String> courante = demande.getHeaderValues("HX-Current-URL");
+        if (courante.isEmpty()) {
+            return null;
+        }
+        try {
+            return new URI(courante.getFirst());
+        } catch (URISyntaxException illisible) {
+            return null;
+        }
     }
 
     /**

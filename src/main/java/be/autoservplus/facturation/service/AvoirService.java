@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -79,7 +80,24 @@ public class AvoirService {
     }
 
     /**
-     * Annule une facture d'atelier par une note de crédit totale (Q-H-14, Q-H-50). La
+     * Émet la note de crédit d'une commande que le garage a remboursée par virement, après un
+     * refus du prestataire (V1003). Une facture n'a qu'une note de crédit : si elle existe déjà,
+     * elle est rendue telle quelle, sa mention comprise.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Avoir contrePasserParVirement(Facture facture, String motif, LocalDate virementLe) {
+        return avoirs.findByFacture(facture).orElseGet(() -> {
+            NumeroAvoir numero = numeros.prochain();
+            Avoir avoir = avoirs.save(Avoir.contrePassantParVirement(
+                    numero.valeur(), facture, motif, horloge.instant(), virementLe));
+            log.info("Avoir {} emis en contre-passation de la facture {} ({} EUR TVAC), rembourse par virement.",
+                    avoir.getNumero(), facture.getNumero(), avoir.getMontantTvac());
+            return avoir;
+        });
+    }
+
+    /**
+     * Annule une facture d'atelier par une note de crédit totale. La
      * précision est obligatoire et s'imprime telle que saisie. Une facture déjà annulée est
      * refusée, à l'écran comme en base ({@code uq_avoir_facture}) : deux annulations
      * simultanées ne donnent qu'un avoir.

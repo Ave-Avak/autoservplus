@@ -1,6 +1,7 @@
 package be.autoservplus.intervention.service;
 
 import be.autoservplus.communication.service.DetailsInterventionTerminee;
+import be.autoservplus.communication.service.PieceJointeCourriel;
 import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.facturation.domain.Facture;
 import be.autoservplus.facturation.repository.FactureRepository;
@@ -19,18 +20,18 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Envoie le courriel de cloture (F17) quand une intervention passe a TERMINEE.
+ * Envoie le courriel de clôture (F17) quand une intervention passe à TERMINEE.
  *
- * <p>{@code AFTER_COMMIT} : le courriel n annonce jamais un etat non acquis, si la
- * transaction de {@code terminer} est rollbackee, l evenement meurt avec elle. C est
- * la lecon tiree de {@code AdminRdvService.notifierSansEchouer} (envoi inline, protege
- * seulement tant que l envoi ne touche pas la base) : ici le decouplage est structurel,
- * pas seulement defensif. {@code REQUIRES_NEW} ouvre la transaction de lecture : la
- * transaction d origine est terminee, on ne peut pas s y joindre.</p>
+ * <p>{@code AFTER_COMMIT} : le courriel n'annonce jamais un état non acquis, si la
+ * transaction de {@code terminer} est rollbackee, l'événement meurt avec elle. C'est
+ * la lecon tirée de {@code AdminRdvService.notifierSansEchouer} (envoi inline, protege
+ * seulement tant que l'envoi ne touche pas la base) : ici le découplage est structurel,
+ * pas seulement défensif. {@code REQUIRES_NEW} ouvre la transaction de lecture : la
+ * transaction d'origine est terminée, on ne peut pas s'y joindre.</p>
  *
  * <p>Le listener vit dans le module {@code intervention}, pas {@code communication} :
- * ce dernier ne depend d aucun module metier (principe des records Details*), alors
- * que l intervention depend deja du courriel.</p>
+ * ce dernier ne dépend d'aucun module métier (principe des records Détails*), alors
+ * que l'intervention dépend déjà du courriel.</p>
  */
 @Component
 public class NotificationInterventionListener {
@@ -40,20 +41,45 @@ public class NotificationInterventionListener {
     private final InterventionRepository interventions;
     private final FactureRepository factures;
     private final ServiceCourriel courriel;
+    private final DocumentClotureService documents;
 
     public NotificationInterventionListener(InterventionRepository interventions,
                                             FactureRepository factures,
-                                            ServiceCourriel courriel) {
+                                            ServiceCourriel courriel,
+                                            DocumentClotureService documents) {
         this.interventions = interventions;
         this.factures = factures;
         this.courriel = courriel;
+        this.documents = documents;
     }
 
     /**
-     * Recharge l intervention par reference (l evenement ne transporte pas l entite)
-     * et previent le membre. Toute {@link RuntimeException} est avalee apres journal :
-     * la cloture est committee, un fournisseur mail en panne ne doit ni la faire
-     * echouer ni faire retomber une 500 sur l ecran de l admin.
+     * Document de fin de travaux à joindre. Un PDF qui ne se compose pas ne retient pas le
+     * courriel : le membre doit savoir que son véhicule est prêt, et retrouve le document
+     * dans le suivi de son dossier.
+     */
+    private PieceJointeCourriel documentAJoindre(Intervention it) {
+        try {
+            return documents.de(it)
+                    .map(document -> new PieceJointeCourriel(document.nomFichier(), "application/pdf",
+                            document.pdf()))
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Document de fin de travaux de l'intervention {} non joint au courriel de clôture.",
+                    it.getNumero(), e);
+            return null;
+        }
+    }
+
+    /**
+     * Recharge l'intervention par sa référence (l'événement ne transporte pas l'entité) et
+     * prévient le membre. Toute {@link RuntimeException} est attrapée et journalisée avec sa
+     * trace : la clôture est validée, rien ne doit plus la faire paraître échouée.
+     *
+     * <p>Ce qui est attrapé est une erreur de relecture ou de rédaction, donc un défaut du
+     * code : la panne du relais est attrapée plus bas, par le transport. Sans ce catch,
+     * Spring journaliserait lui-même l'exception d'un écouteur d'après validation. Il est
+     * gardé pour la référence du dossier, que Spring ne donnerait pas.</p>
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
@@ -85,16 +111,18 @@ public class NotificationInterventionListener {
                     it.getNumero(),
                     vehicule.getMarque() + " " + vehicule.getModele(),
                     vehicule.getPlaque(),
-                    // BL-4 : le courriel invitait a deposer un avis alors qu aucun
-                    // ecran ne le permettait. Il porte desormais le chemin reel.
+                    // Le courriel invitait à déposer un avis alors qu'aucun
+                    // écran ne le permettait. Il porte désormais le chemin réel.
                     "/mes-avis/" + it.getReference() + "/nouveau",
                     // Montant rédigé dans la langue du compte, comme les autres courriels au membre.
                     facture == null ? null : FormatageRdv.euros(facture.getMontantTvac(),
                             LanguesSupportees.duCompte(membre.getLangue())),
-                    facture == null ? null : "/factures/" + facture.getReference() + "/pdf"));
+                    facture == null ? null : "/factures/" + facture.getReference() + "/pdf",
+                    documentAJoindre(it),
+                    "/mes-interventions/" + it.getReference()));
         } catch (RuntimeException e) {
-            log.warn("Envoi du courriel de cloture impossible pour l intervention {} : {}",
-                    evenement.referenceIntervention(), e.getMessage());
+            log.warn("Courriel de clôture non rédigé pour l'intervention {}",
+                    evenement.referenceIntervention(), e);
         }
     }
 }

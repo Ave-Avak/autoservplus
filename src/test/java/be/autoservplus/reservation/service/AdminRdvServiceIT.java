@@ -8,6 +8,8 @@ import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.domain.StatutIntervention;
+import be.autoservplus.intervention.repository.InterventionRepository;
 import be.autoservplus.reservation.domain.*;
 import be.autoservplus.reservation.repository.*;
 import be.autoservplus.reservation.web.dto.RdvVueAdmin;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,18 +40,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Exerce les requetes JPQL du tableau de bord admin contre un vrai PostgreSQL 16.
+ * Exerce les requêtes JPQL du tableau de bord admin contre un vrai PostgreSQL 16.
  *
  * <p>Les tests unitaires de {@code AdminRdvServiceTest} mockent le repository : ils
- * ne detectent pas un JPQL mal forme (typo dans un JOIN FETCH, mauvais parametre)
- * qui ne peterait qu au runtime. Ce IT execute effectivement chaque requete et
- * verifie que le mapping vers {@link RdvVueAdmin} construit une vue complete, ce
+ * ne détectent pas un JPQL mal formé (typo dans un JOIN FETCH, mauvais paramètre)
+ * qui ne péterait qu'au runtime. Ce IT exécute effectivement chaque requête et
+ * vérifie que le mapping vers {@link RdvVueAdmin} construit une vue complète, ce
  * qui prouve que les relations {@code membre}, {@code vehicule}, {@code poste} sont
- * bien fetchees.</p>
+ * bien fetchées.</p>
  *
- * <p>{@code @PreAuthorize("hasRole('ADMINISTRATEUR')")} sur le service est evalue :
+ * <p>{@code @PreAuthorize("hasRole('ADMINISTRATEUR')")} sur le service est évalué :
  * {@code @WithMockUser(roles = "ADMINISTRATEUR")} au niveau classe fournit le
- * principal necessaire.</p>
+ * principal nécessaire.</p>
  */
 @SpringBootTest
 @Transactional
@@ -80,7 +83,7 @@ class AdminRdvServiceIT extends SocleIntegration {
     @Autowired private CategorieRepository categories;
     @Autowired private PrestationRepository prestations;
     @Autowired private PosteAtelierRepository postes;
-    @Autowired private be.autoservplus.intervention.repository.InterventionRepository interventions;
+    @Autowired private InterventionRepository interventions;
 
     private Utilisateur marie;
     private Vehicule golf;
@@ -118,11 +121,11 @@ class AdminRdvServiceIT extends SocleIntegration {
 
         List<RdvVueAdmin> vues = service.demandesEnAttente();
 
-        // Seul l EN_ATTENTE remonte : le filtre par statut est bien applique en base.
+        // Seul l'EN_ATTENTE remonte : le filtre par statut est bien appliqué en base.
         assertThat(vues).extracting(RdvVueAdmin::reference).containsExactly(attendu.getReference());
 
-        // membreEmail et vehicule proviennent de relations JOIN FETCH : leur lecture
-        // ici prouve que le mapping les a materialisees sans LazyInitializationException.
+        // membreEmail et véhicule proviennent de relations JOIN FETCH : leur lecture
+        // ici prouve que le mapping les a materialisées sans LazyInitializationException.
         RdvVueAdmin vue = vues.get(0);
         assertThat(vue.membreEmail()).isEqualTo("marie@exemple.be");
         assertThat(vue.membreNom()).isEqualTo("Marie Dupont");
@@ -210,12 +213,12 @@ class AdminRdvServiceIT extends SocleIntegration {
     @WithMockUser(username = "membre@exemple.be", roles = "MEMBRE")
     @DisplayName("@PreAuthorize rejette un utilisateur sans role ADMINISTRATEUR")
     void rejetteNonAdmin() {
-        // @WithMockUser au niveau methode surcharge celui de la classe (ADMINISTRATEUR).
-        // Le rejet vient specifiquement du @PreAuthorize(hasRole('ADMINISTRATEUR')) sur
-        // AdminRdvService, active par @EnableMethodSecurity dans SecuriteConfig charge
+        // @WithMockUser au niveau méthode surcharge celui de la classe (ADMINISTRATEUR).
+        // Le rejet vient spécifiquement du @PreAuthorize(hasRole('ADMINISTRATEUR')) sur
+        // AdminRdvService, activé par @EnableMethodSecurity dans SecuriteConfig chargé
         // par @SpringBootTest.
         assertThatThrownBy(() -> service.demandesEnAttente())
-                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
@@ -228,7 +231,7 @@ class AdminRdvServiceIT extends SocleIntegration {
 
         service.confirmer(reference);
 
-        // Rechargement pour s assurer que le statut est bien passe en base (pas seulement
+        // Rechargement pour s'assurer que le statut est bien passé en base (pas seulement
         // en cache L1). Le JOIN FETCH de findByReference charge aussi les relations.
         Rdv relu = rdvs.findByReference(reference).orElseThrow();
         assertThat(relu.getStatut()).isEqualTo(StatutRdv.CONFIRME);
@@ -237,8 +240,8 @@ class AdminRdvServiceIT extends SocleIntegration {
     @Test
     @DisplayName("marquerHonore cree automatiquement une intervention PLANIFIEE, atomiquement")
     void marquerHonoreCreeIntervention() {
-        // Fixture : un RDV CONFIRME dont debut est ANTERIEUR a INSTANT_FIGE (12:00),
-        // sinon la garde temporelle du service refuse le marquage honore.
+        // Fixture : un RDV CONFIRME dont début est ANTÉRIEUR à INSTANT_FIGE (12:00),
+        // sinon la garde temporelle du service refuse le marquage honoré.
         Rdv confirme = insererRdv(
                 LocalDate.of(2026, 9, 13).atTime(10, 0).atZone(BRUXELLES).toInstant(),
                 StatutRdv.CONFIRME);
@@ -247,7 +250,7 @@ class AdminRdvServiceIT extends SocleIntegration {
 
         service.marquerHonore(reference);
 
-        // Test-cle atomicite : le RDV est HONORE ET l intervention existe.
+        // Test-clé atomicité : le RDV est HONORE ET l'intervention existe.
         assertThat(rdvs.findByReference(reference).orElseThrow().getStatut())
                 .isEqualTo(StatutRdv.HONORE);
         var intervention = interventions.findByRdvId(rdvId);
@@ -255,7 +258,7 @@ class AdminRdvServiceIT extends SocleIntegration {
                 .as("Le hook de marquerHonore doit avoir cree l intervention dans la meme transaction")
                 .isPresent();
         assertThat(intervention.get().getStatut())
-                .isEqualTo(be.autoservplus.intervention.domain.StatutIntervention.PLANIFIEE);
+                .isEqualTo(StatutIntervention.PLANIFIEE);
         assertThat(intervention.get().getLignes())
                 .as("Le pre-remplissage doit avoir cree une ligne par prestation du RDV")
                 .hasSize(1);
@@ -264,7 +267,7 @@ class AdminRdvServiceIT extends SocleIntegration {
     @Test
     @DisplayName("marquerHonore appele deux fois n'ecrase pas l'intervention (idempotence)")
     void marquerHonoreIdempotent() {
-        // Debut anterieur a INSTANT_FIGE pour satisfaire la garde temporelle.
+        // Début antérieur à INSTANT_FIGE pour satisfaire la garde temporelle.
         Rdv confirme = insererRdv(
                 LocalDate.of(2026, 9, 13).atTime(11, 0).atZone(BRUXELLES).toInstant(),
                 StatutRdv.CONFIRME);
@@ -274,8 +277,8 @@ class AdminRdvServiceIT extends SocleIntegration {
         service.marquerHonore(reference);
         UUID interventionCreee = interventions.findByRdvId(rdvId).orElseThrow().getReference();
 
-        // Second marquerHonore rejete par la machine a etats du RDV (HONORE final),
-        // mais si un jour ce n etait plus le cas, l intervention ne serait pas dupliquee.
+        // Second marquerHonore rejeté par la machine à états du RDV (HONORE final),
+        // mais si un jour ce n'était plus le cas, l'intervention ne serait pas dupliquee.
         // On teste directement l'idempotence du service intervention :
         var deuxieme = interventions.findByRdvId(rdvId);
         assertThat(deuxieme.get().getReference()).isEqualTo(interventionCreee);

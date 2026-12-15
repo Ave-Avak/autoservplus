@@ -2,16 +2,22 @@ package be.autoservplus.vente.service;
 
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
+import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.PieceRepository;
+import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.reservation.domain.Motorisation;
+import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.VehiculeRepository;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
+import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import be.autoservplus.vente.repository.PanierRepository;
 import be.autoservplus.vente.web.dto.PanierVue;
 import be.autoservplus.vente.web.dto.TvaParTauxVue;
@@ -27,6 +33,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,8 +53,9 @@ class PanierServiceTest {
 
     @Mock private PanierRepository paniers;
     @Mock private PieceRepository pieces;
-    @Mock private be.autoservplus.catalogue.repository.PrestationRepository prestations;
+    @Mock private PrestationRepository prestations;
     @Mock private UtilisateurRepository utilisateurs;
+    @Mock private VehiculeRepository vehicules;
 
     private PanierService service;
 
@@ -57,25 +65,25 @@ class PanierServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PanierService(paniers, pieces, prestations, utilisateurs);
+        service = new PanierService(paniers, pieces, prestations, utilisateurs, vehicules);
 
         marie = new Utilisateur(EMAIL, "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);
         plaquettes = new Piece(freinage, "FRE-001", "Plaquettes avant", new BigDecimal("19.99"));
-        plaquettes.setQuantiteStock(10); // taux par defaut : 21.00
+        plaquettes.setQuantiteStock(10); // taux par défaut : 21.00
         ampoule = new Piece(freinage, "ECL-001", "Ampoule H7", new BigDecimal("10.01"));
         ampoule.setTauxTva(new BigDecimal("6.00"));
         ampoule.setQuantiteStock(5);
     }
 
-    /** Panier existant de marie, renvoye par le repository. */
+    /** Panier existant de marie, renvoyé par le repository. */
     private Panier panierExistant() {
         Panier panier = new Panier(marie);
         when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
         return panier;
     }
 
-    /** A poser dans les seuls tests ou une ecriture aboutit (Mockito strict). */
+    /** À poser dans les seuls tests où une écriture aboutit (Mockito strict). */
     private void avecEcriture() {
         when(paniers.saveAndFlush(any(Panier.class))).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -99,7 +107,7 @@ class PanierServiceTest {
             PanierVue vue = service.ajouterPiece(EMAIL, plaquettes.getReference(), 2);
 
             ArgumentCaptor<Panier> captor = ArgumentCaptor.forClass(Panier.class);
-            // Deux ecritures du MEME panier (creation puis contenu), pas deux paniers.
+            // Deux écritures du MEME panier (création puis contenu), pas deux paniers.
             verify(paniers, times(2)).saveAndFlush(captor.capture());
             assertThat(captor.getAllValues().get(0)).isSameAs(captor.getAllValues().get(1));
             assertThat(captor.getValue().getMembre()).isSameAs(marie);
@@ -195,8 +203,8 @@ class PanierServiceTest {
             avecEcriture();
             service.ajouterPiece(EMAIL, plaquettes.getReference(), 2);
 
-            // 2 deja au panier + 3 demandees = 5 > 4 en stock : refus, et la quantite
-            // remontee est ce qui peut encore etre AJOUTE (4 - 2 = 2).
+            // 2 déjà au panier + 3 demandées = 5 > 4 en stock : refus, et la quantité
+            // remontee est ce qui peut encore être AJOUTE (4 - 2 = 2).
             assertThatThrownBy(() -> service.ajouterPiece(EMAIL, plaquettes.getReference(), 3))
                     .isInstanceOf(StockInsuffisantException.class)
                     .satisfies(e -> assertThat(((StockInsuffisantException) e).getQuantiteDisponible())
@@ -253,12 +261,12 @@ class PanierServiceTest {
     @DisplayName("modification, retrait, vidage")
     class ModificationEtRetrait {
 
-        /** Panier de marie avec une ligne persistee (id 1) de 2 plaquettes. */
+        /** Panier de marie avec une ligne persistée (id 1) de 2 plaquettes. */
         private Panier panierAvecLigne() {
             Panier panier = panierExistant();
             LignePanier ligne = panier.ajouterPiece(plaquettes, 2);
-            // L'id est pose par la base a la persistence. En test unitaire, on le
-            // fixe par reflexion pour pouvoir adresser la ligne comme le fera le web.
+            // L'id est posé par la base à la persistence. En test unitaire, on le
+            // fixé par réflexion pour pouvoir adresser la ligne comme le fera le web.
             ReflectionTestUtils.setField(ligne, "id", 1L);
             return panier;
         }
@@ -300,6 +308,36 @@ class PanierServiceTest {
             PanierVue vue = service.modifierQuantite(EMAIL, 1L, 1);
             assertThat(vue.lignes().get(0).quantite()).isEqualTo((short) 1);
             assertThat(panier.nombreArticles()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("ligne de prestation : une unité, toute autre quantité est refusée sans contrôle de stock")
+        void ligneDePrestation() {
+            Panier panier = panierExistant();
+            Prestation vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                    "ENT-001", "Vidange", new BigDecimal("80.00"), 60);
+            ReflectionTestUtils.setField(panier.ajouterService(vidange, 1), "id", 2L);
+
+            assertThatThrownBy(() -> service.modifierQuantite(EMAIL, 2L, 3))
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
+            assertThat(panier.getLignes().get(0).getQuantite()).isEqualTo((short) 1);
+            verifyNoInteractions(pieces);
+        }
+
+        @Test
+        @DisplayName("prestation retirée du catalogue : réduire reste permis, augmenter est refusé")
+        void prestationInactiveNAugmentePas() {
+            Panier panier = panierExistant();
+            avecEcriture();
+            Prestation vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                    "ENT-001", "Vidange", new BigDecimal("80.00"), 60);
+            ReflectionTestUtils.setField(panier.ajouterService(vidange, 1), "id", 2L);
+            vidange.desactiver();
+
+            assertThatThrownBy(() -> service.modifierQuantite(EMAIL, 2L, 3))
+                    .isInstanceOf(PrestationInactiveException.class);
+            assertThat(service.modifierQuantite(EMAIL, 2L, 1).lignes().get(0).quantite())
+                    .isEqualTo((short) 1);
         }
 
         @Test
@@ -363,7 +401,7 @@ class PanierServiceTest {
     class TotauxRm30 {
 
         /**
-         * Cas a taux mixtes, verifie a la main :
+         * Cas à taux mixtes, vérifié à la main :
          * <pre>
          * Ampoule H7   : 10,01 x 3 = 30,03 HTVA. TVAC = 30,03 x 1,06 = 31,8318 -> 31,83.
          *                TVA = 31,83 - 30,03 = 1,80  (taux 6 %)
@@ -372,7 +410,7 @@ class PanierServiceTest {
          * Totaux       : HTVA 70,01, TVA 10,20, TVAC 80,21
          * </pre>
          * Un calcul « TVA sur le total » serait faux ici : aucun taux unique ne
-         * transforme 70,01 en 80,21 (cela ferait ~14,57 %). La somme ligne a ligne
+         * transforme 70,01 en 80,21 (cela ferait ~14,57 %). La somme ligne à ligne
          * est la seule lecture correcte de RM-30.
          */
         @Test
@@ -428,6 +466,57 @@ class PanierServiceTest {
 
             assertThat(vue.contientPieceInactive()).isTrue();
             assertThat(vue.lignes().get(0).pieceActive()).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("Véhicule d'une prestation (V84)")
+    class VehiculeDUnePrestation {
+
+        private Prestation vidange;
+
+        @BeforeEach
+        void prestation() {
+            vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                    "ENT-001", "Vidange", new BigDecimal("80.00"), 60);
+            when(prestations.findByReference(vidange.getReference())).thenReturn(Optional.of(vidange));
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(new Panier(marie)));
+            when(paniers.saveAndFlush(any(Panier.class))).thenAnswer(appel -> appel.getArgument(0));
+        }
+
+        private Vehicule vehicule(long id, String plaque) {
+            var vehicule = new Vehicule(marie, plaque, "Renault", "Clio",
+                    Motorisation.ESSENCE);
+            ReflectionTestUtils.setField(vehicule, "id", id);
+            return vehicule;
+        }
+
+        @Test
+        @DisplayName("un seul véhicule au parc : désigné d'office")
+        void seulVehiculeDesigne() {
+            var clio = vehicule(1L, "1-CLI-001");
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(clio));
+
+            PanierVue vue = service.ajouterService(EMAIL, vidange.getReference(), 1, null);
+
+            assertThat(vue.lignes().get(0).vehicule()).isEqualTo(clio.getReference());
+            assertThat(vue.prestationSansVehicule()).isFalse();
+        }
+
+        @Test
+        @DisplayName("deux véhicules : à choisir sur la ligne, et une troisième fois la même prestation est refusée")
+        void deuxVehiculesAChoisir() {
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(vehicule(1L, "1-CLI-001"), vehicule(2L, "1-CLI-002")));
+
+            PanierVue vue = service.ajouterService(EMAIL, vidange.getReference(), 1, null);
+            assertThat(vue.lignes().get(0).vehicule()).isNull();
+            assertThat(vue.prestationSansVehicule()).isTrue();
+
+            Panier panier = paniers.findByMembreEmail(EMAIL).orElseThrow();
+            ReflectionTestUtils.setField(panier.getLignes().get(0), "vehiculeId", 1L);
+            service.ajouterService(EMAIL, vidange.getReference(), 1, null);
+            assertThatThrownBy(() -> service.ajouterService(EMAIL, vidange.getReference(), 1, null))
+                    .isInstanceOf(PrestationUniqueAuPanierException.class);
         }
     }
 }

@@ -8,17 +8,17 @@ import org.springframework.stereotype.Service;
 import jakarta.annotation.PostConstruct;
 
 /**
- * Implementation de repli : ne consulte aucun service et ne refuse rien.
+ * Implémentation de repli : ne consulte aucun service et ne refuse rien.
  *
- * <p>Active par {@code autoservplus.securite.compromission.activee=false}, valeur
- * opposee a celle qui arme {@link VerificateurHaveIBeenPwned} : l une des deux
- * implementations est donc toujours presente. Une condition symetrique plutot qu un
- * {@code @ConditionalOnMissingBean}, dont l ordre d evaluation n est pas defini entre
- * beans scannes. La liste embarquee reste seule en vigueur.</p>
+ * <p>Activé par {@code autoservplus.securite.compromission.activee=false}, valeur
+ * opposée à celle qui arme {@link VerificateurHaveIBeenPwned} : l'une des deux
+ * implementations est donc toujours présente. Une condition symetrique plutôt qu'un
+ * {@code @ConditionalOnMissingBean}, dont l'ordre d'évaluation n'est pas défini entre
+ * beans scannes. La liste embarquée reste seule en vigueur.</p>
  *
- * <p>Elle <b>annonce</b> son entree en service au demarrage. Un repli muet laisserait
- * croire que la seconde couche protege alors qu elle est absente : c est la meme
- * erreur que le repli console des courriels avait faite avant qu on la lui retire.</p>
+ * <p>Elle <b>annonce</b> son entrée en service au démarrage. Un repli muet laisserait
+ * croire que la seconde couche protege alors qu'elle est absente : c'est la même
+ * erreur que le repli console des courriels avait faite avant qu'on la lui retire.</p>
  */
 @Service
 @ConditionalOnProperty(name = "autoservplus.securite.compromission.activee",

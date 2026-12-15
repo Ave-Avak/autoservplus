@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent;
 import org.springframework.security.core.Authentication;
@@ -120,10 +121,10 @@ class TentativesConnexionServiceTest {
     }
 
     @Test
-    @DisplayName("une panne de courriel n annule pas le verrouillage")
+    @DisplayName("un avis de verrouillage qui ne se rédige pas n'annule pas le verrouillage")
     void panneDeCourrielSansEffet() {
         when(repository.findByEmail("marie@exemple.be")).thenReturn(Optional.of(membre));
-        doThrow(new IllegalStateException("fournisseur indisponible"))
+        doThrow(new IllegalStateException("clé de message absente"))
                 .when(courriel).envoyerAvisVerrouillageConnexion(any(), any());
 
         for (int i = 0; i < TENTATIVES_MAX; i++) {
@@ -174,7 +175,7 @@ class TentativesConnexionServiceTest {
     private AuthenticationFailureBadCredentialsEvent echec(String email) {
         Authentication auth = new UsernamePasswordAuthenticationToken(email, "mauvais");
         return new AuthenticationFailureBadCredentialsEvent(auth,
-                new org.springframework.security.authentication.BadCredentialsException("test"));
+                new BadCredentialsException("test"));
     }
 
 }

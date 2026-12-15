@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.MessageSource;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -37,9 +38,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Politique de cache du PDF : fabrique une fois a la demande, sert l archive
- * ensuite. Servir l archive n est pas une optimisation : c est le document remis
- * au client qui doit etre reservi, pas ce que le code produirait aujourd hui.
+ * Politique de cache du PDF : fabriqué une fois à la demande, sert l'archive
+ * ensuite. Servir l'archive n'est pas une optimisation : c'est le document remis
+ * au client qui doit être reservi, pas ce que le code produirait aujourd'hui.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("PdfFactureService")
@@ -53,7 +54,7 @@ class PdfFactureServiceTest {
     @Mock private FactureService factureService;
     @Mock private GenerateurPdfFacture generateur;
     @Mock private ArchiveComptable archive;
-    @Mock private org.springframework.context.MessageSource messages;
+    @Mock private MessageSource messages;
 
     private PdfFactureService service;
 
@@ -87,7 +88,7 @@ class PdfFactureServiceTest {
     private void generationAboutit() {
         when(factureService.lignesDuDocument(facture)).thenReturn(lignes.stream()
                 .map(l -> new DocumentFacture.LigneFacture(l.getLibelleFige(), l.getQuantite(),
-                        l.getPrixUnitaireHtva(), l.getTauxTva(), l.totalTvac()))
+                        l.getPrixUnitaireHtva(), l.getTauxTva(), l.totalTvac(), null))
                 .toList());
         when(factureService.ventilationDe(facture)).thenReturn(VentilationTva.desLignes(lignes));
         when(generateur.engendrer(any(DocumentFacture.class))).thenReturn(PDF);
@@ -114,8 +115,8 @@ class PdfFactureServiceTest {
 
         assertThat(service.pdfDe(facture)).isEqualTo(PDF_ARCHIVE);
 
-        // Le document conserve sept ans doit rester celui qui a ete remis : une
-        // evolution du gabarit ne reecrit pas retroactivement une facture emise.
+        // Le document conservé sept ans doit rester celui qui a été remis : une
+        // évolution du gabarit ne réécrit pas rétroactivement une facture émise.
         verifyNoInteractions(generateur);
         verify(factures, never()).saveAndFlush(any());
     }

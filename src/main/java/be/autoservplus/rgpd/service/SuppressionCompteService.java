@@ -9,9 +9,17 @@ import be.autoservplus.identite.repository.CodeSecoursRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.identite.service.HistoriqueModificationsCompte;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.AbonnementAgendaRepository;
 import be.autoservplus.rgpd.repository.EchangesSuppressionRepository;
 import be.autoservplus.rgpd.repository.TracesAuditRepository;
 import be.autoservplus.rgpd.repository.VehiculeAnonymisationRepository;
+import be.autoservplus.vente.repository.CommandeRepository;
+import be.autoservplus.identite.service.RevocationSessions;
+import be.autoservplus.rgpd.repository.BlocagesSuppressionRepository;
+import be.autoservplus.rgpd.repository.DonneesDuMembreSuppressionRepository;
+import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.repository.RdvRepository;
+import be.autoservplus.reservation.service.RdvStatutModifieEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,6 +33,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Suppression de compte par anonymisation (F23, RM-05 : article 17 RGPD).
@@ -36,11 +47,12 @@ import java.util.List;
  * pas sur le même objet. Le document comptable reste intact, ni régénéré, ni
  * modifié. La ligne applicative qui désigne la personne est vidée.</p>
  *
- * <p><b>Ce service n'écrit donc jamais une donnée comptable.</b> Les tables facture,
- * avoir et paiement ne stockent aucun nom : elles pointent {@code commande} puis
- * {@code utilisateur}. Le « Client supprimé » du CdC n'est pas un champ à réécrire
- * document par document, c'est l'effet automatique de l'anonymisation d'une seule
- * ligne, lue par relation.</p>
+ * <p><b>Ce service n'écrit donc jamais une donnée comptable.</b> La facture garde le
+ * nom, le prénom et l'adresse du client figés à son émission (V61), et la plaque du
+ * véhicule (V89_1, V89_2), que la note de crédit reprend : toutes deux les impriment encore
+ * après la suppression du compte, pendant les sept ans de conservation. Le « Client
+ * supprimé » du CdC ne s'affiche que là où le nom se lit par relation sur
+ * {@code utilisateur}, effet de l'anonymisation d'une seule ligne.</p>
  *
  * <p><b>Deux gardes avant tout effet de bord</b>, et dans cet ordre : le mot de passe
  * prouve l'identité, le mot recopié prouve l'intention. Un échec de l'une ou l'autre
@@ -48,7 +60,7 @@ import java.util.List;
  * mutation, elles ne la rattrapent pas.</p>
  *
  * <p><b>Ordre transactionnel</b> : capture de l'adresse, devis, fils et notifications,
- * véhicules, compte, flush,
+ * abonnements à l'agenda, véhicules, compte, flush,
  * puis balayage des traces d'audit. Le flush n'est pas cosmétique. Sans lui, l'audit
  * JPA réécrirait {@code updated_by} avec l'adresse du membre <i>après</i> le passage
  * du balayage, et l'adresse réapparaîtrait sur la ligne qu'on vient de vider.</p>
@@ -66,14 +78,23 @@ public class SuppressionCompteService {
     private static final Logger JOURNAL = LoggerFactory.getLogger(SuppressionCompteService.class);
 
     /**
-     * Mot à recopier pour confirmer. <b>Constante, identique dans les trois langues</b>
-     * et affichée telle quelle par l'écran. Le traduire ferait dépendre une garde de
-     * sécurité d'une chaîne d'interface : le service devrait alors connaître la locale
-     * de la session, et un test ne pourrait plus l'exercer sans contexte web. C'est
-     * l'usage courant des confirmations destructrices, où l'on recopie un jeton exact
-     * plutôt qu'un mot traduit.
+     * Mot à recopier pour confirmer, un par langue de l'interface. Le service les tient
+     * lui-même plutôt que l'i18n : l'écran affiche exactement ce que la garde attend, et
+     * la garde reste testable sans contexte web. Elle accepte les trois mots, quelle que
+     * soit la langue de la session : le mot prouve une intention, pas la langue choisie.
+     * Une saisie en français demandée à un membre néerlandophone freinait l'exercice de
+     * l'article 17 du RGPD.
      */
+    private static final Map<String, String> MOTS_DE_CONFIRMATION =
+            Map.of("fr", "SUPPRIMER", "nl", "VERWIJDEREN", "en", "DELETE");
+
+    /** Mot français, repli de toute langue sans mot propre. */
     public static final String MOT_DE_CONFIRMATION = "SUPPRIMER";
+
+    /** Mot à afficher dans la langue de l'écran. */
+    public static String motDeConfirmation(Locale langue) {
+        return MOTS_DE_CONFIRMATION.getOrDefault(langue.getLanguage(), MOT_DE_CONFIRMATION);
+    }
 
     /**
      * Domaine réservé par la RFC 2606 : aucun serveur de messagerie ne peut l'héberger,
@@ -90,10 +111,16 @@ public class SuppressionCompteService {
     private final EchangesSuppressionRepository echanges;
     private final TracesAuditRepository tracesAudit;
     private final CodeSecoursRepository codesSecours;
+    private final AbonnementAgendaRepository abonnementsAgenda;
     private final HistoriqueModificationsCompte historiqueCompte;
     private final PasswordEncoder encodeur;
     private final ApplicationEventPublisher evenements;
     private final Clock horloge;
+    private final CommandeRepository commandes;
+    private final RevocationSessions revocation;
+    private final BlocagesSuppressionRepository blocages;
+    private final DonneesDuMembreSuppressionRepository donnees;
+    private final RdvRepository rendezVous;
 
     public SuppressionCompteService(UtilisateurRepository utilisateurs,
                                     VehiculeAnonymisationRepository vehicules,
@@ -102,10 +129,21 @@ public class SuppressionCompteService {
                                     EchangesSuppressionRepository echanges,
                                     TracesAuditRepository tracesAudit,
                                     CodeSecoursRepository codesSecours,
+                                    AbonnementAgendaRepository abonnementsAgenda,
                                     HistoriqueModificationsCompte historiqueCompte,
                                     PasswordEncoder encodeur,
                                     ApplicationEventPublisher evenements,
-                                    Clock horloge) {
+                                    Clock horloge,
+                                    CommandeRepository commandes,
+                                    RevocationSessions revocation,
+                                    BlocagesSuppressionRepository blocages,
+                                    DonneesDuMembreSuppressionRepository donnees,
+                                    RdvRepository rendezVous) {
+        this.commandes = commandes;
+        this.revocation = revocation;
+        this.blocages = blocages;
+        this.donnees = donnees;
+        this.rendezVous = rendezVous;
         this.utilisateurs = utilisateurs;
         this.vehicules = vehicules;
         this.avis = avis;
@@ -113,10 +151,53 @@ public class SuppressionCompteService {
         this.echanges = echanges;
         this.tracesAudit = tracesAudit;
         this.codesSecours = codesSecours;
+        this.abonnementsAgenda = abonnementsAgenda;
         this.historiqueCompte = historiqueCompte;
         this.encodeur = encodeur;
         this.evenements = evenements;
         this.horloge = horloge;
+    }
+
+    /** Commande payée dont une prestation n'est ni exécutée ni remboursée. */
+    public record CommandeBloquante(UUID reference, String numero) {
+    }
+
+    /**
+     * Tout ce qui suspend la suppression, pour l'écran : prestation payée non exécutée, commande
+     * qui attend son paiement, dossier d'atelier ouvert, rétractation non traitée, remboursement
+     * dû. Le formulaire ne s'affiche que sans blocage (règle 3), le service refuse aussi.
+     */
+    @Transactional(readOnly = true)
+    public Blocages blocages(String email) {
+        return utilisateurs.findByEmail(email)
+                .map(membre -> new Blocages(
+                        commandes.avecPrestationPayeeNonExecutee(membre.getId()).stream()
+                                .map(commande -> new CommandeBloquante(commande.getReference(), commande.getNumero()))
+                                .toList(),
+                        objets(blocages.commandesAPayer(membre.getId())),
+                        objets(blocages.dossiersOuverts(membre.getId())),
+                        objets(blocages.retractationsEnAttente(membre.getId())),
+                        objets(blocages.remboursementsDus(membre.getId()))))
+                .orElse(new Blocages(List.of(), List.of(), List.of(), List.of(), List.of()));
+    }
+
+    private static List<ObjetBloquant> objets(List<BlocagesSuppressionRepository.ObjetBloquant> lus) {
+        return lus.stream().map(lu -> new ObjetBloquant(lu.getReference(), lu.getNumero())).toList();
+    }
+
+    /** Dossier d'atelier ou commande qui suspend la suppression, avec de quoi y mener. */
+    public record ObjetBloquant(UUID reference, String numero) {
+    }
+
+    /** Ce qui suspend la suppression du compte, par cause. */
+    public record Blocages(List<CommandeBloquante> commandes, List<ObjetBloquant> aPayer,
+                           List<ObjetBloquant> dossiers, List<ObjetBloquant> retractations,
+                           List<ObjetBloquant> remboursements) {
+
+        public boolean aucun() {
+            return commandes.isEmpty() && aPayer.isEmpty() && dossiers.isEmpty()
+                    && retractations.isEmpty() && remboursements.isEmpty();
+        }
     }
 
     /**
@@ -128,10 +209,13 @@ public class SuppressionCompteService {
      * URL par laquelle un membre viserait le compte d'autrui.</p>
      *
      * @param motDePasse   mot de passe du compte, re-authentification
-     * @param confirmation mot recopié par le membre, doit valoir {@value #MOT_DE_CONFIRMATION}
+     * @param confirmation mot recopié par le membre, l'un des trois de {@link #motDeConfirmation}
      * @throws RessourceIntrouvableException             adresse inconnue
      * @throws ReauthentificationEchoueeException        mot de passe incorrect
      * @throws ConfirmationSuppressionInvalideException  mot de confirmation absent ou faux
+     * @throws PrestationPayeeNonExecuteeException       une commande payée porte une prestation
+     *                                                   ni exécutée ni remboursée
+     * @throws CommandeAPayerException                   une commande attend son paiement
      * @throws IllegalStateException                     compte déjà anonymisé, ou administrateur
      */
     @Transactional
@@ -141,6 +225,30 @@ public class SuppressionCompteService {
 
         exigerMotDePasse(membre, motDePasse);
         exigerConfirmation(membre, confirmation);
+        if (!commandes.avecPrestationPayeeNonExecutee(membre.getId()).isEmpty()) {
+            throw new PrestationPayeeNonExecuteeException();
+        }
+        // Même raison pour une commande qui attend son paiement : la page du prestataire reste
+        // ouverte après la fermeture de la session, et un paiement reçu après l'anonymisation
+        // donnerait une facture sans nom ni adresse et une prestation impossible à faire exécuter.
+        // Refus levé par le paiement ou par l'annulation à l'échéance (RM-21).
+        if (!blocages.commandesAPayer(membre.getId()).isEmpty()) {
+            throw new CommandeAPayerException();
+        }
+        // Refus temporaires, levés par le garage : un dossier ouvert sert encore à exécuter le
+        // contrat (RGPD, art. 6.1.b et 17.1.a), une rétractation non traitée doit pouvoir
+        // recevoir sa réponse et son remboursement (CDE, art. VI.50). Décision du 2026-11-26.
+        if (!blocages.dossiersOuverts(membre.getId()).isEmpty()) {
+            throw new DossierOuvertException();
+        }
+        if (!blocages.retractationsEnAttente(membre.getId()).isEmpty()) {
+            throw new RetractationEnAttenteException();
+        }
+        // Un remboursement encore dû se convient avec le membre (virement avec son accord exprès,
+        // CDE art. VI.50) : sans compte, ni le garage ni le membre ne pourraient y donner suite.
+        if (!blocages.remboursementsDus(membre.getId()).isEmpty()) {
+            throw new RemboursementDuException();
+        }
 
         // Capture AVANT tout écrasement : après l'anonymisation, l'adresse réelle
         // n'existe plus nulle part et le courriel de confirmation n'aurait plus de
@@ -150,13 +258,25 @@ public class SuppressionCompteService {
                 new CompteSupprimeEvent(adresseReelle, membre.getPrenom(), membre.getReference(),
                         membre.getLangue());
 
+        // Textes libres d'abord, puis les rendez-vous à venir : leur annulation ne porte pas de
+        // motif, le marqueur ne la recouvre donc pas.
+        int textes = effacerLesTextesLibres(membre);
+        int rendezVousAnnules = annulerLesRendezVousAVenir(membre);
+        // Le panier en cours part, les lignes d'une commande restent avec elle.
+        int lignesDuPanier = donnees.viderLePanier(membre.getId());
+        // L'adresse IP des choix sans commande part. Celle de l'acceptation des conditions
+        // générales liée à une commande reste, preuve du contrat (RGPD, art. 17.3.e).
+        int adressesIp = donnees.effacerAdressesIpHorsCommande(membre.getId());
         // Les devis partent entiers : aucune obligation ne les fait conserver, et ils
         // recopient le nom, l'adresse et la plaque que l'anonymisation efface ailleurs.
         int devisSupprimes = devis.supprimerDuMembre(membre.getId());
         // Fils, messages et notifications partent aussi : leur texte est celui du membre ou
-        // lui est adressé, et l'anonymisation du compte ne le viderait pas (Q-H-21).
+        // lui est adressé, et l'anonymisation du compte ne le viderait pas.
         int filsSupprimes = echanges.supprimerLesFils(membre.getId());
         int notificationsSupprimees = echanges.supprimerLesNotifications(membre.getId());
+        // Les abonnements à l'agenda partent aussi, ce qui coupe l'adresse encore active :
+        // un calendrier ne lirait plus rien d'un compte supprimé (F38).
+        int abonnementsSupprimes = abonnementsAgenda.supprimerDuMembre(membre.getId());
         int supprimes = anonymiserLeParc(membre);
         int avisNeutralises = anonymiserLesAvis(membre);
         // Un ancien nom ou une ancienne adresse resterait lisible dans l'historique du
@@ -168,16 +288,27 @@ public class SuppressionCompteService {
         codesSecours.invaliderUtilisables(membre.getId(), horloge.instant());
         // Flush avant le balayage : voir TracesAuditRepository, l'ordre est imposé.
         utilisateurs.saveAndFlush(membre);
-        int traces = nettoyerLesTracesDAudit(adresseReelle, membre.getEmail());
+        int traces = nettoyerLesTracesDAudit(adresseReelle, membre.getEmail())
+                + donnees.anonymiserLesRetraitsDeVehicules(membre.getId(), adresseReelle, membre.getEmail());
+        // Les autres sessions du membre tombent avec son compte (CdC 5.2.3), comme à la
+        // suspension et au changement de mot de passe : un second navigateur resté connecté
+        // gardait l'accès à une identité effacée. Après les écritures, pour qu'un refus ne
+        // déconnecte pas un compte qui existe encore. La session qui agit est fermée par le
+        // contrôleur, après le commit.
+        int sessions = revocation.revoquer(adresseReelle);
 
         // Journal sans donnée personnelle : la référence identifie la ligne, jamais
         // la personne. Une trace de suppression qui contiendrait le nom ou l'adresse
         // recréerait ce que la suppression vient d'effacer.
         JOURNAL.info("Compte {} anonymise : {} vehicule(s) supprime(s), {} devis supprime(s), "
-                        + "{} fil(s) et {} notification(s) supprime(s), {} avis neutralise(s), "
-                        + "{} modification(s) de compte videe(s), {} trace(s) d audit nettoyee(s).",
+                        + "{} fil(s) et {} notification(s) supprime(s), {} abonnement(s) agenda supprime(s), "
+                        + "{} avis neutralise(s), "
+                        + "{} modification(s) de compte videe(s), {} trace(s) d audit nettoyee(s), "
+                        + "{} session(s) fermee(s), {} rendez-vous annule(s), {} ligne(s) de panier, "
+                        + "{} adresse(s) IP, {} texte(s) libre(s) effaces.",
                 membre.getReference(), supprimes, devisSupprimes, filsSupprimes,
-                notificationsSupprimees, avisNeutralises, modifications, traces);
+                notificationsSupprimees, abonnementsSupprimes, avisNeutralises, modifications, traces, sessions,
+                rendezVousAnnules, lignesDuPanier, adressesIp, textes);
 
         evenements.publishEvent(evenement);
     }
@@ -199,12 +330,14 @@ public class SuppressionCompteService {
     }
 
     /**
-     * Refus si le mot de confirmation n'est pas recopié exactement. Comparaison
-     * sensible à la casse et sur la valeur nettoyée de ses espaces : un
-     * « supprimer » minuscule signale une saisie machinale plutôt qu'une intention.
+     * Refus si le mot de confirmation manque ou ne correspond à aucun des trois mots.
+     * Comparaison sur la valeur nettoyée de ses espaces et sans casse : une dictée vocale
+     * ou un clavier de téléphone écrit « Supprimer », et la casse n'ajoute rien à
+     * l'intention que le mot recopié prouve déjà.
      */
     private void exigerConfirmation(Utilisateur membre, String confirmation) {
-        if (confirmation == null || !MOT_DE_CONFIRMATION.equals(confirmation.strip())) {
+        if (confirmation == null || !MOTS_DE_CONFIRMATION.containsValue(
+                confirmation.strip().toUpperCase(Locale.ROOT))) {
             JOURNAL.warn("Suppression de compte refusee : confirmation invalide pour {}",
                     membre.getReference());
             throw new ConfirmationSuppressionInvalideException();
@@ -218,10 +351,10 @@ public class SuppressionCompteService {
      * encore leur plaque.
      *
      * <p><b>Écart assumé avec la lettre du CdC</b>, qui dit « suppression des
-     * véhicules ». {@code vehicule.membre_id} et les trois FK entrantes sont en
-     * {@code ON DELETE RESTRICT} : un véhicule qu'un rendez-vous, une intervention ou
-     * une réservation de parking référence ne peut pas disparaître sans emporter
-     * l'historique que la loi et le garage conservent. Le patron est celui de RM-29
+     * véhicules ». Un véhicule qu'un rendez-vous, une intervention, une réservation de
+     * parking, une retenue de créneau ou une ligne de commande référence ne peut pas
+     * disparaître sans emporter l'historique que la loi et le garage conservent (le
+     * décompte est dans {@code VehiculeAnonymisationRepository}). Le patron est celui de RM-29
      * pour les prestations et pièces : suppression physique si rien ne référence,
      * anonymisation sinon. L'esprit du CdC (plus aucune donnée identifiante) est
      * tenu dans les deux cas.</p>
@@ -235,6 +368,9 @@ public class SuppressionCompteService {
         // Avant le parc : un véhicule sans historique disparaît physiquement, et la
         // requête rattache les notes par le véhicule.
         vehicules.effacerNotesInternes(membre.getId());
+        // Plaque, châssis et kilométrage relevés à la clôture des dossiers : ils partent
+        // avec le véhicule. Les factures gardent les leurs, figés à l'émission.
+        vehicules.effacerRelevesDeCloture(membre.getId());
         List<Vehicule> parc = vehicules.tousLesVehicules(membre.getId());
         int supprimes = 0;
         for (Vehicule vehicule : parc) {
@@ -250,7 +386,7 @@ public class SuppressionCompteService {
     }
 
     /**
-     * Neutralise les commentaires d'avis de l'auteur (BL-4, extension F23).
+     * Neutralise les commentaires d'avis de l'auteur (extension F23).
      *
      * <p><b>Le texte disparaît, la note reste.</b> Le commentaire est du champ libre :
      * le membre a pu y écrire son nom, sa plaque, le nom de son garagiste. La note est
@@ -270,6 +406,44 @@ public class SuppressionCompteService {
         aNeutraliser.forEach(Avis::anonymiserCommentaire);
         avis.saveAllAndFlush(aNeutraliser);
         return aNeutraliser.size();
+    }
+
+    /**
+     * Textes libres écrits par le membre ou par le garage à son sujet : vidés quand le
+     * membre les a écrits, remplacés par le marqueur quand le garage les a écrits et que leur
+     * présence compte (motif d'annulation lu par le tableau de bord, décision d'une rétractation).
+     * Aucun n'est imprimé sur une facture ni sur une note de crédit, qui gardent leurs colonnes.
+     *
+     * @return le nombre de textes effacés ou remplacés
+     */
+    private int effacerLesTextesLibres(Utilisateur membre) {
+        Long id = membre.getId();
+        String marqueur = Utilisateur.MARQUEUR_ANONYME;
+        return donnees.effacerCommentairesDesRendezVous(id)
+                + donnees.marquerMotifsDesRendezVous(id, marqueur)
+                + donnees.effacerMotifsDesRetractations(id)
+                + donnees.marquerDecisionsDesRetractations(id, marqueur)
+                + donnees.marquerMessagesDesDossiers(id, marqueur)
+                + donnees.marquerMotifsDesStatuts(id, marqueur);
+    }
+
+    /**
+     * Rendez-vous à venir annulés (décision du 2026-11-26) : le créneau se libère pour les
+     * autres clients et le garage n'attend plus personne. L'avis part au garage seul, après la
+     * validation, par l'origine de l'événement.
+     *
+     * @return le nombre de rendez-vous annulés
+     */
+    private int annulerLesRendezVousAVenir(Utilisateur membre) {
+        Instant maintenant = horloge.instant();
+        List<Rdv> aVenir = rendezVous.aVenirDuMembre(membre.getId(), maintenant);
+        for (Rdv rdv : aVenir) {
+            rdv.annulerALaSuppressionDuCompte(maintenant);
+            rendezVous.saveAndFlush(rdv);
+            evenements.publishEvent(new RdvStatutModifieEvent(rdv.getReference(),
+                    RdvStatutModifieEvent.Origine.SUPPRESSION_DU_COMPTE, null));
+        }
+        return aVenir.size();
     }
 
     private int nettoyerLesTracesDAudit(String adresseReelle, String jeton) {

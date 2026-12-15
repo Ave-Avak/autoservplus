@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
 
@@ -78,7 +79,7 @@ class ParametreAtelierTest {
     @DisplayName("refuse un fuseau inconnu")
     void refuseUnFuseauInconnu() {
         assertThatThrownBy(() -> parametres().modifier("Mars/Olympus", 30, 10, 24, 60, 24, false, 3))
-                .isInstanceOf(java.time.DateTimeException.class);
+                .isInstanceOf(DateTimeException.class);
     }
 
     @Test
@@ -126,5 +127,20 @@ class ParametreAtelierTest {
         assertThatThrownBy(() -> p.modifierReservation(true, 24, 24, 24, 169)).hasMessageContaining("rappel");
         assertThat(p.isConfirmationAutomatique()).isFalse();
         assertThat(p.delaiReponse()).isEqualTo(Duration.ofHours(48));
+    }
+
+    @Test
+    @DisplayName("délai d'engagement : de quinze jours à l'horizon de réservation")
+    void delaiEngagement() {
+        ParametreAtelier p = new ParametreAtelier();
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 30);
+
+        p.modifierDelaiEngagement(15);
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 15);
+
+        assertThatThrownBy(() -> p.modifierDelaiEngagement(14)).hasMessageContaining("engagement");
+        assertThatThrownBy(() -> p.modifierDelaiEngagement(p.getHorizonJours() + 1))
+                .hasMessageContaining("engagement");
+        assertThat(p.getDelaiEngagementJours()).isEqualTo((short) 15);
     }
 }

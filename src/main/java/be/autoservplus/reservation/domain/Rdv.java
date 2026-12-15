@@ -1,6 +1,9 @@
 package be.autoservplus.reservation.domain;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.PrestationChoisie;
+import be.autoservplus.common.ReserveAuxTests;
 import be.autoservplus.common.entity.BaseEntity;
 import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.identite.domain.Utilisateur;
@@ -17,16 +20,17 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Rendez-vous d un membre : un vehicule, un poste, un intervalle, des prestations.
+ * Rendez-vous d'un membre : un véhicule, un poste, un intervalle, des prestations.
  *
- * <p>La fin est deduite de la somme des durees des prestations, arrondie au pas de
- * l atelier. La machine a etats est portee par l entite. Le non-chevauchement de deux
- * rendez-vous actifs sur un meme poste est garanti par une contrainte d exclusion
- * PostgreSQL. {@code @Version} protege quant a lui les transitions d etat
- * concurrentes (l admin confirme pendant que le membre annule).</p>
+ * <p>La fin est deduite de la somme des durées des prestations, arrondie au pas de
+ * l'atelier. La machine à états est portée par l'entité. Le non-chevauchement de deux
+ * rendez-vous actifs sur un même poste est garanti par une contrainte d'exclusion
+ * PostgreSQL. {@code @Version} protege quant à lui les transitions d'état
+ * concurrentes (l'admin confirme pendant que le membre annule).</p>
  */
 @Entity
 @Table(name = "rdv")
@@ -66,6 +70,16 @@ public class Rdv extends BaseEntity {
     @Column(name = "fin", nullable = false)
     private Instant fin;
 
+    /**
+     * Créneau prévu d'un rendez-vous honoré à la clôture de son dossier, avant que ses dates
+     * ne prennent le moment réel des travaux (V89_8). Nul pour tout autre rendez-vous.
+     */
+    @Column(name = "debut_prevu")
+    private Instant debutPrevu;
+
+    @Column(name = "fin_prevue")
+    private Instant finPrevue;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 25)
@@ -80,6 +94,11 @@ public class Rdv extends BaseEntity {
 
     @Column(name = "date_annulation")
     private Instant dateAnnulation;
+
+    /** Auteur de l'annulation, renseigné si et seulement si le rendez-vous est annulé (V1002). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origine_annulation", length = 20)
+    private OrigineAnnulation origineAnnulation;
 
     /**
      * Écrite seulement par la réservation conditionnelle de {@code RdvRepository.reserverRappel},
@@ -121,9 +140,78 @@ public class Rdv extends BaseEntity {
         // requis par JPA
     }
 
+    /** Pièces fournies par le garage partout où le choix existe. */
+    @ReserveAuxTests
     public Rdv(String numero, Utilisateur membre, Vehicule vehicule, PosteAtelier poste,
                Instant debut, Duration pas, Collection<Prestation> prestations,
                String commentaire) {
+        this(numero, membre, vehicule, poste, debut, pas,
+                prestations == null ? null : prestations.stream().distinct().map(PrestationChoisie::parDefaut).toList(),
+                commentaire);
+    }
+
+    /**
+     * @param prestations une entrée par prestation, avec le choix des pièces que la ligne fige
+     *                    avec son prix
+     * @throws be.autoservplus.catalogue.domain.ChoixPiecesRefuseException choix absent alors
+     *         qu'une prestation le propose, ou donné alors qu'elle ne le propose pas
+     */
+    public Rdv(String numero, Utilisateur membre, Vehicule vehicule, PosteAtelier poste,
+               Instant debut, Duration pas, List<PrestationChoisie> prestations,
+               String commentaire) {
+        identifier(numero, membre, vehicule, poste, debut);
+        if (prestations == null || prestations.isEmpty()) {
+            throw new IllegalArgumentException("Un rendez-vous porte sur au moins une prestation.");
+        }
+        if (prestations.stream().map(PrestationChoisie::prestation).distinct().count() != prestations.size()) {
+            // uq_rdv_service : une ligne par prestation, donc un seul choix pour chacune.
+            throw new IllegalArgumentException("Une prestation figure deux fois dans le rendez-vous.");
+        }
+        prestations.forEach(p -> this.lignes.add(new LigneRdv(this, p.prestation(), (short) 1, p.choix())));
+        this.fin = debut.plus(dureeArrondie(dureeEstimeeMinutes(), pas));
+        this.commentaire = (commentaire == null || commentaire.isBlank()) ? null : commentaire.trim();
+    }
+
+    /**
+     * Prestation payée en ligne que le rendez-vous exécute, telle que la commande l'a figée.
+     *
+     * @param ligneCommandeId ligne de commande exécutée, gardée sur la ligne du rendez-vous
+     * @param choix           {@code null} quand la prestation ne propose pas de choix
+     */
+    public record LignePayee(Prestation prestation, short quantite, BigDecimal prixUnitaireHtva,
+                             BigDecimal tauxTva, ChoixPieces choix, Long ligneCommandeId) {
+        public LignePayee {
+            Objects.requireNonNull(prestation, "prestation");
+            Objects.requireNonNull(prixUnitaireHtva, "prixUnitaireHtva");
+            Objects.requireNonNull(tauxTva, "tauxTva");
+            Objects.requireNonNull(ligneCommandeId, "ligneCommandeId");
+        }
+    }
+
+    /**
+     * Rendez-vous qui exécute des prestations déjà payées en ligne : le membre paie, puis
+     * choisit sa date. Mêmes invariants qu'une réservation (véhicule du membre, une ligne par
+     * prestation), lignes reprises de la commande au prix payé.
+     */
+    public static Rdv pourLignesPayees(String numero, Utilisateur membre, Vehicule vehicule,
+                                       PosteAtelier poste, Instant debut, Duration pas,
+                                       List<LignePayee> payees, String commentaire) {
+        Rdv rdv = new Rdv();
+        rdv.identifier(numero, membre, vehicule, poste, debut);
+        if (payees == null || payees.isEmpty()) {
+            throw new IllegalArgumentException("Un rendez-vous porte sur au moins une prestation.");
+        }
+        if (payees.stream().map(LignePayee::prestation).distinct().count() != payees.size()) {
+            throw new IllegalArgumentException("Une prestation figure deux fois dans le rendez-vous.");
+        }
+        payees.forEach(payee -> rdv.lignes.add(new LigneRdv(rdv, payee)));
+        rdv.fin = debut.plus(dureeArrondie(rdv.dureeEstimeeMinutes(), pas));
+        rdv.commentaire = (commentaire == null || commentaire.isBlank()) ? null : commentaire.trim();
+        return rdv;
+    }
+
+    private void identifier(String numero, Utilisateur membre, Vehicule vehicule, PosteAtelier poste,
+                            Instant debut) {
         this.reference = UUID.randomUUID();
         this.numero = Objects.requireNonNull(numero, "numero");
         this.membre = Objects.requireNonNull(membre, "membre");
@@ -133,16 +221,14 @@ public class Rdv extends BaseEntity {
         if (!vehicule.appartientA(membre)) {
             throw new IllegalArgumentException("Le vehicule n appartient pas au membre (RM-06).");
         }
-        if (prestations == null || prestations.isEmpty()) {
-            throw new IllegalArgumentException("Un rendez-vous porte sur au moins une prestation.");
-        }
-        prestations.stream().distinct()
-                .forEach(p -> this.lignes.add(new LigneRdv(this, p, (short) 1)));
-        this.fin = debut.plus(dureeArrondie(dureeEstimeeMinutes(), pas));
-        this.commentaire = (commentaire == null || commentaire.isBlank()) ? null : commentaire.trim();
     }
 
-    /** Arrondit une duree au multiple superieur du pas : 50 min sur un pas de 30 donne 60. */
+    /** Au moins une prestation est déjà payée en ligne : le rendez-vous exécute une commande. */
+    public boolean executeUneCommande() {
+        return lignes.stream().anyMatch(LigneRdv::estPayeeEnLigne);
+    }
+
+    /** Arrondit une durée au multiple supérieur du pas : 50 min sur un pas de 30 donne 60. */
     public static Duration dureeArrondie(int minutes, Duration pas) {
         long pasMinutes = pas.toMinutes();
         long blocs = Math.max(1, (minutes + pasMinutes - 1) / pasMinutes);
@@ -179,6 +265,42 @@ public class Rdv extends BaseEntity {
                     "Un rendez-vous ne peut être marqué honoré avant l'heure de début.");
         }
         transitionVers(StatutRdv.HONORE);
+    }
+
+    /**
+     * Le dossier de ce rendez-vous est clos avant sa date : le rendez-vous est honoré, au
+     * moment réel des travaux, et son créneau futur se libère (la contrainte d'exclusion ne
+     * porte que sur les rendez-vous en attente ou confirmés). Le créneau prévu est gardé.
+     *
+     * <p>Transition réservée à la clôture : le passage ordinaire à honoré
+     * ({@link #marquerHonore}) refuse toujours un rendez-vous dont l'heure n'est pas venue,
+     * qui protège contre un « honoré » donné par erreur. Ici, ce sont les travaux faits et
+     * clos qui l'établissent, aucun geste sur le rendez-vous lui-même.</p>
+     */
+    public void honorerALaCloture(Instant debutReel, Instant finReelle) {
+        Objects.requireNonNull(debutReel, "debutReel");
+        Objects.requireNonNull(finReelle, "finReelle");
+        if (statut != StatutRdv.EN_ATTENTE && statut != StatutRdv.CONFIRME) {
+            throw new IllegalStateException("Seul un rendez-vous à venir s'honore à la clôture de son dossier.");
+        }
+        if (!debut.isAfter(finReelle)) {
+            throw new IllegalStateException("Le rendez-vous a commencé : il se marque honoré au back-office.");
+        }
+        this.debutPrevu = debut;
+        this.finPrevue = fin;
+        this.debut = debutReel.isBefore(finReelle) ? debutReel : finReelle.minus(Duration.between(debutPrevu, finPrevue));
+        this.fin = finReelle;
+        this.statut = StatutRdv.HONORE;
+    }
+
+    /** Créneau prévu d'un rendez-vous honoré à la clôture, vide pour tout autre rendez-vous. */
+    public Optional<Instant> getDebutPrevu() {
+        return Optional.ofNullable(debutPrevu);
+    }
+
+    /** Le rendez-vous exécute au moins une prestation payée en ligne avec une commande. */
+    public boolean executeDesLignesPayees() {
+        return lignes.stream().anyMatch(LigneRdv::estPayeeEnLigne);
     }
 
     public boolean peutEtreMarqueHonore(Instant maintenant) {
@@ -255,20 +377,20 @@ public class Rdv extends BaseEntity {
     }
 
     /**
-     * Annulation a l initiative du garage, motif obligatoire.
+     * Annulation à l'initiative du garage, motif obligatoire.
      *
-     * <p><b>Depuis EN_ATTENTE comme depuis CONFIRME</b>, la machine a etats autorisant
-     * les deux (RM-10). Ce Javadoc disait « apres confirmation » : il decrivait une
-     * restriction que le code n a jamais eue, et
+     * <p><b>Depuis EN_ATTENTE comme depuis CONFIRME</b>, la machine à états autorisant
+     * les deux (RM-10). Ce Javadoc disait « après confirmation » : il decrivait une
+     * restriction que le code n'a jamais eue, et
      * {@code RdvTest$AnnulationGarage.depuisEnAttente} prouve le contraire depuis le
-     * debut. Le cas est reel : le garage peut fermer un jour donne et annuler des
-     * demandes qu il n avait pas encore tranchees. Une fois le début passé,
+     * debut. Le cas est réel : le garage peut fermer un jour donne et annuler des
+     * demandes qu'il n'avait pas encore tranchées. Une fois le début passé,
      * l'annulation est refusée.</p>
      *
-     * <p>A ne pas confondre avec {@link #refuser} : refuser, c est decliner une demande
-     * que l on n accepte pas. Annuler, c est revenir sur un creneau que l on ne peut
-     * plus tenir. Les deux liberent le creneau, mais ne disent pas la meme chose au
-     * membre et n aboutissent pas au meme statut.</p>
+     * <p>À ne pas confondre avec {@link #refuser} : refuser, c'est décliner une demande
+     * que l'on n'accepte pas. Annuler, c'est revenir sur un créneau que l'on ne peut
+     * plus tenir. Les deux liberent le créneau, mais ne disent pas la même chose au
+     * membre et n'aboutissent pas au même statut.</p>
      */
     public void annulerParLeGarage(String motif, Instant maintenant) {
         if (motif == null || motif.isBlank()) {
@@ -281,8 +403,7 @@ public class Rdv extends BaseEntity {
                     "Un rendez-vous dont le début est passé ne peut plus être annulé, seulement marqué honoré ou absent.");
         }
         transitionVers(StatutRdv.ANNULE);
-        // Le motif dit aussi qui a annulé : le tableau de bord compte au garage tout
-        // rendez-vous annulé qui en porte un (IndicateursRepository.annulationsMembreEtGarage).
+        this.origineAnnulation = OrigineAnnulation.GARAGE;
         this.motifRefus = motif.trim();
         this.dateAnnulation = maintenant;
     }
@@ -292,10 +413,16 @@ public class Rdv extends BaseEntity {
     }
 
     /**
-     * Annulation par le membre, au plus tard {@code delaiAnnulation} avant le debut (RM-11).
-     * Le delai est un parametre de l atelier, d ou son passage en argument.
+     * Annulation par le membre, au plus tard {@code delaiAnnulation} avant le début (RM-11).
+     * Le délai est un paramètre de l'atelier, d'où son passage en argument.
      */
     public void annulerParLeMembre(Instant maintenant, Duration delaiAnnulation) {
+        if (!statut.estEnCours()) {
+            // Distinct du délai : un rendez-vous déjà annulé, refusé ou passé ne redevient
+            // pas annulable en contactant le garage, le message du délai le laisserait croire.
+            throw new TransitionRefusee("rdv.annulation.terminee",
+                    "Ce rendez-vous n'est plus en cours, il ne peut plus être annulé.");
+        }
         if (!peutEtreAnnuleParLeMembre(maintenant, delaiAnnulation)) {
             throw new IllegalStateException(
                     // Phrase des journaux. L'écran affiche la clé que porte le refus du
@@ -304,10 +431,26 @@ public class Rdv extends BaseEntity {
                             .formatted(delaiAnnulation.toHours()));
         }
         transitionVers(StatutRdv.ANNULE);
-        // Aucun motif, et il ne faut pas en écrire un ici : le tableau de bord compte au
-        // membre tout rendez-vous annulé sans motif. Le jour où le membre pourra en
-        // donner un, il lui faudra sa propre colonne, ou une colonne qui nomme l'auteur.
+        // L'auteur est dans sa colonne (V1002) : le membre pourra un jour donner un motif sans
+        // que l'annulation passe au compte du garage.
+        this.origineAnnulation = OrigineAnnulation.MEMBRE;
         this.dateAnnulation = maintenant;
+    }
+
+    /**
+     * Annulation d'un rendez-vous à venir quand son client supprime son compte (F23) :
+     * le créneau se libère et le garage n'attend plus personne. Sans le délai d'annulation du
+     * membre (RM-11), qui protège le planning d'un désistement tardif : un compte supprimé ne
+     * viendra pas, tenir le créneau n'aurait plus de sens. Sans motif écrit : l'origine dit la
+     * cause, que l'agenda traduit, et le tableau de bord la compte du côté du client.
+     */
+    public void annulerALaSuppressionDuCompte(Instant maintenant) {
+        if (!statut.estEnCours()) {
+            throw new IllegalStateException("Seul un rendez-vous en cours s'annule à la suppression du compte.");
+        }
+        transitionVers(StatutRdv.ANNULE);
+        this.origineAnnulation = OrigineAnnulation.SUPPRESSION_COMPTE;
+        this.dateAnnulation = Objects.requireNonNull(maintenant, "maintenant");
     }
 
     public boolean peutEtreAnnuleParLeMembre(Instant maintenant, Duration delaiAnnulation) {
@@ -390,6 +533,18 @@ public class Rdv extends BaseEntity {
         return statut.estEnCours() && debut.isAfter(maintenant);
     }
 
+    /**
+     * Le rendez-vous passe sur un autre poste, à la même heure : le poste qu'il occupait est
+     * désactivé. Le client n'en est pas averti, le poste ne figure sur rien de ce qu'il lit.
+     */
+    public void changerDePoste(PosteAtelier nouveauPoste, Instant maintenant) {
+        Objects.requireNonNull(nouveauPoste, "nouveauPoste");
+        if (!peutEtreModifieParLeGarage(maintenant)) {
+            throw new IllegalStateException("Un rendez-vous terminé ou déjà commencé garde son poste.");
+        }
+        this.poste = nouveauPoste;
+    }
+
     /** Même durée sur le nouveau créneau : les prestations ne changent pas. */
     private void deplacer(Instant nouveauDebut, PosteAtelier nouveauPoste, Instant maintenant) {
         Objects.requireNonNull(nouveauDebut, "nouveauDebut");
@@ -425,7 +580,7 @@ public class Rdv extends BaseEntity {
 
     // --- calculs -------------------------------------------------------------------
 
-    /** Somme des durees des lignes, avant arrondi (RM-09). */
+    /** Somme des durées des lignes, avant arrondi (RM-09). */
     public int dureeEstimeeMinutes() {
         return lignes.stream().mapToInt(LigneRdv::dureeMinutes).sum();
     }
@@ -440,6 +595,12 @@ public class Rdv extends BaseEntity {
 
     public BigDecimal montantTvac() {
         return lignes.stream().map(LigneRdv::totalTvac).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Part du montant déjà payée en ligne avec une commande. */
+    public BigDecimal montantPayeEnLigneTvac() {
+        return lignes.stream().filter(LigneRdv::estPayeeEnLigne).map(LigneRdv::totalTvac)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public boolean appartientA(Utilisateur candidat) {
@@ -458,6 +619,7 @@ public class Rdv extends BaseEntity {
     public StatutRdv getStatut() { return statut; }
     public String getCommentaire() { return commentaire; }
     public String getMotifRefus() { return motifRefus; }
+    public OrigineAnnulation getOrigineAnnulation() { return origineAnnulation; }
     public Instant getDateAnnulation() { return dateAnnulation; }
     public Instant getRappelEnvoyeLe() { return rappelEnvoyeLe; }
     public Instant getEcheanceReponse() { return echeanceReponse; }
@@ -470,7 +632,8 @@ public class Rdv extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Rdv rdv)) return false;
-        return id != null && id.equals(rdv.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(rdv.getId());
     }
 
     @Override

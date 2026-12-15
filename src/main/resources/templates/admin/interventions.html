@@ -4,9 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.interventions.titre} + ' | AutoServ+'">Interventions | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.interventions.titre} + ' | AutoServ+'">Interventions | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -15,51 +16,87 @@
 <header th:replace="~{fragments/back-office :: entete}"></header>
 
 <main id="contenu">
-    <h1 th:text="#{admin.interventions.en-cours}">Interventions en cours</h1>
+    <h1 th:text="#{admin.interventions.titre}">Interventions</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
 
-    <p th:if="${interventions.isEmpty()}" class="message" th:text="#{admin.interventions.vide}">
+    <form class="formulaire" th:action="@{/admin/interventions}" method="get">
+        <div class="champ">
+            <label for="statut" th:text="#{admin.interventions.filtre.statut}">Statut</label>
+            <select id="statut" name="statut">
+                <option value="" th:text="#{admin.interventions.filtre.ouvertes}">Interventions ouvertes</option>
+                <option th:each="s : ${statuts}" th:value="${s}" th:selected="${s == statut}"
+                        th:text="#{'admin.historique.statut.' + ${s}}">Terminée</option>
+            </select>
+        </div>
+        <button type="submit" class="btn-cta" th:text="#{admin.interventions.filtre.appliquer}">Filtrer</button>
+    </form>
+
+    <p th:if="${interventions.isEmpty() and statut == null}" class="message" th:text="#{admin.interventions.vide}">
         Aucune intervention en cours.
     </p>
+    <p th:if="${interventions.isEmpty() and statut != null}" class="message" th:text="#{admin.interventions.vide.statut}">
+        Aucune intervention dans ce statut.
+    </p>
 
-    <ul class="grille-articles" th:unless="${interventions.isEmpty()}">
-        <li class="carte" th:each="i : ${interventions}">
-            <p class="carte-categorie">
-                <span th:class="'badge badge-' + ${#strings.toLowerCase(i.statut())}"
-                      th:text="#{'admin.historique.statut.' + ${i.statut()}}">Planifiée</span>
-            </p>
-            <h2 th:text="${i.numero()}">INT-2026-0001</h2>
-            <p>
-                <strong th:if="${i.membreNom() != null}" th:text="${i.membreNom()}">Marie Dupont</strong>
-                <br th:if="${i.membreNom() != null}">
-                <a th:if="${i.membreEmail() != null}"
-                   th:href="'mailto:' + ${i.membreEmail()}"
-                   th:text="${i.membreEmail()}">marie@exemple.be</a>
-            </p>
-            <p th:text="${i.vehicule()}">VW Golf (1-ABC-123)</p>
-            <!--/* L'origine se lit sur l'intervention, pas sur la présence d'un membre : une
-                 intervention née d'une commande, ou entrée directement, a aussi un titulaire. */-->
-            <p th:if="${i.rdvNumero() != null}" th:text="#{admin.interventions.rdv(${i.rdvNumero()})}">
-                RDV : RDV-2026-0001
-            </p>
-            <p th:if="${i.commandeNumero() != null}" th:text="#{admin.interventions.commande(${i.commandeNumero()})}">
-                Commande : CMD-2026-0001
-            </p>
-            <p th:if="${i.rdvNumero() == null and i.commandeNumero() == null}">
-                <em th:text="#{admin.interventions.entree-directe}">Entrée directe</em>
-            </p>
-            <p th:text="#{admin.interventions.total(${i.totalTvac()})}">Total : 49,00 €</p>
+    <!--/* Une ligne par intervention, ses actions au bout de la ligne : le garage compare les
+         dossiers d'un coup d'oeil, ce qu'une grille de cartes ne permettait pas. L'origine se lit
+         sur l'intervention, pas sur la présence d'un membre : une intervention née d'une
+         commande, ou entrée directement, a aussi un titulaire. Chaque numéro mène à la page de
+         son objet (règle 10). La liste est rangée par date d'ouverture, la plus récente
+         d'abord : la date est affichée, les numéros ne suivant pas toujours cet ordre. */-->
+    <div class="defilement" th:unless="${interventions.isEmpty()}" tabindex="0" role="region"
+         aria-labelledby="legende-admin-interventions">
+        <table class="tableau">
+            <caption id="legende-admin-interventions" th:text="#{admin.interventions.legende}">
+                Interventions, de la plus récente à la plus ancienne.</caption>
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{admin.rdv.colonne.numero}">Numéro</th>
+                <th scope="col" th:text="#{admin.rdv.colonne.statut}">Statut</th>
+                <th scope="col" th:text="#{admin.rdv.colonne.membre}">Membre</th>
+                <th scope="col" th:text="#{admin.rdv.colonne.vehicule}">Véhicule</th>
+                <th scope="col" th:text="#{admin.interventions.colonne.ouvert}">Ouvert le</th>
+                <th scope="col" th:text="#{admin.interventions.colonne.origine}">Origine</th>
+                <th scope="col" th:text="#{admin.interventions.colonne.total}">Total TVAC</th>
+                <th scope="col" th:text="#{admin.liste.colonne.actions}">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="i : ${interventions}">
+                <td><a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}"
+                       th:utext="${identifiants.html(i.numero())}">INT-2026-0001</a></td>
+                <td><span th:replace="~{fragments/statut :: badge(${i.statut()}, #{'admin.historique.statut.' + ${i.statut()}})}">
+                    Planifiée</span></td>
+                <td>
+                    <span th:if="${i.membreNom() != null}" th:text="${i.membreNom()}">Marie Dupont</span>
+                    <br th:if="${i.membreNom() != null and i.membreEmail() != null}">
+                    <a th:if="${i.membreEmail() != null}" th:href="'mailto:' + ${i.membreEmail()}"
+                       th:text="${i.membreEmail()}">marie@exemple.be</a>
+                </td>
+                <td th:utext="${identifiants.html(i.vehicule())}">VW Golf (1-ABC-123)</td>
+                <td class="chiffres" th:text="${i.ouvertLe() != null} ? ${#temporals.format(i.ouvertLe(), 'dd/MM/yyyy HH:mm')} : ''">
+                    04/12/2026 10:15</td>
+                <td>
+                    <a th:if="${i.rdvNumero() != null}" th:href="@{/admin/rendez-vous/{ref}(ref=${i.rdvReference()})}"
+                       th:utext="${identifiants.html(#messages.msg('admin.interventions.rdv', i.rdvNumero()))}">RDV : RDV-2026-0001</a>
+                    <br th:if="${i.rdvNumero() != null and i.commandeNumero() != null}">
+                    <a th:if="${i.commandeNumero() != null}" th:href="@{/admin/commandes/{ref}(ref=${i.commandeReference()})}"
+                       th:utext="${identifiants.html(#messages.msg('admin.interventions.commande', i.commandeNumero()))}">Commande : CMD-2026-0001</a>
+                    <em th:if="${i.rdvNumero() == null and i.commandeNumero() == null}"
+                        th:text="#{admin.interventions.entree-directe}">Entrée directe</em>
+                </td>
+                <td class="chiffres" th:text="${i.totalTvac()}">49,00 €</td>
+                <td><a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}"
+                       th:aria-label="#{admin.interventions.detail.aria(${i.numero()})}"
+                       th:text="#{admin.interventions.detail}">Détail</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <nav th:replace="~{fragments/pagination :: liensCalcules(${pagination})}"></nav>
 
-            <div class="carte-actions">
-                <a th:href="@{/admin/interventions/{ref}(ref=${i.reference()})}"
-                   class="lien-bouton" th:text="#{admin.interventions.detail}">Détail</a>
-            </div>
-        </li>
-    </ul>
-
-    <p><a th:href="@{/mon-compte}" th:text="#{erreur.retour-compte}">Retour à mon compte</a></p>
 </main>
 
 <div th:replace="~{fragments/pied :: pied}"></div>

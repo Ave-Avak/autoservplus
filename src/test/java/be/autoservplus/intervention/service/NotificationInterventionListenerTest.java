@@ -47,13 +47,14 @@ class NotificationInterventionListenerTest {
     @Mock private FactureRepository factures;
     @Mock private InterventionRepository interventions;
     @Mock private ServiceCourriel courriel;
+    @Mock private DocumentClotureService documents;
 
     private NotificationInterventionListener listener;
     private Intervention intervention;
 
     @BeforeEach
     void setUp() {
-        listener = new NotificationInterventionListener(interventions, factures, courriel);
+        listener = new NotificationInterventionListener(interventions, factures, courriel, documents);
 
         Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);
@@ -85,6 +86,42 @@ class NotificationInterventionListenerTest {
     }
 
     @Test
+    @DisplayName("le document de fin de travaux part en pièce jointe, avec le chemin du suivi")
+    void documentJoint() {
+        UUID ref = intervention.getReference();
+        when(interventions.findByReference(ref)).thenReturn(Optional.of(intervention));
+        when(documents.de(intervention)).thenReturn(Optional.of(
+                new DocumentClotureService.DocumentRemis("fin-de-travaux-INT-2026-0001.pdf", new byte[]{1, 2, 3})));
+
+        listener.surInterventionTerminee(new InterventionTermineeEvent(ref));
+
+        ArgumentCaptor<DetailsInterventionTerminee> captor =
+                ArgumentCaptor.forClass(DetailsInterventionTerminee.class);
+        verify(courriel).envoyerInterventionTerminee(captor.capture());
+        assertThat(captor.getValue().documentFinDeTravaux().nomFichier())
+                .isEqualTo("fin-de-travaux-INT-2026-0001.pdf");
+        assertThat(captor.getValue().documentFinDeTravaux().typeMime()).isEqualTo("application/pdf");
+        assertThat(captor.getValue().documentFinDeTravaux().contenu()).containsExactly(1, 2, 3);
+        assertThat(captor.getValue().cheminSuivi()).isEqualTo("/mes-interventions/" + ref);
+    }
+
+    @Test
+    @DisplayName("document qui ne se compose pas : le courriel part quand même, sans pièce jointe")
+    void documentEnPanne() {
+        UUID ref = intervention.getReference();
+        when(interventions.findByReference(ref)).thenReturn(Optional.of(intervention));
+        when(documents.de(intervention)).thenThrow(new IllegalStateException("composition impossible"));
+
+        listener.surInterventionTerminee(new InterventionTermineeEvent(ref));
+
+        ArgumentCaptor<DetailsInterventionTerminee> captor =
+                ArgumentCaptor.forClass(DetailsInterventionTerminee.class);
+        verify(courriel).envoyerInterventionTerminee(captor.capture());
+        assertThat(captor.getValue().documentFinDeTravaux()).isNull();
+        assertThat(captor.getValue().adresseEmail()).isEqualTo("marie@exemple.be");
+    }
+
+    @Test
     @DisplayName("reference introuvable apres commit : journalise, aucun courriel, aucune exception")
     void referenceIntrouvableAbsorbee() {
         UUID ref = UUID.randomUUID();
@@ -99,10 +136,10 @@ class NotificationInterventionListenerTest {
     @Test
     @DisplayName("intervention sans titulaire (entree directe) : aucun membre a prevenir")
     void sansRdvAucunCourriel() {
-        // Entree directe au garage : ni rendez-vous ni commande, donc aucun titulaire.
+        // Entrée directe au garage : ni rendez-vous ni commande, donc aucun titulaire.
         // Depuis F12-b le listener interroge titulaire() et non getRdv() : une
-        // intervention nee d une commande de services a bien un membre a prevenir,
-        // meme sans rendez-vous.
+        // intervention née d'une commande de services a bien un membre à prévenir,
+        // même sans rendez-vous.
         Intervention sansRdv = mock(Intervention.class);
         when(sansRdv.titulaire()).thenReturn(null);
         UUID ref = UUID.randomUUID();
@@ -115,7 +152,7 @@ class NotificationInterventionListenerTest {
     }
 
     @Test
-    @DisplayName("une exception du fournisseur mail est avalee : la cloture committee ne retombe pas en erreur")
+    @DisplayName("un courriel de clôture qui ne se rédige pas : la clôture validée ne retombe pas en erreur")
     void exceptionDuCourrielAbsorbee() {
         UUID ref = intervention.getReference();
         when(interventions.findByReference(ref)).thenReturn(Optional.of(intervention));

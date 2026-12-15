@@ -49,10 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Rendu Thymeleaf des trois templates admin contre le contexte Spring Boot complet.
  *
- * <p>Complementaire de {@code AdminRdvControllerTest} qui vit dans un slice
+ * <p>Complémentaire de {@code AdminRdvControllerTest} qui vit dans un slice
  * @WebMvcTest sans templates. Ici on charge le vrai moteur Thymeleaf : une erreur
- * de parsing, un accesseur de record oublie ou un attribut de modele mal nomme
- * font echouer le test au premier rendu, plutot qu au premier clic en prod.</p>
+ * de parsing, un accesseur de record oublié ou un attribut de modèle mal nommé
+ * font échouer le test au premier rendu, plutôt qu'au premier clic en prod.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -125,7 +125,11 @@ class AdminRdvTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Administration des rendez-vous")))
                 .andExpect(content().string(containsString("Demandes en attente")))
-                .andExpect(content().string(containsString("Rendez-vous du jour à traiter")));
+                .andExpect(content().string(containsString("Rendez-vous du jour à traiter")))
+                // Une ligne par demande, le montant sous un en-tête qui dit s'il est TVA comprise.
+                .andExpect(content().string(containsString("<caption id=\"legende-en-attente\"")))
+                .andExpect(content().string(containsString(">Montant TVAC</th>")))
+                .andExpect(content().string(containsString("/admin/rendez-vous/" + reference + "/confirmer")));
     }
 
     @Test
@@ -193,6 +197,44 @@ class AdminRdvTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("La date de fin précède la date de début.")))
                 .andExpect(content().string(not(containsString("RDV-TPL-0001"))));
+    }
+
+    @Test
+    @DisplayName("agenda et fiche : l'auteur de chaque annulation, traduit depuis son origine (V1002)")
+    void auteurDesAnnulations() throws Exception {
+        Utilisateur marie = utilisateurs.findByEmail("marie@exemple.be").orElseThrow();
+        Vehicule golf = vehicules.findByMembre("marie@exemple.be").getFirst();
+        PosteAtelier pont = postes.findAll().stream()
+                .filter(p -> "Pont de test".equals(p.getLibelle())).findFirst().orElseThrow();
+        Prestation vidange = prestations.findAll().stream()
+                .filter(p -> "IT-TPL-VID".equals(p.getCode())).findFirst().orElseThrow();
+        Rdv parLeMembre = new Rdv("RDV-TPL-0011", marie, golf, pont,
+                JOUR_A_VENIR.atTime(13, 0).atZone(BRUXELLES).toInstant(), Duration.ofMinutes(30), List.of(vidange), null);
+        parLeMembre.annulerParLeMembre(INSTANT_FIGE, Duration.ofHours(24));
+        Rdv parLeGarage = new Rdv("RDV-TPL-0012", marie, golf, pont,
+                JOUR_A_VENIR.atTime(14, 0).atZone(BRUXELLES).toInstant(), Duration.ofMinutes(30), List.of(vidange), null);
+        parLeGarage.annulerParLeGarage("Pont en panne", INSTANT_FIGE);
+        Rdv compteSupprime = new Rdv("RDV-TPL-0013", marie, golf, pont,
+                JOUR_A_VENIR.atTime(15, 0).atZone(BRUXELLES).toInstant(), Duration.ofMinutes(30), List.of(vidange), null);
+        compteSupprime.annulerALaSuppressionDuCompte(INSTANT_FIGE);
+        rdvs.saveAndFlush(parLeMembre);
+        rdvs.saveAndFlush(parLeGarage);
+        UUID supprime = rdvs.saveAndFlush(compteSupprime).getReference();
+
+        String jour = JOUR_A_VENIR.toString();
+        mvc.perform(get("/admin/rendez-vous/agenda").param("du", jour).param("au", jour).locale(Locale.FRENCH))
+                .andExpect(content().string(containsString("Annulé par le client")))
+                .andExpect(content().string(containsString("Annulé par le garage")))
+                .andExpect(content().string(containsString("Annulé : compte supprimé par le client")));
+        mvc.perform(get("/admin/rendez-vous/agenda").param("du", jour).param("au", jour).locale(Locale.forLanguageTag("nl")))
+                .andExpect(content().string(containsString("Geannuleerd: account verwijderd door de klant")));
+        mvc.perform(get("/admin/rendez-vous/agenda").param("du", jour).param("au", jour).locale(Locale.ENGLISH))
+                .andExpect(content().string(containsString("Cancelled: account deleted by the customer")));
+        mvc.perform(get("/admin/rendez-vous/{ref}", supprime).locale(Locale.FRENCH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Annulé : compte supprimé par le client")));
+        assertThat(rdvs.findByReference(supprime).orElseThrow().getOrigineAnnulation())
+                .isEqualTo(OrigineAnnulation.SUPPRESSION_COMPTE);
     }
 
     @Test

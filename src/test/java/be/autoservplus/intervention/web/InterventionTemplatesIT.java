@@ -32,9 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,8 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Rendu du template membre intervention/suivi.html et de son fragment blocStatut
- * contre le contexte Spring complet. Detecte un accesseur manque, un typo dans
- * une expression ou une reference de fragment cassee au build, pas au premier
+ * contre le contexte Spring complet. Détecte un accesseur manquant, un typo dans
+ * une expression ou une référence de fragment cassée au build, pas au premier
  * clic membre.
  */
 @SpringBootTest
@@ -76,7 +78,10 @@ class InterventionTemplatesIT extends SocleIntegration {
     void setUp() {
         Utilisateur marie = utilisateurs.save(new Utilisateur(
                 "marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE));
-        Vehicule golf = vehicules.save(new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL));
+        Vehicule vehicule = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+        // La clôture fige le numéro de châssis du véhicule : il doit en avoir un.
+        vehicule.setNumeroChassis("WVWZZZ1KZAW000001");
+        Vehicule golf = vehicules.save(vehicule);
         Categorie entretien = categories.save(new Categorie("IT-SUIVI", "Entretien", TypeCategorie.SERVICE));
         Prestation vidange = prestations.save(new Prestation(entretien, "IT-SUIVI-VID", "Vidange", new BigDecimal("49.00"), 30));
         PosteAtelier pont = postes.save(new PosteAtelier("Pont de test suivi"));
@@ -93,7 +98,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /mes-interventions/{ref} rend la page complete de suivi")
     void pageComplete() throws Exception {
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux prévus")))
                 .andExpect(content().string(containsString("Vidange")))
@@ -103,10 +108,10 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /mes-interventions/{ref}/statut rend le fragment isole (pas de <html>)")
     void fragmentStatutIsole() throws Exception {
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("badge")))
-                // Le fragment n est pas une page complete : pas de <html> ni de <header>.
+                // Le fragment n'est pas une page complète : pas de <html> ni de <header>.
                 .andExpect(content().string(not(containsString("<html"))))
                 .andExpect(content().string(not(containsString("<header"))));
     }
@@ -114,17 +119,17 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("intervention terminee : le fragment n'inclut plus hx-trigger (polling arrete)")
     void pollingArreteEnTerminee() throws Exception {
-        // Amener l intervention en TERMINEE via l API domaine (l orphaned Rdv est
-        // conserve, le seul champ qui change est le statut).
+        // Amener l'intervention en TERMINEE via l'API domaine (l'orphaned Rdv est
+        // conservé, le seul champ qui change est le statut).
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
-        it.terminer(java.time.Instant.parse("2026-12-01T10:00:00Z"));
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
+        it.terminer(Instant.parse("2026-12-01T10:00:00Z"), 120_000);
         interventions.saveAndFlush(it);
 
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Statut affiche mais pas de trigger de polling : Thymeleaf omet
-                // les attributs a valeur null.
+                // Statut affiché mais pas de trigger de polling : Thymeleaf omet
+                // les attributs à valeur null.
                 .andExpect(content().string(containsString("badge")))
                 .andExpect(content().string(not(containsString("hx-trigger"))))
                 .andExpect(content().string(not(containsString("hx-get"))));
@@ -147,7 +152,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     void entreeDirecteSuivi() throws Exception {
         detacherDuRendezVous();
 
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Vidange")));
     }
@@ -158,7 +163,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         provoquerDepassement();
         detacherDuRendezVous();
 
-        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux supplémentaires à valider")))
                 // 49,00 et 89,00 hors TVA, soit 166,98 à payer, TVA comprise.
@@ -188,7 +193,7 @@ class InterventionTemplatesIT extends SocleIntegration {
         detacherDuRendezVous();
         jdbc.update("UPDATE vehicule SET deleted_at = now() WHERE plaque = '1-ABC-123'");
 
-        int statut = mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        int statut = mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andReturn().getResponse().getStatus();
 
         assertThat(statut).isIn(200, 404);
@@ -203,18 +208,18 @@ class InterventionTemplatesIT extends SocleIntegration {
         mvc.perform(get("/mes-interventions/{ref}", reference)).andExpect(status().isNotFound());
     }
 
-    // --- RM-15 : encart de validation et ecran de decision ---------------------------
+    // --- RM-15 : encart de validation et écran de décision ---------------------------
 
     /**
-     * Amene l intervention au-dela du seuil : devis initial 49,00 € HTVA, seuil a
-     * 53,90 €, on ajoute 89,00 €. L entite bascule d elle-meme.
+     * Amène l'intervention au-delà du seuil : devis initial 49,00 € HTVA, seuil à
+     * 53,90 €, on ajoute 89,00 €. L'entité bascule d'elle-même.
      */
     private void provoquerDepassement() {
         Prestation plaquettes = prestations.save(new Prestation(
                 categories.findAll().get(0), "IT-SUIVI-FRE", "Plaquettes avant",
                 new BigDecimal("89.00"), 60));
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         it.ajouterLigneMainOeuvre(plaquettes, BigDecimal.valueOf(1),
                 plaquettes.getPrixHtva(), plaquettes.getTauxTva());
         interventions.saveAndFlush(it);
@@ -225,11 +230,11 @@ class InterventionTemplatesIT extends SocleIntegration {
     void encartValidationDansLeFragment() throws Exception {
         provoquerDepassement();
 
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Validation requise")))
                 .andExpect(content().string(containsString("/validation")))
-                // RM-16 : le badge continue d'afficher le percu, pas le statut technique.
+                // RM-16 : le badge continue d'afficher le perçu, pas le statut technique.
                 .andExpect(content().string(containsString(">En cours<")))
                 .andExpect(content().string(not(containsString("ATTENTE_VALIDATION_MEMBRE"))));
     }
@@ -239,13 +244,20 @@ class InterventionTemplatesIT extends SocleIntegration {
     void ecranValidation() throws Exception {
         provoquerDepassement();
 
-        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Travaux supplémentaires à valider")))
                 .andExpect(content().string(containsString("Plaquettes avant")))
-                // C'est la seule vue membre qui expose un prix a la ligne : sans lui,
+                // C'est la seule vue membre qui expose un prix à la ligne : sans lui,
                 // l'accord ne serait pas eclaire.
                 .andExpect(content().string(containsString("89,00")))
+                // Prix annoncés TVA comprise, hors TVA en regard : ligne 107,69, devis initial
+                // 59,29, montant à payer 166,98.
+                .andExpect(content().string(containsString("Montant TVA comprise")))
+                .andExpect(content().string(containsString("107,69")))
+                .andExpect(content().string(containsString("59,29")))
+                .andExpect(content().string(containsString("166,98")))
+                .andExpect(content().string(not(containsString("Montants hors TVA"))))
                 .andExpect(content().string(containsString("J&#39;accepte ces travaux")))
                 .andExpect(content().string(containsString("Je refuse")));
     }
@@ -253,7 +265,7 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("GET /validation hors depassement : 404, pas d'ecran de decision vide")
     void ecranValidationHorsDepassement() throws Exception {
-        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/validation", reference).locale(Locale.FRENCH))
                 .andExpect(status().isNotFound());
     }
 
@@ -262,36 +274,36 @@ class InterventionTemplatesIT extends SocleIntegration {
     void ligneEnAttenteHorsSuivi() throws Exception {
         provoquerDepassement();
 
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Vidange")))
-                // Tant que le membre n'a pas repondu, la ligne n'est ni due ni prevue :
-                // elle vit sur l'ecran de validation, pas dans le recapitulatif.
+                // Tant que le membre n'a pas répondu, la ligne n'est ni due ni prévue :
+                // elle vit sur l'écran de validation, pas dans le récapitulatif.
                 .andExpect(content().string(not(containsString("<td>Plaquettes avant</td>"))))
                 .andExpect(content().string(containsString("59,29")));
     }
 
-    // --- F17 : chronologie horodatee des changements de statut ------------------------
+    // --- F17 : chronologie horodatée des changements de statut ------------------------
 
     @Test
     @DisplayName("F17 : la chronologie s'affiche en percu, les transitions internes fusionnees (RM-16)")
     void chronologieVisibleEnPercu() throws Exception {
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        java.time.Instant t0 = java.time.Instant.parse("2026-12-01T08:00:00Z");
+        Instant t0 = Instant.parse("2026-12-01T08:00:00Z");
         historiques.save(new HistoriqueStatutIntervention(it, null,
                 StatutIntervention.PLANIFIEE, t0, null, null));
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.PLANIFIEE,
                 StatutIntervention.EN_COURS, t0.plusSeconds(3600), null, null));
-        // Suspension : percue « En cours » comme l entree precedente, elle ne doit
-        // produire aucune etape supplementaire dans la chronologie du membre.
+        // Suspension : perçue « En cours » comme l'entrée précédente, elle ne doit
+        // produire aucune étape supplémentaire dans la chronologie du membre.
         historiques.save(new HistoriqueStatutIntervention(it, StatutIntervention.EN_COURS,
                 StatutIntervention.SUSPENDUE, t0.plusSeconds(7200), null, null));
 
-        mvc.perform(get("/mes-interventions/{ref}", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Titre et libelles resolus par le MessageSource (cles i18n, locale fr).
+                // Titre et libellés résolus par le MessageSource (clés i18n, locale fr).
                 .andExpect(content().string(containsString("Chronologie")))
-                // 08:00Z le 1er decembre = 09:00 a Bruxelles. Date pre-formatee cote DTO.
+                // 08:00Z le 1er décembre = 09:00 à Bruxelles. Date pré-formatée côté DTO.
                 .andExpect(content().string(containsString("Mardi 1 décembre 2026 09:00")))
                 .andExpect(content().string(containsString("En attente")))
                 .andExpect(content().string(containsString("En cours")))
@@ -302,20 +314,20 @@ class InterventionTemplatesIT extends SocleIntegration {
     @Test
     @DisplayName("intervention SUSPENDUE : le membre voit « En cours » (projection RM-16), pas « Suspendue »")
     void statutPercuMasqueLaSuspension() throws Exception {
-        // Amener l intervention en SUSPENDUE : PLANIFIEE -> EN_COURS -> SUSPENDUE.
+        // Amener l'intervention en SUSPENDUE : PLANIFIEE -> EN_COURS -> SUSPENDUE.
         Intervention it = interventions.findByReference(reference).orElseThrow();
-        it.demarrer(java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        it.demarrer(Instant.parse("2026-12-01T09:00:00Z"));
         it.suspendre();
         interventions.saveAndFlush(it);
 
-        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(java.util.Locale.FRENCH))
+        mvc.perform(get("/mes-interventions/{ref}/statut", reference).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                // Le texte affiche est le percu, pas le libelle technique.
+                // Le texte affiché est le perçu, pas le libellé technique.
                 .andExpect(content().string(containsString(">En cours<")))
-                // Le libelle technique « Suspendue » (majuscule initiale, tel
-                // qu affiche cote admin) ne doit pas apparaitre dans le rendu
-                // membre. La classe CSS badge-suspendue reste presente en
-                // minuscule (invisible, utile au styling) : c est acceptable.
+                // Le libellé technique « Suspendue » (majuscule initiale, tel
+                // qu'affiche côté admin) ne doit pas apparaître dans le rendu
+                // membre. La classe CSS badge-suspendue reste présente en
+                // minuscule (invisible, utile au styling) : c'est acceptable.
                 .andExpect(content().string(not(containsString("Suspendue"))));
     }
 }

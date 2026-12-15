@@ -22,15 +22,15 @@ import java.util.Base64;
 import java.util.UUID;
 
 /**
- * Pouvoirs du super-administrateur sur les comptes du back-office (CdC 5.2.3) : creer un
- * administrateur, lui renvoyer son lien, reinitialiser un second facteur.
+ * Pouvoirs du super-administrateur sur les comptes du back-office (CdC 5.2.3) : créer un
+ * administrateur, lui renvoyer son lien, réinitialiser un second facteur.
  *
- * <p><b>Aucun mot de passe ne transite par courriel.</b> Le compte nait avec l empreinte
- * d un secret aleatoire aussitot jete, le patron de l anonymisation : la colonne est
- * NOT NULL et la verification passe par l encodeur, une valeur hors format echouerait
- * sur une exception au lieu d un refus. Le titulaire choisit le sien en suivant un lien
- * a usage unique. Un mot de passe envoye par courriel resterait lisible dans une boite de
- * reception pendant des annees. Un lien consomme ne vaut plus rien.</p>
+ * <p><b>Aucun mot de passe ne transite par courriel.</b> Le compte naît avec l'empreinte
+ * d'un secret aléatoire aussitôt jeté, le patron de l'anonymisation : la colonne est
+ * NOT NULL et la vérification passe par l'encodeur, une valeur hors format échouerait
+ * sur une exception au lieu d'un refus. Le titulaire choisit le sien en suivant un lien
+ * à usage unique. Un mot de passe envoyé par courriel resterait lisible dans une boîte de
+ * réception pendant des années. Un lien consomme ne vaut plus rien.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -68,11 +68,11 @@ public class ComptesAdministrateursService {
     }
 
     /**
-     * Cree un administrateur sans mot de passe utilisable et lui envoie son lien.
+     * Crée un administrateur sans mot de passe utilisable et lui envoie son lien.
      *
-     * <p>Le compte reste {@code EN_ATTENTE_VALIDATION}, donc refuse a la connexion, tant
-     * que le lien n a pas ete suivi. Le changement impose est arme des maintenant :
-     * meme si un mot de passe lui etait pose par un autre chemin, il ne serait pas le
+     * <p>Le compte reste {@code EN_ATTENTE_VALIDATION}, donc refusé à la connexion, tant
+     * que le lien n'a pas été suivi. Le changement imposé est armé dès maintenant :
+     * même si un mot de passe lui était posé par un autre chemin, il ne serait pas le
      * sien.</p>
      */
     @Transactional
@@ -80,8 +80,8 @@ public class ComptesAdministrateursService {
         Utilisateur auteur = exigerAuteur();
         String adresse = AdresseCourriel.normaliser(email);
         if (utilisateurs.existsByEmail(adresse)) {
-            // Le super-administrateur peut apprendre qu une adresse est prise : il n est
-            // pas l anonyme que la neutralite des formulaires publics protege.
+            // Le super-administrateur peut apprendre qu'une adresse est prise : il n'est
+            // pas l'anonyme que la neutralité des formulaires publics protège.
             throw new RefusTraduit("admin.administrateurs.erreur.adresse-prise",
                     "Un compte utilise deja cette adresse.");
         }
@@ -110,7 +110,7 @@ public class ComptesAdministrateursService {
         return administrateur;
     }
 
-    /** Renvoie le lien : le nouveau jeton remplace l ancien, qui cesse aussitot de valoir. */
+    /** Renvoie le lien : le nouveau jeton remplace l'ancien, qui cesse aussitôt de valoir. */
     @Transactional
     public void renvoyerLienDefinition(UUID reference) {
         Utilisateur auteur = exigerAuteur();
@@ -127,13 +127,13 @@ public class ComptesAdministrateursService {
     }
 
     /**
-     * Retire le second facteur d un compte qui a perdu son telephone et ses codes.
+     * Retire le second facteur d'un compte qui a perdu son téléphone et ses codes.
      *
      * <p>Toutes les sessions du compte tombent, et le titulaire est averti : une
-     * reinitialisation demandee par un usurpateur doit se voir. Pour un compte du
-     * back-office, la connexion suivante impose un nouvel enrolement.</p>
+     * réinitialisation demandée par un usurpateur doit se voir. Pour un compte du
+     * back-office, la connexion suivante impose un nouvel enrôlement.</p>
      *
-     * <p>Le delai de 48 h que la Strategie (§17.4.3) prevoit avant qu une reinitialisation
+     * <p>Le délai de 48 h que la Stratégie (§17.4.3) prévoit avant qu'une réinitialisation
      * prenne effet n'est pas implémenté. Il supposerait une réinitialisation en attente, une
      * tâche planifiée qui l'applique et un moyen pour le titulaire de l'annuler. En V1, la
      * trace au journal, la coupure des sessions et l'avis au titulaire en tiennent lieu.</p>
@@ -143,7 +143,7 @@ public class ComptesAdministrateursService {
         Utilisateur auteur = exigerAuteur();
         Utilisateur cible = parReference(reference);
         if (auteur.getId().equals(cible.getId())) {
-            // Son propre second facteur se retire depuis son profil, apres mot de passe
+            // Son propre second facteur se retire depuis son profil, après mot de passe
             // et code. Le permettre ici en ferait un raccourci sans ces deux gardes.
             throw new RefusTraduit("admin.compte.mfa.erreur.soi-meme",
                     "Vous ne pouvez pas reinitialiser votre propre second facteur.");

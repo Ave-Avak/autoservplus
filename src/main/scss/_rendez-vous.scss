@@ -1,0 +1,434 @@
+// Prise, liste, détail et déplacement d'un rendez-vous par le membre.
+
+// Le formulaire de rendez-vous liste des prestations avec leur prix et une grille
+// d'heures : la colonne de 36 rem couperait chaque libellé en deux lignes.
+.page-formulaire--large {
+  max-width: 48rem;
+}
+
+// Sections repliables des catégories (Accordion de Bootstrap). Le bouton porte le libellé et
+// le nombre de cases cochées : une section refermée dit encore ce qu'elle contient de choisi.
+.categories-prestations {
+  margin-bottom: 1rem;
+}
+
+.groupe-prestations__titre {
+  font-weight: 600;
+}
+
+.groupe-prestations__compte {
+  margin-inline-start: .75rem;
+  color: $gray-700;
+  font-size: .9375rem;
+  white-space: nowrap;
+}
+
+// La liste remet à zéro ses marges plus bas : celles du corps de la section sont reposées.
+.groupe-prestations__liste.accordion-body {
+  padding: 0 1.25rem;
+}
+
+// Sans script, Bootstrap ne peut rien ouvrir : toutes les sections restent dépliées et le
+// formulaire se remplit comme avant.
+@media (scripting: none) {
+  .categories-prestations .collapse:not(.show) {
+    display: block;
+  }
+
+  .categories-prestations .accordion-button::after {
+    display: none;
+  }
+}
+
+.resume-choix {
+  margin-bottom: 1rem;
+}
+
+.resume-choix__titre {
+  margin-bottom: .25rem;
+  font-weight: 600;
+}
+
+.resume-choix__liste {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.groupe-prestations__titre {
+  margin-bottom: .5rem;
+  color: $gray-800;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.groupe-prestations__liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prestation-rdv {
+  padding-block: .5rem;
+  border-top: 1px solid $gray-200;
+
+  .form-check {
+    min-height: 2.75rem;
+    margin-bottom: 0;
+  }
+
+  .form-check-input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: .125rem;
+  }
+
+  .choix-pieces {
+    margin: .5rem 0 .25rem 1.75rem;
+  }
+
+  // Le choix des pièces ne compte que pour une prestation cochée : il n'apparaît qu'avec elle.
+  &:has(> .form-check > .form-check-input:not(:checked)) > .choix-pieces {
+    display: none;
+  }
+}
+
+.prestation-rdv__nom {
+  display: block;
+  color: $gray-900;
+  font-weight: 600;
+}
+
+.prestation-rdv__detail {
+  display: block;
+  color: $gray-600;
+  font-size: .9375rem;
+}
+
+.champ-date {
+  max-width: 14rem;
+}
+
+// Fragment des heures, partagé avec le déplacement au back-office, qui garde l'ancienne
+// feuille : ses classes gardent leur nom et prennent ici l'apparence du site. Le bouton
+// radio reste dans le document, masqué derrière son libellé, pour que le clavier passe
+// d'une heure à l'autre par les flèches comme dans tout groupe radio.
+#creneaux {
+  .aide {
+    color: $gray-600;
+  }
+
+  .message {
+    padding: .75rem 1rem;
+    border: 1px solid $gray-200;
+    border-radius: $border-radius;
+    background: $gray-100;
+    color: $gray-800;
+  }
+
+  // Rouge foncé sur rouge pâle : 8,5:1.
+  .message-erreur {
+    border-color: tint-color($danger, 60%);
+    background: tint-color($danger, 90%);
+    color: shade-color($danger, 40%);
+  }
+
+  &.htmx-request {
+    opacity: .5;
+  }
+}
+
+.grille-creneaux {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+  gap: .5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+
+  input[type="radio"] {
+    position: absolute;
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.creneau {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .5rem .375rem;
+  border: 2px solid $gray-300;
+  border-radius: $border-radius;
+  background: $white;
+  color: $gray-900;
+  cursor: pointer;
+
+  // Une heure coupée après le tiret se lisait comme deux heures. La marge latérale réduite
+  // laisse « 09:00 - 09:30 » tenir sur une ligne dans la colonne la plus étroite, à 320 px.
+  .chiffres {
+    white-space: nowrap;
+  }
+
+  small {
+    color: $gray-600;
+  }
+
+  &:hover {
+    border-color: $marine;
+  }
+
+  // Le choix se lit au fond, blanc sur marine (11,6:1), et à la graisse, pas à la couleur seule.
+  &:has(input:checked) {
+    border-color: $marine;
+    background: $marine;
+    color: $white;
+    font-weight: 700;
+
+    small {
+      color: $white;
+    }
+  }
+
+  &:has(input:focus-visible) {
+    outline: 3px solid $orange-action;
+    outline-offset: 2px;
+  }
+}
+
+// Jours réservables : même dessin que les heures. Un seul groupe radio natif, les
+// semaines n'en sont que des titres, et le bouton reste dans le document, masqué derrière
+// son libellé, pour que les flèches passent d'un jour à l'autre.
+.jours-reservables {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.jours-reservables__legende {
+  margin-bottom: .25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.jours-reservables__plus {
+  margin-top: .75rem;
+
+  summary {
+    color: $marine;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+.jours-reservables__semaine {
+  margin: .75rem 0 .35rem;
+  color: $gray-700;
+  font-weight: 600;
+}
+
+// Colonnes de 7,5rem au moins : « mar. 22 déc. » tient sur une ligne avec sa marge, deux
+// jours par ligne à 320 px. À 6,5rem, le mois passait à la ligne à 1280 px.
+.jours-reservables__liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jour-reservable {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .5rem;
+  border: 2px solid $gray-300;
+  border-radius: $border-radius;
+  background: $white;
+  color: $gray-900;
+  text-align: center;
+  cursor: pointer;
+
+  > span {
+    white-space: nowrap;
+  }
+
+  input[type="radio"] {
+    position: absolute;
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+
+  &:hover {
+    border-color: $marine;
+  }
+
+  // Comme une heure choisie : blanc sur marine (11,6:1) et graisse, pas la couleur seule.
+  &:has(input:checked) {
+    border-color: $marine;
+    background: $marine;
+    color: $white;
+    font-weight: 700;
+  }
+
+  &:has(input:focus-visible) {
+    outline: 3px solid $orange-action;
+    outline-offset: 2px;
+  }
+}
+
+// Liste des rendez-vous : une carte par rendez-vous, le jour et l'heure en titre.
+.liste-rdv {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.carte-rdv {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  padding: 1.25rem;
+  border: 1px solid $gray-200;
+  border-radius: $border-radius;
+  background: $white;
+}
+
+// La date, puis le badge de l'état dessous, à gauche : sa place ne dépend plus de la
+// longueur de la date ni de la largeur de l'écran.
+.carte-rdv__tete {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .5rem;
+}
+
+.carte-rdv__quand {
+  margin: 0;
+  font-size: $h5-font-size;
+}
+
+.carte-rdv__heure {
+  display: block;
+  margin-top: .125rem;
+  color: $gray-700;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.carte-rdv__vehicule,
+.carte-rdv__prestations {
+  margin: 0;
+}
+
+.carte-rdv__prestations {
+  color: $gray-600;
+}
+
+.carte-rdv__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  margin-top: auto;
+  padding-top: .5rem;
+
+  a {
+    display: inline-block;
+    padding-block: .5rem;
+    font-weight: 600;
+  }
+}
+
+.page-membre__precedent {
+  margin-bottom: 1rem;
+
+  a {
+    display: inline-block;
+    padding-block: .25rem;
+  }
+}
+
+// Détail d'un rendez-vous : libellé à gauche, valeur à droite à partir de 576 px.
+.fiche-rdv {
+  max-width: 48rem;
+  margin: 0 0 1.5rem;
+  border-top: 1px solid $gray-200;
+
+  > div {
+    display: grid;
+    gap: .25rem 1.5rem;
+    padding-block: .75rem;
+    border-bottom: 1px solid $gray-200;
+
+    @include media-breakpoint-up(sm) {
+      grid-template-columns: 14rem 1fr;
+    }
+  }
+
+  dt {
+    color: $gray-600;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    color: $gray-900;
+  }
+}
+
+.fiche-rdv__prestations {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.fiche-rdv__montant {
+  font-weight: 700;
+}
+
+// Mention du choix des pièces sous une ligne, gris 700 sur blanc : 10,3:1.
+.mention-pieces {
+  display: block;
+  color: $gray-700;
+  font-size: .875rem;
+}
+
+.actions-rdv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  max-width: 48rem;
+
+  form {
+    margin: 0;
+  }
+}
+
+.actions-rdv__agenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  width: 100%;
+  margin: 0;
+
+  .form-text {
+    margin: 0;
+  }
+}
+
+.rdv-actuel {
+  color: $gray-900;
+  font-weight: 600;
+}

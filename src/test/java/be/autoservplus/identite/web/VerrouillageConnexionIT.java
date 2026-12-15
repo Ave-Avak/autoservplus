@@ -29,12 +29,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verrouillage par mot de passe, par le vrai formulaire de connexion, jusqu a la fiche de
- * l exploitant.
+ * Verrouillage par mot de passe, par le vrai formulaire de connexion, jusqu'à la fiche de
+ * l'exploitant.
  *
- * <p>La recette l a montre : le verrouillage existait en base sans apparaitre nulle part.
- * Le test unitaire du service prouvait le compteur, pas que l evenement atteint l ecran.
- * C est ce trajet entier que ce cas tient.</p>
+ * <p>La recette l'a montré : le verrouillage existait en base sans apparaître nulle part.
+ * Le test unitaire du service prouvait le compteur, pas que l'événement atteint l'écran.
+ * C'est ce trajet entier que ce cas tient.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc

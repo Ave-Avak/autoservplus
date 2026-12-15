@@ -1,5 +1,6 @@
 package be.autoservplus.facturation.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -47,13 +49,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Telechargement de la facture de bout en bout (F31) : de l achat au PDF servi,
- * avec archivage reel sur disque et appartenance verifiee.
+ * Téléchargement de la facture de bout en bout (F31) : de l'achat au PDF servi,
+ * avec archivage réel sur disque et appartenance vérifiée.
  *
- * <p>Sans {@code @Transactional} de classe : la facture nait d un listener
- * AFTER_COMMIT, une transaction englobante rollbackee l empecherait d exister.
- * L archive pointe sur un repertoire temporaire, injecte par
- * {@code @DynamicPropertySource} : un test ne doit rien ecrire dans l arborescence
+ * <p>Sans {@code @Transactional} de classe : la facture naît d'un listener
+ * AFTER_COMMIT, une transaction englobante rollbackee l'empêcherait d'exister.
+ * L'archive pointe sur un répertoire temporaire, injecté par
+ * {@code @DynamicPropertySource} : un test ne doit rien écrire dans l'arborescence
  * du projet.</p>
  */
 @SpringBootTest
@@ -99,7 +101,7 @@ class TelechargementFactureIT extends SocleIntegration {
         });
     }
 
-    /** Achete et paie une piece. Retourne la facture emise. */
+    /** Achète et paie une pièce. Retourne la facture émise. */
     private Facture acheterEtPayer() throws Exception {
         Piece piece = transactions.execute(statut -> {
             Piece nouvelle = new Piece(categorie, "IT-DL-" + COMPTEUR.getAndIncrement(),
@@ -113,7 +115,7 @@ class TelechargementFactureIT extends SocleIntegration {
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         UUID referenceCommande = UUID.fromString(
-                redirection.replace("/commande/", "").replace("/confirmation", ""));
+                CommandesDeTest.reference(redirection, jdbc));
 
         String paiement = mvc.perform(post("/commande/{ref}/payer", referenceCommande).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
@@ -154,8 +156,8 @@ class TelechargementFactureIT extends SocleIntegration {
         mvc.perform(get("/factures/{ref}/pdf", facture.getReference()))
                 .andExpect(status().isOk());
 
-        // L exercice se lit sur le numero lui-meme : l archive suit la facture,
-        // le test ne suppose pas l annee courante.
+        // L'exercice se lit sur le numéro lui-même : l'archive suit la facture,
+        // le test ne suppose pas l'année courante.
         String chemin = cheminEnBase(facture);
         assertThat(chemin).isEqualTo("%s/%s.pdf".formatted(
                 facture.getNumero().substring(0, 4), facture.getNumero()));
@@ -168,10 +170,10 @@ class TelechargementFactureIT extends SocleIntegration {
         Facture facture = acheterEtPayer();
         mvc.perform(get("/factures/{ref}/pdf", facture.getReference())).andExpect(status().isOk());
 
-        // Marqueur glisse dans le fichier archive : s il ressort au second appel,
-        // c est bien le fichier conserve qui est servi et non un PDF refabrique.
+        // Marqueur glissé dans le fichier archivé : s'il ressort au second appel,
+        // c'est bien le fichier conservé qui est servi et non un PDF refabriqué.
         Path fichier = archive.resolve(cheminEnBase(facture));
-        byte[] marque = "%PDF-1.4 archive temoin".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] marque = "%PDF-1.4 archive temoin".getBytes(StandardCharsets.UTF_8);
         Files.write(fichier, marque);
 
         byte[] servi = mvc.perform(get("/factures/{ref}/pdf", facture.getReference()))
@@ -192,8 +194,8 @@ class TelechargementFactureIT extends SocleIntegration {
     }
 
     /**
-     * Paul est le principal du test : la facture de Marie est fabriquee directement
-     * en base, l achat passant par des endpoints qui prendraient l identite courante.
+     * Paul est le principal du test : la facture de Marie est fabriquée directement
+     * en base, l'achat passant par des endpoints qui prendraient l'identité courante.
      */
     private Facture factureDeMarie() {
         Utilisateur marie = utilisateurs.findByEmail("marie@exemple.be").orElseThrow();

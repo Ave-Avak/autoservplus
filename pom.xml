@@ -7,25 +7,30 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.3</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
     <groupId>be.autoservplus</groupId>
     <artifactId>autoservplus</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.1.0</version>
     <name>AutoServ+</name>
     <description>Plateforme SaaS de gestion pour garages automobiles independants</description>
 
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <openpdf.version>2.0.3</openpdf.version>
-        <springdoc.version>2.8.6</springdoc.version>
-        <zxing.version>3.5.3</zxing.version>
-        <jacoco.version>0.8.12</jacoco.version>
+        <openpdf.version>2.0.5</openpdf.version>
+        <springdoc.version>2.9.1</springdoc.version>
+        <zxing.version>3.5.4</zxing.version>
+        <bucket4j.version>8.23.0</bucket4j.version>
+        <jacoco.version>0.8.16</jacoco.version>
         <playwright.version>1.65.1</playwright.version>
-        <axe-playwright.version>4.14.0</axe-playwright.version>
+        <axe-playwright.version>4.14.1</axe-playwright.version>
+        <!-- Feuille du site : Bootstrap compilé au build par Dart Sass, sans Node. -->
+        <bootstrap.version>5.3.9</bootstrap.version>
+        <sass-embedded.version>4.7.0</sass-embedded.version>
+        <exec-plugin.version>3.7.0</exec-plugin.version>
         <mockito.agent>
             ${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
         </mockito.agent>
@@ -96,6 +101,12 @@
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
             <version>${zxing.version}</version>
+        </dependency>
+        <!-- Plafonds de requêtes par seau à jetons, en mémoire. Voir SeauxParCle. -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -168,6 +179,21 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Outils du build de la feuille de style, lus par CompilationFeuilleDeStyle.
+             Portée test : ils ne sont ni compilables depuis src/main ni livrés dans
+             l'archive. Le compilateur Dart Sass est embarqué pour chaque système. -->
+        <dependency>
+            <groupId>de.larsgrefer.sass</groupId>
+            <artifactId>sass-embedded-host</artifactId>
+            <version>${sass-embedded.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>bootstrap</artifactId>
+            <version>${bootstrap.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -175,6 +201,50 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- Feuilles du site et du back-office, et script de Bootstrap, produits dans
+                 target/classes avant la copie des ressources. Un programme Java d'un seul
+                 fichier, lancé avec le classpath de test, qui porte le compilateur et le webjar. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>feuille-de-style</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${java.home}/bin/java</executable>
+                            <classpathScope>test</classpathScope>
+                            <arguments>
+                                <argument>-classpath</argument>
+                                <classpath/>
+                                <argument>${project.basedir}/src/build/java/CompilationFeuilleDeStyle.java</argument>
+                                <argument>${project.basedir}/src/main/scss/site.scss</argument>
+                                <argument>${project.build.outputDirectory}/static/css/site.css</argument>
+                                <argument>${bootstrap.version}</argument>
+                                <argument>${project.build.directory}/bootstrap-scss</argument>
+                                <argument>${project.build.outputDirectory}/static/js/bootstrap.bundle.min.js</argument>
+                                <argument>${project.basedir}/src/main/scss/back-office.scss</argument>
+                                <argument>${project.build.outputDirectory}/static/css/back-office.css</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Javadoc générée à la demande (mvnw javadoc:javadoc), hors du build et de la CI.
+                 doclint contrôle tout sauf les absences : la règle du projet écarte la Javadoc
+                 squelette, et une documentation absente n'est pas une documentation fausse. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>3.11.3</version>
+                <configuration>
+                    <doclint>all,-missing</doclint>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

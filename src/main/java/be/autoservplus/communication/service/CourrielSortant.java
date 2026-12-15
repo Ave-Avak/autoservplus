@@ -12,6 +12,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -247,6 +248,23 @@ public class CourrielSortant implements ServiceCourriel {
     }
 
     @Override
+    public void envoyerAbsencePrestationPayee(Utilisateur destinataire, DetailsAbsenceCourriel absence) {
+        Locale langue = langue(destinataire.getLangue());
+        String type = absence.choixEnLigne() ? "absence-payee"
+                : absence.remboursementPossible() ? "absence-payee-2" : "absence-payee-2-sans-remboursement";
+        String corps = corps(type, langue, absence.numeroRdv(),
+                jour(absence.debut(), langue, "EEEE d MMMM yyyy"), absence.vehicule(), absence.numeroCommande(),
+                liens.vers("/commandes/" + absence.referenceCommande()), liens.vers("/mes-messages/nouveau"));
+        if (absence.retractationJusquAu() != null) {
+            corps += "\n\n" + messages.getMessage("courriel.absence-payee.retractation", new Object[]{
+                    jour(absence.retractationJusquAu().atStartOfDay(absence.debut().getZone()), langue,
+                            "d MMMM yyyy")}, langue);
+        }
+        partir(type, destinataire.getEmail(), destinataire.nomComplet(), destinataire.getPrenom(), langue,
+                corps, null);
+    }
+
+    @Override
     public void envoyerAnnulationParLeMembre(Utilisateur destinataire, DetailsRdvCourriel rdv) {
         Locale langue = langue(destinataire.getLangue());
         auCompte("rdv-annule-membre", destinataire, null, rdv.numero(),
@@ -308,8 +326,8 @@ public class CourrielSortant implements ServiceCourriel {
                                                     DetailsDepassementCourriel depassement) {
         auCompte("depassement", destinataire, null, depassement.numeroIntervention(),
                 depassement.vehicule(),
-                depassement.montantInitial(), depassement.montantPropose(),
-                depassement.montantAPayer(),
+                depassement.montantInitial(), depassement.montantInitialHtva(),
+                depassement.montantAPayer(), depassement.montantPropose(),
                 String.join("\n", depassement.lignesEnAttente()),
                 liens.vers(depassement.cheminValidation()));
     }
@@ -321,13 +339,20 @@ public class CourrielSortant implements ServiceCourriel {
                 details.numeroIntervention(), details.libelleVehicule(),
                 details.immatriculation(), liens.vers(details.cheminDepotAvis()));
         if (details.montantFacture() != null) {
-            // Q-H-48 : le montant à régler et le lien de la facture, sans pièce jointe.
+            // Le montant à régler et le lien de la facture, sans pièce jointe.
             corps += "\n\n" + messages.getMessage("courriel.intervention-terminee.facture",
                     new Object[]{details.montantFacture(),
                             liens.vers(details.cheminFacture())}, langue);
         }
+        if (details.documentFinDeTravaux() != null) {
+            // Joint, alors que la facture se lie : ce document doit être remis au client avec
+            // le kilométrage relevé, sans dépendre d'une connexion à son espace. Il ne porte
+            // aucun montant. Le lien vers le suivi le lui redonne s'il perd le message.
+            corps += "\n\n" + messages.getMessage("courriel.intervention-terminee.document",
+                    new Object[]{liens.vers(details.cheminSuivi())}, langue);
+        }
         partir("intervention-terminee", details.adresseEmail(), details.prenom(),
-                details.prenom(), langue, corps, null);
+                details.prenom(), langue, corps, details.documentFinDeTravaux());
     }
 
     // --- vente ----------------------------------------------------------------------
@@ -357,6 +382,10 @@ public class CourrielSortant implements ServiceCourriel {
         for (DetailsConfirmationCommande.LigneCommandee ligne : details.lignes()) {
             commande.add(message(cle + "ligne", langue, ligne.libelle(),
                     String.valueOf(ligne.quantite()), ligne.totalTvac(), ligne.tauxTva()));
+            if (ligne.mentionPieces() != null) {
+                // Sous la ligne, dans la langue du courriel : le libellé figé reste le nom de l'article.
+                commande.add("  " + texte(ligne.mentionPieces(), langue));
+            }
         }
         commande.add(message(cle + "total-htva", langue, details.totalHtva()));
         commande.add(message(cle + "total-tva", langue, details.totalTva()));
@@ -370,7 +399,12 @@ public class CourrielSortant implements ServiceCourriel {
             retrait.add(texte(cle + "retrait.pieces", langue));
         }
         if (details.prestations()) {
-            retrait.add(texte(cle + "retrait.prestations", langue));
+            // La date d'exécution promise (VI.45, § 1er, 7°) sur le support durable, et les pages
+            // désignées par leurs libellés de l'écran.
+            retrait.add(message(cle + "retrait.prestations", langue,
+                    jourLong(details.execution().aPartirDu(), langue),
+                    jourLong(details.execution().auPlusTard(), langue),
+                    texte("compte.rdv.titre", langue), texte("commandes.nav", langue)));
         }
         blocs.add(String.join("\n", retrait));
 
@@ -432,13 +466,29 @@ public class CourrielSortant implements ServiceCourriel {
     @Override
     public void envoyerDecisionRetractation(DetailsRetractationCourriel details) {
         Locale langue = langue(details.langue());
-        String corps = details.acceptee()
-                ? corps("retractation-acceptee", langue, details.numeroCommande(),
-                        details.montantTvac(), details.numeroAvoir())
-                : corps("retractation-refusee", langue, details.numeroCommande(),
-                        details.motifRefus());
+        String corps = !details.acceptee()
+                ? corps("retractation-refusee", langue, details.numeroCommande(), details.motifRefus())
+                : details.parVirement()
+                ? corps("retractation-acceptee-virement", langue, details.numeroCommande(),
+                        details.montantTvac(), details.numeroAvoir(), jourLong(details.virementLe(), langue),
+                        jourLong(details.accordVirementLe(), langue))
+                : corps("retractation-acceptee", langue, details.numeroCommande(),
+                        details.montantTvac(), details.numeroAvoir());
         partir(details.acceptee() ? "retractation-acceptee" : "retractation-refusee",
                 details.adresseEmail(), details.prenom(), details.prenom(), langue, corps, null);
+    }
+
+    @Override
+    public void envoyerCommandeAnnuleeParLeGarage(DetailsRetractationCourriel details) {
+        Locale langue = langue(details.langue());
+        String corps = details.parVirement()
+                ? corps("commande-annulee-garage-virement", langue, details.numeroCommande(), details.montantTvac(),
+                        details.numeroAvoir(), details.motifRefus(), jourLong(details.virementLe(), langue),
+                        jourLong(details.accordVirementLe(), langue))
+                : corps("commande-annulee-garage", langue, details.numeroCommande(), details.montantTvac(),
+                        details.numeroAvoir(), details.motifRefus());
+        partir("commande-annulee-garage", details.adresseEmail(), details.prenom(), details.prenom(), langue,
+                corps, null);
     }
 
     @Override
@@ -448,9 +498,41 @@ public class CourrielSortant implements ServiceCourriel {
     }
 
     @Override
+    public void envoyerAvisCommandeExpiree(Utilisateur destinataire, String numeroCommande,
+                                           UUID referenceCommande) {
+        auCompte("commande-expiree", destinataire, null, numeroCommande,
+                liens.vers("/commandes/" + referenceCommande));
+    }
+
+    @Override
     public void envoyerAvisRemboursementApresAnnulation(Utilisateur destinataire,
                                                         String numeroCommande, String montantTvac) {
         auCompte("remboursement-apres-annulation", destinataire, null, numeroCommande, montantTvac);
+    }
+
+    @Override
+    public void envoyerAvisRemboursementParVirement(Utilisateur destinataire, String numeroCommande,
+                                                    String montantTvac, LocalDate virementLe,
+                                                    LocalDate accordLe, boolean apresUnEchec) {
+        Locale langue = langue(destinataire.getLangue());
+        String type = apresUnEchec ? "remboursement-virement-apres-echec" : "remboursement-virement-apres-annulation";
+        partir(type, destinataire.getEmail(), destinataire.nomComplet(), destinataire.getPrenom(), langue,
+                corps(type, langue, numeroCommande, montantTvac, jourLong(virementLe, langue),
+                        jourLong(accordLe, langue)), null);
+    }
+
+    @Override
+    public void envoyerAvisRemboursementNonAbouti(Utilisateur destinataire, String numeroCommande,
+                                                  String montantTvac) {
+        auCompte("remboursement-non-abouti", destinataire, null, numeroCommande, montantTvac);
+    }
+
+    @Override
+    public void envoyerAvisRetractationAuGarage(String numeroCommande, String membre, Instant soumiseLe) {
+        ZonedDateTime soumission = soumiseLe.atZone(fuseau.zone());
+        auGarage("retractation-au-garage", numeroCommande, Locale.FRENCH, numeroCommande, membre,
+                jour(soumission, Locale.FRENCH, "d MMMM yyyy"), heure(soumission),
+                liens.vers("/admin/retractations"));
     }
 
     @Override
@@ -570,6 +652,11 @@ public class CourrielSortant implements ServiceCourriel {
 
     private static String jour(ZonedDateTime instant, Locale langue, String motif) {
         return DateTimeFormatter.ofPattern(motif, langue).format(instant);
+    }
+
+    /** Un jour écrit en toutes lettres dans la langue du courriel : « 9 décembre 2026 ». */
+    private static String jourLong(LocalDate jour, Locale langue) {
+        return DateTimeFormatter.ofPattern("d MMMM yyyy", langue).format(jour);
     }
 
     private static String heure(ZonedDateTime instant) {

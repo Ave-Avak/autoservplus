@@ -1,12 +1,12 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.common.exception.ConflitConcurrenceException;
-import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -46,6 +46,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -133,10 +134,10 @@ class RdvConcurrenceIT extends SocleIntegration {
         for (DayOfWeek jour : DayOfWeek.values()) {
             plages.save(new PlageOuverture(jour, LocalTime.of(8, 0), LocalTime.of(18, 0)));
         }
-        marie = utilisateurs.save(new Utilisateur("marie.concurrence@exemple.be", "$2a$12$h",
-                "Dupont", "Marie", TypeUtilisateur.MEMBRE));
-        paul = utilisateurs.save(new Utilisateur("paul.concurrence@exemple.be", "$2a$12$h",
-                "Martin", "Paul", TypeUtilisateur.MEMBRE));
+        marie = utilisateurs.save(MembresDeTest.membre("marie.concurrence@exemple.be", "$2a$12$h",
+                "Dupont", "Marie"));
+        paul = utilisateurs.save(MembresDeTest.membre("paul.concurrence@exemple.be", "$2a$12$h",
+                "Martin", "Paul"));
         golf = vehicules.save(new Vehicule(marie, "1-CON-001", "VW", "Golf", Motorisation.DIESEL));
         clio = vehicules.save(new Vehicule(paul, "1-CON-002", "Renault", "Clio", Motorisation.ESSENCE));
         Categorie entretien = categories.save(new Categorie("IT-CON", "Entretien", TypeCategorie.SERVICE));
@@ -274,7 +275,7 @@ class RdvConcurrenceIT extends SocleIntegration {
 
     // --- outillage ---------------------------------------------------------------------
 
-    private UUID demande(java.time.LocalDateTime debutLocal) {
+    private UUID demande(LocalDateTime debutLocal) {
         Instant debut = debutLocal.atZone(BRUXELLES).toInstant();
         return reservations.reserver(marie.getEmail(), golf.getReference(),
                 List.of(vidange.getReference()), debut, null).getReference();

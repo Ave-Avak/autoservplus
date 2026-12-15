@@ -1,5 +1,6 @@
 package be.autoservplus.facturation.service;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.common.montant.CalculTva;
@@ -77,11 +78,11 @@ public class FactureService {
      * une clôture annulée ne consomme aucun numéro.
      *
      * <p>Lignes : {@link Intervention#lignesAFacturer()}, les ajouts acceptés seuls pour une
-     * intervention née d'une commande payée (Q-H-41). Une facture est émise dès qu'une ligne
+     * intervention née d'une commande payée. Une facture est émise dès qu'une ligne
      * est facturable, même à 0 €. Montants : la ventilation de ces lignes, par taux sur le
      * total du document (règle du groupe G). Échéance : le jour d'émission au garage.</p>
      *
-     * @param titulaire le client de la facture, vérifié par l'appelant (Q-H-14)
+     * @param titulaire le client de la facture, vérifié par l'appelant
      * @return la facture, ou vide quand aucune ligne n'est à facturer
      */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -178,7 +179,7 @@ public class FactureService {
     }
 
     private Facture emettre(Commande commande) {
-        List<LignePanier> lignes = commandes.lignesDe(commande);
+        List<LignePanier> lignes = commandes.toutesLesLignesDe(commande);
         VentilationTva ventilation = VentilationTva.desLignes(lignes);
         // Taux unique quand il l'est, NULL sinon : la ventilation porte alors le détail.
         BigDecimal tauxApplique = ventilation.tauxUnique().orElse(null);
@@ -233,7 +234,7 @@ public class FactureService {
         if (facture.estDAtelier()) {
             return ventilationDesLignes(interventionFacturee(facture).lignesAFacturer());
         }
-        return VentilationTva.desLignes(commandes.lignesDe(facture.getCommande()));
+        return VentilationTva.desLignes(commandes.toutesLesLignesDe(facture.getCommande()));
     }
 
     /**
@@ -247,12 +248,18 @@ public class FactureService {
             return interventionFacturee(facture).lignesAFacturer().stream()
                     .map(ligne -> new DocumentFacture.LigneFacture(ligne.getLibelleFige(),
                             FormatageQuantite.lisible(ligne.getQuantite(), ligne.getUnite(), langue),
-                            ligne.getPrixUnitaireHtva(), ligne.getTauxTva(), ligne.totalTvac()))
+                            ligne.getPrixUnitaireHtva(), ligne.getTauxTva(), ligne.totalTvac(),
+                            ChoixPieces.cleMentionDe(ligne.getChoixPieces())))
                     .toList();
         }
-        return commandes.lignesDe(facture.getCommande()).stream()
+        return commandes.toutesLesLignesDe(facture.getCommande()).stream()
                 .map(ligne -> new DocumentFacture.LigneFacture(ligne.getLibelleFige(), ligne.getQuantite(),
-                        ligne.getPrixUnitaireHtva(), ligne.getTauxTva(), ligne.totalTvac()))
+                        ligne.getPrixUnitaireHtva(), ligne.getTauxTva(), ligne.totalTvac(),
+                        ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
+                        // Le véhicule figé sur la ligne, jamais celui du parc : il peut avoir changé.
+                        ligne.getVehiculeFige()
+                                .map(v -> new DocumentFacture.VehiculeDeLaLigne(v.plaque(), v.numeroChassis()))
+                                .orElse(null)))
                 .toList();
     }
 }

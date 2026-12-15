@@ -1,22 +1,23 @@
 package be.autoservplus.legal.service.dto;
 
-import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Texte gele d une version, tel qu il est restitue a la consultation.
+ * Texte gelé d'une version, tel qu'il est restitué à la consultation.
  *
- * <p>{@code langue} est celle du texte REELLEMENT servi, qui n est pas toujours celle
- * de la session : une version peut avoir ete publiee avant qu une langue ne soit
- * ajoutee. Afficher la langue evite le pire des cas : croire lire la traduction de son
- * choix alors qu on lit une autre langue.</p>
+ * <p>{@code langue} est celle du texte RÉELLEMENT servi, qui n'est pas toujours celle
+ * de la session : une version peut avoir été publiée avant qu'une langue ne soit
+ * ajoutee. Afficher la langue évite le pire des cas : croire lire la traduction de son
+ * choix alors qu'on lit une autre langue.</p>
  *
+ * @param dateEffet          jour d'entrée en vigueur au garage, et non dans le fuseau du serveur
  * @param languesDisponibles langues dans lesquelles cette version existe, pour que le
- *                           lecteur puisse demander celle qu il a effectivement acceptee
+ *                           lecteur puisse demander celle qu'il a effectivement acceptée
  */
 public record TexteArchiveVue(String version,
-                              Instant dateEffet,
+                              LocalDate dateEffet,
                               String langue,
                               String contenu,
                               boolean actif,

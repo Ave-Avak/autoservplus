@@ -2,7 +2,7 @@ package be.autoservplus.reservation.web;
 
 import be.autoservplus.reservation.service.AdminPlanningService;
 import be.autoservplus.reservation.service.RefusPlanning;
-import be.autoservplus.reservation.service.dto.ConflitRdv;
+import be.autoservplus.reservation.service.dto.ImpactPlanning;
 import be.autoservplus.reservation.service.dto.PlageVue;
 import be.autoservplus.reservation.web.dto.PlageForm;
 import jakarta.validation.Valid;
@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.DayOfWeek;
@@ -91,16 +92,27 @@ public class AdminPlagesController {
     public String modifier(@PathVariable Long id,
                            @Valid @ModelAttribute("formulaire") PlageForm formulaire,
                            BindingResult erreurs,
+                           @RequestParam(defaultValue = "false") boolean confirmeImpact,
                            Model modele,
                            RedirectAttributes redirection) {
         if (erreurs.hasErrors()) {
             return preparerFormulaire(formulaire, id, modele);
         }
         try {
-            List<ConflitRdv> conflits = service.modifierPlage(id, DayOfWeek.of(formulaire.getJour()),
+            // Avant d'écrire : le garage voit ce que la plage réduite touche et le confirme.
+            if (!confirmeImpact) {
+                ImpactPlanning apercu = service.apercuModificationPlage(id, DayOfWeek.of(formulaire.getJour()),
+                        formulaire.getHeureDebut(), formulaire.getHeureFin(), formulaire.isActif());
+                if (!apercu.vide()) {
+                    modele.addAttribute("impact", apercu);
+                    return preparerFormulaire(formulaire, id, modele);
+                }
+            }
+            ImpactPlanning impact = service.modifierPlage(id, DayOfWeek.of(formulaire.getJour()),
                     formulaire.getHeureDebut(), formulaire.getHeureFin(), formulaire.isActif());
             redirection.addFlashAttribute("message", msg("admin.planning.plage.message.modifiee"));
-            redirection.addFlashAttribute("conflits", conflits);
+            redirection.addFlashAttribute("conflits", impact.rendezVous());
+            redirection.addFlashAttribute("commandesTouchees", impact.commandes());
             return LISTE;
         } catch (RefusPlanning e) {
             erreurs.rejectValue(e.getChamp(), e.getCleMessage());
@@ -112,18 +124,35 @@ public class AdminPlagesController {
 
     /** Confirmation avant retrait, comme pour un poste : le geste peut créer des conflits. */
     @GetMapping("/{id}/retirer")
-    public String confirmerRetrait(@PathVariable Long id, Model modele) {
+    public String confirmerRetrait(@PathVariable Long id,
+                                   @AuthenticationPrincipal UserDetails admin,
+                                   Model modele) {
         modele.addAttribute("plage", service.plage(id));
+        ImpactPlanning apercu = service.apercuRetraitPlage(id, admin.getUsername());
+        if (!apercu.vide()) {
+            modele.addAttribute("impact", apercu);
+        }
         return "admin/planning/plage-retirer";
     }
 
     @PostMapping("/{id}/retirer")
     public String retirer(@PathVariable Long id,
                           @AuthenticationPrincipal UserDetails admin,
+                          @RequestParam(defaultValue = "false") boolean confirmeImpact,
+                          Model modele,
                           RedirectAttributes redirection) {
-        List<ConflitRdv> conflits = service.retirerPlage(id, admin.getUsername());
+        if (!confirmeImpact) {
+            ImpactPlanning apercu = service.apercuRetraitPlage(id, admin.getUsername());
+            if (!apercu.vide()) {
+                modele.addAttribute("plage", service.plage(id));
+                modele.addAttribute("impact", apercu);
+                return "admin/planning/plage-retirer";
+            }
+        }
+        ImpactPlanning impact = service.retirerPlage(id, admin.getUsername());
         redirection.addFlashAttribute("message", msg("admin.planning.plage.message.retiree"));
-        redirection.addFlashAttribute("conflits", conflits);
+        redirection.addFlashAttribute("conflits", impact.rendezVous());
+        redirection.addFlashAttribute("commandesTouchees", impact.commandes());
         return LISTE;
     }
 

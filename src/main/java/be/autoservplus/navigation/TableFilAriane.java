@@ -97,6 +97,12 @@ public class TableFilAriane {
                 attribut("article", ArticleVue.class, ArticleVue::libelle));
         dynamique("/pieces/{reference}", "fil-ariane.libre", "/pieces",
                 attribut("article", ArticleVue.class, ArticleVue::libelle));
+        fixe("/accessoires", "catalogue.titre.accessoires", ACCUEIL);
+        dynamique("/accessoires/{reference}", "fil-ariane.libre", "/accessoires",
+                attribut("article", ArticleVue.class, ArticleVue::libelle));
+        fixe("/entretien", "catalogue.titre.entretien", ACCUEIL);
+        dynamique("/entretien/{reference}", "fil-ariane.libre", "/entretien",
+                attribut("article", ArticleVue.class, ArticleVue::libelle));
         fixe("/recherche", "fil-ariane.recherche", ACCUEIL);
         fixe("/contact", "vitrine.contact.titre", ACCUEIL);
         fixe("/cookies", "cookies.page.titre", ACCUEIL);
@@ -130,6 +136,7 @@ public class TableFilAriane {
         fixe("/mes-vehicules/{reference}/historique", "historique.titre", "/mes-vehicules");
         fixe("/mes-rendez-vous", "rdv.liste.titre", "/mon-compte");
         fixe("/mes-rendez-vous/nouveau", "rdv.formulaire.titre", "/mes-rendez-vous");
+        fixe("/mes-rendez-vous/abonnement", "rdv.abonnement.titre", "/mes-rendez-vous");
         dynamique("/mes-rendez-vous/{reference}", "rdv.detail.titre", "/mes-rendez-vous",
                 attribut("rdv", RdvVue.class, RdvVue::numero));
         dynamique("/mes-rendez-vous/{reference}/modifier", "rdv.modification.titre", "/mes-rendez-vous",
@@ -148,9 +155,11 @@ public class TableFilAriane {
         fixe("/supprimer-mon-compte", "suppression.titre", "/mon-compte");
         fixe("/commandes", "commandes.titre", "/mon-compte");
         fixe("/mes-devis", "devis.titre", "/mon-compte");
+        fixe("/mes-documents", "documents.titre", "/mon-compte");
         dynamique("/commandes/{reference}", "commande.detail.titre", "/commandes",
                 attribut("commande", CommandeDetailVue.class, CommandeDetailVue::numero));
         fixe("/commandes/{reference}/annulation", "retractation.titre", "/commandes");
+        fixe("/commandes/{reference}/rendez-vous", "commande.planification.choisir", "/commandes");
         // Le numéro, et non « Commande enregistrée » : la page sert aussi une commande annulée.
         dynamique("/commande/{reference}/confirmation", "commande.detail.titre", "/commandes",
                 attribut("commande", ConfirmationCommandeVue.class, ConfirmationCommandeVue::numero));
@@ -158,6 +167,7 @@ public class TableFilAriane {
         // Back-office
         fixe("/admin/rendez-vous", "admin.rdv.titre", BACK_OFFICE);
         fixe("/admin/rendez-vous/agenda", "admin.rdv.agenda.titre", "/admin/rendez-vous");
+        fixe("/admin/rendez-vous/historique", "admin.rdv.historique.titre", "/admin/rendez-vous");
         dynamique("/admin/rendez-vous/{reference}", "admin.rdv.detail.titre", "/admin/rendez-vous",
                 attribut("rdv", RdvVueAdmin.class, RdvVueAdmin::numero));
         fixe("/admin/rendez-vous/{reference}/refuser", "admin.rdv.refuser.titre", "/admin/rendez-vous");
@@ -185,6 +195,12 @@ public class TableFilAriane {
                 "/admin/catalogue/pieces");
         fixe("/admin/catalogue/pieces/{reference}/supprimer", "admin.catalogue.supprimer.titre",
                 "/admin/catalogue/pieces");
+        fixe("/admin/catalogue/categories", "admin.categories.titre", BACK_OFFICE);
+        fixe("/admin/catalogue/categories/nouvelle", "admin.categories.creer.titre", "/admin/catalogue/categories");
+        fixe("/admin/catalogue/categories/{code}/modifier", "admin.categories.modifier.titre",
+                "/admin/catalogue/categories");
+        fixe("/admin/catalogue/categories/{code}/supprimer", "admin.categories.supprimer.titre",
+                "/admin/catalogue/categories");
         fixe("/admin/planning/plages", "admin.planning.plages.titre", BACK_OFFICE);
         fixe("/admin/planning/plages/nouvelle", "admin.planning.plage.creer.titre", "/admin/planning/plages");
         fixe("/admin/planning/plages/{id}/modifier", "admin.planning.plage.modifier.titre", "/admin/planning/plages");
@@ -208,6 +224,7 @@ public class TableFilAriane {
         fixe("/admin/export", "admin.export.titre", BACK_OFFICE);
         fixe("/admin/retractations", "admin.retractations.titre", BACK_OFFICE);
         fixe("/admin/retractations/{reference}/refuser", "admin.retractations.refus.titre", "/admin/retractations");
+        fixe("/admin/retractations/{reference}/virement", "admin.retractations.virement.titre", "/admin/retractations");
         fixe("/admin/messages", "admin.messagerie.titre", BACK_OFFICE);
         dynamique("/admin/messages/{reference}", "fil-ariane.libre", "/admin/messages",
                 attribut("fil", ConversationVue.class, ConversationVue::sujet));
@@ -219,6 +236,7 @@ public class TableFilAriane {
         fixe("/admin/comptes/administrateurs/nouveau", "admin.administrateurs.nouveau.titre",
                 "/admin/comptes/administrateurs");
         fixe("/admin/commandes", "admin.ventes.commandes.titre", BACK_OFFICE);
+        fixe("/admin/commandes/{reference}/annuler", "admin.commande.annulation.titre", "/admin/commandes");
         dynamique("/admin/commandes/{reference}", "admin.ventes.detail.titre", "/admin/commandes",
                 attribut("commande", CommandeAdminDetail.class, CommandeAdminDetail::numero));
         fixe("/admin/paiements-a-rembourser", "admin.paiements-tardifs.titre", "/admin/commandes");
@@ -227,6 +245,9 @@ public class TableFilAriane {
         fixe("/admin/factures", "admin.ventes.factures.titre", BACK_OFFICE);
         fixe("/admin/avoirs", "admin.ventes.avoirs.titre", BACK_OFFICE);
         fixe("/admin/journal", "admin.journal.titre", BACK_OFFICE);
+        fixe("/admin/cles-api", "admin.cles-api.titre", BACK_OFFICE);
+        fixe("/admin/cles-api/nouvelle", "admin.cles-api.creer.titre", "/admin/cles-api");
+        fixe("/admin/cles-api/{reference}/revoquer", "admin.cles-api.revoquer.titre", "/admin/cles-api");
     }
 
     Optional<Entree> entree(String patron) {

@@ -1,13 +1,18 @@
 package be.autoservplus.retractation.service;
 
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.communication.service.DetailsAccuseRetractationCourriel;
+import be.autoservplus.communication.service.ServiceCourriel;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.intervention.repository.InterventionRepository;
+import be.autoservplus.reservation.domain.ParametreAtelier;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.vente.domain.Commande;
+import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.repository.CommandeRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,8 +20,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -38,26 +46,27 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Controle d eligibilite de la retractation (F30, RM-23) : ce que le systeme sait
+ * Contrôle d'éligibilité de la rétractation (F30, RM-23) : ce que le système sait
  * trancher seul.
  *
- * <p>La fenetre de quatorze jours est exercee a <b>horloge gelee</b> : c est tout
- * l interet de l horloge injectee. Avec {@code Instant.now()}, ces tests seraient
- * soit indeterministes, soit obliges d attendre deux semaines.</p>
+ * <p>La fenêtre de quatorze jours est exercée à <b>horloge gelée</b> : c'est tout
+ * l'intérêt de l'horloge injectée. Avec {@code Instant.now()}, ces tests seraient
+ * soit indeterministes, soit obligés d'attendre deux semaines.</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("RetractationService")
 class RetractationServiceTest {
 
-    /** Vendredi 4 septembre 2026, 10 h. Toutes les commandes sont datees par rapport a lui. */
+    /** Vendredi 4 septembre 2026, 10 h. Toutes les commandes sont datees par rapport à lui. */
     private static final Instant MAINTENANT = Instant.parse("2026-09-04T10:00:00Z");
     private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
 
     @Mock private ParametreAtelierRepository parametres;
     @Mock private CommandeRepository commandes;
     @Mock private DemandeAnnulationRepository demandes;
-    @Mock private be.autoservplus.intervention.repository.InterventionRepository interventionsRepo;
-    @Mock private be.autoservplus.communication.service.ServiceCourriel courriel;
+    @Mock private InterventionRepository interventionsRepo;
+    @Mock private ServiceCourriel courriel;
+    @Mock private ApplicationEventPublisher evenements;
 
     private RetractationService service;
 
@@ -67,7 +76,7 @@ class RetractationServiceTest {
     @BeforeEach
     void setUp() {
         service = new RetractationService(commandes, demandes, interventionsRepo, courriel,
-                parametres, Clock.fixed(MAINTENANT, BRUXELLES));
+                parametres, evenements, Clock.fixed(MAINTENANT, BRUXELLES));
     }
 
     @Nested
@@ -113,14 +122,31 @@ class RetractationServiceTest {
 
             service.demander("marie@exemple.be", commande.getReference(), "trop cher");
 
-            var accuse = org.mockito.ArgumentCaptor.forClass(
-                    be.autoservplus.communication.service.DetailsAccuseRetractationCourriel.class);
+            var accuse = ArgumentCaptor.forClass(
+                    DetailsAccuseRetractationCourriel.class);
             verify(courriel).envoyerAccuseRetractation(accuse.capture());
             assertThat(accuse.getValue().adresseEmail()).isEqualTo("marie@exemple.be");
             assertThat(accuse.getValue().nomMembre()).isEqualTo("Marie Dupont");
             assertThat(accuse.getValue().numeroCommande()).isEqualTo("CMD-2026-0001");
             assertThat(accuse.getValue().motif()).isEqualTo("trop cher");
             assertThat(accuse.getValue().soumiseLe()).isEqualTo(MAINTENANT);
+        }
+
+        @Test
+        @DisplayName("la demande prévient le garage par courriel et publie l'événement qui notifie le back-office (F30)")
+        void garagePrevenu() {
+            Commande commande = commandePayeeIlYA(3);
+            commandeExiste(commande);
+            when(demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE))
+                    .thenReturn(false);
+            when(demandes.save(any(DemandeAnnulation.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            DemandeAnnulation demande = service.demander("marie@exemple.be", commande.getReference(), null);
+
+            verify(courriel).envoyerAvisRetractationAuGarage("CMD-2026-0001", "Marie Dupont", MAINTENANT);
+            // La notification du back-office se dépose après la validation, par son écouteur.
+            verify(evenements).publishEvent(new RetractationDemandeeEvent(demande.getReference()));
         }
 
         @Test
@@ -136,7 +162,7 @@ class RetractationServiceTest {
         }
     }
 
-    /** Commande payee, passee il y a {@code joursEcoules} jours. */
+    /** Commande payée, passée il y a {@code joursEcoules} jours. */
     private Commande commandePayeeIlYA(long joursEcoules) {
         Commande commande = new Commande("CMD-2026-0001", marie,
                 new BigDecimal("39.98"), new BigDecimal("8.40"), new BigDecimal("48.38"),
@@ -152,8 +178,8 @@ class RetractationServiceTest {
     /** La commande porte une prestation : son délai se calcule depuis la conclusion. */
     private void commandeDePrestations(Commande commande) {
         when(commandes.lignesServiceDe(commande)).thenReturn(List.of(
-                org.mockito.Mockito.mock(be.autoservplus.vente.domain.LignePanier.class)));
-        when(parametres.courants()).thenReturn(new be.autoservplus.reservation.domain.ParametreAtelier());
+                Mockito.mock(LignePanier.class)));
+        when(parametres.courants()).thenReturn(new ParametreAtelier());
     }
 
     /** Prestation commandée à l'instant donné, payée dans la foulée. */
@@ -170,11 +196,11 @@ class RetractationServiceTest {
     /** Vrai si la demande est enregistrée à l'instant donné, faux si le délai la refuse. */
     private boolean demandeAcceptee(Commande commande, String instant) {
         RetractationService aLInstant = new RetractationService(commandes, demandes, interventionsRepo,
-                courriel, parametres, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
-        org.mockito.Mockito.lenient()
+                courriel, parametres, evenements, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
+        Mockito.lenient()
                 .when(demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE))
                 .thenReturn(false);
-        org.mockito.Mockito.lenient().when(demandes.save(any(DemandeAnnulation.class)))
+        Mockito.lenient().when(demandes.save(any(DemandeAnnulation.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         try {
             aLInstant.demander("marie@exemple.be", commande.getReference(), null);
@@ -311,10 +337,10 @@ class RetractationServiceTest {
             Commande commande = commandePayeeIlYA(30);
             commandeExiste(commande);
             // Les lignes de prestation ne sont plus lues : la présence de pièces décide.
-            org.mockito.Mockito.lenient().when(commandes.lignesServiceDe(commande)).thenReturn(List.of(
-                    org.mockito.Mockito.mock(be.autoservplus.vente.domain.LignePanier.class)));
+            Mockito.lenient().when(commandes.lignesServiceDe(commande)).thenReturn(List.of(
+                    Mockito.mock(LignePanier.class)));
             when(commandes.lignesDe(commande)).thenReturn(List.of(
-                    org.mockito.Mockito.mock(be.autoservplus.vente.domain.LignePanier.class)));
+                    Mockito.mock(LignePanier.class)));
             when(demandes.existsByCommandeAndStatut(commande, StatutDemandeAnnulation.EN_ATTENTE))
                     .thenReturn(false);
             when(demandes.save(any(DemandeAnnulation.class)))
@@ -327,7 +353,7 @@ class RetractationServiceTest {
         @Test
         @DisplayName("le delai court depuis la conclusion de la commande, pas depuis le paiement")
         void departDuDelai() {
-            // Ici la commande date de J-13 mais n a ete payee qu hier : c est bien J-13
+            // Ici la commande date de J-13 mais n'a été payée qu'hier : c'est bien J-13
             // qui compte pour une prestation.
             Commande commande = new Commande("CMD-2026-0001", marie,
                     new BigDecimal("39.98"), new BigDecimal("8.40"), new BigDecimal("48.38"),
@@ -396,7 +422,7 @@ class RetractationServiceTest {
         @Test
         @DisplayName("une commande annulee faute de paiement repond « cloturee », pas « non payee »")
         void commandeAnnulee() {
-            // L ordre des gardes n est pas neutre : l etat terminal prime sur le
+            // L'ordre des gardes n'est pas neutre : l'état terminal prime sur le
             // statut de paiement, sinon une annulation RM-21 se lirait comme un
             // paiement en attente.
             Commande annulee = new Commande("CMD-2026-0003", marie,
@@ -423,7 +449,7 @@ class RetractationServiceTest {
             Commande commande = commandePayeeIlYA(1);
             commandeExiste(commande);
 
-            // Un 403 confirmerait a un tiers que cette commande existe.
+            // Un 403 confirmerait à un tiers que cette commande existe.
             assertThatThrownBy(() -> service.demander(
                     "jean@exemple.be", commande.getReference(), null))
                     .isInstanceOf(RessourceIntrouvableException.class);
@@ -485,12 +511,12 @@ class RetractationServiceTest {
     class EtatDeLaCommande {
 
         /**
-         * Le detail d une commande et la liste doivent proposer la retractation aux
-         * memes conditions : un bouton visible d un cote et absent de l autre, pour la
-         * meme commande, serait incomprehensible pour le membre. Les deux chemins
+         * Le détail d'une commande et la liste doivent proposer la rétractation aux
+         * mêmes conditions : un bouton visible d'un côté et absent de l'autre, pour la
+         * même commande, serait incompréhensible pour le membre. Les deux chemins
          * partagent {@code refusEventuel} et la construction de la vue. Ce test le
-         * verifie sur le resultat plutot que sur la structure du code, de sorte qu il
-         * tombe si quelqu un reecrit l un des deux calculs.
+         * vérifie sur le résultat plutôt que sur la structure du code, de sorte qu'il
+         * tombe si quelqu'un réécrit l'un des deux calculs.
          */
         @Test
         @DisplayName("rend exactement la meme vue que la liste, commande eligible")
@@ -560,7 +586,7 @@ class RetractationServiceTest {
             assertThat(depuisLeDetail.estEnAttente()).isTrue();
         }
 
-        /** Meme garde que partout : la commande d autrui est introuvable, pas interdite. */
+        /** Même garde que partout : la commande d'autrui est introuvable, pas interdite. */
         @Test
         @DisplayName("la commande d'un autre membre remonte comme introuvable")
         void commandeDAutrui() {

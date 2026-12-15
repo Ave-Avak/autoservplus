@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.retractations.titre} + ' | AutoServ+'">Demandes d'annulation | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.retractations.titre} + ' | AutoServ+'">Rétractations | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -14,7 +15,7 @@
 <header th:replace="~{fragments/back-office :: entete}"></header>
 
 <main id="contenu">
-    <h1 th:text="#{admin.retractations.titre}">Demandes d'annulation</h1>
+    <h1 th:text="#{admin.retractations.titre}">Rétractations</h1>
 
     <div class="message message-succes" th:if="${message}" role="status" th:text="${message}">Message</div>
     <div class="message message-erreur" th:if="${erreur}" role="alert" th:text="${erreur}">Erreur</div>
@@ -29,11 +30,12 @@
                 <!--/* Le compteur de jours est la mention utile : le garage doit
                      rembourser dans les 14 jours de la demande. */-->
                 <span th:class="${d.urgent()} ? 'badge badge-alerte' : 'badge badge-en_attente'"
-                      th:text="#{admin.retractations.depuis(${d.joursDepuisLaDemande()})}">
-                    Depuis 3 jour(s)
+                      th:text="${d.joursDepuisLaDemande() == 0} ? #{admin.retractations.depuis-aujourdhui}
+                              : #{admin.retractations.depuis(${d.joursDepuisLaDemande()})}">
+                    Depuis 3 jours
                 </span>
             </p>
-            <h2 th:text="${d.numeroCommande()}">CMD-2026-0001</h2>
+            <h2><a th:href="@{/admin/commandes/{ref}(ref=${d.referenceCommande()})}" th:utext="${identifiants.html(d.numeroCommande())}">CMD-2026-0001</a></h2>
 
             <dl class="vehicule-details">
                 <div>
@@ -44,7 +46,7 @@
                     </dd>
                 </div>
                 <div>
-                    <dt th:text="#{commandes.colonne.montant}">Montant TVAC</dt>
+                    <dt th:text="#{admin.ventes.colonne.montant}">Montant TVAC</dt>
                     <dd th:text="${d.montantTvac()}">48,38 €</dd>
                 </div>
                 <div>
@@ -61,15 +63,38 @@
                 </div>
             </dl>
 
+            <!--/* Échéance légale du remboursement (CDE, art. VI.50), en évidence une fois passée. Pour une
+                   pièce, l'échéance passée ne dit pas un retard : le remboursement peut attendre le bien
+                   ou la preuve de son envoi, et l'écran dit quoi vérifier. */-->
+            <th:block th:if="${d.remboursementDuLe() != null}"
+                      th:with="echeance=${#temporals.format(d.remboursementDuLe(), 'EEEE d MMMM yyyy')}">
+                <p th:if="${!d.echeanceDepassee()}" class="texte-info"
+                   th:text="#{admin.retractations.echeance(${echeance})}">
+                    Si la rétractation est recevable, remboursement au plus tard le lundi 21 décembre 2026 (CDE, art. VI.50).</p>
+                <p th:if="${!d.echeanceDepassee() and d.commandeDePieces()}" class="texte-info"
+                   th:text="#{admin.retractations.echeance-pieces}">
+                    Pour une pièce, le remboursement peut attendre la réception du bien ou la preuve de son envoi.</p>
+                <p th:if="${d.echeanceDepassee() and !d.commandeDePieces()}" class="texte-erreur"
+                   th:text="#{admin.retractations.echeance-depassee(${echeance})}">
+                    Si la rétractation est recevable, remboursement au plus tard le lundi 21 décembre 2026 : échéance dépassée.</p>
+                <p th:if="${d.echeanceDepassee() and d.commandeDePieces()}" class="texte-erreur"
+                   th:text="#{admin.retractations.echeance-depassee-pieces}">
+                    Quatorze jours sont passés : vérifiez si la pièce, ou la preuve de son envoi, est arrivée.</p>
+            </th:block>
+
             <!--/* Le constat physique (pièce montée, déballée, abîmée) n'est pas
-                 automatisable : c'est ici que l'atelier tranche. */-->
-            <p class="texte-info" th:text="#{admin.retractations.consigne}">
+                 automatisable : c'est ici que l'atelier tranche. Une commande de prestations
+                 n'a pas de pièce à examiner. */-->
+            <p class="texte-info" th:if="${d.commandeDePieces()}" th:text="#{admin.retractations.consigne}">
                 Vérifiez l'état de la pièce avant de valider.
             </p>
 
             <div class="actions-page">
+                <!--/* La validation rembourse le client et émet la note de crédit, sans retour
+                     possible : elle se confirme (confirmation.js). */-->
                 <form th:action="@{/admin/retractations/{ref}/valider(ref=${d.reference()})}"
-                      method="post" class="formulaire-en-ligne">
+                      method="post" class="formulaire-en-ligne formulaire-suppression"
+                      th:data-message="#{admin.retractations.valider.confirmation(${d.numeroCommande()}, ${d.montantTvac()})}">
                     <button type="submit" class="btn-cta"
                             th:text="#{admin.retractations.valider(${d.montantTvac()})}">
                         Valider et rembourser 48,38 €
@@ -77,11 +102,16 @@
                 </form>
                 <a th:href="@{/admin/retractations/{ref}/refuser(ref=${d.reference()})}"
                    th:text="#{admin.retractations.refuser}">Refuser</a>
+                <!--/* Après un refus de Mollie seulement (CDE art. VI.50). */-->
+                <a th:if="${d.virementPossible()}"
+                   th:href="@{/admin/retractations/{ref}/virement(ref=${d.reference()})}"
+                   th:text="#{admin.virement.titre}">Remboursé par virement</a>
             </div>
         </li>
     </ul>
 </main>
 
 <div th:replace="~{fragments/pied :: pied}"></div>
+<script th:src="@{/js/confirmation.js}"></script>
 </body>
 </html>

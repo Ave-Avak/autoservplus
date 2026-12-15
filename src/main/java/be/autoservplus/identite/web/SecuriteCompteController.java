@@ -28,7 +28,7 @@ import java.util.List;
  *
  * <p><b>Les codes de secours ne transitent que par un attribut flash</b> : affichés une
  * fois, sur la page qui suit leur émission, puis perdus. Les rendre à nouveau supposerait
- * de les garder en clair quelque part. Ils ne sont gardes qu'en BCrypt.</p>
+ * de les garder en clair quelque part. Ils ne sont gardés qu'en BCrypt.</p>
  */
 @Controller
 @RequestMapping(SecuriteCompteController.CHEMIN)
@@ -127,7 +127,7 @@ public class SecuriteCompteController {
 
     /**
      * Le refus est celui du service, quel que soit le champ employé. Seul l'affichage
-     * suit : un refus venu d'un champ de secours rouvre ce champ-la, et pas l'autre.
+     * suit : un refus venu d'un champ de secours rouvre ce champ-là, et pas l'autre.
      */
     private void refuser(RedirectAttributes redirection, RefusTraduit refus, String mode,
                          String formulaire) {

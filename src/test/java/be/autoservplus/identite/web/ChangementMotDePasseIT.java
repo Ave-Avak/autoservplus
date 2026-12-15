@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -99,7 +100,7 @@ class ChangementMotDePasseIT extends SocleIntegration {
     void succes() throws Exception {
         MockHttpSession session = new MockHttpSession();
         String idAvant = session.getId();
-        User principal = new User(membre.getEmail(), "x", java.util.List.of());
+        User principal = new User(membre.getEmail(), "x", List.of());
         registre.registerNewSession("autre-navigateur-" + membre.getId(), principal);
 
         changer(session, ACTUEL, NOUVEAU, NOUVEAU).andExpect(redirectedUrl("/mon-profil"));
@@ -140,7 +141,7 @@ class ChangementMotDePasseIT extends SocleIntegration {
         assertThat(evenementsDeType(TypeEvenementSecurite.CHANGEMENT_MOT_DE_PASSE_BLOQUE)).isZero();
 
         changer(session, "faux 5", NOUVEAU, NOUVEAU)
-                .andExpect(redirectedUrl("/connexion?session-fermee"));
+                .andExpect(redirectedUrl("/connexion?essais-epuises"));
 
         assertThat(session.isInvalid()).isTrue();
         assertThat(evenementsDeType(TypeEvenementSecurite.CHANGEMENT_MOT_DE_PASSE_BLOQUE)).isEqualTo(1);
@@ -151,9 +152,9 @@ class ChangementMotDePasseIT extends SocleIntegration {
         assertThat(apres.getVerrouilleJusquA()).isNull();
         assertThat(encodeur.matches(ACTUEL, apres.getMotDePasseHache())).isTrue();
 
-        mvc.perform(get("/connexion").param("session-fermee", "").locale(Locale.FRENCH))
+        mvc.perform(get("/connexion").param("essais-epuises", "").locale(Locale.FRENCH))
                 .andExpect(content().string(containsString("cinq mots de passe actuels incorrects")));
-        mvc.perform(get("/connexion").param("session-fermee", "").param("lang", "nl"))
+        mvc.perform(get("/connexion").param("essais-epuises", "").param("lang", "nl"))
                 .andExpect(content().string(containsString("Uw sessie werd gesloten")));
     }
 

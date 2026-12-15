@@ -1,6 +1,8 @@
 package be.autoservplus.catalogue.web;
 
+import be.autoservplus.catalogue.domain.CompositionRefuseeException;
 import be.autoservplus.catalogue.domain.DureePrestationALHeureException;
+import be.autoservplus.catalogue.domain.PrixPoseSeuleRefuseException;
 import be.autoservplus.catalogue.domain.TauxTvaBelge;
 import be.autoservplus.catalogue.domain.UnitePrestation;
 import be.autoservplus.catalogue.domain.UnitePrestationFixeeException;
@@ -9,13 +11,19 @@ import be.autoservplus.catalogue.service.DoublonCatalogueException;
 import be.autoservplus.catalogue.service.SuppressionRefuseeException;
 import be.autoservplus.catalogue.service.dto.ArticleVueAdmin;
 import be.autoservplus.catalogue.service.dto.DonneesPrestation;
+import be.autoservplus.catalogue.service.dto.FiltreArticlesAdmin;
+import be.autoservplus.catalogue.service.dto.PrixPoseSeule;
 import be.autoservplus.catalogue.service.dto.PropositionSuppression;
 import be.autoservplus.catalogue.web.dto.PrestationForm;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.web.PagesBackOffice;
+import be.autoservplus.common.web.PaginationVue;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -24,26 +32,27 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.UUID;
 
 /**
- * Ecrans d administration des prestations (A1, A2, A3) sous
+ * Écrans d'administration des prestations (A1, A2, A3) sous
  * /admin/catalogue/prestations.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
- * {@link AdminCatalogueService} redouble par {@code @PreAuthorize} en defense en
- * profondeur, comme les autres controleurs admin. Pattern PRG + flash. Les
- * messages passent par le {@code MessageSource} (cles {@code admin.catalogue.*}),
- * comme le panier. Les refus d unicite sont raccroches au champ fautif du
- * formulaire plutot que jetes en message global : l administrateur corrige sans
- * chercher. {@link RessourceIntrouvableException} n est pas catchee sur les URL a
- * reference : une reference inconnue remonte en 404.</p>
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
+ * {@link AdminCatalogueService} redouble par {@code @PreAuthorize} en défense en
+ * profondeur, comme les autres contrôleurs admin. Pattern PRG + flash. Les
+ * messages passent par le {@code MessageSource} (clés {@code admin.catalogue.*}),
+ * comme le panier. Les refus d'unicité sont raccroches au champ fautif du
+ * formulaire plutôt que jetés en message global : l'administrateur corrige sans
+ * chercher. {@link RessourceIntrouvableException} n'est pas catchée sur les URL a
+ * référence : une référence inconnue remonte en 404.</p>
  *
  * <p>Le retrait passe par une page de confirmation qui applique le diagnostic
- * RM-29 : suppression definitive proposee seulement si aucun historique ne
- * reference la prestation, desactivation sinon, jamais les deux.</p>
+ * RM-29 : suppression définitive proposée seulement si aucun historique ne
+ * référence la prestation, désactivation sinon, jamais les deux.</p>
  */
 @Controller
 @RequestMapping("/admin/catalogue/prestations")
@@ -54,22 +63,35 @@ public class AdminPrestationController {
 
     private final AdminCatalogueService service;
     private final MessageSource messages;
+    private final PagesBackOffice pages;
 
-    public AdminPrestationController(AdminCatalogueService service, MessageSource messages) {
+    public AdminPrestationController(AdminCatalogueService service, MessageSource messages,
+                                     PagesBackOffice pages) {
         this.service = service;
         this.messages = messages;
+        this.pages = pages;
     }
 
     // --- liste ------------------------------------------------------------------------
 
     @GetMapping
-    public String liste(Model modele) {
+    public String liste(@RequestParam(required = false) String categorie,
+                        @RequestParam(required = false) Boolean actif,
+                        @RequestParam(required = false) String recherche,
+                        @RequestParam(defaultValue = "1") int page,
+                        HttpServletRequest requete, Model modele) {
+        FiltreArticlesAdmin filtre = new FiltreArticlesAdmin(categorie, actif, recherche);
+        Page<ArticleVueAdmin> resultats = service.prestationsPourAdmin(filtre, pages.demande(page));
         modele.addAttribute("titre", msg("admin.catalogue.prestations.titre"));
-        modele.addAttribute("prestations", service.prestationsPourAdmin());
+        modele.addAttribute("prestations", resultats.getContent());
+        modele.addAttribute("pagination", PaginationVue.de(resultats, requete));
+        modele.addAttribute("filtre", filtre);
+        modele.addAttribute("filtreSaisi", filtre.saisi());
+        modele.addAttribute("categories", service.categoriesDePrestations());
         return "admin/catalogue/prestations";
     }
 
-    // --- creation (A1) ----------------------------------------------------------------
+    // --- création (A1) ----------------------------------------------------------------
 
     @GetMapping("/nouvelle")
     public String afficherCreation(Model modele) {
@@ -93,12 +115,14 @@ public class AdminPrestationController {
             erreurs.rejectValue(e.getChamp(), "admin.catalogue.erreur.doublon");
         } catch (DureePrestationALHeureException e) {
             erreurs.rejectValue("dureeMinutes", e.getCleMessage());
+        } catch (PrixPoseSeuleRefuseException e) {
+            erreurs.rejectValue("prixPoseSeuleHtva", e.getCleMessage());
         } catch (IllegalArgumentException e) {
-            // garde du domaine : taux de TVA hors de la liste belge (POST forge)
+            // garde du domaine : taux de TVA hors de la liste belge (POST forgé)
             erreurs.rejectValue("tauxTva", "admin.catalogue.erreur.taux");
         } catch (RegleMetierException | RessourceIntrouvableException e) {
-            // categorie inconnue ou du mauvais type : n arrive que par POST forge,
-            // le select ne propose que des categories SERVICE actives
+            // catégorie inconnue ou du mauvais type : n'arrive que par POST forgé,
+            // le select ne propose que des catégories SERVICE actives
             erreurs.rejectValue("codeCategorie", "admin.catalogue.erreur.categorie");
         }
         return preparerFormulaire(formulaire, false, null, modele);
@@ -133,6 +157,8 @@ public class AdminPrestationController {
             erreurs.rejectValue("unite", e.getCleMessage());
         } catch (DureePrestationALHeureException e) {
             erreurs.rejectValue("dureeMinutes", e.getCleMessage());
+        } catch (PrixPoseSeuleRefuseException e) {
+            erreurs.rejectValue("prixPoseSeuleHtva", e.getCleMessage());
         } catch (IllegalArgumentException e) {
             erreurs.rejectValue("tauxTva", "admin.catalogue.erreur.taux");
         } catch (RegleMetierException e) {
@@ -141,9 +167,41 @@ public class AdminPrestationController {
         return preparerFormulaire(formulaire, true, reference, modele);
     }
 
+    // --- composition (V76) ------------------------------------------------------------
+
+    /**
+     * Ajoute une pièce à la composition, ou change sa quantité. Formulaire distinct de celui
+     * de la prestation : une composition se modifie pièce par pièce, et chaque changement
+     * s'écrit à l'historique.
+     */
+    @PostMapping("/{reference}/composition")
+    public String fixerComposant(@PathVariable UUID reference, @RequestParam UUID piece,
+                                 @RequestParam(required = false) Integer quantite,
+                                 RedirectAttributes redirection) {
+        try {
+            service.fixerComposant(reference, piece, quantite == null ? 0 : quantite);
+            redirection.addFlashAttribute("message", msg("admin.catalogue.composition.message.fixee"));
+        } catch (CompositionRefuseeException e) {
+            redirection.addFlashAttribute("erreur", msg(e.getCleMessage()));
+        }
+        return versComposition(reference);
+    }
+
+    @PostMapping("/{reference}/composition/{piece}/retirer")
+    public String retirerComposant(@PathVariable UUID reference, @PathVariable UUID piece,
+                                   RedirectAttributes redirection) {
+        service.retirerComposant(reference, piece);
+        redirection.addFlashAttribute("message", msg("admin.catalogue.composition.message.retiree"));
+        return versComposition(reference);
+    }
+
+    private static String versComposition(UUID reference) {
+        return "redirect:/admin/catalogue/prestations/" + reference + "/modifier#composition";
+    }
+
     // --- retrait (A3, RM-29) ----------------------------------------------------------
 
-    /** Page de confirmation : le diagnostic RM-29 decide de l action proposee. */
+    /** Page de confirmation : le diagnostic RM-29 décide de l'action proposée. */
     @GetMapping("/{reference}/supprimer")
     public String afficherSuppression(@PathVariable UUID reference, Model modele) {
         modele.addAttribute("titre", msg("admin.catalogue.supprimer.titre"));
@@ -195,11 +253,14 @@ public class AdminPrestationController {
         modele.addAttribute("reference", reference);
         modele.addAttribute("categories", service.categoriesDePrestations());
         modele.addAttribute("tauxAdmis", TauxTvaBelge.TAUX_ADMIS);
-        // BL-7 : historique des modifications de CET article. La methode existait depuis
-        // l historisation A2/A5 (V25) sans aucun appelant de production. C est ici
-        // qu elle sert, au plus pres de ce qu elle decrit.
+        // Historique des modifications de CET article. La méthode existait depuis
+        // l'historisation A2/A5 (V25) sans aucun appelant de production. C'est ici
+        // qu'elle sert, au plus près de ce qu'elle décrit.
         if (edition) {
             modele.addAttribute("historique", service.historiquePrestation(reference));
+            modele.addAttribute("composition", service.compositionDe(reference));
+            modele.addAttribute("piecesComposables", service.piecesPourAdmin().stream()
+                    .filter(ArticleVueAdmin::actif).toList());
         }
         return FORMULAIRE;
     }
@@ -207,7 +268,7 @@ public class AdminPrestationController {
     private DonneesPrestation versDonnees(PrestationForm f) {
         return new DonneesPrestation(f.getCodeCategorie(), f.getCode(), f.getLibelle(),
                 f.getDescription(), f.getPrixHtva(), f.getTauxTva(), f.getDureeMinutes(),
-                f.isActif(), f.traductions(), f.getUnite());
+                f.isActif(), f.traductions(), f.getUnite(), PrixPoseSeule.de(f.getPrixPoseSeuleHtva()));
     }
 
     private PrestationForm versFormulaire(ArticleVueAdmin vue) {
@@ -217,6 +278,7 @@ public class AdminPrestationController {
         f.setLibelle(vue.libelle());
         f.setDescription(vue.description());
         f.setPrixHtva(vue.prixHtva());
+        f.setPrixPoseSeuleHtva(vue.prixPoseSeuleHtva());
         f.setTauxTva(vue.tauxTva());
         f.setDureeMinutes(vue.dureeMinutes());
         f.setUnite(UnitePrestation.valueOf(vue.unite()));

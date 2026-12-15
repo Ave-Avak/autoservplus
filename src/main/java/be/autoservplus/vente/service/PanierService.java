@@ -1,5 +1,8 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
+import be.autoservplus.common.ReserveAuxTests;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.repository.PieceRepository;
@@ -8,6 +11,9 @@ import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.vente.domain.PrestationUniqueAuPanierException;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
 import be.autoservplus.vente.repository.PanierRepository;
@@ -17,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -51,21 +58,26 @@ public class PanierService {
     private final PieceRepository pieces;
     private final PrestationRepository prestations;
     private final UtilisateurRepository utilisateurs;
+    private final VehiculeRepository vehicules;
 
     public PanierService(PanierRepository paniers,
                          PieceRepository pieces,
                          PrestationRepository prestations,
-                         UtilisateurRepository utilisateurs) {
+                         UtilisateurRepository utilisateurs,
+                         VehiculeRepository vehicules) {
         this.paniers = paniers;
         this.pieces = pieces;
         this.prestations = prestations;
         this.utilisateurs = utilisateurs;
+        this.vehicules = vehicules;
     }
 
     // --- consultation -----------------------------------------------------------------
 
     public PanierVue panierDuMembre(String email) {
-        return paniers.findByMembreEmail(email).map(PanierVue::de).orElseGet(PanierVue::vide);
+        return paniers.findByMembreEmail(email)
+                .map(panier -> PanierVue.de(panier, vehicules.findByMembre(email)))
+                .orElseGet(PanierVue::vide);
     }
 
     /** Nombre d'articles pour le compteur d'en-tête. 0 si aucun panier n'existe. */
@@ -87,9 +99,25 @@ public class PanierService {
      * <p>Prestation inactive refusée, miroir exact de RM-28 pour les pièces : on ne
      * vend pas ce qui a été retiré du catalogue.</p>
      */
+    @ReserveAuxTests
     @Transactional
     @PreAuthorize("isAuthenticated()")
     public PanierVue ajouterService(String email, UUID referencePrestation, int quantite) {
+        ChoixPieces parDefaut = prestations.findByReference(referencePrestation)
+                .map(Prestation::choixParDefaut).orElse(null);
+        return ajouterService(email, referencePrestation, quantite, parDefaut);
+    }
+
+    /**
+     * Même ajout, avec le choix des pièces du membre. Aucun n'est déduit : la fiche ne
+     * présélectionne rien, et un forfait qui propose un prix pose seule sans choix est refusé.
+     *
+     * @param choix {@code null} quand la prestation ne propose pas de choix
+     * @throws ChoixPiecesRefuseException choix absent alors qu'il est proposé, ou l'inverse
+     */
+    @Transactional
+    @PreAuthorize("isAuthenticated()")
+    public PanierVue ajouterService(String email, UUID referencePrestation, int quantite, ChoixPieces choix) {
         exigerQuantitePositive(quantite);
         Prestation prestation = prestations.findByReference(referencePrestation)
                 .orElseThrow(() -> new RessourceIntrouvableException(
@@ -98,8 +126,34 @@ public class PanierService {
             throw new PrestationInactiveException(prestation.getLibelle());
         }
         Panier panier = trouveOuCree(email);
-        panier.ajouterService(prestation, quantite);
-        return PanierVue.de(paniers.saveAndFlush(panier));
+        // Le véhicule est désigné d'office quand le membre n'en a qu'un, sinon sur la ligne
+        // du panier. Une prestation déjà au panier pour chacun de ses véhicules n'a plus de
+        // véhicule à viser : refusée ici plutôt que d'ajouter une ligne impossible à conclure.
+        List<Vehicule> parc = vehicules.findByMembre(email);
+        if (!parc.isEmpty() && panier.quantitePour(prestation) >= parc.size()) {
+            throw PrestationUniqueAuPanierException.dejaAuPanier(prestation.getLibelle());
+        }
+        panier.ajouterService(prestation, quantite, choix, parc.size() == 1 ? parc.get(0) : null);
+        return PanierVue.de(paniers.saveAndFlush(panier), parc);
+    }
+
+    /**
+     * Désigne le véhicule d'une prestation au panier. Un véhicule d'un autre membre répond
+     * comme un véhicule inconnu (404).
+     *
+     * @throws PrestationUniqueAuPanierException la prestation vise déjà ce véhicule sur une
+     *                                           autre ligne
+     */
+    @Transactional
+    public PanierVue choisirVehicule(String email, Long ligneId, UUID referenceVehicule) {
+        Panier panier = panierExistant(email, ligneId);
+        Vehicule vehicule = vehicules.findByReference(referenceVehicule)
+                .filter(v -> v.getMembre().getEmail().equals(email))
+                .orElseThrow(() -> new RessourceIntrouvableException("Vehicule", referenceVehicule));
+        if (!panier.choisirVehicule(ligneId, vehicule)) {
+            throw new RessourceIntrouvableException("LignePanier", ligneId);
+        }
+        return PanierVue.de(paniers.saveAndFlush(panier), vehicules.findByMembre(email));
     }
 
     /**
@@ -140,8 +194,18 @@ public class PanierService {
         Panier panier = panierExistant(email, ligneId);
         LignePanier ligne = panier.ligne(ligneId)
                 .orElseThrow(() -> new RessourceIntrouvableException("LignePanier", ligneId));
+        boolean hausse = quantite > ligne.getQuantite();
+        // Une ligne de prestation n'a pas de pièce : aucun stock à contrôler, seule une
+        // prestation retirée du catalogue refuse une hausse, comme une pièce retirée (RM-28).
+        if (ligne.estService()) {
+            if (hausse && !ligne.getPrestation().isActif()) {
+                throw new PrestationInactiveException(ligne.getLibelleFige());
+            }
+            panier.modifierQuantite(ligneId, quantite);
+            return PanierVue.de(paniers.saveAndFlush(panier));
+        }
         Piece piece = ligne.getPiece();
-        if (quantite > ligne.getQuantite() && !piece.isActif()) {
+        if (hausse && !piece.isActif()) {
             throw new PieceInactiveException(ligne.getLibelleFige());
         }
         if (quantite > piece.getQuantiteStock()) {

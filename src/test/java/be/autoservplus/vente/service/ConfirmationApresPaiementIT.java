@@ -1,5 +1,6 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -94,7 +95,7 @@ class ConfirmationApresPaiementIT extends SocleIntegration {
         String confirmation = mvc.perform(post("/commande").with(csrf()).param("cgv", "true"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID reference = UUID.fromString(confirmation.replace("/commande/", "").replace("/confirmation", ""));
+        UUID reference = UUID.fromString(CommandesDeTest.reference(confirmation, jdbc));
         String page = mvc.perform(post("/commande/{ref}/payer", reference).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
@@ -116,7 +117,7 @@ class ConfirmationApresPaiementIT extends SocleIntegration {
                 JOIN commande c ON c.id = k.commande_id
                 WHERE c.reference = ? AND k.type_document = 'CGV'
                 """, String.class, reference);
-        assertThat(version).isEqualTo("CGV-2026-04");
+        assertThat(version).isEqualTo("CGV-2026-06");
         assertThat(courriel.adresse()).isEqualTo(EMAIL);
         assertThat(courriel.sujet()).isEqualTo("Bevestiging van uw bestelling");
         assertThat(courriel.piecesJointes()).extracting(PieceJointeCourriel::nomFichier)
@@ -125,7 +126,7 @@ class ConfirmationApresPaiementIT extends SocleIntegration {
         assertThat(texte(courriel.piecesJointes().get(0).contenu()))
                 .contains("Versie " + version)
                 .contains("voor bestelling " + numero)
-                .contains("Handelsnaam: Garage Démo");
+                .contains("Handelsnaam: Bielle Bleue");
         assertThat(texte(courriel.piecesJointes().get(1).contenu()))
                 .contains("Modelformulier voor herroeping");
         assertThat(texte(courriel.piecesJointes().get(2).contenu()))

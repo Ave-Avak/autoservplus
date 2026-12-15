@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
-/** Ouverture d un fil par le membre (BL-5). */
+/** Ouverture d'un fil par le membre. */
 public class FormulaireFil {
 
     /** Garde-fou de saisie. La colonne {@code corps} est un {@code text} sans limite. */
@@ -21,8 +21,8 @@ public class FormulaireFil {
     private String corps;
 
     /**
-     * Travaux concernes, ou {@code null} pour un fil libre. Le socle ne prevoit pas
-     * d autre accroche : une question sur une commande passe par un fil libre.
+     * Travaux concernes, ou {@code null} pour un fil libre. Le socle ne prévoit pas
+     * d'autre accroche : une question sur une commande passe par un fil libre.
      */
     private UUID intervention;
 
@@ -33,5 +33,11 @@ public class FormulaireFil {
     public void setCorps(String corps) { this.corps = corps; }
 
     public UUID getIntervention() { return intervention; }
+
+    /** Rendez-vous dont parle le fil, ou {@code null}. */
+    private UUID rendezVous;
+
+    public UUID getRendezVous() { return rendezVous; }
+    public void setRendezVous(UUID rendezVous) { this.rendezVous = rendezVous; }
     public void setIntervention(UUID intervention) { this.intervention = intervention; }
 }

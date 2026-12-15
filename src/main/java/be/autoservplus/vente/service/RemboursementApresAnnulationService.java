@@ -4,6 +4,7 @@ import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.vente.domain.Paiement;
+import be.autoservplus.vente.domain.VirementClient;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.web.dto.PaiementApresAnnulationVue;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -56,10 +58,13 @@ public class RemboursementApresAnnulationService {
         this.horloge = horloge;
     }
 
-    /** Les paiements à rembourser d'abord, puis ceux qui l'ont été, du plus récent au plus ancien. */
+    /**
+     * Les paiements à rembourser d'abord, puis ceux qui l'ont été, du plus récent au plus ancien :
+     * reçus après annulation, et remboursements non aboutis chez le prestataire (V1003).
+     */
     public List<PaiementApresAnnulationVue> tous() {
         ZoneId zone = parametres.courants().zone();
-        return paiements.recusApresAnnulation().stream()
+        return paiements.aRembourserParLeGarage().stream()
                 .map(paiement -> PaiementApresAnnulationVue.de(paiement, zone))
                 .toList();
     }
@@ -71,9 +76,12 @@ public class RemboursementApresAnnulationService {
      */
     public PaiementApresAnnulationVue aConfirmer(UUID referencePaiement) {
         Paiement paiement = paiements.findByReference(referencePaiement)
-                .filter(Paiement::estRecuApresAnnulation)
+                .filter(Paiement::figureAuxPaiementsARembourser)
                 .orElseThrow(() -> new RessourceIntrouvableException("Paiement", referencePaiement));
-        exigerARembourser(paiement);
+        if (!paiement.estARembourser() && !paiement.peutEtreRembourseParVirement()) {
+            throw new RefusTraduit("admin.paiements-tardifs.erreur.deja-rembourse",
+                    "Ce paiement est déjà remboursé.");
+        }
         return PaiementApresAnnulationVue.de(paiement, parametres.courants().zone());
     }
 
@@ -112,6 +120,46 @@ public class RemboursementApresAnnulationService {
                 paiement.getReference(), paiement.getCommande().getNumero(),
                 remboursement.referenceRemboursement());
         evenements.publishEvent(new RemboursementApresAnnulationEvent(paiement.getReference()));
+    }
+
+    /**
+     * Note le refus du prestataire de rembourser ce paiement, dans une transaction à part : celle
+     * du remboursement est défaite. C'est ce refus qui ouvre le remboursement par virement.
+     */
+    @Transactional
+    public void noterRefusDuRemboursement(UUID referencePaiement) {
+        Paiement paiement = paiements.verrouillerParReference(referencePaiement)
+                .filter(Paiement::estARembourser)
+                .orElseThrow(() -> new RessourceIntrouvableException("Paiement", referencePaiement));
+        paiement.constaterRefusDuRemboursement(horloge.instant());
+        paiements.saveAndFlush(paiement);
+    }
+
+    /**
+     * Le garage note qu'il a remboursé ce paiement par virement, avec l'accord exprès du client,
+     * après un refus ou un échec du prestataire (V1003). Aucune pièce comptable ne naît ici : un
+     * paiement reçu après annulation n'a pas de facture, et la note de crédit d'un remboursement
+     * non abouti est déjà émise et ne change pas.
+     *
+     * @param auteur adresse de l'administrateur connecté, lue du contexte de sécurité
+     * @throws RefusTraduit ni refus ni échec constaté, ou virement daté d'après aujourd'hui
+     */
+    @Transactional
+    public void rembourserParVirement(UUID referencePaiement, VirementClient virement, String auteur) {
+        Paiement paiement = paiements.verrouillerParReference(referencePaiement)
+                .filter(Paiement::figureAuxPaiementsARembourser)
+                .orElseThrow(() -> new RessourceIntrouvableException("Paiement", referencePaiement));
+        if (!paiement.peutEtreRembourseParVirement()) {
+            throw new RefusTraduit("admin.virement.erreur.sans-refus",
+                    "Le virement ne se note qu'après un refus ou un échec de Mollie.");
+        }
+        ControleVirement.exigerPasse(virement, LocalDate.ofInstant(horloge.instant(), parametres.courants().zone()));
+        boolean apresUnEchec = paiement.getReferenceRemboursement() != null;
+        paiement.rembourserParVirement(virement, horloge.instant(), auteur);
+        paiements.saveAndFlush(paiement);
+        log.info("Paiement {} de la commande {} remboursé par virement.", paiement.getReference(),
+                paiement.getCommande().getNumero());
+        evenements.publishEvent(new RemboursementParVirementEvent(paiement.getReference(), apresUnEchec));
     }
 
     private static void exigerARembourser(Paiement paiement) {

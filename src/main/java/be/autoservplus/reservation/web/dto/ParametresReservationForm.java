@@ -32,6 +32,14 @@ public class ParametresReservationForm {
     @Max(value = 168, message = "{admin.parametres.validation.delai-rappel}")
     private Integer delaiRappelHeures;
 
+    @NotNull(message = "{admin.parametres.validation.delai-engagement}")
+    @Min(value = 15, message = "{admin.parametres.validation.delai-engagement}")
+    @Max(value = 365, message = "{admin.parametres.validation.delai-engagement}")
+    private Integer delaiEngagementJours;
+
+    public Integer getDelaiEngagementJours() { return delaiEngagementJours; }
+    public void setDelaiEngagementJours(Integer delaiEngagementJours) { this.delaiEngagementJours = delaiEngagementJours; }
+
     public boolean isConfirmationAutomatique() { return confirmationAutomatique; }
     public void setConfirmationAutomatique(boolean confirmationAutomatique) { this.confirmationAutomatique = confirmationAutomatique; }
     public Integer getDelaiReponseHeures() { return delaiReponseHeures; }

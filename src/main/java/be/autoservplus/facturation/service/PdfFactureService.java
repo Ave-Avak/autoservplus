@@ -106,7 +106,8 @@ public class PdfFactureService {
                     factureService.interventionFacturee(facture).getNumero(),
                     facture.getDateEcheance(),
                     completee == null ? null : completee.getNumero(),
-                    completee == null ? null : completee.getDateEmission());
+                    completee == null ? null : completee.getDateEmission(),
+                    vehiculeDe(facture));
         }
         Commande commande = facture.getCommande();
         return new DocumentFacture(
@@ -121,6 +122,15 @@ public class PdfFactureService {
                 facture.getMontantTva(),
                 facture.getMontantTvac(),
                 langue);
+    }
+
+    /**
+     * Véhicule figé sur une facture d'atelier, repris tel quel par la note de crédit, ou
+     * {@code null} : facture d'une commande, ou facture d'atelier d'avant V89_2 sans reprise.
+     */
+    static DocumentFacture.VehiculeDuDocument vehiculeDe(Facture facture) {
+        return facture.getVehiculePlaque() == null ? null : new DocumentFacture.VehiculeDuDocument(
+                facture.getVehiculePlaque(), facture.getVehiculeChassis(), facture.getVehiculeKilometrage());
     }
 
     /** Client de l'instantané de la facture, repris tel quel par la note de crédit. */

@@ -1,8 +1,14 @@
 package be.autoservplus.vente.service;
 
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.reservation.service.RetenueCreneauService;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.support.GaragesDeTest;
 import be.autoservplus.catalogue.domain.Piece;
+import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.reservation.domain.Motorisation;
+import be.autoservplus.reservation.domain.Vehicule;
+import org.springframework.test.util.ReflectionTestUtils;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.identite.domain.Consentement;
@@ -19,6 +25,7 @@ import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
 import be.autoservplus.vente.domain.Panier;
 import be.autoservplus.vente.domain.StatutCommande;
+import be.autoservplus.vente.domain.VehiculeDesigne;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.repository.PanierRepository;
@@ -35,7 +42,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,7 +64,7 @@ class CommandeServiceTest {
     private static final String IP = "203.0.113.7";
     private static final Instant MAINTENANT = Instant.parse("2026-09-14T09:00:00Z");
 
-    /** Identifiant amorce par V33 : celui-la meme que portait la constante supprimee. */
+    /** Identifiant amorce par V33 : celui-la même que portait la constante supprimée. */
     private static final String VERSION_CGV = "CGV-2026-01";
     private static final String VERSION_VI53 = "VI53-2026-01";
 
@@ -65,6 +74,9 @@ class CommandeServiceTest {
     @Mock private ConsentementRepository consentements;
     @Mock private GenerateurNumeroCommande numeros;
     @Mock private VersionsDocumentsService versionsDocuments;
+    @Mock private VehiculeRepository vehicules;
+    @Mock private FenetreExecution fenetres;
+    @Mock private RetenueCreneauService retenues;
 
     private CommandeService service;
 
@@ -76,18 +88,18 @@ class CommandeServiceTest {
     void setUp() {
         service = new CommandeService(commandes, paiements, paniers, consentements, numeros,
                 versionsDocuments, GaragesDeTest.bruxellois(), Clock.fixed(MAINTENANT, ZoneId.of("Europe/Brussels")),
-                FuseauxDeTest.bruxelles());
+                FuseauxDeTest.bruxelles(), vehicules, fenetres, retenues);
 
         marie = MembresDeTest.membre(EMAIL, "$2a$12$h", "Dupont", "Marie");
         Categorie freinage = new Categorie("FRE", "Freinage", TypeCategorie.PIECE);
         plaquettes = new Piece(freinage, "FRE-001", "Plaquettes avant", new BigDecimal("19.99"));
-        plaquettes.setQuantiteStock(10); // taux par defaut : 21.00
+        plaquettes.setQuantiteStock(10); // taux par défaut : 21.00
         ampoule = new Piece(freinage, "ECL-001", "Ampoule H7", new BigDecimal("10.01"));
         ampoule.setTauxTva(new BigDecimal("6.00"));
         ampoule.setQuantiteStock(5);
     }
 
-    /** Panier de marie : 3 ampoules a 6 % et 2 plaquettes a 21 % (cas RM-30 du module). */
+    /** Panier de marie : 3 ampoules à 6 % et 2 plaquettes à 21 % (cas RM-30 du module). */
     private Panier panierRempli() {
         Panier panier = new Panier(marie);
         panier.ajouterPiece(ampoule, 3);
@@ -101,12 +113,12 @@ class CommandeServiceTest {
         // L'identifiant est celui que la base attribuerait : la preuve s'y rattache.
         when(commandes.saveAndFlush(any(Commande.class))).thenAnswer(inv -> {
             Commande enregistree = inv.getArgument(0);
-            org.springframework.test.util.ReflectionTestUtils.setField(enregistree, "id", 42L);
+            ReflectionTestUtils.setField(enregistree, "id", 42L);
             return enregistree;
         });
-        // Depuis F24 la version figee sur la preuve est resolue en base et non lue sur une
-        // constante. lenient : les paniers de pieces ne posent pas la question VI.53, donc
-        // la seconde resolution n est pas toujours atteinte.
+        // Depuis F24 la version figée sur la preuve est résolue en base et non lue sur une
+        // constante. lenient : les paniers de pièces ne posent pas la question VI.53, donc
+        // la seconde résolution n'est pas toujours atteinte.
         lenient().when(versionsDocuments.versionCourante(TypeDocumentVersionne.CGV))
                 .thenReturn(VERSION_CGV);
         lenient().when(versionsDocuments.versionCourante(TypeDocumentVersionne.RENONCIATION_RETRACTATION))
@@ -118,7 +130,7 @@ class CommandeServiceTest {
     class ConversionNominale {
 
         /**
-         * Montants verifies a la main (cas a taux mixtes du module vente) :
+         * Montants vérifiés à la main (cas à taux mixtes du module vente) :
          * ampoules 30,03 HTVA / 1,80 TVA / 31,83 TVAC. Plaquettes 39,98 / 8,40 /
          * 48,38. Totaux 70,01 / 10,20 / 80,21. HTVA + TVA = TVAC par construction.
          */
@@ -145,6 +157,32 @@ class CommandeServiceTest {
         }
 
         @Test
+        @DisplayName("prestation : la plaque et le châssis du véhicule désigné sont figés sur la ligne (V89_1)")
+        void vehiculeFigeSurLaLigne() {
+            Vehicule golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
+            ReflectionTestUtils.setField(golf, "id", 7L);
+            golf.setNumeroChassis("WVWZZZ1KZAW000001");
+            Panier panier = new Panier(marie);
+            LignePanier ligne = panier.ajouterService(new Prestation(
+                    new Categorie("ENT", "Entretien", TypeCategorie.SERVICE), "ENT-001", "Vidange",
+                    new BigDecimal("80.00"), 60), 1, null, golf);
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf));
+            FenetreExecution.Fenetre fenetre = new FenetreExecution.Fenetre(
+                    LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14));
+            when(fenetres.siConclueAujourdhui(true)).thenReturn(fenetre);
+            when(fenetres.creneauExiste(fenetre, 60)).thenReturn(true);
+            conversionPossible();
+
+            service.passerCommande(EMAIL, true, true, IP);
+
+            // Le véhicule change après la commande : la ligne garde ce qu'elle a désigné.
+            golf.setNumeroChassis(null);
+            assertThat(ligne.getVehiculeFige())
+                    .contains(new VehiculeDesigne("1-ABC-123", "WVWZZZ1KZAW000001"));
+        }
+
+        @Test
         @DisplayName("les lignes sont DEPLACEES vers la commande, le panier les perd")
         void lignesReaffectees() {
             Panier panier = panierRempli();
@@ -164,19 +202,15 @@ class CommandeServiceTest {
         }
 
         @Test
-        @DisplayName("les montants viennent des valeurs figees du panier, pas du catalogue courant")
-        void montantsFigesPasLeCatalogue() {
+        @DisplayName("un prix changé au catalogue depuis le récapitulatif refuse la commande : jamais un prix non vu")
+        void prixChangeDepuisLeRecapitulatif() {
             panierRempli();
-            conversionPossible();
-            // Le garage change les prix APRES l ajout au panier, AVANT la conversion.
+            // Le garage change un prix après l'affichage du récapitulatif, avant la validation.
             plaquettes.modifierPrix(new BigDecimal("999.99"));
-            ampoule.modifierPrix(new BigDecimal("999.99"));
 
-            service.passerCommande(EMAIL, true, false, IP);
-
-            ArgumentCaptor<Commande> captor = ArgumentCaptor.forClass(Commande.class);
-            verify(commandes).saveAndFlush(captor.capture());
-            assertThat(captor.getValue().getMontantTvac()).isEqualByComparingTo("80.21");
+            assertThatThrownBy(() -> service.passerCommande(EMAIL, true, false, IP))
+                    .isInstanceOf(PrixModifieException.class);
+            verify(commandes, never()).saveAndFlush(any());
         }
 
         @Test
@@ -236,16 +270,60 @@ class CommandeServiceTest {
             verifyNoInteractions(commandes, consentements);
         }
 
+        private Vehicule golf() {
+            Vehicule golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
+            ReflectionTestUtils.setField(golf, "id", 7L);
+            return golf;
+        }
+
+        private Prestation vidange() {
+            return new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE), "ENT-001",
+                    "Vidange", new BigDecimal("80.00"), 60);
+        }
+
+        @Test
+        @DisplayName("prestation sans véhicule du parc : refus, aucune commande (V84)")
+        void prestationSansVehicule() {
+            Panier panier = new Panier(marie);
+            panier.ajouterService(vidange(), 1, null, null);
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf()));
+
+            assertThatThrownBy(() -> service.passerCommande(EMAIL, true, true, IP))
+                    .isInstanceOf(VehiculeAChoisirException.class);
+            verifyNoInteractions(commandes, consentements);
+        }
+
+        @Test
+        @DisplayName("aucun créneau assez long dans la fenêtre : refus, aucune commande ni preuve (Q-v11-20)")
+        void aucunCreneauDansLaFenetre() {
+            Vehicule golf = golf();
+            Panier panier = new Panier(marie);
+            panier.ajouterService(vidange(), 1, null, golf);
+            when(paniers.findByMembreEmail(EMAIL)).thenReturn(Optional.of(panier));
+            when(vehicules.findByMembre(EMAIL)).thenReturn(List.of(golf));
+            FenetreExecution.Fenetre fenetre = new FenetreExecution.Fenetre(
+                    LocalDate.of(2026, 9, 15), LocalDate.of(2026, 10, 14));
+            when(fenetres.siConclueAujourdhui(true)).thenReturn(fenetre);
+            when(fenetres.creneauExiste(fenetre, 60)).thenReturn(false);
+
+            assertThatThrownBy(() -> service.passerCommande(EMAIL, true, true, IP))
+                    .isInstanceOf(AucunCreneauDansLaFenetreException.class)
+                    .satisfies(e -> assertThat(((AucunCreneauDansLaFenetreException) e).getVehicule())
+                            .isEqualTo("Volkswagen Golf (1-ABC-123)"));
+            verifyNoInteractions(commandes, consentements);
+        }
+
         /**
-         * La premiere ligne (ampoules) est en stock, la seconde (plaquettes) ne
-         * l est plus : le refus doit etre TOTAL, pas de commande, pas de preuve,
-         * stock intact, et AUCUNE ligne reaffectee, pas meme celle qui passait.
+         * La première ligne (ampoules) est en stock, la seconde (plaquettes) ne
+         * l'est plus : le refus doit être TOTAL, pas de commande, pas de preuve,
+         * stock intact, et AUCUNE ligne reaffectee, pas même celle qui passait.
          */
         @Test
         @DisplayName("stock insuffisant sur une ligne : refus total, rien n'est modifie (atomicite)")
         void stockInsuffisantRefusTotal() {
             Panier panier = panierRempli();
-            plaquettes.setQuantiteStock(1); // 2 demandees au panier
+            plaquettes.setQuantiteStock(1); // 2 demandées au panier
 
             assertThatThrownBy(() -> service.passerCommande(EMAIL, true, false, IP))
                     .isInstanceOf(StockInsuffisantException.class)

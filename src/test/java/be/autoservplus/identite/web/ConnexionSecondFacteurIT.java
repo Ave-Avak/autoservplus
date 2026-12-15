@@ -9,6 +9,7 @@ import be.autoservplus.identite.mfa.Totp;
 import be.autoservplus.identite.repository.EvenementSecuriteCompteRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,10 +44,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Connexion en plusieurs etapes, de bout en bout, par le VRAI formulaire de connexion.
+ * Connexion en plusieurs étapes, de bout en bout, par le VRAI formulaire de connexion.
  *
- * <p>Aucun cas n emploie {@code user(...)} pour etablir la connexion : ce raccourci
- * installe une authentification complete et sauterait precisement ce qui est a prouver,
+ * <p>Aucun cas n'emploie {@code user(...)} pour établir la connexion : ce raccourci
+ * installe une authentification complète et sauterait précisément ce qui est à prouver,
  * que le mot de passe seul n'ouvre rien. Un test qui court-circuite une couche ne voit
  * pas ce qu'elle fait : le décalage de fuseau et le 404 du paiement fictif sont passés au
  * vert de cette façon.</p>
@@ -55,6 +56,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @DisplayName("Connexion avec second facteur (integration)")
 class ConnexionSecondFacteurIT extends SocleIntegration {
+
+    /** Repli du code de secours ouvert, quel que soit l'ordre des attributs de la balise. */
+    private static final String REPLI_OUVERT = "(?s).*<details[^>]*\\sopen[\\s=>].*";
+
 
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
     private static final String MOT_DE_PASSE = "phrase de passe du test d integration";
@@ -117,24 +122,24 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         Utilisateur membre = creer(TypeUtilisateur.MEMBRE, true, false);
         MockHttpSession session = session(connecter(membre, MOT_DE_PASSE));
 
-        // Route publique MUTANTE : le choix des cookies ne s ecrit en base que pour un
-        // compte connecte. Une connexion partielle ne doit pas agir au nom du compte.
+        // Route publique MUTANTE : le choix des cookies ne s'écrit en base que pour un
+        // compte connecté. Une connexion partielle ne doit pas agir au nom du compte.
         mvc.perform(post("/cookies/preferences").session(session).with(csrf())
                         .param("action", "accepter"))
                 .andExpect(status().is3xxRedirection());
         assertThat(consentementsCookies(membre)).isZero();
 
-        // Route publique LUE : l en-tete ne la traite pas comme une connexion.
+        // Route publique LUE : l'en-tête ne la traite pas comme une connexion.
         mvc.perform(get("/").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("href=\"/mon-compte\""))));
+                .andExpect(content().string(Matchers.not(
+                        Matchers.containsString("href=\"/mon-compte\""))));
 
-        // Le contexte anonyme n a pas ete enregistre : l etape se reprend et aboutit.
+        // Le contexte anonyme n'a pas été enregistré : l'étape se reprend et aboutit.
         MvcResult fin = saisirCode(session, codeCourant(SECRET));
         assertThat(fin.getResponse().getRedirectedUrl()).isEqualTo("/mon-compte");
 
-        // Contre-epreuve : connexion aboutie, le meme geste ecrit bien la preuve.
+        // Contre-épreuve : connexion aboutie, le même geste écrit bien la preuve.
         mvc.perform(post("/cookies/preferences").session(session).with(csrf())
                         .param("action", "accepter"))
                 .andExpect(status().is3xxRedirection());
@@ -150,15 +155,15 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     @DisplayName("la date d'activation suit la locale du rendu, en NL comme en EN")
     void dateDActivationLocalisee() throws Exception {
         Utilisateur membre = creer(TypeUtilisateur.MEMBRE, true, false);
-        // Meme fuseau que #temporals, qui formate un Instant dans le fuseau du systeme.
-        var activeLe = relire(membre).getMfaActiveLe().atZone(ZoneId.systemDefault());
+        // Jour au garage, et non dans le fuseau du serveur.
+        var activeLe = relire(membre).getMfaActiveLe().atZone(ZoneId.of("Europe/Brussels"));
 
         for (Locale langue : List.of(Locale.of("nl"), Locale.ENGLISH)) {
             String attendu = DateTimeFormatter.ofPattern("d MMMM yyyy", langue).format(activeLe);
             mvc.perform(get("/mon-profil/securite").locale(langue)
                             .with(user(membre.getEmail()).roles("MEMBRE")))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString(attendu)));
+                    .andExpect(content().string(Matchers.containsString(attendu)));
         }
     }
 
@@ -173,8 +178,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Le coeur du lot : le mot de passe seul n ouvre ni le back-office, ni l espace
-     * membre. Chaque refus renvoie a l etape, et aucun ne rend la page demandee.
+     * Le cœur du lot : le mot de passe seul n'ouvre ni le back-office, ni l'espace
+     * membre. Chaque refus renvoie à l'étape, et aucun ne rend la page demandée.
      */
     @Test
     @DisplayName("en état partiel, /admin/** et l'espace membre sont refusés et renvoient à l'étape")
@@ -193,8 +198,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         }
         mvc.perform(get(EtapeConnexion.PREFIXE).session(session))
                 .andExpect(redirectedUrl("/connexion/etape/second-facteur"));
-        // La derniere connexion n est pas datee au mot de passe : elle ne l est qu a
-        // l aboutissement.
+        // La dernière connexion n'est pas datée au mot de passe : elle ne l'est qu'à
+        // l'aboutissement.
         assertThat(relire(admin).getDerniereConnexion()).isNull();
     }
 
@@ -331,7 +336,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
                 .contains("Identifiants incorrects ou connexion temporairement bloquée.");
         var sessionApres = juste.getRequest().getSession(false);
         assertThat(sessionApres == null || sessionApres.getAttribute(
-                org.springframework.security.web.context.HttpSessionSecurityContextRepository
+                HttpSessionSecurityContextRepository
                         .SPRING_SECURITY_CONTEXT_KEY) == null).isTrue();
     }
 
@@ -359,8 +364,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
 
         mvc.perform(get("/connexion/etape/enrolement").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("<svg")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("one-time-code")));
+                .andExpect(content().string(Matchers.containsString("<svg")))
+                .andExpect(content().string(Matchers.containsString("one-time-code")));
         mvc.perform(get("/admin/comptes").session(session)).andExpect(redirectedUrl(EtapeConnexion.PREFIXE));
 
         Utilisateur enAttente = relire(admin);
@@ -376,8 +381,8 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
     }
 
     /**
-     * Ordre impose : pour un compte deja enrole, le second facteur precede le changement.
-     * Sinon, qui ne detient que le mot de passe remis pourrait le remplacer par le sien.
+     * Ordre imposé : pour un compte déjà enrôlé, le second facteur précède le changement.
+     * Sinon, qui ne détient que le mot de passe remis pourrait le remplacer par le sien.
      */
     @Test
     @DisplayName("changement imposé : après le second facteur, et il bloque toutes les routes")
@@ -393,7 +398,7 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
         mvc.perform(get("/connexion/etape/mot-de-passe").session(session).locale(Locale.FRENCH))
                 .andExpect(status().isOk());
 
-        // Le mot de passe remis ne leve pas l obligation.
+        // Le mot de passe remis ne lève pas l'obligation.
         mvc.perform(post("/connexion/etape/mot-de-passe").session(session).with(csrf())
                         .locale(Locale.FRENCH)
                         .param("motDePasse", MOT_DE_PASSE).param("confirmation", MOT_DE_PASSE))
@@ -438,13 +443,13 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
 
         assertThat(registre.getSessionInformation(ailleurs.getId()).isExpired()).isTrue();
         assertThat(registre.getSessionInformation(ici.getId()).isExpired()).isFalse();
-        mvc.perform(get("/mon-compte").session(ailleurs)).andExpect(redirectedUrl("/connexion"));
+        mvc.perform(get("/mon-compte").session(ailleurs)).andExpect(redirectedUrl("/connexion?session-fermee"));
         mvc.perform(get("/mon-compte").session(ici)).andExpect(status().isOk());
     }
 
     /**
-     * Le champ de secours est un second formulaire vers la meme route : le code y passe
-     * par le meme service, donc le meme journal et le meme compteur d echecs.
+     * Le champ de secours est un second formulaire vers la même route : le code y passe
+     * par le même service, donc le même journal et le même compteur d'échecs.
      */
     @Test
     @DisplayName("code de secours par son champ distinct : accepté une fois, refus rouvrant le champ")
@@ -462,13 +467,13 @@ class ConnexionSecondFacteurIT extends SocleIntegration {
 
         MockHttpSession session = session(connecter(admin, MOT_DE_PASSE));
         mvc.perform(get("/connexion/etape/second-facteur").session(session).locale(Locale.FRENCH))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("autocomplete=\"off\"")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("<details open"))));
+                .andExpect(content().string(Matchers.containsString("autocomplete=\"off\"")))
+                .andExpect(content().string(Matchers.not(
+                        Matchers.matchesRegex(REPLI_OUVERT))));
 
         MvcResult refus = mvc.perform(post("/connexion/etape/second-facteur").session(session).with(csrf())
                 .locale(Locale.FRENCH).param("mode", "secours").param("code", "ZZZZ-ZZZZ")).andReturn();
-        assertThat(refus.getResponse().getContentAsString()).contains("<details open");
+        assertThat(refus.getResponse().getContentAsString()).matches(REPLI_OUVERT);
         assertThat(relire(admin).getMfaEchecs()).isEqualTo((short) 1);
 
         MvcResult accepte = mvc.perform(post("/connexion/etape/second-facteur").session(session).with(csrf())

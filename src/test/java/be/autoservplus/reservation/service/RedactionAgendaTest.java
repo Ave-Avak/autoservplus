@@ -9,7 +9,9 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.reservation.domain.Motorisation;
 import be.autoservplus.reservation.domain.PosteAtelier;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.domain.Vehicule;
+import be.autoservplus.reservation.service.support.EvenementIcal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -20,6 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -71,6 +74,132 @@ class RedactionAgendaTest {
                 .isEqualTo("Garage de démonstration, Rue de l'Atelier, 1000 Bruxelles");
         assertThat(RedactionAgenda.lieu(garage("12", null, " ")))
                 .isEqualTo("Garage de démonstration, Rue de l'Atelier 12, 1000");
+    }
+
+    @Test
+    @DisplayName("abonnement : même UID que le fichier seul, statut selon le rendez-vous")
+    void abonnement() {
+        Instant maintenant = Instant.parse("2026-09-10T08:00:00Z");
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        RedactionAgenda redaction = new RedactionAgenda(garage("12", "Bruxelles", "Belgique"), messages,
+                Clock.fixed(maintenant, ZoneOffset.UTC), "https://exemple.be");
+        Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+        Prestation vidange = new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                "VID", "Vidange", new BigDecimal("49.00"), 60);
+        Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, new PosteAtelier("Pont 1"),
+                Instant.parse("2026-09-15T08:00:00Z"), Duration.ofMinutes(30), List.of(vidange), null);
+
+        String ics = redaction.pourLAbonnement(List.of(rdv), Locale.FRENCH);
+
+        assertThat(ics).contains("UID:" + rdv.getReference() + "@autoservplus", "STATUS:TENTATIVE",
+                "NAME:rdv.abonnement.nom");
+    }
+
+    @Test
+    @DisplayName("en attente provisoire, confirmé, honoré ou absent confirmé, refusé, annulé ou expiré non publié")
+    void statuts() {
+        assertThat(RedactionAgenda.statutPublie(StatutRdv.EN_ATTENTE)).contains(EvenementIcal.Statut.TENTATIVE);
+        for (StatutRdv statut : List.of(StatutRdv.CONFIRME, StatutRdv.HONORE, StatutRdv.ABSENT)) {
+            assertThat(RedactionAgenda.statutPublie(statut)).contains(EvenementIcal.Statut.CONFIRMED);
+        }
+        for (StatutRdv statut : List.of(StatutRdv.REFUSE, StatutRdv.ANNULE, StatutRdv.EXPIRE)) {
+            assertThat(RedactionAgenda.statutPublie(statut)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("titre : première prestation, modèle et enseigne, jamais la plaque")
+    void titreSimple() {
+        Rdv rdv = rdv(prestation("VID", "Vidange"));
+
+        String titre = redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.CONFIRMED);
+
+        assertThat(titre).isEqualTo("Vidange · Golf · Garage Démo").doesNotContain("1-ABC-123");
+    }
+
+    @Test
+    @DisplayName("titre : nombre des autres prestations, préfixe d'une demande en attente")
+    void titreDemandeAPlusieursPrestations() {
+        Rdv rdv = rdv(prestation("VID", "Vidange"), prestation("FRE", "Freins"), prestation("PNE", "Pneus"));
+
+        String titre = redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.TENTATIVE);
+
+        assertThat(titre).isEqualTo("Demande en attente · Vidange + 2 · Golf · Garage Démo");
+    }
+
+    @Test
+    @DisplayName("titre : 80 caractères au plus, seul le libellé de la première prestation raccourci")
+    void titreBorne() {
+        Rdv rdv = rdv(prestation("LON", "Remplacement complet du kit de distribution avec pompe à eau, "
+                + "galets tendeurs et courroie d'accessoires"));
+
+        String titre = redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.TENTATIVE);
+
+        assertThat(titre.codePointCount(0, titre.length())).isEqualTo(RedactionAgenda.TITRE_MAX);
+        assertThat(titre).startsWith("Demande en attente · Remplacement complet")
+                .endsWith("... · Golf · Garage Démo");
+    }
+
+    @Test
+    @DisplayName("titre : sans prestation, l'enseigne seule")
+    void titreSansPrestation() {
+        Rdv rdv = rdv(prestation("VID", "Vidange"));
+        // Cas des rendez-vous de la graine de démonstration écrits sans ligne : le
+        // constructeur, lui, refuse un rendez-vous sans prestation.
+        ReflectionTestUtils.setField(rdv, "lignes", new ArrayList<>());
+
+        assertThat(redactionEnFrancais().titre(rdv, Locale.FRENCH, EvenementIcal.Statut.CONFIRMED))
+                .isEqualTo("Rendez-vous · Garage Démo");
+    }
+
+    @Test
+    @DisplayName("description sans ligne de prestations quand le rendez-vous n'en porte aucune")
+    void descriptionSansPrestation() {
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.setUseCodeAsDefaultMessage(true);
+        RedactionAgenda redaction = new RedactionAgenda(garage("12", "Bruxelles", "Belgique"), messages,
+                Clock.fixed(Instant.parse("2026-09-10T08:00:00Z"), ZoneOffset.UTC), "https://exemple.be");
+        Rdv avec = rdv(prestation("VID", "Vidange"));
+        Rdv sans = rdv(prestation("VID", "Vidange"));
+        ReflectionTestUtils.setField(sans, "lignes", new ArrayList<>());
+
+        assertThat(redaction.pourLAbonnement(List.of(avec), Locale.FRENCH)).contains("rdv.agenda.prestations");
+        assertThat(redaction.pourLAbonnement(List.of(sans), Locale.FRENCH))
+                .doesNotContain("rdv.agenda.prestations").contains("DESCRIPTION:rdv.agenda.vehicule");
+    }
+
+    @Test
+    @DisplayName("raccourci en caractères, sans couper un caractère hors du plan de base")
+    void raccourcirEnCaracteres() {
+        String voiture = new String(Character.toChars(0x1F697));
+        assertThat(RedactionAgenda.raccourcir("Vidange", 7)).isEqualTo("Vidange");
+        assertThat(RedactionAgenda.raccourcir("Vidange moteur", 10)).isEqualTo("Vidange...");
+        assertThat(RedactionAgenda.raccourcir(voiture.repeat(5), 4)).isEqualTo(voiture + "...");
+        assertThat(RedactionAgenda.raccourcir("Vidange", 2)).isEqualTo("...");
+    }
+
+    private static RedactionAgenda redactionEnFrancais() {
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.addMessage("rdv.agenda.titre", Locale.FRENCH, "{0} · {1} · {2}");
+        messages.addMessage("rdv.agenda.titre.plusieurs", Locale.FRENCH, "{0} + {1}");
+        messages.addMessage("rdv.agenda.titre.attente", Locale.FRENCH, "Demande en attente · {0}");
+        messages.addMessage("rdv.agenda.titre.sans-prestation", Locale.FRENCH, "Rendez-vous · {0}");
+        return new RedactionAgenda(garage("12", "Bruxelles", "Belgique"), messages,
+                Clock.fixed(Instant.parse("2026-09-10T08:00:00Z"), ZoneOffset.UTC), "https://exemple.be");
+    }
+
+    private static Prestation prestation(String code, String libelle) {
+        return new Prestation(new Categorie("ENT", "Entretien", TypeCategorie.SERVICE),
+                code, libelle, new BigDecimal("49.00"), 60);
+    }
+
+    private static Rdv rdv(Prestation... prestations) {
+        Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
+        Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+        return new Rdv("RDV-2026-0001", marie, golf, new PosteAtelier("Pont 1"),
+                Instant.parse("2026-09-15T08:00:00Z"), Duration.ofMinutes(30), List.of(prestations), null);
     }
 
     private static IdentiteGarage garage(String numeroRue, String localite, String pays) {

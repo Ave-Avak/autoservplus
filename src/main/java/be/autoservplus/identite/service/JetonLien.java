@@ -17,7 +17,7 @@ import java.util.HexFormat;
  * la même fonction, SHA-256 du texte en UTF-8 rendu en hexadécimal minuscule.</p>
  *
  * @param clair     ce qui part dans le lien, et nulle part ailleurs
- * @param empreinte ce qui est stocke
+ * @param empreinte ce qui est stocké
  */
 public record JetonLien(String clair, String empreinte) {
 

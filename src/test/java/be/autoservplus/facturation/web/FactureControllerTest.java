@@ -7,6 +7,7 @@ import be.autoservplus.facturation.service.PdfFactureService;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.vente.domain.Commande;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,9 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * WebMvcTest du telechargement : en-tetes de reponse, identite prise du contexte
- * de securite, et 404 sur la facture d autrui. La politique de cache du PDF est
- * couverte par {@code PdfFactureServiceTest}, la chaine complete par
+ * WebMvcTest du téléchargement : en-têtes de réponse, identité prise du contexte
+ * de sécurité, et 404 sur la facture d'autrui. La politique de cache du PDF est
+ * couverte par {@code PdfFactureServiceTest}, la chaîne complète par
  * {@code TelechargementFactureIT}.
  */
 @WebMvcTest(controllers = FactureController.class,
@@ -68,7 +69,7 @@ class FactureControllerTest {
     }
 
     @Test
-    @DisplayName("sert le PDF en piece jointe, nommee d'apres le numero de facture")
+    @DisplayName("ouvre le PDF dans le navigateur, nomme d'apres le numero de facture")
     void sertLePdf() throws Exception {
         Facture facture = facture();
         doReturn(facture).when(factures).pourMembre(REF, "marie@exemple.be");
@@ -79,10 +80,10 @@ class FactureControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.containsString("facture-2026-0042.pdf")))
+                        Matchers.containsString("facture-2026-0042.pdf")))
                 .andExpect(header().string("Content-Disposition",
-                        org.hamcrest.Matchers.containsString("attachment")))
-                // Document nominatif : aucun cache partage ne doit le garder.
+                        Matchers.startsWith("inline;")))
+                // Document nominatif : aucun cache partagé ne doit le garder.
                 .andExpect(header().string("Cache-Control", "private, no-store"))
                 .andExpect(content().bytes(PDF));
     }
@@ -103,7 +104,7 @@ class FactureControllerTest {
     @Test
     @DisplayName("la facture d'autrui repond 404, et aucun PDF n'est fabrique")
     void factureDAutrui() throws Exception {
-        // 404 et non 403 : un 403 confirmerait a un tiers que ce numero existe.
+        // 404 et non 403 : un 403 confirmerait à un tiers que ce numéro existe.
         doThrow(new RessourceIntrouvableException("Facture", REF))
                 .when(factures).pourMembre(REF, "marie@exemple.be");
 

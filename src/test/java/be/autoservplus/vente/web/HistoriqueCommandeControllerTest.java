@@ -8,9 +8,11 @@ import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.PanierService;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.web.dto.CommandeHistoriqueVue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,8 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Rapprochement commande / facture / retractation au niveau du controleur : chaque
- * module repond sur son domaine, l assemblage se fait ici. Le rendu reel du gabarit
+ * Rapprochement commande / facture / rétractation au niveau du contrôleur : chaque
+ * module répond sur son domaine, l'assemblage se fait ici. Le rendu réel du gabarit
  * est couvert par {@code HistoriqueCommandeTemplatesIT}.
  */
 @WebMvcTest(controllers = HistoriqueCommandeController.class,
@@ -59,9 +62,10 @@ class HistoriqueCommandeControllerTest {
     @MockitoBean private FactureService factures;
     @MockitoBean private PanierService paniers;
     @MockitoBean private RetractationService retractations;
+    @MockitoBean private RendezVousCommandeService rendezVous;
 
     private static CommandeHistoriqueVue ligne(UUID reference, String numero, StatutCommande statut) {
-        return new CommandeHistoriqueVue(reference, numero, java.time.LocalDateTime.of(2026, 8, 22, 10, 0), "48,38 €",
+        return new CommandeHistoriqueVue(reference, numero, LocalDateTime.of(2026, 8, 22, 10, 0), "48,38 €",
                 statut, SituationPaiement.de(statut, null), null, null);
     }
 
@@ -92,7 +96,7 @@ class HistoriqueCommandeControllerTest {
         assertThat(lignes.get(0).estFacturee()).isTrue();
         assertThat(lignes.get(0).referenceFacture()).isEqualTo(FACTURE);
         assertThat(lignes.get(0).numeroFacture()).isEqualTo("2026-0007");
-        // Une commande non payee n a pas de facture : aucun bouton ne doit apparaitre.
+        // Une commande non payée n'a pas de facture : aucun bouton ne doit apparaître.
         assertThat(lignes.get(1).estFacturee()).isFalse();
     }
 
@@ -107,11 +111,11 @@ class HistoriqueCommandeControllerTest {
 
         mvc.perform(get("/commandes")).andExpect(status().isOk());
 
-        // Jamais un identifiant de requete : sans cela, changer un parametre dans
-        // l URL suffirait a lire l historique de n importe qui.
-        org.mockito.Mockito.verify(commandes).historiqueDuMembre("marie@exemple.be");
-        org.mockito.Mockito.verify(factures).facturesDuMembre("marie@exemple.be");
-        org.mockito.Mockito.verify(retractations).etatsDuMembre("marie@exemple.be");
+        // Jamais un identifiant de requête : sans cela, changer un paramètre dans
+        // l'URL suffirait à lire l'historique de n'importe qui.
+        Mockito.verify(commandes).historiqueDuMembre("marie@exemple.be");
+        Mockito.verify(factures).facturesDuMembre("marie@exemple.be");
+        Mockito.verify(retractations).etatsDuMembre("marie@exemple.be");
     }
 
     @Test
@@ -140,7 +144,7 @@ class HistoriqueCommandeControllerTest {
         }
     }
 
-    /** Thymeleaf est exclu : le nom de vue est verifie, pas son rendu. */
+    /** Thymeleaf est exclu : le nom de vue est vérifié, pas son rendu. */
     @TestConfiguration
     static class StubViewResolver {
         @Bean

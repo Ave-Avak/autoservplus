@@ -1,5 +1,6 @@
 package be.autoservplus.identite.service;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -18,11 +19,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * Verification par k-anonymat, sans reseau.
+ * Vérification par k-anonymat, sans réseau.
  *
- * <p>Le serveur simule est indispensable ici : ce qui doit etre verifie n est pas la
- * reponse du service mais <b>ce que la requete emporte</b>, et le comportement quand
- * elle echoue.</p>
+ * <p>Le serveur simulé est indispensable ici : ce qui doit être vérifié n'est pas la
+ * réponse du service mais <b>ce que la requête emporte</b>, et le comportement quand
+ * elle échoue.</p>
  */
 @DisplayName("Verification Have I Been Pwned")
 class VerificateurHaveIBeenPwnedTest {
@@ -50,8 +51,8 @@ class VerificateurHaveIBeenPwnedTest {
 
     /**
      * <b>Le cas qui justifie le k-anonymat.</b> L URL ne doit porter que les cinq
-     * premiers caracteres de l empreinte : ni le mot de passe, ni son empreinte
-     * complete, ni rien qui identifie le compte.
+     * premiers caractères de l'empreinte : ni le mot de passe, ni son empreinte
+     * complète, ni rien qui identifie le compte.
      */
     @Test
     @DisplayName("seuls cinq caractères d'empreinte quittent le serveur")
@@ -66,7 +67,7 @@ class VerificateurHaveIBeenPwnedTest {
         verificateur.estCompromis(MOT_DE_PASSE);
 
         serveur.verify();
-        // Et la preuve en creux : le reste de l empreinte n a pas voyage.
+        // Et la preuve en creux : le reste de l'empreinte n'a pas voyagé.
         assertThat(complete.substring(5)).isNotEmpty();
     }
 
@@ -87,7 +88,7 @@ class VerificateurHaveIBeenPwnedTest {
     @DisplayName("suffixe absent : mot de passe accepté")
     void suffixeAbsent() {
         avecServeur();
-        serveur.expect(requestTo(org.hamcrest.Matchers.startsWith(
+        serveur.expect(requestTo(Matchers.startsWith(
                         "https://api.pwnedpasswords.com/range/")))
                 .andRespond(withSuccess("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1",
                         MediaType.TEXT_PLAIN));
@@ -96,15 +97,15 @@ class VerificateurHaveIBeenPwnedTest {
     }
 
     /**
-     * Le contrat de la frontiere : un service en panne ne bloque pas une inscription.
-     * Refuser un mot de passe correct parce qu un tiers est indisponible serait un
-     * deni de service inflige a l utilisateur.
+     * Le contrat de la frontière : un service en panne ne bloque pas une inscription.
+     * Refuser un mot de passe correct parce qu'un tiers est indisponible serait un
+     * déni de service inflige à l'utilisateur.
      */
     @Test
     @DisplayName("service en erreur : le mot de passe passe, sans exception")
     void serviceEnPanne() {
         avecServeur();
-        serveur.expect(requestTo(org.hamcrest.Matchers.startsWith(
+        serveur.expect(requestTo(Matchers.startsWith(
                         "https://api.pwnedpasswords.com/range/")))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
@@ -119,6 +120,6 @@ class VerificateurHaveIBeenPwnedTest {
         assertThat(verificateur.estCompromis("")).isFalse();
         assertThat(verificateur.estCompromis(null)).isFalse();
 
-        serveur.verify(); // aucune attente posee : tout appel ferait echouer
+        serveur.verify(); // aucune attente posée : tout appel ferait échouer
     }
 }

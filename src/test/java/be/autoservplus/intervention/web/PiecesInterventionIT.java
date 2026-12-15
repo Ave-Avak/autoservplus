@@ -87,7 +87,7 @@ class PiecesInterventionIT extends SocleIntegration {
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', ?) RETURNING reference",
                 UUID.class, "INT-PCE-" + n, vehicule, new BigDecimal(devisHtva));
-        service.demarrer(reference);
+        service.demarrer(reference, false);
         return reference;
     }
 
@@ -191,7 +191,7 @@ class PiecesInterventionIT extends SocleIntegration {
         Piece filtre = piece("Filtre IT", 5);
         ajouter(dossier, filtre, 2);
 
-        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(csrf()).locale(Locale.FRENCH))
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(csrf()).locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("message", containsString("a été terminée")))
                 .andExpect(flash().attribute("message", not(containsString("ramené à zéro"))));
@@ -206,7 +206,7 @@ class PiecesInterventionIT extends SocleIntegration {
         Piece joint = piece("Joint de culasse IT", 1);
         ajouter(dossier, joint, 2);
 
-        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).with(csrf()).locale(Locale.FRENCH))
+        mvc.perform(post("/admin/interventions/{ref}/terminer", dossier).param("kilometrage", "123456").param("numeroChassis", "WVWZZZ1KZAW000001").with(csrf()).locale(Locale.FRENCH))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("message", containsString("ramené à zéro pour : Joint de culasse IT")));
 

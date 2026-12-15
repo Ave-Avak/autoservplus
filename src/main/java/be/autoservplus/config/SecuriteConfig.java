@@ -1,5 +1,12 @@
 package be.autoservplus.config;
 
+import be.autoservplus.api.domain.PorteeClefApi;
+import be.autoservplus.api.securite.AuthentificationClefApi;
+import be.autoservplus.api.securite.FiltreClefApi;
+import be.autoservplus.api.securite.QuotaClefsApi;
+import be.autoservplus.api.securite.ReconnaissanceClefsApi;
+import be.autoservplus.api.securite.ReponsesApi;
+import be.autoservplus.common.debit.PlafondsRequetes;
 import be.autoservplus.identite.service.EncodeurNormalise;
 import be.autoservplus.identite.service.GardeConnexion;
 import be.autoservplus.identite.service.UtilisateurDetailsService;
@@ -9,9 +16,11 @@ import be.autoservplus.identite.web.ConnexionPartielleHorsEtapes;
 import be.autoservplus.identite.web.EtapeConnexion;
 import be.autoservplus.identite.web.GardeConnexionFiltre;
 import be.autoservplus.identite.web.ParcoursConnexion;
+import be.autoservplus.identite.web.RenvoiALaConnexion;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
@@ -27,13 +36,21 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.util.Optional;
@@ -52,9 +69,36 @@ public class SecuriteConfig {
 
     private static final int COUT_BCRYPT = 12;
 
+    /**
+     * Fonctions du navigateur refusées à toute page du site et aux trames qu'elle chargerait,
+     * Turnstile compris : aucune page n'emploie la caméra, le micro, la position, l'API de
+     * paiement du navigateur ni l'USB. Le paiement Mollie passe par une redirection, pas par
+     * cette API. Seules des fonctions que Chrome reconnaît : une fonction inconnue écrit une
+     * erreur à la console de chaque page.
+     */
+    private static final StaticHeadersWriter PERMISSIONS_POLICY = new StaticHeadersWriter("Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+
     /** POST du formulaire de connexion, reconnu par le garde et par le filtre d'authentification. */
     private static final RequestMatcher ENVOI_CONNEXION =
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/connexion");
+
+    /**
+     * Seule route ouverte sans connexion et dispensée de CSRF : le prestataire de paiement
+     * n'a ni session ni jeton. Une constante, pour que l'ouverture et la dispense désignent
+     * toujours la même route.
+     */
+    private static final String WEBHOOK_PAIEMENT = "/webhooks/paiement";
+
+    /** Adresses de la documentation de l'API, ouvertes en lecture (springdoc, application.yml). */
+    private static final String[] DOCUMENTATION_API = {
+            "/api/v1/docs", "/api/v1/openapi.json", "/api/v1/openapi.yaml", "/api/v1/openapi.json/swagger-config",
+            "/api/v1/swagger-ui/**"};
+
+    /** Les deux adresses qui servent du HTML, du JavaScript et des styles : la page et ses fichiers. */
+    private static final RequestMatcher PAGES_DE_DOCUMENTATION = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/docs"),
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/swagger-ui/**"));
 
     /** BCrypt de coût 12 sur la forme NFKC du mot de passe, voir {@link EncodeurNormalise}. */
     @Bean
@@ -111,7 +155,7 @@ public class SecuriteConfig {
      * chaque service ajouté plus tard une occasion de recommencer.</p>
      *
      * <p><b>Deux niveaux seulement, et c'est une décision.</b> {@code ROLE_MEMBRE} n'y
-     * figure pas parce qu'il n'est <b>garde nulle part</b> : aucun
+     * figure pas parce qu'il n'est <b>gardé nulle part</b> : aucun
      * {@code hasRole('MEMBRE')} n'existe dans le projet, et les écrans personnels
      * ({@code /mes-vehicules}, {@code /panier}, {@code /commandes}) sont couverts par
      * {@code anyRequest().authenticated()} seul. Leur cloisonnement vient de
@@ -151,6 +195,97 @@ public class SecuriteConfig {
         };
     }
 
+    /**
+     * Chaîne de {@code /api/**}, sans état, authentifiée par clé.
+     *
+     * <p><b>Séparée de la chaîne du site, et prioritaire.</b> Un logiciel qui appelle l'API
+     * n'a ni navigateur, ni session, ni formulaire. Lui appliquer la chaîne du site
+     * donnerait une redirection vers la connexion en guise de refus, une session ouverte à
+     * chaque appel et un jeton CSRF qu'il ne peut pas lire.</p>
+     *
+     * <p><b>Aucune session, ni lue ni écrite.</b> Le contexte de sécurité ne vit que dans
+     * la requête ({@link RequestAttributeSecurityContextRepository}) : le cookie de session
+     * d'un administrateur connecté n'authentifie rien ici, et une écriture qui n'apporte
+     * que lui reçoit 401 ({@code ChaineApiIT}). C'est ce qui permet de se passer de CSRF.
+     * La falsification de requête repose sur un identifiant que le navigateur joint de
+     * lui-même, le cookie. La clé voyage dans l'en-tête {@code Authorization}, qu'aucun
+     * site tiers ne peut faire poser par le navigateur de la victime.</p>
+     *
+     * <p><b>Routes énumérées, refus par défaut.</b> Un joker {@code /api/v1/**} est
+     * fail-open : le prochain endpoint naîtrait public sans que personne l'ait décidé.
+     * L'énumération est fail-closed : ouvrir une route est un geste explicite, vérifiable
+     * en revue, et {@code ApiPubliqueIT.surfaceFermeeParDefaut} verrouille l'écart (401
+     * attendu, 404 avec le joker). Les lectures restent anonymes : elles n'exposent que ce
+     * que le site public montre déjà, et {@code /api/v1/disponibilites} (F43) ce que
+     * le formulaire de réservation montrerait à tout membre, route exacte sans rien
+     * dessous. L'écriture du catalogue exige la portée de la clé, par verbe.</p>
+     *
+     * <p>Les refus sont écrits par {@link ReponsesApi}, en JSON, sans {@code sendError} :
+     * le renvoi vers {@code /error} repasserait par la chaîne du site.</p>
+     */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain chaineApi(HttpSecurity http,
+                                         ReconnaissanceClefsApi clefs,
+                                         QuotaClefsApi quota,
+                                         PlafondsRequetes plafonds) throws Exception {
+        http
+                .securityMatcher("/api/**")
+                .authorizeHttpRequests(acces -> acces
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/prestations/**", "/api/v1/articles/**", "/api/v1/garages/**",
+                                "/api/v1/disponibilites")
+                        .permitAll()
+                        // Documentation : le contrat en JSON et en YAML, la configuration que Swagger UI demande,
+                        // la page, et ses fichiers. Ce dernier préfixe est le seul joker de la
+                        // chaîne. Il ne couvre que les fichiers statiques du paquet de Swagger UI :
+                        // aucun contrôleur n'y répond, ce que DocumentationApiIT vérifie sur la
+                        // table des routes.
+                        .requestMatchers(HttpMethod.GET, DOCUMENTATION_API)
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/articles")
+                        .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.ECRITURE)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/articles/*")
+                        .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.ECRITURE)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/articles/*")
+                        .hasAuthority(AuthentificationClefApi.PREFIXE_PORTEE + PorteeClefApi.SUPPRESSION)
+                        .anyRequest().denyAll())
+                .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(contexte -> contexte
+                        .securityContextRepository(new RequestAttributeSecurityContextRepository()))
+                // Sans cache de requête : celui par défaut range en session la requête refusée,
+                // pour la rejouer après une connexion qui n'existe pas ici.
+                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                .csrf(csrf -> csrf.disable())
+                .logout(deconnexion -> deconnexion.disable())
+                .addFilterBefore(new FiltreClefApi(clefs, quota, plafonds), AnonymousAuthenticationFilter.class)
+                .exceptionHandling(exceptions -> exceptions
+                        // Anonyme sur une route fermée : 401 sans motif, aucune clé n'a été présentée.
+                        .authenticationEntryPoint((requete, reponse, e) -> ReponsesApi.nonAuthentifie(reponse, null))
+                        .accessDeniedHandler((requete, reponse, e) -> ReponsesApi.horsPortee(reponse)))
+                .headers(entetes -> entetes
+                        // Une réponse de l'API n'est ni une page ni un cadre : rien ne s'y charge.
+                        // La page de documentation, elle, charge ses scripts, ses styles et le
+                        // contrat depuis le site même, et rien d'ailleurs : ni hôte tiers, ni
+                        // script ou style en ligne.
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(PAGES_DE_DOCUMENTATION,
+                                new StaticHeadersWriter("Content-Security-Policy",
+                                        "default-src 'none'; script-src 'self'; style-src 'self'; "
+                                                + "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+                                                + "frame-ancestors 'none'; base-uri 'self'")))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                new NegatedRequestMatcher(PAGES_DE_DOCUMENTATION),
+                                new StaticHeadersWriter("Content-Security-Policy",
+                                        "default-src 'none'; frame-ancestors 'none'")))
+                        .frameOptions(cadre -> cadre.deny())
+                        .addHeaderWriter(PERMISSIONS_POLICY)
+                        .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31_536_000)));
+        return http.build();
+    }
+
     @Bean
     public SecurityFilterChain chaineDeFiltres(HttpSecurity http,
                                                EchecAuthentificationHandler echecHandler,
@@ -171,8 +306,27 @@ public class SecuriteConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // /recherche : le formulaire de recherche est sur les pages du
                         // catalogue, publiques. La recherche l'est donc aussi (F5).
+                        // Les quatre onglets du catalogue et leurs fiches, publics comme
+                        // les prestations et les pièces. /catalogue redirige vers le
+                        // premier onglet.
+                        //
+                        // Plan du site et robots.txt : publics pour les moteurs de
+                        // recherche. Le plan se construit depuis une liste explicite
+                        // d'adresses publiques (accueil, quatre rayons, fiches actives,
+                        // pages légales), jamais en parcourant les routes, qui y ferait
+                        // entrer toute route future. Un test vérifie qu'aucune adresse du
+                        // back-office, de l'espace membre, de l'API ou de la connexion n'y
+                        // figure, et que robots.txt interdit ces mêmes préfixes.
                         .requestMatchers("/", "/accueil", "/services/**", "/pieces/**", "/recherche",
-                                "/inscription/**", "/connexion", "/mot-de-passe/**",
+                                "/catalogue", "/accessoires/**", "/entretien/**",
+                                "/sitemap.xml", "/robots.txt",
+                                // Inscription et mot de passe oublié : routes énumérées,
+                                // sans joker, comme l'API. Sous un joker, une route ajoutée
+                                // plus tard sous ces préfixes naîtrait publique sans que
+                                // personne l'ait décidé.
+                                "/inscription", "/inscription/confirmee",
+                                "/inscription/renvoyer-verification", "/inscription/verification",
+                                "/connexion", "/mot-de-passe/oublie", "/mot-de-passe/nouveau",
                                 "/cgv", "/mentions-legales", "/confidentialite", "/garantie-legale",
                                 // Texte gelé d'une version de document (F24). Public
                                 // pour la même raison que les CGV elles-mêmes : exiger
@@ -189,7 +343,7 @@ public class SecuriteConfig {
                                 // Page de contact : l'article VI.45 CDE veut que
                                 // l'identité du professionnel, son adresse, son
                                 // téléphone et son courriel soient accessibles AVANT
-                                // que le consommateur ne soit lie, donc avant toute
+                                // que le consommateur ne soit lié, donc avant toute
                                 // création de compte. Derrière une authentification,
                                 // l'information arriverait après le moment où elle
                                 // doit éclairer la décision.
@@ -199,7 +353,7 @@ public class SecuriteConfig {
                                 // toute connexion. Exiger une authentification pour y
                                 // répondre rendrait le refus impossible au visiteur, qui
                                 // est justement celui à qui l'on demande.
-                                "/cookies", "/cookies/**",
+                                "/cookies", "/cookies/preferences",
                                 // Confirmation de suppression de compte (F23) : à
                                 // l'instant où elle s'affiche, la session vient d'être
                                 // invalidée et le compte n'existe plus. Une page
@@ -210,7 +364,7 @@ public class SecuriteConfig {
                                 // Le lien arrive dans la NOUVELLE boîte, souvent
                                 // ouverte ailleurs que dans la session du membre.
                                 // Exiger une authentification y renverrait vers un
-                                // formulaire de connexion portant l ANCIENNE adresse,
+                                // formulaire de connexion portant l'ANCIENNE adresse,
                                 // et la bascule deviendrait impossible à conclure. Le
                                 // jeton porte l'autorisation, comme pour l'activation
                                 // de compte. Route ÉNUMÉRÉE et non ouverte par joker :
@@ -224,39 +378,28 @@ public class SecuriteConfig {
                                 "/compte/definition")
                         .permitAll()
                         // Étapes d'une connexion commencée : seule surface ouverte à une
-                        // connexion partielle, avec la deconnexion et les ressources
+                        // connexion partielle, avec la déconnexion et les ressources
                         // statiques. authenticated() l'admet, là où AuthentificationAboutie
                         // la refuse partout ailleurs.
                         .requestMatchers(EtapeConnexion.PREFIXE, EtapeConnexion.PREFIXE + "/**")
                         .authenticated()
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
-                        // API publique en LECTURE SEULE (BL-8) et sa documentation.
-                        // Anonyme par construction : elle n'expose que ce qui figure
-                        // déjà sur le site public, à savoir le catalogue des prestations et
-                        // identité commerciale du garage. Aucun verbe d'écriture n'y
-                        // est déclaré, donc aucune authentification à exiger. La table
-                        // clef_api du socle reste volontairement inexploitée : y
-                        // adosser des jetons supposerait quotas et révocation, hors
-                        // périmètre V1.
-                        //
-                        // Les deux routes sont ÉNUMÉRÉES, et non couvertes par un joker
-                        // /api/v1/**. Le joker est fail-open : le troisième endpoint,
-                        // quel qu'il soit, naîtrait public sans que personne ne l'ait
-                        // décidé, y compris un endpoint qui exposerait des données de
-                        // membre. L'énumération est fail-closed : ajouter une route
-                        // publique devient un geste explicite, vérifiable en revue.
-                        // ApiPubliqueIT.surfaceFermeeParDefaut verrouille l'écart entre
-                        // les deux écritures (302 attendu, 404 avec le joker).
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/prestations/**", "/api/v1/garages/**").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
-                        .permitAll()
+                        // /api/** n'arrive jamais ici : la chaîne sans état de l'API, d'ordre
+                        // supérieur, le prend en entier (chaineApi).
+                        // Abonnement à l'agenda (F38) : un client de calendrier ne
+                        // s'authentifie pas, le jeton de 256 bits du chemin en tient lieu.
+                        // Le service répond 404 à tout jeton qui ne mène pas à un
+                        // abonnement actif d'un compte actif, et ne garde que l'empreinte
+                        // du jeton (V81). Lecture seule, un seul segment sous /agenda.
+                        .requestMatchers(HttpMethod.GET, "/agenda/*.ics").permitAll()
                         // Webhook du prestataire de paiement : appel serveur à serveur,
                         // sans session. L'authenticité ne vient pas d'un jeton mais de
                         // la stratégie sécurité §11 : le payload n'est jamais cru, le
                         // statut est relu auprès du prestataire via la passerelle.
-                        .requestMatchers("/webhooks/**").permitAll()
+                        // Route exacte : une seconde route sous /webhooks ne naîtrait
+                        // ni publique ni dispensée de CSRF par héritage.
+                        .requestMatchers(WEBHOOK_PAIEMENT).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMINISTRATEUR")
                         // Toute adresse non déclarée publique exige la connexion, y
                         // compris une adresse qui n'existe pas. Répondre 404 à un anonyme
@@ -265,7 +408,11 @@ public class SecuriteConfig {
                         // zones publiques et aux utilisateurs connectés.
                         .anyRequest().access(authentificationAboutie())
                 )
+                // Point d'entrée posé ici et non déduit de formLogin : une requête HTMX sans
+                // session y reçoit HX-Redirect au lieu d'une redirection, que HTMX suivrait en
+                // plaçant la page de connexion dans le fragment (RenvoiALaConnexion).
                 .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(RenvoiALaConnexion.pointDEntree())
                         .accessDeniedHandler(new RefusAccesEnEtapes()))
                 // Après l'autorisation : ce qui est public voit une connexion partielle
                 // comme anonyme. Voir ConnexionPartielleHorsEtapes.
@@ -276,7 +423,7 @@ public class SecuriteConfig {
                                 turnstile),
                         UsernamePasswordAuthenticationFilter.class)
 
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/webhooks/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(WEBHOOK_PAIEMENT))
                 .formLogin(formulaire -> formulaire
                         .loginPage("/connexion")
                         .usernameParameter("email")
@@ -302,13 +449,14 @@ public class SecuriteConfig {
                 // cette ligne, le bean SessionRegistry existerait sans jamais rien
                 // apprendre : la révocation ne trouverait aucune session à fermer, et
                 // rien ne le signalerait.
-                // expiredUrl : sans lui, une session coupée (suspension, activation du
-                // second facteur ailleurs) recevait la page texte brute par défaut de
-                // Spring Security, en anglais. La connexion est la suite logique.
+                // Stratégie de session fermée : sans elle, une session coupée (suspension,
+                // mot de passe changé, second facteur activé, compte supprimé ailleurs)
+                // recevait la page texte brute de Spring Security, en anglais. La connexion
+                // dit qu'elle a été fermée, sans la cause, et HTMX y est renvoyé par en-tête.
                 .sessionManagement(sessions -> sessions
                         .maximumSessions(-1)
                         .sessionRegistry(registreSessions)
-                        .expiredUrl("/connexion"))
+                        .expiredSessionStrategy(RenvoiALaConnexion.sessionFermee()))
                 // POST seul : un lien, une image ou une prélecture du navigateur ne doit pas
                 // fermer la session (DeconnexionIT). PathPatternRequestMatcher remplace
                 // AntPathRequestMatcher, déprécié et promis au retrait.
@@ -351,6 +499,7 @@ public class SecuriteConfig {
                                         + "form-action 'self' https://www.mollie.com; "
                                         + "frame-ancestors 'none'; base-uri 'self'"))
                         .frameOptions(cadre -> cadre.deny())
+                        .addHeaderWriter(PERMISSIONS_POLICY)
                         .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true)

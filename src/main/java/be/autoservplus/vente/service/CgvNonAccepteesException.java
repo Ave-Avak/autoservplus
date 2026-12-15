@@ -3,9 +3,9 @@ package be.autoservplus.vente.service;
 import be.autoservplus.common.exception.RegleMetierException;
 
 /**
- * F24 : aucune commande sans acceptation des conditions generales de vente.
- * Verifiee cote serveur : la case cochee du navigateur n est qu un confort,
- * un POST forge sans le parametre est refuse ici.
+ * F24 : aucune commande sans acceptation des conditions générales de vente.
+ * Vérifiée côté serveur : la case cochée du navigateur n'est qu'un confort,
+ * un POST forgé sans le paramètre est refusé ici.
  */
 public class CgvNonAccepteesException extends RegleMetierException {
 

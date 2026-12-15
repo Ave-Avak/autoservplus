@@ -18,11 +18,17 @@ import java.util.function.Consumer;
  * Les courriels dont la durée trahirait l'existence d'un compte partent, eux, dans un
  * autre fil ({@link ExecuteurCourriels}), toujours après la validation.</p>
  *
- * <p>{@code afterCompletion} avec le statut validé, et non {@code afterCommit} : Spring
- * relit la liste des synchronisations à cette étape. Un courriel demandé depuis un
- * écouteur {@code AFTER_COMMIT} sans transaction propre, comme la confirmation de
- * suppression de compte, s'enregistre pendant la phase {@code afterCommit} et serait
- * perdu s'il attendait cette même phase.</p>
+ * <p>{@code afterCompletion} avec le statut validé, et non {@code afterCommit} : une
+ * exception sortie d'{@code afterCommit} remonte à l'appelant, qui croirait échouée une
+ * action déjà validée. Celle d'{@code afterCompletion} est journalisée par Spring et ne
+ * remonte pas.</p>
+ *
+ * <p>Un écouteur {@code AFTER_COMMIT} s'exécute lui-même dans {@code afterCompletion},
+ * après que Spring a retiré les synchronisations de la transaction (spring-tx 6.2,
+ * {@code AbstractPlatformTransactionManager.triggerAfterCompletion}). S'il n'ouvre pas
+ * de transaction, comme la confirmation de suppression de compte, plus aucune
+ * synchronisation n'est active : son courriel part tout de suite, dans le fil de
+ * l'écouteur. S'il en ouvre une, le courriel attend la validation de celle-là.</p>
  */
 @Component
 public class EnvoiApresCommit {

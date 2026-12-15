@@ -1,7 +1,9 @@
 package be.autoservplus.identite.service;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -14,12 +16,12 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * Verdict de Cloudflare et comportement en panne, sur serveur simule.
+ * Verdict de Cloudflare et comportement en panne, sur serveur simulé.
  *
- * <p>Ce que le test d integration ne peut pas montrer : avec les cles de test, la
- * frontiere rend le meme resultat que Cloudflare reponde ou non, elle accepte dans
- * les deux cas. Seul un serveur simule permet de distinguer « Cloudflare a valide » de
- * « Cloudflare n a pas repondu ».</p>
+ * <p>Ce que le test d'intégration ne peut pas montrer : avec les clés de test, la
+ * frontière rend le même résultat que Cloudflare réponde ou non, elle accepte dans
+ * les deux cas. Seul un serveur simulé permet de distinguer « Cloudflare a validé » de
+ * « Cloudflare n'a pas répondu ».</p>
  */
 @DisplayName("Verification Turnstile")
 class VerificateurTurnstileTest {
@@ -41,21 +43,21 @@ class VerificateurTurnstileTest {
     @DisplayName("réponse success=true : jeton accepté")
     void succes() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
+        serveur.expect(method(HttpMethod.POST))
                 .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 
         assertThat(verificateur.jetonValide(JETON, "203.0.113.9")).isTrue();
     }
 
     /**
-     * Le cas qui compte : un jeton refuse doit etre refuse. Sans ce test, une
-     * implementation qui accepterait tout passerait tous les autres.
+     * Le cas qui compte : un jeton refusé doit être refusé. Sans ce test, une
+     * implémentation qui accepterait tout passerait tous les autres.
      */
     @Test
     @DisplayName("réponse success=false : jeton refusé")
     void refus() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
+        serveur.expect(method(HttpMethod.POST))
                 .andRespond(withSuccess(
                         "{\"success\":false,\"error-codes\":[\"invalid-input-response\"]}",
                         MediaType.APPLICATION_JSON));
@@ -67,10 +69,10 @@ class VerificateurTurnstileTest {
     @DisplayName("le secret et le jeton sont transmis, l'IP aussi quand elle est connue")
     void corpsDeLaRequete() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
-                .andExpect(content().string(org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.containsString("secret=" + SECRET),
-                        org.hamcrest.Matchers.containsString("remoteip=203.0.113.9"))))
+        serveur.expect(method(HttpMethod.POST))
+                .andExpect(content().string(Matchers.allOf(
+                        Matchers.containsString("secret=" + SECRET),
+                        Matchers.containsString("remoteip=203.0.113.9"))))
                 .andRespond(withSuccess("{\"success\":true}", MediaType.APPLICATION_JSON));
 
         verificateur.jetonValide(JETON, "203.0.113.9");
@@ -79,24 +81,24 @@ class VerificateurTurnstileTest {
     }
 
     /**
-     * Une panne de Cloudflare ne bloque pas l inscription : les trois autres couches
-     * restent en vigueur, et lui confier la disponibilite du site serait un choix,
-     * pas une consequence.
+     * Une panne de Cloudflare ne bloque pas l'inscription : les trois autres couches
+     * restent en vigueur, et lui confier la disponibilité du site serait un choix,
+     * pas une conséquence.
      */
     @Test
     @DisplayName("Cloudflare injoignable : la soumission passe")
     void panneAccepte() {
         avecServeur();
-        serveur.expect(method(org.springframework.http.HttpMethod.POST))
+        serveur.expect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.BAD_GATEWAY));
 
         assertThat(verificateur.jetonValide(JETON, null)).isTrue();
     }
 
     /**
-     * Un jeton absent signale un formulaire poste hors du navigateur, pas une panne :
-     * il est refuse <b>sans appel</b>. Aucune attente n est posee sur le serveur, donc
-     * tout appel ferait echouer ce test.
+     * Un jeton absent signale un formulaire posté hors du navigateur, pas une panne :
+     * il est refusé <b>sans appel</b>. Aucune attente n'est posée sur le serveur, donc
+     * tout appel ferait échouer ce test.
      */
     @Test
     @DisplayName("jeton absent : refusé sans aucun appel")

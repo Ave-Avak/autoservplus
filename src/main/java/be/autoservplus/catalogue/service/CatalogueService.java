@@ -1,7 +1,9 @@
 package be.autoservplus.catalogue.service;
 
+import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PieceRepository;
@@ -23,15 +25,16 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
  * Consultation publique du catalogue.
  *
- * <p>Couvre les fonctionnalites F3, F4 et F5. Seuls les elements actifs sont exposes
- * au visiteur : desactiver une prestation la retire des surfaces publiques sans
- * effacer son historique de vente. Le back-office (A1 a A6) vit dans
- * {@link AdminCatalogueService}, protege par role.</p>
+ * <p>Couvre les fonctionnalités F3, F4 et F5. Seuls les éléments actifs sont exposés
+ * au visiteur : désactiver une prestation la retire des surfaces publiques sans
+ * effacer son historique de vente. Le back-office (A1 à A6) vit dans
+ * {@link AdminCatalogueService}, protege par rôle.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -65,21 +68,24 @@ public class CatalogueService {
                 .map(categorie -> CategorieVue.de(categorie, langue)).toList();
     }
 
-    public List<CategorieVue> categoriesDePieces() {
-        Locale langue = langue();
-        return categories.findByTypeAndActifTrueOrderByOrdreAsc(TypeCategorie.PIECE).stream()
-                .map(categorie -> CategorieVue.de(categorie, langue)).toList();
-    }
-
     public List<ArticleVue> prestationsActives() {
         Locale langue = langue();
-        return prestationsActives(langue);
+        return parCategorie(prestations.findByActifTrueOrderByLibelleAsc().stream(), Prestation::getCategorie,
+                prestation -> ArticleVue.de(prestation, langue), langue);
     }
 
     /** Les prestations actives dans une langue donnée, pour un appelant qui ne suit pas celle de l'écran. */
     public List<ArticleVue> prestationsActives(Locale langue) {
         return triees(prestations.findByActifTrueOrderByLibelleAsc().stream()
                 .map(prestation -> ArticleVue.de(prestation, langue)), langue);
+    }
+
+    /** Prestations que le garage montre à l'accueil, dans son ordre (V80). */
+    public List<ArticleVue> prestationsDeLaVitrine() {
+        Locale langue = langue();
+        return prestations.findByActifTrueAndOrdreVitrineNotNullOrderByOrdreVitrineAsc().stream()
+                .map(prestation -> ArticleVue.de(prestation, langue))
+                .toList();
     }
 
     public List<ArticleVue> prestationsDeCategorie(String codeCategorie) {
@@ -94,10 +100,52 @@ public class CatalogueService {
                 .map(piece -> ArticleVue.de(piece, langue)), langue);
     }
 
-    public List<ArticleVue> piecesDeCategorie(String codeCategorie) {
+    /** Produits actifs dans une langue donnée, d'un rayon ou des trois, pour l'API publique. */
+    public List<ArticleVue> produitsActifs(Locale langue, Rayon rayonOuTous) {
+        List<Piece> trouves = rayonOuTous == null
+                ? pieces.findByActifTrueOrderByLibelleAsc()
+                : pieces.actifsDuRayon(rayonOuTous);
+        return triees(trouves.stream().map(piece -> ArticleVue.de(piece, langue)), langue);
+    }
+
+    /**
+     * Une prestation active dans une langue donnée, pour l'API publique. Une prestation
+     * retirée du catalogue répond comme inconnue : l'API ne montre que ce que ses listes
+     * montrent.
+     */
+    public ArticleVue prestationActive(UUID reference, Locale langue) {
+        return prestations.findByReference(reference)
+                .filter(Prestation::isActif)
+                .map(prestation -> ArticleVue.de(prestation, langue))
+                .orElseThrow(() -> new RessourceIntrouvableException("Prestation", reference));
+    }
+
+    /** Un produit actif dans une langue donnée, pour l'API publique, même règle. */
+    public ArticleVue produitActif(UUID reference, Locale langue) {
+        return pieces.findByReference(reference)
+                .filter(Piece::isActif)
+                .map(piece -> ArticleVue.de(piece, langue))
+                .orElseThrow(() -> new RessourceIntrouvableException("Piece", reference));
+    }
+
+    /** Catégories actives d'un rayon, pour le filtre de sa liste. */
+    public List<CategorieVue> categoriesDuRayon(Rayon rayon) {
         Locale langue = langue();
-        return triees(pieces.findByCategorieCodeAndActifTrueOrderByLibelleAsc(codeCategorie).stream()
-                .map(piece -> ArticleVue.de(piece, langue)), langue);
+        return categories.findByRayonAndActifTrueOrderByOrdreAsc(rayon).stream()
+                .map(categorie -> CategorieVue.de(categorie, langue)).toList();
+    }
+
+    /**
+     * Produits actifs d'un rayon, d'une seule de ses catégories quand un code est donné. Un
+     * code qui appartient à un autre rayon ne rend rien : le filtre d'une liste ne montre
+     * jamais les articles d'une autre.
+     */
+    public List<ArticleVue> produitsDuRayon(Rayon rayon, String codeCategorie) {
+        Locale langue = langue();
+        List<Piece> trouves = (codeCategorie == null || codeCategorie.isBlank())
+                ? pieces.actifsDuRayon(rayon)
+                : pieces.actifsDuRayonEtDeCategorie(rayon, codeCategorie);
+        return parCategorie(trouves.stream(), Piece::getCategorie, piece -> ArticleVue.de(piece, langue), langue);
     }
 
     public ArticleVue vuePrestation(UUID reference) {
@@ -121,25 +169,25 @@ public class CatalogueService {
         if (termeTropCourt(terme)) {
             return Page.empty();
         }
-        String motif = MotifRecherche.de(terme);
+        List<String> motifs = MotifRecherche.mots(terme);
         Locale langue = langue();
-        Page<Prestation> page = prestations.rechercher(motif, langue.getLanguage(), pagination(numeroPage));
+        Page<Prestation> page = prestations.rechercher(motifs, langue.getLanguage(), pagination(numeroPage));
         if (page.isEmpty() && page.getTotalElements() > 0) {
-            page = prestations.rechercher(motif, langue.getLanguage(), pagination(page.getTotalPages() - 1));
+            page = prestations.rechercher(motifs, langue.getLanguage(), pagination(page.getTotalPages() - 1));
         }
         return page.map(prestation -> ArticleVue.de(prestation, langue));
     }
 
-    /** Recherche dans les pièces, aux mêmes règles que {@link #rechercherPrestations}. */
-    public Page<ArticleVue> rechercherPieces(String terme, int numeroPage) {
+    /** Recherche dans les produits d'un rayon, aux mêmes règles que {@link #rechercherPrestations}. */
+    public Page<ArticleVue> rechercherProduits(String terme, Rayon rayon, int numeroPage) {
         if (termeTropCourt(terme)) {
             return Page.empty();
         }
-        String motif = MotifRecherche.de(terme);
+        List<String> motifs = MotifRecherche.mots(terme);
         Locale langue = langue();
-        Page<Piece> page = pieces.rechercher(motif, langue.getLanguage(), pagination(numeroPage));
+        Page<Piece> page = pieces.rechercher(motifs, rayon, langue.getLanguage(), pagination(numeroPage));
         if (page.isEmpty() && page.getTotalElements() > 0) {
-            page = pieces.rechercher(motif, langue.getLanguage(), pagination(page.getTotalPages() - 1));
+            page = pieces.rechercher(motifs, rayon, langue.getLanguage(), pagination(page.getTotalPages() - 1));
         }
         return page.map(piece -> ArticleVue.de(piece, langue));
     }
@@ -163,13 +211,13 @@ public class CatalogueService {
         return terme == null || terme.trim().length() < LONGUEUR_MINIMALE_RECHERCHE;
     }
 
-    /** Entite complete, reservee aux operations d administration. */
+    /** Entité complete, réservée aux opérations d'administration. */
     public Prestation prestationParReference(UUID reference) {
         return prestations.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Prestation", reference));
     }
 
-    /** Entite complete, reservee aux operations d administration. */
+    /** Entité complete, réservée aux opérations d'administration. */
     public Piece pieceParReference(UUID reference) {
         return pieces.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Piece", reference));
@@ -190,6 +238,23 @@ public class CatalogueService {
     private static List<ArticleVue> triees(Stream<ArticleVue> articles, Locale langue) {
         Collator ordre = Collator.getInstance(langue);
         return articles.sorted(Comparator.comparing(ArticleVue::libelle, ordre)).toList();
+    }
+
+    /**
+     * Les articles des listes publiques, rangés comme les catégories du filtre, puis dans
+     * l'ordre alphabétique de la langue affichée. L'ordre alphabétique seul ouvrait la liste
+     * des prestations sur le changement saisonnier des roues et celle des pièces sur les
+     * amortisseurs, loin de l'entretien courant et des filtres.
+     */
+    private static <T> List<ArticleVue> parCategorie(Stream<T> elements, Function<T, Categorie> categorie,
+                                                     Function<T, ArticleVue> vue, Locale langue) {
+        Collator ordre = Collator.getInstance(langue);
+        record Rangee(short rang, ArticleVue vue) {
+        }
+        return elements.map(element -> new Rangee(categorie.apply(element).getOrdre(), vue.apply(element)))
+                .sorted(Comparator.comparingInt(Rangee::rang).thenComparing(rangee -> rangee.vue().libelle(), ordre))
+                .map(Rangee::vue)
+                .toList();
     }
 
     private Pageable pagination(int numeroPage) {

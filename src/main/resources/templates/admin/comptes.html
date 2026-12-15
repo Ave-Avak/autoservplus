@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.comptes.titre} + ' | AutoServ+'">Comptes membres | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.comptes.titre} + ' | AutoServ+'">Comptes membres | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -20,6 +21,14 @@
         <div class="champ">
             <label for="recherche" th:text="#{admin.comptes.recherche}">Rechercher</label>
             <input type="search" id="recherche" name="recherche" th:value="${recherche}">
+        </div>
+        <div class="champ">
+            <label for="statut" th:text="#{admin.comptes.filtre.statut}">Statut</label>
+            <select id="statut" name="statut">
+                <option value="" th:text="#{admin.comptes.filtre.tous}">Tous les statuts</option>
+                <option th:each="s : ${statuts}" th:value="${s}" th:selected="${s == statut}"
+                        th:text="#{'admin.comptes.statut.' + ${s}}">Actif</option>
+            </select>
         </div>
         <button type="submit" class="btn-cta" th:text="#{admin.comptes.rechercher}">Rechercher</button>
     </form>
@@ -54,6 +63,7 @@
             </tbody>
         </table>
     </div>
+    <nav th:replace="~{fragments/pagination :: liensCalcules(${pagination})}"></nav>
 </main>
 
 <div th:replace="~{fragments/pied :: pied}"></div>

@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -97,7 +98,7 @@ class FilArianeTest {
 
     private static Set<String> variables(String patron) {
         Matcher m = VARIABLE.matcher(patron);
-        Set<String> noms = new java.util.HashSet<>();
+        Set<String> noms = new HashSet<>();
         while (m.find()) {
             noms.add(m.group(1));
         }

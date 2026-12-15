@@ -3,20 +3,22 @@ package be.autoservplus.rgpd.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Limite d un export par 24 heures et par membre (F22).
+ * Limite d'un export par 24 heures et par membre (F22).
  *
- * <p>La regle est temporelle : elle se teste en deplacant l horloge, jamais en
- * attendant. L horloge reglable ci-dessous est la contrepartie de l injection de
+ * <p>La règle est temporelle : elle se teste en déplaçant l'horloge, jamais en
+ * attendant. L'horloge réglable ci-dessous est la contrepartie de l'injection de
  * {@link Clock} dans le composant.
  */
 @DisplayName("RegistreExportsRecents")
@@ -76,8 +78,8 @@ class RegistreExportsRecentsTest {
         registre.enregistrer(MARIE);
         horloge.avancerDe(RegistreExportsRecents.DELAI_ENTRE_EXPORTS);
 
-        // Borne inclusive : la fenetre est « moins de 24 heures », pas
-        // « 24 heures ou moins » : a l'echeance exacte, le droit se rouvre.
+        // Borne inclusive : la fenêtre est « moins de 24 heures », pas
+        // « 24 heures ou moins » : à l'échéance exacte, le droit se rouvre.
         assertThat(registre.attenteRestante(MARIE)).isEmpty();
         assertThat(registre.dernierExport(MARIE)).isEmpty();
     }
@@ -114,7 +116,7 @@ class RegistreExportsRecentsTest {
     @DisplayName("les entrees perimees sont purgees a l'ecriture suivante")
     void purgeDesEntreesPerimees() {
         // Sans purge, la carte grandirait avec la population des membres : elle
-        // ne doit retenir que la fenetre courante.
+        // ne doit retenir que la fenêtre courante.
         registre.enregistrer(MARIE);
         horloge.avancerDe(Duration.ofHours(25));
         registre.enregistrer(JEAN);
@@ -126,11 +128,11 @@ class RegistreExportsRecentsTest {
 
     @SuppressWarnings("unchecked")
     private int tailleInterne() {
-        return ((java.util.Map<String, Instant>) org.springframework.test.util.ReflectionTestUtils
+        return ((Map<String, Instant>) ReflectionTestUtils
                 .getField(registre, "derniersExports")).size();
     }
 
-    /** Horloge deplacable a la main : la fenetre de 24 h se teste en secondes. */
+    /** Horloge déplaçable à la main : la fenêtre de 24 h se teste en secondes. */
     private static final class HorlogeReglable extends Clock {
 
         private Instant instant;

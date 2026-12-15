@@ -8,6 +8,7 @@ import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.repository.CommandeRepository;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.web.servlet.FlashMap;
 import org.springframework.web.util.HtmlUtils;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,15 +41,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rendu reel des ecrans de retractation (F30) contre le contexte Spring complet.
+ * Rendu réel des écrans de rétractation (F30) contre le contexte Spring complet.
  *
- * <p>C est ici qu une cle i18n manquante se voit : pas dans un {@code @WebMvcTest},
- * qui court-circuite le gabarit. Le projet a deja perdu un bloc entier de cles a un
- * merge sans que rien ne le signale avant l execution : ces trois ecrans sont neufs
- * et entierement traduits, ils doivent etre rendus au moins une fois dans chaque
+ * <p>C'est ici qu'une clé i18n manquante se voit : pas dans un {@code @WebMvcTest},
+ * qui court-circuite le gabarit. Le projet a déjà perdu un bloc entier de clés à un
+ * merge sans que rien ne le signale avant l'exécution : ces trois écrans sont neufs
+ * et entièrement traduits, ils doivent être rendus au moins une fois dans chaque
  * langue par la build.</p>
  *
- * <p>Les requetes fixent la locale : MockMvc est anglophone par defaut, et un test
+ * <p>Les requêtes fixent la locale : MockMvc est anglophone par défaut, et un test
  * qui ne la fixerait pas ne prouverait rien sur les fichiers FR et NL.</p>
  */
 @SpringBootTest
@@ -62,16 +64,16 @@ class RetractationTemplatesIT extends SocleIntegration {
     @Autowired private CommandeRepository commandes;
     @Autowired private DemandeAnnulationRepository demandes;
     /**
-     * Meme horloge que les services. Les dates de ces jeux d essai en derivent au
-     * lieu d etre ecrites en dur : une commande datee d un jour fixe finit par sortir
-     * de la fenetre de retractation de quatorze jours, et ces ecrans cessent alors de
-     * se rendre a une date qui n a rien a voir avec le code qu ils verifient.
+     * Même horloge que les services. Les dates de ces jeux d'essai en derivent au
+     * lieu d'être écrites en dur : une commande datée d'un jour fixe finit par sortir
+     * de la fenêtre de rétractation de quatorze jours, et ces écrans cessent alors de
+     * se rendre à une date qui n'a rien à voir avec le code qu'ils vérifient.
      */
     @Autowired private Clock horloge;
 
     private Utilisateur marie;
 
-    /** Conclusion d une commande assez recente pour rester retractable (F30). */
+    /** Conclusion d'une commande assez récente pour rester rétractable (F30). */
     private Instant hier() {
         return horloge.instant().minus(Duration.ofDays(1));
     }
@@ -90,7 +92,7 @@ class RetractationTemplatesIT extends SocleIntegration {
         return commandes.saveAndFlush(commande);
     }
 
-    // --- ecran membre -------------------------------------------------------------------
+    // --- écran membre -------------------------------------------------------------------
 
     @Test
     @DisplayName("le formulaire de demande se rend en francais, avec ses mentions legales")
@@ -103,9 +105,9 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("CMD-IT-RETT-0001")))
                 .andExpect(content().string(containsString("48,38")))
                 .andExpect(content().string(containsString("rétractation")))
-                // Le membre doit savoir qu il n a pas a se justifier.
+                // Le membre doit savoir qu'il n'a pas à se justifier.
                 .andExpect(content().string(containsString("facultatif")))
-                // Aucune cle non resolue ne doit passer.
+                // Aucune clé non résolue ne doit passer.
                 .andExpect(content().string(not(containsString("??retractation"))));
     }
 
@@ -138,7 +140,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("1000 caractères")))
                 .andExpect(content().string(containsString("/annulation/verification")));
 
-        org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
+        Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
     }
 
     @Test
@@ -161,7 +163,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Confirmer la rétractation")))
                 .andExpect(content().string(containsString("piece non compatible")));
-        org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
+        Assertions.assertThat(demandes.historiqueDe(commande)).isEmpty();
 
         mvc.perform(post("/commandes/{ref}/annulation/verification", commande.getReference())
                         .with(csrf()).locale(Locale.of("nl")))
@@ -197,14 +199,14 @@ class RetractationTemplatesIT extends SocleIntegration {
                         .param("motif", "piece non compatible"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/commandes"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .andExpect(MockMvcResultMatchers
                         .flash().attribute("message", containsString("marie@exemple.be")))
                 .andReturn();
 
-        org.assertj.core.api.Assertions.assertThat(demandes.historiqueDe(commande)).hasSize(1);
+        Assertions.assertThat(demandes.historiqueDe(commande)).hasSize(1);
         // La redirection suivie : le message posé en flash doit être rendu par la liste,
         // pas seulement transmis. Un test arrêté à la redirection passait sans qu'il le soit.
-        suivre(confirmation, "message-succes");
+        suivre(confirmation, "alert alert-success");
     }
 
     @Test
@@ -220,14 +222,14 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(redirectedUrl("/commandes"))
                 .andReturn();
 
-        suivre(refus, "message-erreur");
+        suivre(refus, "alert alert-danger");
     }
 
     /** Ouvre la liste comme le navigateur après la redirection, avec le flash reçu. */
     private void suivre(MvcResult redirection, String classe) throws Exception {
         FlashMap flash = redirection.getFlashMap();
         String texte = (String) flash.getOrDefault("message", flash.get("erreur"));
-        org.assertj.core.api.Assertions.assertThat(texte).isNotBlank();
+        Assertions.assertThat(texte).isNotBlank();
         mvc.perform(get(redirection.getResponse().getRedirectedUrl()).flashAttrs(flash)
                         .locale(Locale.FRENCH))
                 .andExpect(status().isOk())
@@ -235,7 +237,7 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString(HtmlUtils.htmlEscape(texte, "UTF-8"))));
     }
 
-    // --- ecran admin --------------------------------------------------------------------
+    // --- écran admin --------------------------------------------------------------------
 
     @Test
     @DisplayName("la file du garage affiche la demande, son anciennete et ses deux actions")
@@ -249,9 +251,14 @@ class RetractationTemplatesIT extends SocleIntegration {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CMD-IT-RETT-0005")))
                 .andExpect(content().string(containsString("Marie")))
-                // Le montant est sur le bouton : l administrateur voit ce qu il engage.
+                // Le montant est sur le bouton : l'administrateur voit ce qu'il engage.
                 .andExpect(content().string(containsString("48,38")))
                 .andExpect(content().string(containsString("Refuser")))
+                // Demande du jour : « Depuis aujourd'hui », jamais « Depuis 0 jour ».
+                .andExpect(content().string(containsString("Depuis aujourd")))
+                .andExpect(content().string(not(containsString("Depuis 0"))))
+                // Commande sans pièce : aucune consigne sur l'état d'une pièce.
+                .andExpect(content().string(not(containsString("de la pièce avant de valider"))))
                 .andExpect(content().string(not(containsString("??admin.retractations"))));
     }
 
@@ -286,7 +293,7 @@ class RetractationTemplatesIT extends SocleIntegration {
         mvc.perform(get("/admin/retractations").locale(Locale.of("nl"))
                         .with(user("admin@autoservplus.be").roles("ADMINISTRATEUR")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Annuleringsaanvragen")))
+                .andExpect(content().string(containsString("Herroepingen")))
                 .andExpect(content().string(not(containsString("??admin.retractations"))));
     }
 }

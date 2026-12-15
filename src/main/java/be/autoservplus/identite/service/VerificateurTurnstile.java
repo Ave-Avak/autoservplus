@@ -1,5 +1,6 @@
 package be.autoservplus.identite.service;
 
+import be.autoservplus.common.journal.TraceSansMessage;
 import be.autoservplus.config.SiTurnstileConfigure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,26 +15,33 @@ import org.springframework.web.client.RestClient;
 import java.util.Map;
 
 /**
- * Verification <b>cote serveur</b> du jeton Turnstile.
+ * Vérification <b>côté serveur</b> du jeton Turnstile.
  *
  * <h2>Pourquoi elle est indispensable</h2>
  *
- * <p>Le widget depose un jeton dans le formulaire. Ce jeton ne vaut rien tant qu il n
- * a pas ete presente a Cloudflare : sans cette verification, il suffirait de poster le
- * formulaire sans passer par le widget, ou d y mettre n importe quelle chaine. C est
- * la meme regle que pour le webhook de paiement : <b>le payload n est jamais cru, le
+ * <p>Le widget dépose un jeton dans le formulaire. Ce jeton ne vaut rien tant qu'il n
+ * a pas été présenté à Cloudflare : sans cette vérification, il suffirait de poster le
+ * formulaire sans passer par le widget, ou d'y mettre n'importe quelle chaîne. C'est
+ * la même règle que pour le webhook de paiement : <b>le payload n'est jamais cru, le
  * statut est relu chez le prestataire</b>.</p>
  *
  * <h2>Panne</h2>
  *
- * <p><b>Une panne de Cloudflare ne bloque pas l inscription.</b> Les trois autres
- * couches (champ piege, delai minimal, plafond par IP) restent en vigueur, et
- * refuser tout le monde parce qu un tiers est indisponible serait lui confier la
- * disponibilite du site. Choix inverse de celui du paiement, ou un prestataire
- * injoignable interrompt le parcours : la, il n y a rien a encaisser sans lui.</p>
+ * <p><b>Une panne de Cloudflare ne bloque pas l'inscription.</b> Les trois autres
+ * couches (champ piège, délai minimal, plafond par IP) restent en vigueur, et
+ * refuser tout le monde parce qu'un tiers est indisponible serait lui confier la
+ * disponibilité du site. Choix inverse de celui du paiement, ou un prestataire
+ * injoignable interrompt le parcours : la, il n'y a rien à encaisser sans lui.</p>
  *
- * <p>Un jeton <b>absent</b> est en revanche refuse sans appel : il signale un
- * formulaire poste hors du navigateur, pas une panne.</p>
+ * <p>La même règle vaut pour les deux autres formulaires qui appellent cette
+ * vérification : la demande de mot de passe oublié, et la connexion après trois échecs
+ * ({@code GardeConnexionFiltre}). Pendant une panne de Cloudflare, le contrôle
+ * supplémentaire de la connexion est donc levé. Le verrouillage du compte après les
+ * échecs répétés et le plafond par adresse, eux, ne dépendent d'aucun tiers et restent
+ * en place : c'est ce qui rend ce choix tenable pour la connexion.</p>
+ *
+ * <p>Un jeton <b>absent</b> est en revanche refusé sans appel : il signale un
+ * formulaire posté hors du navigateur, pas une panne.</p>
  */
 @Service
 @SiTurnstileConfigure
@@ -58,8 +66,8 @@ public class VerificateurTurnstile {
      * Dit si le jeton est valide.
      *
      * @param jeton valeur du champ {@value #CHAMP_JETON}
-     * @param ip    adresse du visiteur, transmise a Cloudflare pour affiner son
-     *              analyse. Facultative de son cote
+     * @param ip    adresse du visiteur, transmise à Cloudflare pour affiner son
+     *              analyse. Facultative de son côté
      */
     public boolean jetonValide(String jeton, String ip) {
         if (jeton == null || jeton.isBlank()) {
@@ -83,11 +91,13 @@ public class VerificateurTurnstile {
             }
             return valide;
         } catch (RuntimeException echec) {
-            // Ni le jeton ni la cle : la trace sert a diagnostiquer une panne, pas a
-            // rejouer une soumission.
-            JOURNAL.warn("Verification Turnstile indisponible : la soumission est acceptee,"
-                    + " les autres couches restent en vigueur. ({})",
-                    echec.getClass().getSimpleName());
+            // Ni le jeton ni la clé : la trace sert à diagnostiquer une panne, pas à
+            // rejouer une soumission. La classe de la cause la plus profonde distingue un
+            // délai dépassé d'un nom introuvable ou d'un refus TLS, que la seule
+            // ResourceAccessException confondait.
+            JOURNAL.warn("Vérification Turnstile indisponible : la soumission est acceptée,"
+                    + " les autres couches restent en vigueur. ({}, cause : {})",
+                    echec.getClass().getSimpleName(), TraceSansMessage.classeRacine(echec));
             return true;
         }
     }

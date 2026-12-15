@@ -12,8 +12,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,7 +62,7 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
         JdbcTemplate base = new JdbcTemplate(source);
 
         assertThat(colonne(base, "SELECT libelle FROM service ORDER BY code"))
-                .containsExactly("Diagnostic électronique", "Montage et équilibrage (1 pneu)",
+                .containsExactly("Diagnostic électronique", "Diagnostic d'une panne", "Montage et équilibrage (1 pneu)",
                         "Permutation des 4 pneus", "Remplacement plaquettes arrière",
                         "Remplacement plaquettes avant", "Préparation contrôle technique",
                         "Retouche peinture", "Révision annuelle", "Vidange standard");
@@ -128,8 +130,11 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
     @DisplayName("graine de démonstration : pièces accentuées et traduites, libellés figés de la graine corrigés")
     void graineDeDemonstration() throws IOException {
         DriverManagerDataSource source = baseNeuve();
+        // Jusqu'à V907 seulement : le cas reproduit la base telle que V905 et V906 l'ont trouvée.
+        // Les graines suivantes ajoutent le catalogue de démonstration et renomment le pneu (V908),
+        // puis douze avis de la graine (V915), et ne sont pas l'objet de ce cas.
         Flyway.configure().dataSource(source)
-                .locations("classpath:db/migration", "classpath:db/demo").load().migrate();
+                .locations("classpath:db/migration", "classpath:db/demo").target("907").load().migrate();
         JdbcTemplate base = new JdbcTemplate(source);
 
         assertThat(colonne(base, "SELECT libelle FROM piece ORDER BY reference_fabricant"))
@@ -162,8 +167,11 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
     @DisplayName("graine de démonstration : textes libres accentués par V906, textes repris depuis laissés tels quels")
     void graineDeDemonstration_textesLibres() throws IOException {
         DriverManagerDataSource source = baseNeuve();
+        // Jusqu'à V907 seulement : le cas reproduit la base telle que V905 et V906 l'ont trouvée.
+        // Les graines suivantes ajoutent le catalogue de démonstration et renomment le pneu (V908),
+        // puis douze avis de la graine (V915), et ne sont pas l'objet de ce cas.
         Flyway.configure().dataSource(source)
-                .locations("classpath:db/migration", "classpath:db/demo").load().migrate();
+                .locations("classpath:db/migration", "classpath:db/demo").target("907").load().migrate();
         JdbcTemplate base = new JdbcTemplate(source);
 
         assertThat(textesLibresSansAccents(base)).isEmpty();
@@ -188,6 +196,26 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
                 .containsExactly("Bonjour, les plaquettes sont-elles vraiment a remplacer maintenant ?");
     }
 
+    @Test
+    @DisplayName("graine complète : chaque pièce et chaque prestation de la démonstration traduites et accentuées")
+    void graineComplete_catalogueTraduit() {
+        DriverManagerDataSource source = baseNeuve();
+        Flyway.configure().dataSource(source)
+                .locations("classpath:db/migration", "classpath:db/demo").load().migrate();
+        JdbcTemplate base = new JdbcTemplate(source);
+
+        assertThat(colonne(base, "SELECT reference_fabricant FROM piece WHERE libelle_nl IS NULL OR libelle_en IS NULL "
+                + "OR description_nl IS NULL OR description_en IS NULL")).as("pièces sans traduction").isEmpty();
+        assertThat(colonne(base, "SELECT libelle FROM piece WHERE libelle ~ ? OR description ~ ?",
+                SANS_ACCENTS, SANS_ACCENTS)).as("pièces sans accents").isEmpty();
+        assertThat(colonne(base, "SELECT code FROM service WHERE libelle_nl IS NULL OR libelle_en IS NULL"))
+                .as("prestations sans traduction").isEmpty();
+        assertThat(colonne(base, "SELECT libelle FROM service WHERE libelle ~ ?", SANS_ACCENTS))
+                .as("prestations sans accents").isEmpty();
+        assertThat(colonne(base, "SELECT libelle FROM piece WHERE reference_fabricant = 'PN-2055516'"))
+                .containsExactly("Pneu 205/55 R16 quatre saisons");
+    }
+
     /** Textes libres de la graine encore écrits sans accents ou sans apostrophe. */
     private static List<String> textesLibresSansAccents(JdbcTemplate base) {
         String motif = "(Revision|electronique| a l avant| d un | d usure|ferme ce|reapprovisionnement|realise|"
@@ -205,5 +233,42 @@ class MigrationLibellesDeReferenceIT extends SocleIntegration {
     private static List<String> lignesSansAccents(JdbcTemplate base) {
         return colonne(base, "SELECT libelle_fige FROM ligne_panier WHERE libelle_fige ~ ? "
                 + "UNION ALL SELECT libelle_fige FROM ligne_intervention WHERE libelle_fige ~ ?", SANS_ACCENTS, SANS_ACCENTS);
+    }
+
+    @Test
+    @DisplayName("V1007 : catégorie « Diagnostic » et prestation « Diagnostic d'une panne », libellé repris par le garage gardé")
+    void diagnosticDUnePanne() {
+        DriverManagerDataSource source = baseNeuve();
+        Flyway.configure().dataSource(source).locations("classpath:db/migration").load().migrate();
+        JdbcTemplate base = new JdbcTemplate(source);
+
+        assertThat(base.queryForMap("SELECT libelle, libelle_nl, libelle_en FROM categorie WHERE code = 'DIAGNOSTIC'"))
+                .containsEntry("libelle", "Diagnostic").containsEntry("libelle_nl", "Diagnose")
+                .containsEntry("libelle_en", "Diagnosis");
+        Map<String, Object> prestation = base.queryForMap("""
+                SELECT s.libelle, s.libelle_nl, s.libelle_en, s.description, s.prix_htva, s.taux_tva,
+                       s.duree_minutes, s.unite, s.actif, s.ordre_vitrine, s.prix_pose_seule_htva, c.code AS categorie
+                FROM service s JOIN categorie c ON c.id = s.categorie_id WHERE s.code = 'DIAG_PANNE'""");
+        assertThat(prestation)
+                .containsEntry("libelle", "Diagnostic d'une panne")
+                .containsEntry("libelle_nl", "Diagnose van een defect")
+                .containsEntry("libelle_en", "Fault diagnosis")
+                .containsEntry("duree_minutes", 60).containsEntry("unite", "FORFAIT").containsEntry("actif", true)
+                .containsEntry("ordre_vitrine", null).containsEntry("prix_pose_seule_htva", null)
+                .containsEntry("categorie", "DIAGNOSTIC");
+        assertThat((BigDecimal) prestation.get("prix_htva")).isEqualByComparingTo("65.00");
+        assertThat((BigDecimal) prestation.get("taux_tva")).isEqualByComparingTo("21.00");
+        assertThat((String) prestation.get("description"))
+                .contains("dépasse de plus de 10 % le devis initial").contains("attend votre accord");
+        assertThat(base.queryForObject("SELECT count(*) FROM composition_prestation cp JOIN service s "
+                + "ON s.id = cp.service_id WHERE s.code = 'DIAG_PANNE'", Long.class)).as("aucune pièce incluse").isZero();
+
+        DriverManagerDataSource reprise = baseNeuve();
+        Flyway.configure().dataSource(reprise).locations("classpath:db/migration").target("1006").load().migrate();
+        JdbcTemplate garage = new JdbcTemplate(reprise);
+        garage.update("UPDATE categorie SET libelle = 'Électronique embarquée' WHERE code = 'DIAGNOSTIC'");
+        Flyway.configure().dataSource(reprise).locations("classpath:db/migration").load().migrate();
+        assertThat(colonne(garage, "SELECT libelle FROM categorie WHERE code = 'DIAGNOSTIC'"))
+                .as("un libellé repris par le garage reste le sien").containsExactly("Électronique embarquée");
     }
 }

@@ -3,28 +3,38 @@
 <head><meta charset="UTF-8"><title>Fragments des rendez-vous du back-office</title></head>
 <body>
 
-<!--/* Contenu d'une carte de rendez-vous, commun aux trois sections de l'écran de traitement. */-->
-<th:block th:fragment="carte(r)">
-    <p class="carte-categorie">
-        <span th:class="'badge badge-' + ${#strings.toLowerCase(r.statut())}"
-              th:text="#{'rdv.statut.' + ${r.statut()}}">En attente</span>
-    </p>
-    <h3><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:text="${r.numero()}"
-           th:aria-label="#{admin.rdv.action.detail.aria(${r.numero()})}">RDV-2026-0001</a></h3>
-    <p>
-        <strong th:text="${r.membreNom()}">Marie Dupont</strong><br>
-        <a th:href="'mailto:' + ${r.membreEmail()}" th:text="${r.membreEmail()}">marie@exemple.be</a>
-    </p>
-    <p>
+<!--/* En-tête du tableau des rendez-vous, commun aux trois sections de l'écran de
+     traitement. */-->
+<tr th:fragment="entete">
+    <th scope="col" th:text="#{admin.rdv.colonne.numero}">Numéro</th>
+    <th scope="col" th:text="#{admin.rdv.colonne.statut}">Statut</th>
+    <th scope="col" th:text="#{admin.liste.colonne.quand}">Date et heure</th>
+    <th scope="col" th:text="#{admin.rdv.colonne.membre}">Membre</th>
+    <th scope="col" th:text="#{admin.rdv.colonne.vehicule}">Véhicule</th>
+    <th scope="col" th:text="#{admin.rdv.colonne.prestations}">Prestations</th>
+    <th scope="col" th:text="#{admin.rdv.detail.montant}">Montant TVAC</th>
+    <th scope="col" th:text="#{admin.liste.colonne.commentaire}">Commentaire du client</th>
+    <th scope="col" th:text="#{admin.liste.colonne.actions}">Actions</th>
+</tr>
+
+<!--/* Cellules d'un rendez-vous, avant celle de ses actions, propre à chaque section. */-->
+<th:block th:fragment="ligne(r)">
+    <td><a th:href="@{/admin/rendez-vous/{ref}(ref=${r.reference()})}" th:utext="${identifiants.html(r.numero())}"
+           th:aria-label="#{admin.rdv.action.detail.aria(${r.numero()})}">RDV-2026-0001</a></td>
+    <td><span th:replace="~{fragments/statut :: badge(${r.statut()}, ${r.origineAnnulation() != null} ? #{'rdv.annulation.' + ${r.origineAnnulation()}} : #{'rdv.statut.' + ${r.statut()}})}">
+        En attente</span></td>
+    <td>
         <span th:text="${#strings.capitalize(#temporals.format(r.debut(), 'EEEE d MMMM yyyy'))}">Dimanche 13 septembre 2026</span><br>
-        <span th:text="${#temporals.format(r.debut(), 'HH:mm')} + ' - ' + ${#temporals.format(r.fin(), 'HH:mm')}">10:00 - 11:00</span>
-    </p>
-    <p th:text="${r.vehicule()}">VW Golf (1-ABC-123)</p>
-    <p th:text="${#strings.listJoin(r.prestations(), ', ')}">Vidange, Plaquettes</p>
-    <p th:text="${r.montantTvac()}">49,00 €</p>
-    <p th:if="${r.commentaire()}" class="texte-info">
-        <em th:text="${r.commentaire()}">Bruit au freinage</em>
-    </p>
+        <span class="chiffres" th:text="${#temporals.format(r.debut(), 'HH:mm')} + ' - ' + ${#temporals.format(r.fin(), 'HH:mm')}">10:00 - 11:00</span>
+    </td>
+    <td>
+        <span th:text="${r.membreNom()}">Marie Dupont</span><br>
+        <a th:href="'mailto:' + ${r.membreEmail()}" th:text="${r.membreEmail()}">marie@exemple.be</a>
+    </td>
+    <td th:text="${r.vehicule()}">VW Golf (1-ABC-123)</td>
+    <td th:text="${#strings.listJoin(r.prestations(), ', ')}">Vidange, Plaquettes</td>
+    <td class="chiffres" th:text="${r.montantTvac()}">49,00 €</td>
+    <td><em th:if="${r.commentaire()}" th:text="${r.commentaire()}">Bruit au freinage</em></td>
 </th:block>
 
 <!--/*

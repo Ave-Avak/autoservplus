@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.web;
 
+import be.autoservplus.avis.service.AvisService;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.intervention.web.dto.DemandeValidationVue;
@@ -7,6 +8,7 @@ import be.autoservplus.intervention.web.dto.InterventionVueMembre;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -24,6 +26,7 @@ import org.springframework.web.servlet.ViewResolver;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -42,9 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur membre. Verifie ownership (404 si non-proprietaire,
+ * WebMvcTest du contrôleur membre. Vérifie ownership (404 si non-propriétaire,
  * via {@code @ResponseStatus(NOT_FOUND)} sur RessourceIntrouvableException),
- * rendu du fragment blocStatut isole, et redirection depuis-rdv.
+ * rendu du fragment blocStatut isolé, et redirection depuis-rdv.
  */
 @WebMvcTest(controllers = InterventionController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
@@ -56,8 +59,8 @@ class InterventionControllerTest {
 
     @Autowired private MockMvc mvc;
     @MockitoBean private InterventionService service;
-    // BL-4 : le controleur demande a AvisService si le lien de depot doit apparaitre.
-    @MockitoBean private be.autoservplus.avis.service.AvisService avis;
+    // BL-4 : le contrôleur demande à AvisService si le lien de dépôt doit apparaître.
+    @MockitoBean private AvisService avis;
 
     @TestConfiguration
     static class SecuriteTest {
@@ -90,12 +93,12 @@ class InterventionControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
         vueDemo = new InterventionVueMembre(REF, "INT-2026-0001",
                 "EN_COURS", "statut.percu.en_cours",
                 "VW Golf (1-ABC-123)",
                 "Piece commandee, livraison mardi",
-                java.time.LocalDateTime.of(2026, 9, 14, 9, 0), null,
+                LocalDateTime.of(2026, 9, 14, 9, 0), null,
                 List.of(), "59,29 €", List.of(), false, false);
     }
 
@@ -152,15 +155,15 @@ class InterventionControllerTest {
                 .andExpect(model().attribute("instantPage", affichage - Duration.ofMinutes(14).toMillis()));
     }
 
-    // --- RM-15 : ecran de validation du depassement -----------------------------------
+    // --- RM-15 : écran de validation du dépassement -----------------------------------
 
     @Test
     @WithMockUser(username = "marie@exemple.be")
     @DisplayName("GET /validation rend l'ecran de decision pour le proprietaire")
     void ecranValidation() throws Exception {
         DemandeValidationVue demande = new DemandeValidationVue(REF, "INT-2026-0001",
-                "VW Golf (1-ABC-123)", "49,00 €", "138,00 €", "166,98 €", "89,00 €", null,
-                List.of(new DemandeValidationVue.LigneProposeeVue("Plaquettes", "1", "89,00 €")));
+                "VW Golf (1-ABC-123)", "59,29 €", "49,00 €", "107,69 €", "89,00 €", "166,98 €", "138,00 €", null,
+                List.of(new DemandeValidationVue.LigneProposeeVue("Plaquettes", "1", "107,69 €", "89,00 €")));
         doReturn(demande).when(service).demandeValidation(REF, "marie@exemple.be");
 
         mvc.perform(get("/mes-interventions/{ref}/validation", REF))

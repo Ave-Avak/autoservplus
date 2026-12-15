@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.planning.plage.retirer.titre} + ' | AutoServ+'">Retirer une plage d'ouverture | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.planning.plage.retirer.titre} + ' | AutoServ+'">Retirer une plage d'ouverture | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -21,6 +22,8 @@
     <p th:text="#{admin.planning.plage.retirer.question}">Les rendez-vous déjà pris restent.</p>
 
     <form method="post" th:action="@{/admin/planning/plages/{id}/retirer(id=${plage.id()})}">
+        <section th:replace="~{fragments/planning-impact :: avertissement}"></section>
+
         <p class="actions-page">
             <button type="submit" class="btn-cta" th:text="#{admin.planning.plage.retirer.confirmer}">Retirer la plage</button>
             <a th:href="@{/admin/planning/plages}" th:text="#{admin.planning.annuler}">Annuler</a>

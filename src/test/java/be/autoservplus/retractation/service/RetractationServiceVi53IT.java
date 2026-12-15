@@ -1,5 +1,6 @@
 package be.autoservplus.retractation.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
@@ -31,9 +32,13 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.test.context.support.WithMockUser;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,11 +49,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Articulation VI.53 / rétractation (F12-b), sur un PostgreSQL reel.
+ * Articulation VI.53 / rétractation (F12-b), sur un PostgreSQL réel.
  *
- * <p>Couvre les <b>quatre</b> branches de la regle, parce que trois d entre elles
- * aboutissent au meme resultat par des chemins differents : seule la combinaison
- * « renonciation ET pleinement execute » retire le droit de retractation.</p>
+ * <p>Couvre les <b>quatre</b> branches de la règle, parce que trois d'entre elles
+ * aboutissent au même résultat par des chemins différents : seule la combinaison
+ * « renonciation ET pleinement exécuté » retire le droit de rétractation.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -81,7 +86,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
                 Motorisation.ESSENCE));
     }
 
-    /** Les gestes reserves au garage. Ce n est pas l objet du test. */
+    /** Les gestes réservés au garage. Ce n'est pas l'objet du test. */
     private void enAdministrateur(Runnable action) {
         SecurityContext avant = SecurityContextHolder.getContext();
         try {
@@ -94,7 +99,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
         }
     }
 
-    /** Commande de services payee, avec ou sans renonciation VI.53. */
+    /** Commande de services payée, avec ou sans renonciation VI.53. */
     private UUID commandePayee(boolean renonciation) throws Exception {
         UUID prestation = prestations.findByActifTrueOrderByLibelleAsc().get(0).getReference();
         paniers.ajouterService(membre, prestation, 1);
@@ -105,14 +110,14 @@ class RetractationServiceVi53IT extends SocleIntegration {
     }
 
     /**
-     * Paiement par la VRAIE chaine (depart, statut programme chez le prestataire
-     * bouchonne, webhook) et non un UPDATE direct : c est le webhook qui fait basculer
-     * la commande a PAYEE, et court-circuiter ce chemin testerait autre chose.
+     * Paiement par la VRAIE chaîne (départ, statut programmé chez le prestataire
+     * bouchonné, webhook) et non un UPDATE direct : c'est le webhook qui fait basculer
+     * la commande à PAYEE, et court-circuiter ce chemin testerait autre chose.
      */
     private void payer(UUID reference) throws Exception {
-        // MockMvc VIDE le SecurityContextHolder a la fin de chaque requete : sans cette
+        // MockMvc VIDE le SecurityContextHolder à la fin de chaque requête : sans cette
         // sauvegarde, les appels de service directs qui suivent perdraient le contexte
-        // pose par @WithMockUser et leveraient AuthenticationCredentialsNotFound.
+        // posé par @WithMockUser et leveraient AuthenticationCredentialsNotFound.
         SecurityContext avant = SecurityContextHolder.getContext();
         try {
             String redirection = mvc.perform(post("/commande/{ref}/payer", reference)
@@ -132,8 +137,9 @@ class RetractationServiceVi53IT extends SocleIntegration {
         UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
         enAdministrateur(() -> {
             var it = interventions.creerDepuisCommande(commande, vehicule);
-            interventions.demarrer(it.getReference());
-            interventions.terminer(it.getReference());
+            // Le garage démarre avant la fin du délai : sans renonciation, il le confirme.
+            interventions.demarrer(it.getReference(), true);
+            interventions.terminer(it.getReference(), RelevesDeTest.complet());
         });
     }
 
@@ -158,7 +164,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
         @DisplayName("service AVEC renonciation mais PAS execute : retractable")
         void avecRenonciationNonExecute() throws Exception {
             UUID commande = commandePayee(true);
-            // Aucun dossier d'atelier ouvert : rien n'a ete fait pour le client.
+            // Aucun dossier d'atelier ouvert : rien n'a été fait pour le client.
 
             assertThatCode(() -> retractations.demander(membre, commande, null))
                     .as("la renonciation ne prend effet qu a l execution pleine")
@@ -173,7 +179,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
             UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
             enAdministrateur(() -> {
                 var it = interventions.creerDepuisCommande(commande, vehicule);
-                interventions.demarrer(it.getReference());
+                interventions.demarrer(it.getReference(), false);
             });
 
             assertThatCode(() -> retractations.demander(membre, commande, null))
@@ -196,6 +202,60 @@ class RetractationServiceVi53IT extends SocleIntegration {
     }
 
     @Nested
+    @DisplayName("Démarrage au back-office pendant le délai de rétractation")
+    class DemarrageAuBackOffice {
+
+        @Test
+        @WithMockUser
+        @DisplayName("sans renonciation : date annoncée, démarrage refusé sans confirmation, accepté avec")
+        void sansRenonciation() throws Exception {
+            UUID commande = commandePayee(false);
+            UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
+            UUID[] dossier = new UUID[1];
+            enAdministrateur(() -> dossier[0] = interventions.creerDepuisCommande(commande, vehicule).getReference());
+            var garage = user("garage@autoservplus.be").roles("ADMINISTRATEUR");
+
+            String page = mvc.perform(get("/admin/interventions/{ref}", dossier[0]).with(garage)
+                            .locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(page).contains("exécution prévue à partir du")
+                    .contains("name=\"confirmeAvantFinDuDelai\"");
+
+            mvc.perform(post("/admin/interventions/{ref}/demarrer", dossier[0]).with(garage).with(csrf())
+                            .locale(Locale.FRENCH))
+                    .andExpect(flash().attribute("erreur", containsString("cochez la confirmation")));
+            assertThat(statut(dossier[0])).isEqualTo("PLANIFIEE");
+
+            mvc.perform(post("/admin/interventions/{ref}/demarrer", dossier[0]).with(garage).with(csrf())
+                            .param("confirmeAvantFinDuDelai", "true").locale(Locale.FRENCH))
+                    .andExpect(flash().attributeExists("message"));
+            assertThat(statut(dossier[0])).isEqualTo("EN_COURS");
+        }
+
+        @Test
+        @WithMockUser
+        @DisplayName("avec renonciation : la demande expresse est annoncée, rien à confirmer")
+        void avecRenonciation() throws Exception {
+            UUID commande = commandePayee(true);
+            UUID vehicule = vehicules.findByMembre(membre).getFirst().getReference();
+            UUID[] dossier = new UUID[1];
+            enAdministrateur(() -> dossier[0] = interventions.creerDepuisCommande(commande, vehicule).getReference());
+
+            String page = mvc.perform(get("/admin/interventions/{ref}", dossier[0])
+                            .with(user("garage@autoservplus.be").roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(page).contains("a demandé l&#39;exécution pendant le délai de rétractation")
+                    .doesNotContain("name=\"confirmeAvantFinDuDelai\"");
+        }
+
+        private String statut(UUID dossier) {
+            return jdbc.queryForObject("SELECT statut FROM intervention WHERE reference = ?", String.class, dossier);
+        }
+    }
+
+    @Nested
     @DisplayName("Non-regression du comportement piece")
     class PieceInchangee {
 
@@ -213,7 +273,7 @@ class RetractationServiceVi53IT extends SocleIntegration {
                     UUID.class, "REF-VI53B-" + n);
 
             paniers.ajouterPiece(membre, piece, 1);
-            // Case cochee volontairement : elle doit rester sans effet sur des pieces.
+            // Case cochée volontairement : elle doit rester sans effet sur des pièces.
             UUID commande = commandes.passerCommande(membre, true, true, "127.0.0.1")
                     .reference();
             payer(commande);

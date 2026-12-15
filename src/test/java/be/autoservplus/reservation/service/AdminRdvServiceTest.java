@@ -8,8 +8,10 @@ import be.autoservplus.common.exception.RessourceIntrouvableException;
 import be.autoservplus.communication.service.DetailsRdvCourriel;
 import be.autoservplus.communication.service.PieceJointeCourriel;
 import be.autoservplus.communication.service.ServiceCourriel;
+import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.reservation.domain.*;
 import be.autoservplus.reservation.repository.ParametreAtelierRepository;
 import be.autoservplus.reservation.repository.RdvRepository;
@@ -22,8 +24,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -31,6 +39,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,9 +55,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests unitaires d {@code AdminRdvService}. Aucun Spring : le domaine est utilise
- * tel quel (Rdv est une entite testable en isolation), seuls le repository, les
- * parametres et le service courriel sont mockes.
+ * Tests unitaires d'{@code AdminRdvService}. Aucun Spring : le domaine est utilisé
+ * tel quel (Rdv est une entité testable en isolation), seuls le repository, les
+ * paramètres et le service courriel sont mockés.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AdminRdvService")
@@ -65,9 +74,9 @@ class AdminRdvServiceTest {
     @Mock private RdvRepository rdvs;
     @Mock private ParametreAtelierRepository parametres;
     @Mock private ServiceCourriel courriel;
-    @Mock private be.autoservplus.intervention.service.InterventionService interventions;
+    @Mock private InterventionService interventions;
     @Mock private ExportAgendaService exportAgenda;
-    @Mock private org.springframework.context.ApplicationEventPublisher evenements;
+    @Mock private ApplicationEventPublisher evenements;
 
     private Clock horloge;
     private AdminRdvService service;
@@ -81,8 +90,8 @@ class AdminRdvServiceTest {
     void setUp() {
         horloge = Clock.fixed(MAINTENANT, BRUXELLES);
         service = new AdminRdvService(rdvs, parametres, courriel, interventions, exportAgenda, evenements,
-                org.mockito.Mockito.mock(DisponibiliteService.class),
-                org.mockito.Mockito.mock(be.autoservplus.config.IdentiteGarage.class), horloge);
+                Mockito.mock(DisponibiliteService.class),
+                Mockito.mock(IdentiteGarage.class), horloge);
 
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
         golf = new Vehicule(marie, "1-ABC-123", "Volkswagen", "Golf", Motorisation.DIESEL);
@@ -91,13 +100,13 @@ class AdminRdvServiceTest {
         vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);
     }
 
-    // Rdv frais construit sur DIMANCHE_10H, positionne dans l etat demande par des
-    // transitions successives : le domaine reste seule source de verite pour l etat.
+    // Rdv frais construit sur DIMANCHE_10H, positionné dans l'état demandé par des
+    // transitions successives : le domaine reste seule source de vérité pour l'état.
     private Rdv rdvDans(StatutRdv etat) {
         Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont, DIMANCHE_10H,
                 Duration.ofMinutes(30), List.of(vidange), null);
         switch (etat) {
-            case EN_ATTENTE -> { /* etat initial */ }
+            case EN_ATTENTE -> { /* état initial */ }
             case CONFIRME -> rdv.confirmer(rdv.getDebut().minus(Duration.ofDays(1)));
             case REFUSE -> rdv.refuser("motif", MAINTENANT);
             case ANNULE -> rdv.annulerParLeGarage("motif", MAINTENANT);
@@ -107,8 +116,8 @@ class AdminRdvServiceTest {
         return rdv;
     }
 
-    // Stubbing recurrent : parametres courants sont interroges par detailsPour et par
-    // les methodes de tableau de bord. On retourne les defauts (fuseau Bruxelles).
+    // Stubbing récurrent : paramètres courants sont interrogés par detailsPour et par
+    // les méthodes de tableau de bord. On retourne les défauts (fuseau Bruxelles).
     private void stubParametresCourants() {
         when(parametres.courants()).thenReturn(new ParametreAtelier());
     }
@@ -117,8 +126,8 @@ class AdminRdvServiceTest {
         when(rdvs.findByReference(rdv.getReference())).thenReturn(Optional.of(rdv));
     }
 
-    // Le fichier iCalendar joint a la confirmation (F38) est produit par un service
-    // dedie, teste ailleurs : ici seul importe qu il soit demande et transmis.
+    // Le fichier iCalendar joint à la confirmation (F38) est produit par un service
+    // dédié, testé ailleurs : ici seul importe qu'il soit demandé et transmis.
     private void stubAgenda() {
         when(exportAgenda.pourLeCourriel(any(Rdv.class)))
                 .thenReturn(new FichierAgenda("rendez-vous-RDV-2026-0001.ics", "BEGIN:VCALENDAR"));
@@ -217,10 +226,10 @@ class AdminRdvServiceTest {
     }
 
     /**
-     * Le fichier d agenda est un confort, la confirmation est l information. Si le
-     * redacteur iCalendar jette, le courriel doit partir <b>quand meme</b> (sans
-     * piece jointe) et la transition rester acquise. Ce test verrouille cet ordre de
-     * priorite, qu une refactorisation placant la production du fichier hors du bloc
+     * Le fichier d'agenda est un confort, la confirmation est l'information. Si le
+     * rédacteur iCalendar jette, le courriel doit partir <b>quand même</b> (sans
+     * pièce jointe) et la transition rester acquise. Ce test verrouille cet ordre de
+     * priorité, qu'une refactorisation plaçant la production du fichier hors du bloc
      * absorbant casserait en silence.
      */
     @Nested
@@ -241,9 +250,9 @@ class AdminRdvServiceTest {
 
             assertThat(resultat.getStatut()).isEqualTo(StatutRdv.CONFIRME);
             verify(rdvs).saveAndFlush(rdv);
-            // isNull() et non any() : c est precisement l absence de piece jointe qui
+            // isNull() et non any() : c'est précisément l'absence de pièce jointe qui
             // distingue ce cas du cas nominal. any() passerait aussi si le fichier
-            // avait ete produit, et le test ne prouverait plus rien.
+            // avait été produit, et le test ne prouverait plus rien.
             verify(courriel).envoyerConfirmationRdv(eq(marie), any(DetailsRdvCourriel.class), isNull());
         }
     }
@@ -310,10 +319,10 @@ class AdminRdvServiceTest {
     @DisplayName("marquerHonore")
     class MarquerHonore {
 
-        /** RDV CONFIRME commence il y a 2h : debut atteint, honore autorise. */
-        private Rdv rdvCommenceIlYA(java.time.Duration duree) {
+        /** RDV CONFIRME commence il y a 2h : début atteint, honoré autorisé. */
+        private Rdv rdvCommenceIlYA(Duration duree) {
             Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont,
-                    MAINTENANT.minus(duree), java.time.Duration.ofMinutes(30),
+                    MAINTENANT.minus(duree), Duration.ofMinutes(30),
                     List.of(vidange), null);
             rdv.confirmer(rdv.getDebut().minus(Duration.ofDays(1)));
             return rdv;
@@ -322,7 +331,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("passe le RDV en HONORE, sauvegarde, NE notifie PAS le membre")
         void honoreSansMail() {
-            Rdv rdv = rdvCommenceIlYA(java.time.Duration.ofHours(2));
+            Rdv rdv = rdvCommenceIlYA(Duration.ofHours(2));
             stubLookup(rdv);
             when(rdvs.saveAndFlush(rdv)).thenReturn(rdv);
 
@@ -338,9 +347,9 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("refuse un marquage avant l'heure de debut (garde de l'entité)")
         void refuseAvantLeDebut() {
-            // RDV commencant dans 3h : debut > maintenant, donc refus.
+            // RDV commençant dans 3h : début > maintenant, donc refus.
             Rdv futur = new Rdv("RDV-2026-0002", marie, golf, pont,
-                    MAINTENANT.plus(java.time.Duration.ofHours(3)), java.time.Duration.ofMinutes(30),
+                    MAINTENANT.plus(Duration.ofHours(3)), Duration.ofMinutes(30),
                     List.of(vidange), null);
             futur.confirmer(futur.getDebut().minus(Duration.ofDays(1)));
             stubLookup(futur);
@@ -361,9 +370,9 @@ class AdminRdvServiceTest {
     @DisplayName("marquerAbsent")
     class MarquerAbsent {
 
-        /** RDV CONFIRME dont le creneau s est termine il y a {@code depuis} : fin passee. */
-        private Rdv rdvTermineIlYA(java.time.Duration depuis) {
-            java.time.Duration duree = java.time.Duration.ofMinutes(30);
+        /** RDV CONFIRME dont le créneau s'est terminé il y a {@code depuis} : fin passée. */
+        private Rdv rdvTermineIlYA(Duration depuis) {
+            Duration duree = Duration.ofMinutes(30);
             Rdv rdv = new Rdv("RDV-2026-0001", marie, golf, pont,
                     MAINTENANT.minus(depuis).minus(duree), duree,
                     List.of(vidange), null);
@@ -374,7 +383,7 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("passe le RDV en ABSENT, sauvegarde, NE notifie PAS le membre")
         void absentSansMail() {
-            Rdv rdv = rdvTermineIlYA(java.time.Duration.ofMinutes(15));
+            Rdv rdv = rdvTermineIlYA(Duration.ofMinutes(15));
             stubLookup(rdv);
             when(rdvs.saveAndFlush(rdv)).thenReturn(rdv);
 
@@ -390,9 +399,9 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("refuse un marquage avant la fin du creneau (garde de l'entité)")
         void refuseAvantLaFin() {
-            // RDV commence il y a 10 min, fin 20 min dans le futur : creneau en cours.
+            // RDV commence il y a 10 min, fin 20 min dans le futur : créneau en cours.
             Rdv enCours = new Rdv("RDV-2026-0003", marie, golf, pont,
-                    MAINTENANT.minus(java.time.Duration.ofMinutes(10)), java.time.Duration.ofMinutes(30),
+                    MAINTENANT.minus(Duration.ofMinutes(10)), Duration.ofMinutes(30),
                     List.of(vidange), null);
             enCours.confirmer(enCours.getDebut().minus(Duration.ofDays(1)));
             stubLookup(enCours);
@@ -499,8 +508,8 @@ class AdminRdvServiceTest {
         @Test
         @DisplayName("peutMarquerAbsent est faux si le creneau n est pas encore ecoule")
         void absentInterditPendantLeCreneau() {
-            // RDV commence il y a 10 min, fin 20 min DANS LE FUTUR : debut atteint
-            // (peutMarquerHonore=true) mais creneau pas ecoule (peutMarquerAbsent=false).
+            // RDV commence il y a 10 min, fin 20 min DANS LE FUTUR : début atteint
+            // (peutMarquerHonore=true) mais créneau pas écoulé (peutMarquerAbsent=false).
             Rdv enCours = new Rdv("RDV-EN-COURS", marie, golf, pont,
                     MAINTENANT.minus(Duration.ofMinutes(10)), Duration.ofMinutes(30),
                     List.of(vidange), null);
@@ -564,6 +573,56 @@ class AdminRdvServiceTest {
             assertThat(agenda.periodeInversee()).isTrue();
             assertThat(agenda.rendezVous()).isEmpty();
             verify(rdvs, never()).agenda(any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("historique")
+    class Historique {
+
+        private final Pageable premierePage = PageRequest.of(0, 50);
+
+        @Test
+        @DisplayName("sans filtre : tous les statuts des trente derniers jours, lignes chargées pour la seule page")
+        void sansFiltre() {
+            stubParametresCourants();
+            Rdv honore = rdvDans(StatutRdv.HONORE);
+            when(rdvs.historique(EnumSet.allOf(StatutRdv.class),
+                    LocalDate.of(2026, 8, 14).atStartOfDay(BRUXELLES).toInstant(),
+                    LocalDate.of(2026, 9, 13).atStartOfDay(BRUXELLES).toInstant(), premierePage))
+                    .thenReturn(new PageImpl<>(List.of(honore), premierePage, 1));
+
+            Page<RdvVueAdmin> resultats = service.historique(null, service.periodeHistorique(null, null), premierePage);
+
+            assertThat(resultats.getContent()).extracting(RdvVueAdmin::numero).containsExactly("RDV-2026-0001");
+            verify(rdvs).chargerLignes(List.of(honore));
+        }
+
+        @Test
+        @DisplayName("un statut demandé restreint la requête, une page vide ne charge aucune ligne")
+        void statutDemande() {
+            stubParametresCourants();
+            LocalDate jour = LocalDate.of(2026, 9, 1);
+            when(rdvs.historique(eq(EnumSet.of(StatutRdv.ANNULE)), any(), any(), eq(premierePage)))
+                    .thenReturn(Page.empty(premierePage));
+
+            Page<RdvVueAdmin> resultats = service.historique(StatutRdv.ANNULE,
+                    service.periodeHistorique(jour, jour), premierePage);
+
+            assertThat(resultats).isEmpty();
+            verify(rdvs, never()).chargerLignes(any());
+        }
+
+        @Test
+        @DisplayName("fin avant début : page vide, aucune requête")
+        void periodeInversee() {
+            stubParametresCourants();
+
+            Page<RdvVueAdmin> resultats = service.historique(null,
+                    service.periodeHistorique(LocalDate.of(2026, 9, 2), LocalDate.of(2026, 9, 1)), premierePage);
+
+            assertThat(resultats).isEmpty();
+            verify(rdvs, never()).historique(any(), any(), any(), any());
         }
     }
 }

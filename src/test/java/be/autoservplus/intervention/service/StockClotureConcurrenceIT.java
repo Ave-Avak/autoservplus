@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -19,6 +20,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -59,14 +61,16 @@ class StockClotureConcurrenceIT extends SocleIntegration {
     }
 
     private UUID interventionAvecLaPiece(Long membre, Piece piece, String suffixe) {
+        // Plaque en majuscules, comme l'application l'enregistre : la clôture écrit le relevé sur le
+        // véhicule, que Hibernate valide alors en entier, plaque comprise.
         Long vehicule = jdbc.queryForObject("INSERT INTO vehicule (reference, membre_id, plaque, marque, "
                         + "modele, motorisation) VALUES (gen_random_uuid(), ?, ?, 'VW', 'Golf', 'DIESEL') "
-                        + "RETURNING id", Long.class, membre, "STK-" + suffixe);
+                        + "RETURNING id", Long.class, membre, "STK-" + suffixe.toUpperCase(Locale.ROOT));
         UUID reference = jdbc.queryForObject("INSERT INTO intervention (numero, vehicule_id, statut, "
                         + "montant_devis_htva) VALUES (?, ?, 'PLANIFIEE', 1000) RETURNING reference",
                 UUID.class, "INT-STK-" + suffixe, vehicule);
         enAdministrateur(() -> {
-            service.demarrer(reference);
+            service.demarrer(reference, false);
             return service.ajouterLignePiece(reference, piece.getReference(), (short) 1);
         });
         return reference;
@@ -89,11 +93,11 @@ class StockClotureConcurrenceIT extends SocleIntegration {
         CountDownLatch depart = new CountDownLatch(1);
         Future<?> a = pool.submit(() -> {
             depart.await(5, TimeUnit.SECONDS);
-            return enAdministrateur(() -> service.terminer(premiere));
+            return enAdministrateur(() -> service.terminer(premiere, RelevesDeTest.complet()));
         });
         Future<?> b = pool.submit(() -> {
             depart.await(5, TimeUnit.SECONDS);
-            return enAdministrateur(() -> service.terminer(seconde));
+            return enAdministrateur(() -> service.terminer(seconde, RelevesDeTest.complet()));
         });
         depart.countDown();
         a.get(30, TimeUnit.SECONDS);

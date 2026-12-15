@@ -19,14 +19,16 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests de l entite Intervention : construction depuis un RDV (pre-remplissage
- * des lignes de main d oeuvre), machine a etats alignee sur le CdC
+ * Tests de l'entité Intervention : construction depuis un RDV (pré-remplissage
+ * des lignes de main d'œuvre), machine à états alignée sur le CdC
  * (table 3.8 du dictionnaire), gestion des lignes, totaux.
  */
 @DisplayName("Intervention")
@@ -37,6 +39,11 @@ class InterventionTest {
 
     private final Utilisateur marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie", TypeUtilisateur.MEMBRE);
     private final Vehicule golf = new Vehicule(marie, "1-ABC-123", "VW", "Golf", Motorisation.DIESEL);
+
+    // La clôture fige le numéro de châssis du véhicule : il doit en avoir un.
+    {
+        golf.setNumeroChassis("WVWZZZ1KZAW000001");
+    }
     private final PosteAtelier pont = new PosteAtelier("Pont 1");
     private final Categorie entretien = new Categorie("ENT", "Entretien", TypeCategorie.SERVICE);
     private final Prestation vidange = new Prestation(entretien, "VID", "Vidange", new BigDecimal("49.00"), 30);
@@ -189,7 +196,7 @@ class InterventionTest {
             it.demarrer(DEBUT);
             Instant fin = DEBUT.plus(Duration.ofHours(1));
 
-            it.terminer(fin);
+            it.terminer(fin, 120_000);
 
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.TERMINEE);
             assertThat(it.getFinReelle()).isEqualTo(fin);
@@ -246,7 +253,7 @@ class InterventionTest {
         @DisplayName("PLANIFIEE ne peut PAS aller directement en TERMINEE (raccourci express retire, CdC)")
         void planifieeVersTermineeRefusee() {
             Intervention it = interventionDepuis(vidange);
-            assertThatThrownBy(() -> it.terminer(DEBUT))
+            assertThatThrownBy(() -> it.terminer(DEBUT, 120_000))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("PLANIFIEE");
         }
@@ -271,11 +278,86 @@ class InterventionTest {
         }
 
         @Test
+        @DisplayName("clôture : le kilométrage relevé se pose avec la fin des travaux")
+        void kilometrageReleveALaCloture() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            assertThat(it.getKilometrageReleve()).isNull();
+
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 87_654);
+
+            assertThat(it.getKilometrageReleve()).isEqualTo(87_654);
+        }
+
+        @Test
+        @DisplayName("sans kilométrage relevé : la clôture est refusée, le dossier reste en cours")
+        void clotureSansKilometrage() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+
+            assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), null))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("kilométrage");
+            assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), -1))
+                    .isInstanceOf(IllegalArgumentException.class);
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(it.getFinReelle()).isNull();
+        }
+
+        @Test
+        @DisplayName("clôture : la plaque et le châssis du véhicule se figent, le véhicule peut changer ensuite")
+        void vehiculeFigeALaCloture() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            assertThat(it.porteSonDocumentDeCloture()).isFalse();
+
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 87_654);
+            golf.setNumeroChassis("AUTRECHASSIS");
+
+            assertThat(it.getPlaqueCloture()).isEqualTo("1-ABC-123");
+            assertThat(it.getChassisCloture()).isEqualTo("WVWZZZ1KZAW000001");
+            assertThat(it.porteSonDocumentDeCloture()).isTrue();
+        }
+
+        @Test
+        @DisplayName("véhicule sans numéro de châssis : la clôture est refusée, rien n'est figé")
+        void clotureSansChassis() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            golf.setNumeroChassis(null);
+
+            assertThatThrownBy(() -> it.terminer(DEBUT.plus(Duration.ofHours(1)), 87_654))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("châssis");
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(it.getPlaqueCloture()).isNull();
+        }
+
+        @Test
+        @DisplayName("relevé inférieur confirmé : noté après la clôture, une seule fois")
+        void releveInferieurConfirme() {
+            Intervention it = interventionDepuis(vidange);
+            it.demarrer(DEBUT);
+            // Avant la clôture, il n'y a pas de relevé à confirmer.
+            assertThatThrownBy(() -> it.confirmerReleveInferieur("admin@exemple.be"))
+                    .isInstanceOf(IllegalStateException.class);
+
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 80_000);
+            it.confirmerReleveInferieur("admin@exemple.be");
+
+            assertThat(it.getReleveInferieurConfirmePar()).isEqualTo("admin@exemple.be");
+            assertThatThrownBy(() -> it.confirmerReleveInferieur("autre@exemple.be"))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
         @DisplayName("TERMINEE est terminal : aucune sortie, meme pour correction")
         void termineeDefinitive() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
 
             assertThatThrownBy(it::suspendre).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(it::reprendre).isInstanceOf(IllegalStateException.class);
@@ -289,7 +371,7 @@ class InterventionTest {
             it.annuler();
 
             assertThatThrownBy(it::reprendre).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> it.terminer(DEBUT)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> it.terminer(DEBUT, 120_000)).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(it::annuler).isInstanceOf(IllegalStateException.class);
         }
     }
@@ -331,7 +413,7 @@ class InterventionTest {
         @Test
         @DisplayName("percuLabel couvre les 6 statuts techniques sur 4 valeurs percues")
         void projectionSurQuatreValeurs() {
-            java.util.Set<String> percus = new java.util.HashSet<>();
+            Set<String> percus = new HashSet<>();
             for (StatutIntervention s : StatutIntervention.values()) {
                 percus.add(s.percuLabel());
             }
@@ -356,7 +438,7 @@ class InterventionTest {
             StatutIntervention s = StatutIntervention.ATTENTE_VALIDATION_MEMBRE;
             assertThat(s.peutPasserA(StatutIntervention.EN_COURS)).isTrue();
             assertThat(s.peutPasserA(StatutIntervention.ANNULEE)).isTrue();
-            // les autres sont refusees
+            // les autres sont refusées
             assertThat(s.peutPasserA(StatutIntervention.PLANIFIEE)).isFalse();
             assertThat(s.peutPasserA(StatutIntervention.SUSPENDUE)).isFalse();
             assertThat(s.peutPasserA(StatutIntervention.TERMINEE)).isFalse();
@@ -406,9 +488,9 @@ class InterventionTest {
         @Test
         @DisplayName("ajouterLigneMainOeuvre possible en EN_COURS, et seulement la (RM-14)")
         void ajouterLigneUniquementEnCours() {
-            // Montants volontairement faibles : ce test porte sur l autorisation par
+            // Montants volontairement faibles : ce test porte sur l'autorisation par
             // statut, pas sur le seuil RM-15 (couvert par DepassementDevis). Un montant
-            // eleve basculerait en ATTENTE_VALIDATION_MEMBRE et masquerait l intention.
+            // élevé basculerait en ATTENTE_VALIDATION_MEMBRE et masquerait l'intention.
             BigDecimal petitPrix = new BigDecimal("1.00");
             Intervention it = interventionDepuis(vidange);
 
@@ -418,7 +500,7 @@ class InterventionTest {
             it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1), petitPrix, new BigDecimal("21.00"));
             assertThat(it.getLignes()).hasSize(3);
 
-            // Le travail s arrete : l ajout s arrete avec lui. Le garage reprend d abord.
+            // Le travail s'arrête : l'ajout s'arrête avec lui. Le garage reprend d'abord.
             it.suspendre();
             assertThatThrownBy(() -> it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     petitPrix, new BigDecimal("21.00")))
@@ -435,10 +517,10 @@ class InterventionTest {
         }
 
         /**
-         * Le trou de RM-15, verrouille a l envers : tant que l ajout etait ouvert en
-         * PLANIFIEE, il echappait au controle de seuil ({@code appliquerSeuilDepassement}
+         * Le trou de RM-15, verrouillé à l'envers : tant que l'ajout était ouvert en
+         * PLANIFIEE, il échappait au contrôle de seuil ({@code appliquerSeuilDepassement}
          * exemptait ce statut) et le devis pouvait grossir sans accord du membre. Le
-         * refus a la source rend l exemption sans objet.
+         * refus à la source rend l'exemption sans objet.
          */
         @Test
         @DisplayName("ajouterLigne refuse en PLANIFIEE : rien n'a commence (RM-14)")
@@ -465,7 +547,7 @@ class InterventionTest {
         void ajouterLigneRefuseQuandTerminee() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
 
             assertThatThrownBy(() -> it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     new BigDecimal("89.00"), new BigDecimal("21.00")))
@@ -496,18 +578,18 @@ class InterventionTest {
             assertThat(it.getCommentaireAdmin()).isNull();
 
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
-            // TERMINEE est terminal : plus d edition possible.
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
+            // TERMINEE est terminal : plus d'édition possible.
             assertThatThrownBy(() -> it.modifierCommentaireAdmin("trop tard"))
                     .isInstanceOf(IllegalStateException.class);
         }
     }
 
     /**
-     * RM-15 : « un depassement de PLUS DE dix pour cent du devis exige un accord
-     * expres du client avant poursuite ». Le devis de reference est la vidange seule
-     * (49,00 € HTVA), le seuil vaut donc 53,90 € : la borne exacte est testee dans les
-     * deux sens, c est elle qui distingue une lecture stricte d une lecture large.
+     * RM-15 : « un dépassement de PLUS DE dix pour cent du devis exige un accord
+     * exprès du client avant poursuite ». Le devis de référence est la vidange seule
+     * (49,00 € HTVA), le seuil vaut donc 53,90 € : la borne exacte est testée dans les
+     * deux sens, c'est elle qui distingue une lecture stricte d'une lecture large.
      */
     @Nested
     @DisplayName("depassement de devis (RM-15)")
@@ -645,6 +727,34 @@ class InterventionTest {
         }
 
         @Test
+        @DisplayName("le garage retire les travaux en attente : la question tombe, le dossier reprend")
+        void retraitDuSupplementFaitReprendre() {
+            Intervention it = enCoursAvecDevisDe49();
+            LigneIntervention ligne = ajouter(it, "89.00");
+            ReflectionTestUtils.setField(ligne, "id", 99L);
+
+            assertThat(it.retirerLigne(99L)).isTrue();
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
+            assertThat(it.aDesLignesEnAttente()).isFalse();
+            assertThat(it.totalProposeHtva()).isEqualByComparingTo("49.00");
+        }
+
+        @Test
+        @DisplayName("retirer une autre ligne laisse le dossier en attente tant qu'un ajout attend la réponse")
+        void retraitDUneAutreLigneGardeLAttente() {
+            Intervention it = enCoursAvecDevisDe49();
+            LigneIntervention petite = ajouter(it, "2.00");
+            ReflectionTestUtils.setField(petite, "id", 98L);
+            ajouter(it, "89.00");
+
+            it.retirerLigne(98L);
+
+            assertThat(it.getStatut()).isEqualTo(StatutIntervention.ATTENTE_VALIDATION_MEMBRE);
+            assertThat(it.aDesLignesEnAttente()).isTrue();
+        }
+
+        @Test
         @DisplayName("le garage ne peut pas reprendre tant que le membre n'a pas repondu")
         void garageBloquePendantAttente() {
             Intervention it = enCoursAvecDevisDe49();
@@ -654,7 +764,7 @@ class InterventionTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("RM-15");
 
-            // ... et redevient possible des que le membre a tranche.
+            // ... et redevient possible dès que le membre a tranché.
             it.refuserDepassement();
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
         }
@@ -676,7 +786,7 @@ class InterventionTest {
                     .hasSize(1);
             assertThat(it.totalProposeHtva()).isEqualByComparingTo("138.00");
 
-            // Une fois la reponse donnee, le garage reprend la main et peut chiffrer a nouveau.
+            // Une fois la réponse donnée, le garage reprend la main et peut chiffrer à nouveau.
             it.validerDepassement();
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.EN_COURS);
             ajouter(it, "10.00");
@@ -694,7 +804,7 @@ class InterventionTest {
                     .hasMessageContaining("RM-14");
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.SUSPENDUE);
 
-            // Le depassement se chiffre apres reprise, et declenche alors normalement.
+            // Le dépassement se chiffre après reprise, et déclenche alors normalement.
             it.reprendre();
             ajouter(it, "89.00");
             assertThat(it.getStatut()).isEqualTo(StatutIntervention.ATTENTE_VALIDATION_MEMBRE);
@@ -713,7 +823,7 @@ class InterventionTest {
 
             ajouter(it, "89.00");
             it.validerDepassement();
-            // deuxieme envoi (retour arriere du navigateur) : la demande est tranchee.
+            // deuxième envoi (retour arrière du navigateur) : la demande est tranchée.
             assertThatThrownBy(it::validerDepassement)
                     .isInstanceOf(IllegalStateException.class);
         }
@@ -733,9 +843,9 @@ class InterventionTest {
         }
 
         /**
-         * Les quatre etats de l encodage {@code (ajoutee_en_cours, accord_membre)}
-         * reunis sur une meme intervention, pour prouver en un seul point ce que
-         * {@code totalFacturableHtva} retient et ce qu il ecarte.
+         * Les quatre états de l'encodage {@code (ajoutee_en_cours, accord_membre)}
+         * reunis sur une même intervention, pour prouver en un seul point ce que
+         * {@code totalFacturableHtva} retient et ce qu'il écarte.
          */
         @Test
         @DisplayName("totalFacturable = devis initial + ajouts acceptes, hors en-attente et hors refuses")
@@ -744,7 +854,7 @@ class InterventionTest {
             Intervention it = interventionDepuis(vidange);   // (false, null) : 49,00
             it.demarrer(DEBUT);
 
-            // (true, true) : sous le seuil, accepte d office. 49 + 2 = 51,00 <= 53,90.
+            // (true, true) : sous le seuil, accepté d'office. 49 + 2 = 51,00 <= 53,90.
             LigneIntervention acceptee = it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     new BigDecimal("2.00"), tva);
 
@@ -753,7 +863,7 @@ class InterventionTest {
                     new BigDecimal("89.00"), tva);
             it.refuserDepassement();
 
-            // (true, null) : nouveau franchissement, sans reponse a ce jour.
+            // (true, null) : nouveau franchissement, sans réponse à ce jour.
             LigneIntervention enAttente = it.ajouterLigneMainOeuvre(freins, BigDecimal.valueOf(1),
                     new BigDecimal("89.00"), tva);
 
@@ -838,16 +948,16 @@ class InterventionTest {
             assertThat(it.totalFacturableHtva()).isEqualByComparingTo("51.00");
         }
 
-        // L exclusion d une ligne refusee du total est desormais verifiee de bout en
-        // bout par DepassementDevis.membreRefuse, qui passe par le chemin reel
-        // (ajout > seuil, puis refus du membre) plutot que par un marquage direct.
+        // L'exclusion d'une ligne refusée du total est désormais vérifiée de bout en
+        // bout par DepassementDevis.membreRefuse, qui passe par le chemin réel
+        // (ajout > seuil, puis refus du membre) plutôt que par un marquage direct.
 
         @Test
         @DisplayName("retirerLigne refuse en TERMINEE")
         void retirerLigneRefuseQuandTerminee() {
             Intervention it = interventionDepuis(vidange);
             it.demarrer(DEBUT);
-            it.terminer(DEBUT.plus(Duration.ofHours(1)));
+            it.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
 
             assertThatThrownBy(() -> it.retirerLigne(1L))
                     .isInstanceOf(IllegalStateException.class)
@@ -875,7 +985,7 @@ class InterventionTest {
         void ouverteDansLesStatutsTerminaux() {
             Intervention terminee = interventionDepuis(vidange);
             terminee.demarrer(DEBUT);
-            terminee.terminer(DEBUT.plus(Duration.ofHours(1)));
+            terminee.terminer(DEBUT.plus(Duration.ofHours(1)), 120_000);
             terminee.modifierNoteInterne("Constat après restitution");
             assertThat(terminee.getNoteInterne()).isEqualTo("Constat après restitution");
 

@@ -1,5 +1,7 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.reservation.repository.VehiculeRepository;
+import be.autoservplus.support.VehiculesDeTest;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.TypeDocumentConsentement;
 import be.autoservplus.identite.domain.TypeUtilisateur;
@@ -11,6 +13,8 @@ import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.service.CommandeService;
 import be.autoservplus.vente.service.ConfirmationCommande;
 import be.autoservplus.vente.service.PanierService;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -22,11 +26,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -34,11 +40,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Renonciation VI.53 (F12-a), sur un PostgreSQL reel.
+ * Renonciation VI.53 (F12-a), sur un PostgreSQL réel.
  *
- * <p>Verifie ce qui ne se voit qu en base : les <b>deux</b> ecritures de V31, l etat
+ * <p>Vérifie ce qui ne se voit qu'en base : les <b>deux</b> écritures de V31, l'état
  * sur {@code commande.renonciation_vi53} et la preuve dans {@code consentement}, et
- * le fait que le refus s ecrit autant que l accord.</p>
+ * le fait que le refus s'écrit autant que l'accord.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,6 +59,7 @@ class RenonciationVi53IT extends SocleIntegration {
     @Autowired private CommandeRepository commandeRepository;
     @Autowired private PrestationRepository prestations;
     @Autowired private UtilisateurRepository utilisateurs;
+    @Autowired private VehiculeRepository vehicules;
     @Autowired private JdbcTemplate jdbc;
 
     private String membre;
@@ -65,9 +72,9 @@ class RenonciationVi53IT extends SocleIntegration {
     }
 
     /**
-     * Le seed ne cree AUCUNE piece (V16 ne seede que des prestations). Les cas
-     * « panier de pieces » doivent donc fabriquer la leur : un test qui se sauterait
-     * faute de donnee ne prouverait rien.
+     * Le seed ne crée AUCUNE pièce (V16 ne seede que des prestations). Les cas
+     * « panier de pièces » doivent donc fabriquer la leur : un test qui se sauterait
+     * faute de donnée ne prouverait rien.
      */
     private UUID unePiece() {
         jdbc.update("""
@@ -101,6 +108,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("case cochee : colonne a true ET preuve accorde=true")
         void renonciationConsentie() {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
 
             var confirmation = commandes.passerCommande(membre, true, true, "127.0.0.1");
 
@@ -124,6 +132,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("case non cochee : colonne a false ET preuve accorde=false")
         void refusEnregistreAussi() {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
 
             var confirmation = commandes.passerCommande(membre, true, false, "127.0.0.1");
 
@@ -141,6 +150,7 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("les deux ecritures vont ensemble : jamais d etat sans preuve")
         void atomicite() {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
             commandes.passerCommande(membre, true, true, "127.0.0.1");
 
             long etats = jdbc.queryForObject("""
@@ -195,14 +205,23 @@ class RenonciationVi53IT extends SocleIntegration {
         @DisplayName("presentee sur un recapitulatif de services, et NON pre-cochee")
         void presenteeSurUnPanierDeServices() throws Exception {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
 
             mvc.perform(get("/commande").with(user(membre)))
                     .andExpect(status().isOk())
-                    // Assertion PRECISE sur la balise elle-meme : une case pre-cochee
-                    // vaudrait consentement implicite, et chercher « checked » n importe
-                    // ou dans la page rendrait le test dependant du reste du gabarit.
+                    // Assertion PRÉCISE sur la balise elle-même : une case pré-cochée
+                    // vaudrait consentement implicite, et chercher « checked » n'importe
+                    // ou dans la page rendrait le test dépendant du reste du gabarit.
                     .andExpect(content().string(containsString(
-                            "name=\"renonciationVi53\" value=\"true\">")));
+                            "name=\"renonciationVi53\" value=\"true\">")))
+                    // Le client ne voit l'heure limite qu'au retour du paiement : l'échéance de
+                    // 30 minutes (RM-21), seul délai annoncé, est dite avant qu'il valide, avec ce
+                    // qu'il advient d'un paiement commencé. La page suit la langue de la JVM.
+                    .andExpect(content().string(matchesPattern(
+                            "(?s).*(pendant 30 minutes|30 minuten voor u|for you for 30 minutes).*")))
+                    .andExpect(content().string(matchesPattern(
+                            "(?s).*(Un paiement commencé dans ce délai est honoré|Een betaling die binnen deze termijn"
+                                    + " begonnen is, wordt aanvaard|A payment started within this time is honoured).*")));
         }
 
         @Test
@@ -228,10 +247,10 @@ class RenonciationVi53IT extends SocleIntegration {
 
         @Autowired private ConfirmationCommande confirmation;
 
-        private String texte(byte[] document) throws java.io.IOException {
-            com.lowagie.text.pdf.PdfReader lecteur = new com.lowagie.text.pdf.PdfReader(document);
-            com.lowagie.text.pdf.parser.PdfTextExtractor extracteur =
-                    new com.lowagie.text.pdf.parser.PdfTextExtractor(lecteur);
+        private String texte(byte[] document) throws IOException {
+            PdfReader lecteur = new PdfReader(document);
+            PdfTextExtractor extracteur =
+                    new PdfTextExtractor(lecteur);
             StringBuilder texte = new StringBuilder();
             for (int page = 1; page <= lecteur.getNumberOfPages(); page++) {
                 texte.append(extracteur.getTextFromPage(page)).append('\n');
@@ -241,9 +260,10 @@ class RenonciationVi53IT extends SocleIntegration {
 
         @Test
         @WithMockUser
-        @DisplayName("prestation avec renonciation : CGV-2026-04 jointes, texte VI.53 coché confirmé")
+        @DisplayName("prestation avec renonciation : CGV-2026-06 jointes, texte VI.53 coché confirmé")
         void prestationAvecRenonciation() throws Exception {
             paniers.ajouterService(membre, unePrestation(), 1);
+            VehiculesDeTest.pourLesPrestationsDuPanier(membre, paniers, vehicules, utilisateurs);
             var passee = commandes.passerCommande(membre, true, true, "127.0.0.1");
             var commande = commandeRepository.findByReference(passee.reference()).orElseThrow();
 
@@ -251,13 +271,13 @@ class RenonciationVi53IT extends SocleIntegration {
 
             assertThat(details.prestations()).isTrue();
             assertThat(details.pieces()).isFalse();
-            assertThat(details.versionCgv()).isEqualTo("CGV-2026-04");
+            assertThat(details.versionCgv()).isEqualTo("CGV-2026-06");
             assertThat(details.renonciation()).isNotNull();
             assertThat(details.renonciation().version()).isEqualTo("VI53-2026-02");
             assertThat(details.renonciation().libelle()).startsWith("Je demande que la prestation soit exécutée immédiatement");
             assertThat(details.piecesJointes()).hasSize(2);
             String cgv = texte(details.piecesJointes().get(0).contenu());
-            assertThat(cgv).contains("Version CGV-2026-04")
+            assertThat(cgv).contains("Version CGV-2026-06")
                     .contains("pour la commande " + commande.getNumero())
                     .contains("Numéro d'entreprise (BCE)")
                     .contains("Article 7. Droit de rétractation");
@@ -277,7 +297,7 @@ class RenonciationVi53IT extends SocleIntegration {
 
             assertThat(details.pieces()).isTrue();
             assertThat(details.renonciation()).isNull();
-            assertThat(details.versionCgv()).isEqualTo("CGV-2026-04");
+            assertThat(details.versionCgv()).isEqualTo("CGV-2026-06");
             assertThat(details.lignes()).singleElement()
                     .satisfies(ligne -> assertThat(ligne.libelle()).isEqualTo("Piece de test VI53"));
         }

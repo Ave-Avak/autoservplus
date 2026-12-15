@@ -1,13 +1,19 @@
 package be.autoservplus.reservation.service;
 
+import be.autoservplus.catalogue.service.dto.PrestationRetenueVue;
 import be.autoservplus.catalogue.service.dto.CategorieVue;
 import be.autoservplus.catalogue.service.dto.ArticleVue;
 import be.autoservplus.i18n.LanguesSupportees;
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.PrestationChoisie;
+import be.autoservplus.common.ReserveAuxTests;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.RessourceIntrouvableException;
+import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.config.IdentiteGarage;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
@@ -20,6 +26,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import be.autoservplus.reservation.service.dto.ConditionsReservation;
 import be.autoservplus.reservation.service.dto.CreneauDisponible;
@@ -27,9 +34,12 @@ import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.reservation.web.dto.CreneauVue;
 import be.autoservplus.reservation.web.dto.ModificationRdvVue;
 import be.autoservplus.reservation.web.dto.RdvVue;
+import java.util.function.Predicate;
 import java.text.Collator;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -46,12 +56,12 @@ import java.util.UUID;
 /**
  * Prise, consultation et annulation des rendez-vous par le membre.
  *
- * <p>La reservation verifie dans l ordre : le proprietaire du vehicule, l activite des
- * prestations, le plafond de demandes en attente, l appartenance de l intervalle aux
- * plages d ouverture, puis l existence d un poste libre. Si deux demandes concurrentes
- * franchissent toutes ces etapes pour le meme intervalle, la contrainte d exclusion
- * PostgreSQL rejette la seconde a l ecriture : elle est traduite en regle metier
- * plutot que remontee comme erreur technique.</p>
+ * <p>La réservation vérifie dans l'ordre : le propriétaire du véhicule, l'activité des
+ * prestations, le plafond de demandes en attente, l'appartenance de l'intervalle aux
+ * plages d'ouverture, puis l'existence d'un poste libre. Si deux demandes concurrentes
+ * franchissent toutes ces étapes pour le même intervalle, la contrainte d'exclusion
+ * PostgreSQL rejette la seconde à l'écriture : elle est traduite en règle métier
+ * plutôt que remontee comme erreur technique.</p>
  */
 @Service
 @Transactional(readOnly = true)
@@ -95,7 +105,7 @@ public class RdvService {
         return rdvs.findByMembre(email);
     }
 
-    /** Meme exception pour une reference inconnue et pour le rendez-vous d autrui. */
+    /** Même exception pour une référence inconnue et pour le rendez-vous d'autrui. */
     public Rdv rdvDuMembre(UUID reference, String email) {
         Rdv rdv = rdvs.findByReference(reference)
                 .orElseThrow(() -> new RessourceIntrouvableException("Rdv", reference));
@@ -105,18 +115,50 @@ public class RdvService {
         return rdv;
     }
 
-    // --- reservation -----------------------------------------------------------------
+    // --- réservation -----------------------------------------------------------------
 
+    /** Pièces fournies par le garage pour chaque prestation qui propose le choix. */
+    @ReserveAuxTests
     @Transactional
     public Rdv reserver(String email, UUID vehiculeReference, List<UUID> prestationReferences,
                         Instant debut, String commentaire) {
+        Map<UUID, ChoixPieces> parDefaut = new HashMap<>();
+        if (prestationReferences != null) {
+            prestationReferences.stream().distinct()
+                    .forEach(ref -> prestations.findByReference(ref)
+                            .map(Prestation::choixParDefaut)
+                            .ifPresent(choix -> parDefaut.put(ref, choix)));
+        }
+        return reserver(email, vehiculeReference, prestationReferences, parDefaut, debut, commentaire);
+    }
+
+    /**
+     * @param choixPieces choix des pièces par référence de prestation. Aucun n'est déduit :
+     *                    une prestation qui propose un prix pose seule sans choix dans la
+     *                    table est refusée.
+     * @throws ChoixPiecesRefuseException choix absent alors qu'une prestation le propose, ou
+     *                                    donné alors qu'elle ne le propose pas
+     * @throws AdresseRequisePourReserverException adresse postale du membre incomplète
+     */
+    @Transactional
+    public Rdv reserver(String email, UUID vehiculeReference, List<UUID> prestationReferences,
+                        Map<UUID, ChoixPieces> choixPieces, Instant debut, String commentaire) {
 
         ParametreAtelier p = parametres.courants();
 
         Utilisateur membre = membres.findByEmail(email)
                 .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        // Avant tout le reste : sans adresse, rien de ce que le membre a choisi ne sera
+        // réservé, autant le lui dire d'abord.
+        if (!membre.adressePostaleComplete()) {
+            throw new AdresseRequisePourReserverException();
+        }
         Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
         List<Prestation> choisies = prestationsActives(prestationReferences);
+        Map<UUID, ChoixPieces> choix = choixPieces == null ? Map.of() : choixPieces;
+        List<PrestationChoisie> retenues = choisies.stream()
+                .map(prestation -> new PrestationChoisie(prestation, choix.get(prestation.getReference())))
+                .toList();
 
         long enAttente = rdvs.countByMembreEmailAndStatut(email, StatutRdv.EN_ATTENTE);
         if (enAttente >= p.getMaxRdvEnAttenteParMembre()) {
@@ -125,17 +167,115 @@ public class RdvService {
 
         int dureeMinutes = choisies.stream().mapToInt(Prestation::getDureeMinutes).sum();
         Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes, p.pas()));
+        PosteAtelier poste = posteLibre(debut, fin);
 
-        if (!disponibilites.estReservable(debut, fin)) {
+        Rdv rdv = new Rdv(numeros.prochain(), membre, vehicule, poste, debut, p.pas(), retenues, commentaire);
+        return enregistrerDemande(rdv, p, poste, debut, fin);
+    }
+
+    /**
+     * Rendez-vous choisi par le membre pour des prestations déjà payées en ligne. Créneau,
+     * poste et confirmation suivent les règles d'une réservation ordinaire.
+     *
+     * <p>La limite des demandes en attente ne s'applique pas : elle borne les demandes sans
+     * engagement, et ces prestations sont payées. L'appelant tient la commande sous verrou et
+     * a vérifié que ces lignes restent à planifier, d'où la transaction obligatoire.</p>
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Rdv reserverLignesPayees(String email, UUID vehiculeReference, List<Rdv.LignePayee> payees,
+                                    Instant debut, String commentaire) {
+        ParametreAtelier p = parametres.courants();
+        Utilisateur membre = membres.findByEmail(email)
+                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
+        Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
+        PosteAtelier poste = posteLibre(debut, fin, ReglesDeCreneau.PRESTATION_PAYEE);
+        Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
+                payees, commentaire);
+        return enregistrerDemande(rdv, p, poste, debut, fin);
+    }
+
+    /**
+     * Rendez-vous du créneau choisi en commandant, posé au paiement reçu (V993). Le créneau a
+     * été jugé aux règles du client quand il a été retenu : ici ne compte que ce qu'un geste du
+     * garage a pu changer depuis ({@link DisponibiliteService#posteTenuAuPaiement}). Même
+     * transaction obligatoire et même verrou de l'appelant que {@link #reserverLignesPayees}.
+     *
+     * @throws CreneauIndisponibleException le garage a fermé ce créneau, ou plus aucun poste
+     *                                      n'y est libre
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Rdv reserverLignesPayeesAuPaiement(String email, UUID vehiculeReference, List<Rdv.LignePayee> payees,
+                                              Instant debut) {
+        ParametreAtelier p = parametres.courants();
+        Utilisateur membre = membres.findByEmail(email)
+                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
+        Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
+        PosteAtelier poste = disponibilites.posteTenuAuPaiement(debut, fin)
+                .orElseThrow(() -> new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
+                        "Le créneau choisi n'est plus disponible au paiement."));
+        Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
+                payees, null);
+        return enregistrerDemande(rdv, p, poste, debut, fin);
+    }
+
+    /**
+     * Rendez-vous des lignes payées fixé par le garage au back-office. Confirmé d'emblée :
+     * c'est le garage qui choisit le créneau, aucune réponse n'est attendue de lui. Le membre
+     * l'apprend par courriel et dans son espace ({@link AvisRendezVous#planifieParLeGarage}).
+     * Même transaction obligatoire et même verrou de l'appelant que
+     * {@link #reserverLignesPayees}.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Rdv planifierLignesPayeesParLeGarage(String email, UUID vehiculeReference,
+                                                List<Rdv.LignePayee> payees, Instant debut) {
+        ParametreAtelier p = parametres.courants();
+        Utilisateur membre = membres.findByEmail(email)
+                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur", email));
+        Vehicule vehicule = vehicules.vehiculeDuMembre(vehiculeReference, email);
+        Instant fin = debut.plus(Rdv.dureeArrondie(dureeMinutes(payees), p.pas()));
+        PosteAtelier poste = posteLibre(debut, fin);
+        Rdv rdv = Rdv.pourLignesPayees(numeros.prochain(), membre, vehicule, poste, debut, p.pas(),
+                payees, null);
+        Instant maintenant = horloge.instant();
+        rdv.confirmer(maintenant);
+        Rdv enregistre = inserer(rdv, poste, debut);
+        log.info("Rendez-vous {} fixe par le garage sur {} de {} a {}",
+                enregistre.getNumero(), poste.getLibelle(), debut, fin);
+        if (enregistre.confirmationTientLieuDeRappel(maintenant, p.delaiRappel())) {
+            rdvs.reserverRappel(enregistre.getId(), maintenant);
+        }
+        avis.planifieParLeGarage(enregistre);
+        return enregistre;
+    }
+
+    /** Durée de travail des lignes payées, quantité comprise, comme {@code LigneRdv.dureeMinutes}. */
+    public static int dureeMinutes(List<Rdv.LignePayee> payees) {
+        return payees.stream().mapToInt(l -> l.prestation().getDureeMinutes() * l.quantite()).sum();
+    }
+
+    private PosteAtelier posteLibre(Instant debut, Instant fin) {
+        return posteLibre(debut, fin, ReglesDeCreneau.MEMBRE);
+    }
+
+    private PosteAtelier posteLibre(Instant debut, Instant fin, ReglesDeCreneau regles) {
+        if (!disponibilites.estReservable(debut, fin, regles)) {
             throw new CreneauIndisponibleException(CreneauIndisponibleException.NON_OUVERT,
                     "Ce créneau n'est pas ouvert à la réservation.");
         }
-        PosteAtelier poste = disponibilites.premierPosteLibre(debut, fin)
+        return disponibilites.premierPosteLibre(debut, fin)
                 .orElseThrow(() -> new CreneauIndisponibleException(CreneauIndisponibleException.PRIS,
                         "Ce créneau vient d'être pris. Choisissez-en un autre."));
+    }
 
-        Rdv rdv = new Rdv(numeros.prochain(), membre, vehicule, poste, debut, p.pas(), choisies, commentaire);
-        if (p.isConfirmationAutomatique()) {
+    private Rdv enregistrerDemande(Rdv rdv, ParametreAtelier p, PosteAtelier poste, Instant debut,
+                                   Instant fin) {
+        // Un rendez-vous de prestations payées en ligne est confirmé d'office, quel que soit le
+        // réglage : le client a payé un créneau que le récapitulatif présentait comme libre, et un
+        // refus le laisserait payé sans date. Le garage garde le déplacement et l'annulation
+        // motivés. Alternative écartée : l'attente de confirmation, qui pouvait aussi expirer.
+        if (p.isConfirmationAutomatique() || rdv.executeDesLignesPayees()) {
             rdv.confirmer(horloge.instant());
         } else {
             // Figée ici : un changement ultérieur des plages ou des paramètres ne la déplace pas.
@@ -144,8 +284,10 @@ public class RdvService {
         }
 
         Rdv enregistre = inserer(rdv, poste, debut);
-        log.info("Rendez-vous {} demande par {} sur {} de {} a {}",
-                enregistre.getNumero(), email, poste.getLibelle(), debut, fin);
+        // La référence du compte et non son adresse : une donnée personnelle n'a rien à
+        // faire dans un journal d'exploitation.
+        log.info("Rendez-vous {} demandé par le compte {} sur {} de {} à {}",
+                enregistre.getNumero(), enregistre.getMembre().getReference(), poste.getLibelle(), debut, fin);
         Instant maintenant = horloge.instant();
         if (enregistre.confirmationTientLieuDeRappel(maintenant, p.delaiRappel())) {
             rdvs.reserverRappel(enregistre.getId(), maintenant);
@@ -160,8 +302,8 @@ public class RdvService {
      */
     private Rdv inserer(Rdv rdv, PosteAtelier poste, Instant debut) {
         try {
-            // saveAndFlush pour que la contrainte d exclusion soit evaluee ici, dans le
-            // service, et non a la fin de la transaction ou on ne pourrait plus la traduire.
+            // saveAndFlush pour que la contrainte d'exclusion soit évaluée ici, dans le
+            // service, et non à la fin de la transaction où on ne pourrait plus la traduire.
             return rdvs.saveAndFlush(rdv);
         } catch (DataIntegrityViolationException e) {
             // Seule ex_rdv_poste_intervalle dit qu'un autre membre a pris le créneau.
@@ -206,7 +348,24 @@ public class RdvService {
         return resultat;
     }
 
-    // --- vues pour l interface -------------------------------------------------------
+    // --- vues pour l'interface -------------------------------------------------------
+
+    /**
+     * Prestations, parmi les références données, qui proposent le choix des pièces, avec leur
+     * libellé dans la langue de l'écran. Le formulaire signale d'un coup tous les choix
+     * manquants, là où le domaine s'arrête au premier.
+     */
+    public Map<UUID, String> prestationsAvecChoixDesPieces(List<UUID> references) {
+        Locale langue = LanguesSupportees.deLEcran();
+        Map<UUID, String> avecChoix = new LinkedHashMap<>();
+        if (references != null) {
+            references.stream().distinct()
+                    .forEach(ref -> prestations.findByReference(ref)
+                            .filter(Prestation::proposePoseSeule)
+                            .ifPresent(p -> avecChoix.put(ref, p.libelle(langue).texte())));
+        }
+        return avecChoix;
+    }
 
     /**
      * Prestations réservables, groupées par catégorie, dans la langue de l'écran et
@@ -216,7 +375,7 @@ public class RdvService {
     public Map<CategorieVue, List<ArticleVue>> prestationsProposees() {
         Locale langue = LanguesSupportees.deLEcran();
         Collator ordre = Collator.getInstance(langue);
-        // Une prestation à l'heure ne se réserve pas (Q-H-36) : le formulaire ne la propose pas.
+        // Une prestation à l'heure ne se réserve pas : le formulaire ne la propose pas.
         List<Prestation> triees = prestations.findByActifTrueOrderByLibelleAsc().stream()
                 .filter(p -> !p.estALHeure())
                 .sorted(Comparator.comparing(p -> p.libelle(langue).texte(), ordre))
@@ -252,7 +411,40 @@ public class RdvService {
                 .map(Prestation::getReference);
     }
 
-    /** Heures de depart un jour donne pour les prestations choisies. */
+    /** Heures de départ un jour donné pour une durée de travail donnée. */
+    public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes) {
+        return creneauxPourDuree(jour, dureeMinutes, null);
+    }
+
+    /** Mêmes heures, les créneaux que ce client retient encore comptant comme libres (V993). */
+    public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes, Long membreQuiRetient) {
+        return creneauxPourDuree(jour, dureeMinutes, membreQuiRetient, ReglesDeCreneau.MEMBRE);
+    }
+
+    /** Mêmes heures, selon qui choisit (voir {@link ReglesDeCreneau}). */
+    public List<CreneauVue> creneauxPourDuree(LocalDate jour, int dureeMinutes, Long membreQuiRetient,
+                                              ReglesDeCreneau regles) {
+        if (jour == null || dureeMinutes <= 0) {
+            return List.of();
+        }
+        ZoneId zone = parametres.courants().zone();
+        return disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient, regles).stream()
+                .map(c -> new CreneauVue(
+                        c.debut().toString(),
+                        FormatageRdv.heureLisible(c.debut(), zone) + " - " + FormatageRdv.heureLisible(c.fin(), zone),
+                        c.postesLibres()))
+                .toList();
+    }
+
+    /**
+     * Valeur de la case d'une heure de départ, telle que {@link #creneauxPour} l'écrit :
+     * l'instant du jour et de l'heure lus dans le fuseau du garage.
+     */
+    public String valeurDuCreneau(LocalDate jour, LocalTime heure) {
+        return jour.atTime(heure).atZone(parametres.courants().zone()).toInstant().toString();
+    }
+
+    /** Heures de départ un jour donne pour les prestations choisies. */
     public List<CreneauVue> creneauxPour(LocalDate jour, List<UUID> prestationReferences) {
         if (jour == null || prestationReferences == null || prestationReferences.isEmpty()) {
             return List.of();
@@ -272,11 +464,52 @@ public class RdvService {
      * un jour dont l'échéance de réponse ne laisse pas deux heures au garage n'a aucun
      * créneau, et l'annoncer comme premier jour possible conduisait à une liste vide.
      */
+    /**
+     * Jours de [du, au] qui ont au moins une heure libre pour cette durée : le client
+     * choisit parmi eux au lieu de chercher à l'aveugle dans un calendrier. Les créneaux que
+     * ce client retient encore comptent comme libres (V993).
+     */
+    public List<LocalDate> joursReservables(LocalDate du, LocalDate au, int dureeMinutes, Long membreQuiRetient) {
+        return joursReservables(du, au, dureeMinutes, membreQuiRetient, ReglesDeCreneau.MEMBRE);
+    }
+
+    /** Mêmes jours, selon qui choisit (voir {@link ReglesDeCreneau}). */
+    public List<LocalDate> joursReservables(LocalDate du, LocalDate au, int dureeMinutes, Long membreQuiRetient,
+                                            ReglesDeCreneau regles) {
+        List<LocalDate> jours = new ArrayList<>();
+        if (du == null || au == null || dureeMinutes <= 0) {
+            return jours;
+        }
+        for (LocalDate jour = du; !jour.isAfter(au); jour = jour.plusDays(1)) {
+            if (!disponibilites.creneauxDuJour(jour, dureeMinutes, membreQuiRetient, regles).isEmpty()) {
+                jours.add(jour);
+            }
+        }
+        return jours;
+    }
+
+    /** Jours réservables pour ces prestations, du premier au dernier jour de réservation. */
+    public List<LocalDate> joursReservablesPour(List<UUID> prestationReferences) {
+        if (prestationReferences == null || prestationReferences.isEmpty()) {
+            return List.of();
+        }
+        int duree = prestationsActives(prestationReferences).stream().mapToInt(Prestation::getDureeMinutes).sum();
+        return joursReservables(premierJourReservable(), dernierJourReservable(), duree, null);
+    }
+
     public LocalDate premierJourReservable() {
+        return premierJourReservable(ReglesDeCreneau.MEMBRE);
+    }
+
+    /**
+     * Même premier jour, selon qui choisit. Pour une prestation payée, le temps de réponse du
+     * mode manuel ne compte pas : son rendez-vous est confirmé d'office.
+     */
+    public LocalDate premierJourReservable(ReglesDeCreneau regles) {
         ParametreAtelier p = parametres.courants();
         Instant maintenant = horloge.instant();
         LocalDate jour = maintenant.plus(p.delaiMinimal()).atZone(p.zone()).toLocalDate();
-        if (p.isConfirmationAutomatique()) {
+        if (p.isConfirmationAutomatique() || regles != ReglesDeCreneau.MEMBRE) {
             return jour;
         }
         LocalDate dernier = dernierJourReservable();
@@ -295,6 +528,26 @@ public class RdvService {
         return rdvsDuMembre(email).stream().map(this::versVue).toList();
     }
 
+    /** Rendez-vous du membre en deux temps, pour « Mes rendez-vous ». */
+    public record RendezVousDuMembre(List<RdvVue> aVenir, List<RdvVue> passes) {
+    }
+
+    /**
+     * Les rendez-vous à venir, demandés ou confirmés et pas encore finis, du plus proche au plus
+     * lointain, puis les autres, du plus récent au plus ancien. Comme les rendez-vous « à venir »
+     * et « passés » de Doctolib ou de Calendly : le membre vient d'abord voir le prochain.
+     */
+    public RendezVousDuMembre rendezVousDuMembre(String email) {
+        Instant maintenant = horloge.instant();
+        List<Rdv> tous = rdvsDuMembre(email);
+        Predicate<Rdv> aVenir = r -> (r.getStatut() == StatutRdv.EN_ATTENTE
+                || r.getStatut() == StatutRdv.CONFIRME) && r.getFin().isAfter(maintenant);
+        return new RendezVousDuMembre(
+                tous.stream().filter(aVenir).sorted(Comparator.comparing(Rdv::getDebut)).map(this::versVue).toList(),
+                tous.stream().filter(aVenir.negate()).sorted(Comparator.comparing(Rdv::getDebut).reversed())
+                        .map(this::versVue).toList());
+    }
+
     public RdvVue vueDuMembre(UUID reference, String email) {
         return versVue(rdvDuMembre(reference, email));
     }
@@ -311,11 +564,26 @@ public class RdvService {
                 FormatageRdv.heureLisible(rdv.getFin(), zone),
                 rdv.getVehicule().getMarque() + " " + rdv.getVehicule().getModele() + " (" + rdv.getVehicule().getPlaque() + ")",
                 rdv.getLignes().stream().map(l -> l.getPrestation().libelle(langue).texte()).toList(),
+                rdv.getLignes().stream()
+                        .map(l -> PrestationRetenueVue.de(l.getPrestation().libelle(langue).texte(), l.getChoixPieces(),
+                                l.estPayeeEnLigne()))
+                        .toList(),
                 FormatageRdv.eurosEcran(rdv.montantTvac()),
                 rdv.getCommentaire(),
                 rdv.getMotifRefus(),
                 peutEtreAnnule(rdv),
-                rdv.peutEtreModifieParLeMembre(horloge.instant(), parametres.courants().delaiAnnulation()));
+                rdv.peutEtreModifieParLeMembre(horloge.instant(), parametres.courants().delaiAnnulation()),
+                rdv.executeDesLignesPayees() ? FormatageRdv.eurosEcran(rdv.montantPayeEnLigneTvac()) : null,
+                rdv.executeDesLignesPayees()
+                        ? FormatageRdv.eurosEcran(rdv.montantTvac().subtract(rdv.montantPayeEnLigneTvac())) : null);
+    }
+
+    /**
+     * L'adresse du membre est-elle à compléter avant de réserver ? Le formulaire le dit dès
+     * son affichage, pour que le membre ne le découvre pas après avoir tout choisi.
+     */
+    public boolean adresseACompleter(String email) {
+        return membres.findByEmail(email).map(membre -> !membre.adressePostaleComplete()).orElse(false);
     }
 
     /**
@@ -336,6 +604,8 @@ public class RdvService {
         Duration delai = parametres.courants().delaiAnnulation();
         try {
             rdv.annulerParLeMembre(horloge.instant(), delai);
+        } catch (TransitionRefusee refus) {
+            throw refus;
         } catch (IllegalStateException e) {
             throw new RefusTraduit("RM-11", "rdv.annulation.delai",
                     new Object[]{delai.toHours()}, e.getMessage());

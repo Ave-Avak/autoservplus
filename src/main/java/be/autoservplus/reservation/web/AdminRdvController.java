@@ -4,14 +4,21 @@ import be.autoservplus.common.exception.ConflitConcurrenceException;
 import be.autoservplus.common.exception.RefusTraduit;
 import be.autoservplus.common.exception.RegleMetierException;
 import be.autoservplus.common.exception.TransitionRefusee;
+import be.autoservplus.common.web.PagesBackOffice;
+import be.autoservplus.common.web.PaginationVue;
+import be.autoservplus.common.web.PeriodeFiltre;
 import be.autoservplus.reservation.domain.Rdv;
+import be.autoservplus.reservation.domain.StatutRdv;
 import be.autoservplus.reservation.service.AdminRdvService;
 import be.autoservplus.reservation.service.CreneauIndisponibleException;
 import be.autoservplus.reservation.web.dto.DeplacementRdvForm;
 import be.autoservplus.reservation.web.dto.MotifForm;
+import be.autoservplus.reservation.web.dto.RdvVueAdmin;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -31,14 +38,16 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
- * Actions administratives sur les rendez-vous depuis l espace garage.
+ * Actions administratives sur les rendez-vous depuis l'espace garage.
  *
- * <p>La protection d URL {@code /admin/**} de {@code SecuriteConfig} filtre le role
+ * <p>La protection d'URL {@code /admin/**} de {@code SecuriteConfig} filtre le rôle
  * ADMINISTRATEUR. {@code AdminRdvService} redouble par {@code @PreAuthorize} en
- * defense en profondeur. Le controleur ne duplique pas l annotation : le pattern
- * projet n en met pas sur les controleurs (verifie sur RdvController, VehiculeController).</p>
+ * defense en profondeur. Le contrôleur ne duplique pas l'annotation : le pattern
+ * projet n'en met pas sur les contrôleurs (vérifié sur RdvController, VehiculeController).</p>
  *
  * <p>Les cinq transitions suivent le patron PRG : POST, message flash, puis
  * redirection. Confirmer, honorer et marquer absent reviennent à l'écran d'où part le
@@ -58,10 +67,12 @@ public class AdminRdvController {
 
     private final AdminRdvService adminRdvs;
     private final MessageSource messages;
+    private final PagesBackOffice pages;
 
-    public AdminRdvController(AdminRdvService adminRdvs, MessageSource messages) {
+    public AdminRdvController(AdminRdvService adminRdvs, MessageSource messages, PagesBackOffice pages) {
         this.adminRdvs = adminRdvs;
         this.messages = messages;
+        this.pages = pages;
     }
 
     // --- liste ------------------------------------------------------------------------
@@ -75,7 +86,7 @@ public class AdminRdvController {
         return "admin/rendez-vous";
     }
 
-    // --- agenda et detail -------------------------------------------------------------
+    // --- agenda et détail -------------------------------------------------------------
 
     /** Dates au format ISO, celui que rend et relit un champ {@code type="date"}. */
     @GetMapping("/agenda")
@@ -86,10 +97,27 @@ public class AdminRdvController {
         return "admin/rendez-vous-agenda";
     }
 
+    @GetMapping("/historique")
+    public String historique(@RequestParam(required = false) StatutRdv statut,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate du,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au,
+                             @RequestParam(defaultValue = "1") int page,
+                             HttpServletRequest requete, Model modele) {
+        PeriodeFiltre periode = adminRdvs.periodeHistorique(du, au);
+        Page<RdvVueAdmin> resultats = adminRdvs.historique(statut, periode, pages.demande(page));
+        modele.addAttribute("rendezVous", resultats.getContent());
+        modele.addAttribute("pagination", PaginationVue.de(resultats, requete));
+        modele.addAttribute("periode", periode);
+        modele.addAttribute("statut", statut);
+        modele.addAttribute("statuts", StatutRdv.values());
+        return "admin/rendez-vous-historique";
+    }
+
     /** Référence inconnue : 404 par GestionnaireErreursGlobal, comme partout. */
     @GetMapping("/{reference}")
     public String detail(@PathVariable UUID reference, Model modele) {
         modele.addAttribute("rdv", adminRdvs.vue(reference));
+        modele.addAttribute("dossier", adminRdvs.dossier(reference).orElse(null));
         return "admin/rendez-vous-detail";
     }
 
@@ -189,6 +217,7 @@ public class AdminRdvController {
                                       Model modele) {
         modele.addAttribute("creneaux", adminRdvs.creneauxPourDeplacer(reference, date));
         modele.addAttribute("aucunePrestation", false);
+        modele.addAttribute("afficherPlaces", true);
         return "reservation/fragments/creneaux :: liste";
     }
 
@@ -198,6 +227,10 @@ public class AdminRdvController {
                            Model modele, Locale langue, RedirectAttributes redirection) {
         if (formulaire.getMotif() == null || formulaire.getMotif().isBlank()) {
             modele.addAttribute("erreurMotif", messages.getMessage("admin.rdv.modification.motif-requis", null, langue));
+            return ecranDeplacement(reference, formulaire, modele, langue, redirection);
+        }
+        if (formulaire.getMotif().trim().length() > MotifForm.LONGUEUR_MAX) {
+            modele.addAttribute("erreurMotif", messages.getMessage("admin.rdv.motif.longueur", null, langue));
             return ecranDeplacement(reference, formulaire, modele, langue, redirection);
         }
         Instant debut;
@@ -248,13 +281,14 @@ public class AdminRdvController {
         modele.addAttribute("formulaire", formulaire);
         modele.addAttribute("dateMin", aujourdhui);
         modele.addAttribute("creneaux", adminRdvs.creneauxPourDeplacer(reference, formulaire.getDate()));
+        modele.addAttribute("afficherPlaces", true);
         modele.addAttribute("aucunePrestation", false);
         return "admin/rendez-vous-deplacer";
     }
 
-    // --- helpers privees --------------------------------------------------------------
+    // --- helpers privées --------------------------------------------------------------
 
-    /** Reference inconnue : 404 par GestionnaireErreursGlobal, comme partout. */
+    /** Référence inconnue : 404 par GestionnaireErreursGlobal, comme partout. */
     private String preparerFormulaireMotif(UUID reference, MotifForm formulaire, Model modele, String vue) {
         modele.addAttribute("rdv", adminRdvs.vue(reference));
         modele.addAttribute("formulaire", formulaire);
@@ -262,7 +296,7 @@ public class AdminRdvController {
     }
 
     private String appliquerTransition(UUID reference, String retour, RedirectAttributes redirection,
-                                       java.util.function.Supplier<Rdv> action,
+                                       Supplier<Rdv> action,
                                        String cleSucces) {
         Locale langue = LocaleContextHolder.getLocale();
         try {
@@ -277,7 +311,7 @@ public class AdminRdvController {
     }
 
     private String appliquerTransitionAvecMotif(UUID reference, RedirectAttributes redirection,
-                                                java.util.function.Function<String, Rdv> action,
+                                                Function<String, Rdv> action,
                                                 String motif,
                                                 String cleSucces) {
         Locale langue = LocaleContextHolder.getLocale();

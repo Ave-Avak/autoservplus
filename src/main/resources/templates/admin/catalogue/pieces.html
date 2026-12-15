@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="#{admin.catalogue.pieces.titre} + ' | AutoServ+'">Catalogue des pièces | AutoServ+</title>
+    <title th:text="(${prefixeTitre} ?: '') + #{admin.catalogue.pieces.titre} + ' | AutoServ+'">Catalogue des pièces | AutoServ+</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" th:href="@{/css/autoservplus.css}">
+    <th:block th:replace="~{fragments/site :: icone}"></th:block>
 </head>
 <body>
 
@@ -18,6 +19,8 @@
         <a th:href="@{/admin/catalogue/prestations}" th:text="#{admin.catalogue.nav.prestations}">Gérer les prestations</a>
         ·
         <strong th:text="#{admin.catalogue.nav.pieces}">Gérer les pièces</strong>
+        ·
+        <a th:href="@{/admin/catalogue/categories}" th:text="#{admin.catalogue.nav.categories}">Gérer les catégories</a>
     </p>
 
     <h1 id="titre-admin-catalogue-pieces" th:text="#{admin.catalogue.pieces.titre}">Catalogue des pièces</h1>
@@ -30,8 +33,33 @@
            th:text="#{admin.catalogue.action.nouvelle-piece}">Nouvelle pièce</a>
     </p>
 
-    <p th:if="${pieces.isEmpty()}" class="message" th:text="#{admin.catalogue.vide}">
+    <form class="formulaire" th:action="@{/admin/catalogue/pieces}" method="get" role="search">
+        <div class="champ">
+            <label for="rayon" th:text="#{admin.catalogue.filtre.rayon}">Rayon</label>
+            <select id="rayon" name="rayon">
+                <option value="" th:text="#{admin.catalogue.filtre.tous-rayons}">Tous les rayons</option>
+                <option th:each="r : ${rayons}" th:value="${r}" th:selected="${r == rayonActif}"
+                        th:text="#{${r.cleLibelle()}}">Accessoires</option>
+            </select>
+        </div>
+        <div class="champ">
+            <label for="categorie" th:text="#{admin.catalogue.filtre.categorie}">Catégorie</label>
+            <select id="categorie" name="categorie">
+                <option value="" th:text="#{admin.catalogue.filtre.toutes-categories}">Toutes les catégories</option>
+                <option th:each="c : ${categories}" th:value="${c.code}" th:selected="${c.code == filtre.categorie()}"
+                        th:text="${c.libelle}">Filtres</option>
+            </select>
+        </div>
+        <th:block th:replace="~{fragments/pagination :: actifEtRecherche}"></th:block>
+        <button type="submit" class="btn-cta" th:text="#{admin.ventes.filtre.appliquer}">Afficher</button>
+        <a th:if="${filtreSaisi}" th:href="@{/admin/catalogue/pieces}" th:text="#{admin.filtre.effacer}">Effacer les filtres</a>
+    </form>
+
+    <p th:if="${pieces.isEmpty() and !filtreSaisi}" class="message" th:text="#{admin.catalogue.vide}">
         Aucun élément dans le catalogue.
+    </p>
+    <p th:if="${pieces.isEmpty() and filtreSaisi}" class="message" th:text="#{admin.catalogue.filtre.aucun}">
+        Aucun article ne correspond à ces filtres.
     </p>
 
     <div class="defilement" th:unless="${pieces.isEmpty()}" tabindex="0" role="region" aria-labelledby="titre-admin-catalogue-pieces">
@@ -40,6 +68,7 @@
             <tr>
                 <th scope="col" th:text="#{admin.catalogue.colonne.reference}">Réf. constructeur</th>
                 <th scope="col" th:text="#{admin.catalogue.colonne.nom}">Nom</th>
+                <th scope="col" th:text="#{admin.catalogue.colonne.rayon}">Rayon</th>
                 <th scope="col" th:text="#{admin.catalogue.colonne.categorie}">Catégorie</th>
                 <th scope="col" th:text="#{admin.catalogue.colonne.prix}">Prix HTVA</th>
                 <th scope="col" th:text="#{admin.catalogue.colonne.taux}">TVA</th>
@@ -55,9 +84,10 @@
                     <span th:unless="${p.traduit()}" class="badge badge-en_attente"
                           th:text="#{admin.catalogue.non-traduit}">Non traduit</span>
                 </td>
+                <td th:text="#{${p.rayon().cleLibelle()}}">Pièces auto</td>
                 <td th:text="${p.categorieLibelle()}">Filtres</td>
-                <td th:text="${p.prixHtva()} + ' €'">12,50 €</td>
-                <td th:text="${p.tauxTva()} + ' %'">21 %</td>
+                <td th:text="${p.prixHtvaLisible()}">12,50 €</td>
+                <td th:text="${p.tauxTvaLisible()}">21 %</td>
                 <td th:text="${p.quantiteStock()}">8</td>
                 <td>
                     <span th:if="${p.actif()}" class="badge badge-confirme"
@@ -89,6 +119,7 @@
             </tbody>
         </table>
     </div>
+    <nav th:replace="~{fragments/pagination :: liensCalcules(${pagination})}"></nav>
 </main>
 
 <div th:replace="~{fragments/pied :: pied}"></div>

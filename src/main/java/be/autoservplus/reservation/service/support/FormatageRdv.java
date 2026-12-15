@@ -12,16 +12,16 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * Formatage d affichage des rendez-vous, partage entre les couches UI et courriel.
+ * Formatage d'affichage des rendez-vous, partagé entre les couches UI et courriel.
  *
- * <p>Centralise les regles de presentation (fuseau applique par l appelant, locale
- * belge pour les montants, francais pour les jours) : ainsi l ecran admin, l ecran
- * membre et le courriel produisent la meme chaine pour la meme donnee, sans risque
+ * <p>Centralise les règles de présentation (fuseau appliqué par l'appelant, locale
+ * belge pour les montants, français pour les jours) : ainsi l'écran admin, l'écran
+ * membre et le courriel produisent la même chaîne pour la même donnée, sans risque
  * de divergence subtile.</p>
  */
 public final class FormatageRdv {
 
-    // DateTimeFormatter est immuable et thread-safe, contrairement a NumberFormat.
+    // DateTimeFormatter est immuable et thread-safe, contrairement à NumberFormat.
     private static final DateTimeFormatter FORMAT_JOUR =
             DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH);
     private static final DateTimeFormatter FORMAT_HEURE = DateTimeFormatter.ofPattern("HH:mm");
@@ -74,5 +74,14 @@ public final class FormatageRdv {
         LocaleContext contexte = LocaleContextHolder.getLocaleContext();
         Locale langue = contexte == null ? null : contexte.getLocale();
         return euros(montant, langue == null ? LanguesSupportees.DEFAUT : langue);
+    }
+
+    /**
+     * Taux de TVA sans ses décimales nulles, le signe après une espace insécable : 21.00
+     * s'affiche « 21 % ». Les taux belges admis (6, 12 et 21) sont entiers, aucun
+     * séparateur décimal ne dépend donc de la langue.
+     */
+    public static String pourcentage(BigDecimal taux) {
+        return taux.stripTrailingZeros().toPlainString() + "\u00A0%";
     }
 }

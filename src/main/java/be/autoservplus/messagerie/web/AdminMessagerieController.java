@@ -1,5 +1,6 @@
 package be.autoservplus.messagerie.web;
 
+import be.autoservplus.common.debit.Plafonne;
 import be.autoservplus.common.web.Rafraichissement;
 import be.autoservplus.messagerie.service.AdminMessagerieService;
 import be.autoservplus.messagerie.web.dto.FormulaireReponse;
@@ -24,10 +25,10 @@ import java.time.Clock;
 import java.util.UUID;
 
 /**
- * Messagerie cote garage (BL-5), sous {@code /admin/messages}.
+ * Messagerie côté garage, sous {@code /admin/messages}.
  *
- * <p>La protection d URL {@code /admin/**} filtre le role ADMINISTRATEUR.
- * {@link AdminMessagerieService} redouble par {@code @PreAuthorize} en defense en
+ * <p>La protection d'URL {@code /admin/**} filtre le rôle ADMINISTRATEUR.
+ * {@link AdminMessagerieService} redouble par {@code @PreAuthorize} en défense en
  * profondeur.</p>
  */
 @Controller
@@ -80,15 +81,17 @@ public class AdminMessagerieController {
     }
 
     @GetMapping("/{reference}")
-    public String fil(@PathVariable UUID reference,
+    public String fil(@AuthenticationPrincipal UserDetails administrateur,
+                      @PathVariable UUID reference,
                       @ModelAttribute("formulaire") FormulaireReponse formulaire,
                       Model modele) {
-        var vue = messagerie.lire(reference);
+        var vue = messagerie.lire(administrateur.getUsername(), reference);
         modele.addAttribute("titre", vue.sujet());
         modele.addAttribute("fil", vue);
         return "admin/message-fil";
     }
 
+    @Plafonne("message-garage")
     @PostMapping("/{reference}")
     public String repondre(@AuthenticationPrincipal UserDetails administrateur,
                            @PathVariable UUID reference,
@@ -97,7 +100,7 @@ public class AdminMessagerieController {
                            Model modele,
                            RedirectAttributes redirection) {
         if (resultat.hasErrors()) {
-            var vue = messagerie.lire(reference);
+            var vue = messagerie.lire(administrateur.getUsername(), reference);
             modele.addAttribute("titre", vue.sujet());
             modele.addAttribute("fil", vue);
             return "admin/message-fil";

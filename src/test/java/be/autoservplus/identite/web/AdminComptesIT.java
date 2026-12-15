@@ -6,6 +6,7 @@ import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.HistoriqueStatutUtilisateurRepository;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.support.SocleIntegration;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -13,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,9 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Gestion des comptes depuis le back-office (CdC 5.2.3), de bout en bout.
  *
- * <p>Le point que seul un test d integration etablit : une suspension ecrite par
- * l ecran <b>refuse effectivement la connexion suivante</b>. Le service ne fait
- * qu ecrire un statut. C est {@code UtilisateurDetailsService} qui en tire
+ * <p>Le point que seul un test d'intégration établit : une suspension écrite par
+ * l'écran <b>refuse effectivement la connexion suivante</b>. Le service ne fait
+ * qu'écrire un statut. C'est {@code UtilisateurDetailsService} qui en tire
  * {@code disabled}, et rien dans le service ne le prouve.</p>
  */
 @SpringBootTest
@@ -48,7 +51,7 @@ class AdminComptesIT extends SocleIntegration {
     @Autowired private UtilisateurRepository utilisateurs;
     @Autowired private HistoriqueStatutUtilisateurRepository historique;
     @Autowired private PasswordEncoder encodeur;
-    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
 
     private Utilisateur membre;
     private Utilisateur admin;
@@ -74,7 +77,7 @@ class AdminComptesIT extends SocleIntegration {
         return utilisateurs.findById(u.getId()).orElseThrow();
     }
 
-    private org.springframework.test.web.servlet.ResultActions suspendre(
+    private ResultActions suspendre(
             Utilisateur auteur, Utilisateur cible, String motif) throws Exception {
         return mvc.perform(post("/admin/comptes/{ref}/suspendre", cible.getReference())
                 .with(user(auteur.getEmail()).roles(auteur.getTypeUtilisateur().name()))
@@ -87,10 +90,10 @@ class AdminComptesIT extends SocleIntegration {
     class Suspension {
 
         /**
-         * <b>Le cas que seul un test d integration etablit.</b> Le service ecrit un
-         * statut. C est {@code UtilisateurDetailsService} qui en tire {@code disabled}.
-         * Verifier l un sans l autre laisserait croire qu une suspension protege, alors
-         * que le lien entre les deux n est atteste nulle part ailleurs.
+         * <b>Le cas que seul un test d'intégration établit.</b> Le service écrit un
+         * statut. C'est {@code UtilisateurDetailsService} qui en tire {@code disabled}.
+         * Vérifier l'un sans l'autre laisserait croire qu'une suspension protège, alors
+         * que le lien entre les deux n'est attesté nulle part ailleurs.
          */
         @Test
         @DisplayName("le compte suspendu ne peut plus se connecter")
@@ -135,7 +138,7 @@ class AdminComptesIT extends SocleIntegration {
             mvc.perform(get("/admin/comptes/{ref}", membre.getReference())
                             .with(user(admin.getEmail()).roles("ADMINISTRATEUR")).locale(Locale.FRENCH))
                     .andExpect(content().string(containsString("20/11/2026 10:05")))
-                    .andExpect(content().string(org.hamcrest.Matchers.not(containsString("2026-11-20T09:05"))));
+                    .andExpect(content().string(Matchers.not(containsString("2026-11-20T09:05"))));
         }
 
         @Test
@@ -153,13 +156,13 @@ class AdminComptesIT extends SocleIntegration {
     class Liste {
 
         /**
-         * <b>Le cas qui manquait, et que la recette a trouve a ma place.</b> Aucun test
-         * n ouvrait cet ecran : la requete testait {@code :filtre is null} pour rendre
-         * tout le monde, et PostgreSQL, incapable d inferer le type d un parametre nul,
-         * repondait {@code function lower(bytea) does not exist}, 500 des l ouverture.
-         * Meme piege que celui deja consigne pour le journal d audit (BL-7), et meme
-         * motif que le 404 du paiement : ce qu aucun test ne traverse, seule
-         * l exploitation le traverse.
+         * <b>Le cas qui manquait, et que la recette a trouvé avant les tests.</b> Aucun test
+         * n'ouvrait cet écran : la requête testait {@code :filtre is null} pour rendre
+         * tout le monde, et PostgreSQL, incapable d'inférer le type d'un paramètre nul,
+         * répondait {@code function lower(bytea) does not exist}, 500 dès l'ouverture.
+         * Même piège que celui déjà consigné pour le journal d'audit (BL-7), et même
+         * motif que le 404 du paiement : ce qu'aucun test ne traverse, seule
+         * l'exploitation le traverse.
          */
         @Test
         @DisplayName("s'ouvre sans recherche et rend les membres")
@@ -180,12 +183,12 @@ class AdminComptesIT extends SocleIntegration {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(membre.getEmail())));
 
-            // Une recherche qui ne correspond a rien rend la page, pas une erreur.
+            // Une recherche qui ne correspond à rien rend la page, pas une erreur.
             mvc.perform(get("/admin/comptes").param("recherche", "zzz-aucun-membre-zzz")
                             .with(user(admin.getEmail()).roles("ADMINISTRATEUR"))
                             .locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                    .andExpect(content().string(Matchers.not(
                             containsString(membre.getEmail()))));
         }
 
@@ -197,7 +200,7 @@ class AdminComptesIT extends SocleIntegration {
                             .with(user(chef.getEmail()).roles("SUPER_ADMINISTRATEUR"))
                             .locale(Locale.FRENCH))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.not(
+                    .andExpect(content().string(Matchers.not(
                             containsString(chef.getEmail()))));
         }
     }
@@ -216,8 +219,8 @@ class AdminComptesIT extends SocleIntegration {
         }
 
         /**
-         * L ecran des comptes privilegies est garde par le SERVICE et non par le
-         * matcher d URL : {@code /admin/**} admet tout administrateur.
+         * L'écran des comptes privilégiés est gardé par le SERVICE et non par le
+         * matcher d'URL : {@code /admin/**} admet tout administrateur.
          */
         @Test
         @DisplayName("l'écran des comptes du back-office est refusé à un administrateur ordinaire")

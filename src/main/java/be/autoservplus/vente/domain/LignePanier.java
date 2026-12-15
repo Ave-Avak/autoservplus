@@ -1,6 +1,8 @@
 package be.autoservplus.vente.domain;
 
 import be.autoservplus.common.montant.CalculTva;
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ConvertisseurChoixPieces;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import jakarta.persistence.*;
@@ -14,7 +16,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Ligne d'un panier : une pièce détachée et sa quantité, aux conditions <b>figées
@@ -84,6 +88,44 @@ public class LignePanier {
     @Column(name = "taux_tva", nullable = false, precision = 5, scale = 2)
     private BigDecimal tauxTva;
 
+    /**
+     * Figé avec le prix à l'ajout, et voyage tel quel à la commande. Toujours nul pour une
+     * pièce ({@code ck_ligne_pieces_client}, V77) et pour un forfait sans prix pose seule.
+     */
+    @Convert(converter = ConvertisseurChoixPieces.class)
+    @Column(name = "pieces_client", updatable = false)
+    private ChoixPieces choixPieces;
+
+    /**
+     * Véhicule sur lequel la prestation s'exécute (V84), nul pour une pièce et tant que le
+     * membre ne l'a pas désigné. Identifiant et non association : un véhicule retiré du parc
+     * est supprimé logiquement, et initialiser son proxy appliquerait le {@code @SQLRestriction}
+     * de {@code Vehicule} et lèverait {@code EntityNotFoundException}. Le panier ne garde ici
+     * que la désignation, que le service résout parmi les véhicules actifs du membre.
+     */
+    @Column(name = "vehicule_id")
+    private Long vehiculeId;
+
+    /**
+     * Plaque et numéro de châssis du véhicule de la prestation, recopiés à la conclusion de
+     * la commande (V89_1) et imprimés sur sa facture. Nuls pour une pièce et tant que la
+     * ligne est au panier. Le véhicule peut ensuite quitter le parc, ou perdre sa plaque à
+     * l'effacement du compte : la pièce comptable garde ce qu'elle a désigné.
+     */
+    @Column(name = "vehicule_plaque", length = 15)
+    private String vehiculePlaque;
+
+    @Column(name = "vehicule_chassis", length = 20)
+    private String vehiculeChassis;
+
+    /**
+     * Début du rendez-vous choisi au récapitulatif, posé à la conclusion sur une prestation
+     * (V89_7). Un choix et non une réservation : le rendez-vous se crée au paiement s'il est
+     * encore libre. Nul tant que la ligne est au panier, et quand la date se choisit après.
+     */
+    @Column(name = "creneau_choisi")
+    private Instant creneauChoisi;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -124,13 +166,16 @@ public class LignePanier {
      * provisoire : la conclusion de la commande le refige dans la langue de ses
      * documents ({@link #rattacherA}), et le panier affiche d'ici là celui de la langue
      * de l'écran ({@link #libelleAffiche}).</p>
+     *
+     * @param choix choix des pièces, {@code null} quand la prestation n'en propose pas
      */
-    LignePanier(Panier panier, Prestation prestation, int quantite) {
+    LignePanier(Panier panier, Prestation prestation, int quantite, ChoixPieces choix) {
         this.panier = Objects.requireNonNull(panier, "panier");
         this.prestation = Objects.requireNonNull(prestation, "prestation");
         exigerQuantiteValide(quantite);
         this.libelleFige = prestation.getLibelle();
-        this.prixUnitaireHtva = prestation.getPrixHtva();
+        this.prixUnitaireHtva = prestation.prixHtvaPour(choix);
+        this.choixPieces = choix;
         this.tauxTva = prestation.getTauxTva();
         this.quantite = (short) quantite;
     }
@@ -148,9 +193,21 @@ public class LignePanier {
         this.quantite = (short) (this.quantite + supplement);
     }
 
+    /** Désigne le véhicule de la prestation, contrôlé par {@link Panier#choisirVehicule}. */
+    void affecterVehicule(Long vehicule) {
+        exigerHorsCommande();
+        if (!estService()) {
+            throw new IllegalStateException("Seule une prestation se fait sur un vehicule.");
+        }
+        this.vehiculeId = vehicule;
+    }
+
     void changerQuantite(int nouvelleQuantite) {
         exigerHorsCommande();
         exigerQuantiteValide(nouvelleQuantite);
+        if (estService() && nouvelleQuantite != 1) {
+            throw PrestationUniqueAuPanierException.quantite();
+        }
         this.quantite = (short) nouvelleQuantite;
     }
 
@@ -178,16 +235,48 @@ public class LignePanier {
      * la collection {@code Panier.lignes} dans la même session, car ce retrait la
      * marquerait orpheline et Hibernate la SUPPRIMERAIT physiquement, commande
      * comprise. Seul ce changement de FK fait foi. Le panier se recharge vide.</p>
+     *
+     * <p>Le véhicule désigné se fige ici aussi (V89_1) : la facture émise au paiement doit
+     * nommer le véhicule de chaque prestation, et ne peut pas le relire d'un parc qui
+     * change. Une désignation que {@code vehicules} ne connaît pas est refusée avant toute
+     * écriture, plutôt que de conclure une commande dont la facture tairait le véhicule.</p>
+     *
+     * @param vehicules véhicules désignés par les lignes, par identifiant
      */
-    void rattacherA(Commande commande) {
+    void rattacherA(Commande commande, Map<Long, VehiculeDesigne> vehicules) {
+        rattacherA(commande, vehicules, Map.of());
+    }
+
+    /**
+     * Même rattachement, avec le créneau choisi au récapitulatif pour le véhicule de la
+     * prestation (V89_7). Une pièce ne prend jamais de créneau.
+     *
+     * @param creneaux début choisi par véhicule désigné, par identifiant du véhicule
+     */
+    void rattacherA(Commande commande, Map<Long, VehiculeDesigne> vehicules, Map<Long, Instant> creneaux) {
         exigerHorsCommande(); // définitif : une ligne ne change jamais de commande
-        this.commande = Objects.requireNonNull(commande, "commande");
+        if (estService() && vehiculeId != null) {
+            this.creneauChoisi = creneaux.get(vehiculeId);
+        }
+        Objects.requireNonNull(commande, "commande");
+        if (vehiculeId != null) {
+            VehiculeDesigne designe = vehicules.get(vehiculeId);
+            if (designe == null) {
+                throw new IllegalStateException(
+                        "Le véhicule désigné pour « %s » est inconnu : la commande ne peut pas le figer."
+                                .formatted(libelleFige));
+            }
+            this.vehiculePlaque = designe.plaque();
+            this.vehiculeChassis = designe.numeroChassis();
+        }
+        this.commande = commande;
         this.panier = null;
         // Écart à RM-30, qui fige tout à l'ajout au panier : le libellé est figé ici, à la
         // conclusion de la commande, dans la langue de ses documents. Les lignes d'une
         // facture doivent être dans la langue de la facture, que rien ne fixe avant ce
-        // moment. Le prix et le taux, eux, restent ceux de l'ajout : c'est ce que le
-        // membre a vu en décidant. Un article non traduit se fige en français.
+        // moment. Le prix et le taux sont ceux du récapitulatif, revérifiés au catalogue à
+        // la conversion : c'est ce que le membre a vu en décidant. Un article non traduit
+        // se fige en français.
         this.libelleFige = libelleDans(Locale.forLanguageTag(commande.getLangueDocument().name()));
     }
 
@@ -216,7 +305,44 @@ public class LignePanier {
 
     // --- montants (RM-30) ------------------------------------------------------------
 
-    /** Prix unitaire taxe comprise, au prix et au taux figés à l'ajout : celui du catalogue ce jour-là. */
+    /**
+     * Prix et taux de la ligne au catalogue d'aujourd'hui : celui de la pièce, ou celui de la
+     * prestation pour le choix des pièces retenu.
+     */
+    private BigDecimal prixDuCatalogue() {
+        return piece != null ? piece.getPrixHtva() : prestation.prixHtvaPour(choixPieces);
+    }
+
+    private BigDecimal tauxDuCatalogue() {
+        return piece != null ? piece.getTauxTva() : prestation.getTauxTva();
+    }
+
+    /** Le prix ou le taux du catalogue a changé depuis que la ligne les a repris. */
+    public boolean ecarteDuCatalogue() {
+        return prixUnitaireHtva.compareTo(prixDuCatalogue()) != 0 || tauxTva.compareTo(tauxDuCatalogue()) != 0;
+    }
+
+    /**
+     * Prix unitaire taxe comprise au catalogue d'aujourd'hui, pour dire au membre de combien
+     * le prix a changé.
+     */
+    public BigDecimal prixUnitaireTvacDuCatalogue() {
+        return CalculTva.unitaireTvac(prixDuCatalogue(), tauxDuCatalogue());
+    }
+
+    /**
+     * La ligne du panier reprend le prix et le taux actuels du catalogue (écart à RM-30, qui
+     * figeait tout à l'ajout). Un panier ancien se payait à l'ancien prix. Le membre voit le
+     * nouveau prix au récapitulatif avant de valider. Une ligne de commande ne change plus :
+     * ses prix sont ceux de la facture.
+     */
+    void reprendreLePrixDuCatalogue() {
+        exigerHorsCommande();
+        this.prixUnitaireHtva = prixDuCatalogue();
+        this.tauxTva = tauxDuCatalogue();
+    }
+
+    /** Prix unitaire taxe comprise, au prix et au taux que la ligne porte. */
     public BigDecimal prixUnitaireTvac() {
         return CalculTva.unitaireTvac(prixUnitaireHtva, tauxTva);
     }
@@ -239,12 +365,27 @@ public class LignePanier {
     public short getQuantite() { return quantite; }
     public BigDecimal getPrixUnitaireHtva() { return prixUnitaireHtva; }
     public BigDecimal getTauxTva() { return tauxTva; }
+    public Optional<ChoixPieces> getChoixPieces() { return Optional.ofNullable(choixPieces); }
+    public Long getVehiculeId() { return vehiculeId; }
+
+    /** Créneau choisi au récapitulatif, absent quand la date se choisit après le paiement. */
+    public Optional<Instant> getCreneauChoisi() {
+        return Optional.ofNullable(creneauChoisi);
+    }
+
+    /** Véhicule figé à la conclusion de la commande, absent pour une pièce et au panier. */
+    public Optional<VehiculeDesigne> getVehiculeFige() {
+        return vehiculePlaque == null
+                ? Optional.empty()
+                : Optional.of(new VehiculeDesigne(vehiculePlaque, vehiculeChassis));
+    }
 
     @Override
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof LignePanier ligne)) return false;
-        return id != null && id.equals(ligne.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(ligne.getId());
     }
 
     @Override

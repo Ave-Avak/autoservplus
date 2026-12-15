@@ -9,6 +9,7 @@ import be.autoservplus.facturation.service.AvoirService;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.intervention.service.InterventionService;
 import be.autoservplus.retractation.domain.DemandeAnnulation;
 import be.autoservplus.retractation.domain.StatutDemandeAnnulation;
 import be.autoservplus.retractation.repository.DemandeAnnulationRepository;
@@ -21,6 +22,7 @@ import be.autoservplus.vente.domain.StatutPaiement;
 import be.autoservplus.vente.repository.CommandeRepository;
 import be.autoservplus.vente.repository.PaiementRepository;
 import be.autoservplus.vente.service.DemandeRemboursement;
+import be.autoservplus.vente.service.RendezVousCommandeService;
 import be.autoservplus.vente.service.PrestatairePaiement;
 import be.autoservplus.vente.service.RemboursementCree;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,8 +51,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Decision du garage sur une retractation (F30) : la validation contre-passe,
- * rembourse et bascule les etats dans une seule transaction. Le refus n ecrit
+ * Décision du garage sur une rétractation (F30) : la validation contre-passe,
+ * rembourse et bascule les états dans une seule transaction. Le refus n'écrit
  * aucun mouvement comptable.
  */
 @ExtendWith(MockitoExtension.class)
@@ -69,6 +71,8 @@ class AdminRetractationServiceTest {
     @Mock private PrestatairePaiement prestataire;
     @Mock private UtilisateurRepository utilisateurs;
     @Mock private ApplicationEventPublisher evenements;
+    @Mock private RendezVousCommandeService rendezVous;
+    @Mock private InterventionService dossiers;
 
     private AdminRetractationService service;
 
@@ -83,7 +87,7 @@ class AdminRetractationServiceTest {
     void setUp() {
         service = new AdminRetractationService(demandes, commandes, paiements, factures,
                 avoirs, prestataire, utilisateurs, evenements,
-                Clock.fixed(MAINTENANT, BRUXELLES), FuseauxDeTest.bruxelles());
+                Clock.fixed(MAINTENANT, BRUXELLES), FuseauxDeTest.bruxelles(), rendezVous, dossiers);
 
         marie = new Utilisateur("marie@exemple.be", "$2a$12$h", "Dupont", "Marie",
                 TypeUtilisateur.MEMBRE);
@@ -164,7 +168,7 @@ class AdminRetractationServiceTest {
             assertThat(envoyee.referencePrestataire()).isEqualTo("tr_fictif_0001");
             assertThat(envoyee.montantTvac()).isEqualByComparingTo("48.38");
             assertThat(envoyee.devise()).isEqualTo("EUR");
-            // Cle derivee du paiement : un rejeu envoie la meme, le prestataire ne
+            // Clé dérivée du paiement : un rejeu envoie la même, le prestataire ne
             // rembourse pas deux fois.
             assertThat(envoyee.cleIdempotence())
                     .isEqualTo(paiement.cleIdempotenceRemboursement());
@@ -181,8 +185,8 @@ class AdminRetractationServiceTest {
                     demande.getReference(), "admin@autoservplus.be"))
                     .isInstanceOf(IllegalStateException.class);
 
-            // L exception remonte : la transaction est annulee, donc l avoir et son
-            // numero avec elle. Le paiement, lui, n a jamais bascule.
+            // L'exception remonte : la transaction est annulée, donc l'avoir et son
+            // numéro avec elle. Le paiement, lui, n'a jamais basculé.
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REUSSI);
             verify(evenements, never()).publishEvent(any(DecisionRetractationEvent.class));
         }
@@ -229,9 +233,9 @@ class AdminRetractationServiceTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("REFUSEE");
 
-            // Rien n a ete lu ni ecrit : sans ce fail-fast, un second clic irait
-            // jusqu au remboursement pour echouer sur « aucun paiement encaisse »,
-            // ce qui est vrai mais trompeur, car le paiement est deja REMBOURSE.
+            // Rien n'a été lu ni écrit : sans ce fail-fast, un second clic irait
+            // jusqu'au remboursement pour échouer sur « aucun paiement encaissé »,
+            // ce qui est vrai mais trompeur, car le paiement est déjà REMBOURSE.
             verify(commandes, never()).verrouillerParId(any());
             verify(factures, never()).findByCommande(any());
             verify(avoirs, never()).contrePasser(any(), any());
@@ -251,7 +255,7 @@ class AdminRetractationServiceTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("VALIDEE");
 
-            // Un seul appel au prestataire, malgre deux validations demandees.
+            // Un seul appel au prestataire, malgré deux validations demandées.
             verify(prestataire).rembourser(any(DemandeRemboursement.class));
         }
 
@@ -286,7 +290,7 @@ class AdminRetractationServiceTest {
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REUSSI);
             verify(prestataire, never()).rembourser(any());
             verify(avoirs, never()).contrePasser(any(), any());
-            // Le membre est prevenu du refus comme il l aurait ete d une acceptation.
+            // Le membre est prévenu du refus comme il l'aurait été d'une acceptation.
             verify(evenements).publishEvent(any(DecisionRetractationEvent.class));
         }
 

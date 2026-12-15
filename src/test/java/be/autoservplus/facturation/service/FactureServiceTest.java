@@ -40,9 +40,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Emission d une facture de commande (F31) : recopie des montants figes,
- * ventilation, idempotence et refus d une commande non payee. La continuite de la
- * numerotation, elle, se prouve contre une vraie base ({@code NumerotationFactureIT}).
+ * Émission d'une facture de commande (F31) : recopie des montants figés,
+ * ventilation, idempotence et refus d'une commande non payée. La continuité de la
+ * numérotation, elle, se prouve contre une vraie base ({@code NumerotationFactureIT}).
  */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 @DisplayName("FactureService")
@@ -111,7 +111,7 @@ class FactureServiceTest {
             List<LignePanier> lignes = lignes(piece("P-1", "12.40", "21.00"), 2);
             Commande commande = commandePayee(new BigDecimal("24.80"), new BigDecimal("5.21"));
             when(factures.findByCommande(commande)).thenReturn(Optional.empty());
-            when(commandes.lignesDe(commande)).thenReturn(lignes);
+            when(commandes.toutesLesLignesDe(commande)).thenReturn(lignes);
             numeroAttribue("2026-0001", (short) 2026, 1);
             when(factures.save(any(Facture.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -129,7 +129,7 @@ class FactureServiceTest {
             List<LignePanier> lignes = lignes(piece("P-1", "12.40", "21.00"), 2);
             Commande commande = commandePayeeAvec(lignes);
             when(factures.findByCommande(commande)).thenReturn(Optional.empty());
-            when(commandes.lignesDe(commande)).thenReturn(lignes);
+            when(commandes.toutesLesLignesDe(commande)).thenReturn(lignes);
             numeroAttribue("2026-0001", (short) 2026, 1);
             when(factures.save(any(Facture.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -147,7 +147,7 @@ class FactureServiceTest {
             List<LignePanier> lignes = lignes(piece("P-1", "19.99", "21.00"), 2);
             Commande commande = commandePayeeAvec(lignes);
             when(factures.findByCommande(commande)).thenReturn(Optional.empty());
-            when(commandes.lignesDe(commande)).thenReturn(lignes);
+            when(commandes.toutesLesLignesDe(commande)).thenReturn(lignes);
             numeroAttribue("2026-0001", (short) 2026, 1);
             when(factures.save(any(Facture.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -161,9 +161,9 @@ class FactureServiceTest {
             assertThat(facture.getMontantHtva()).isEqualByComparingTo("39.98");
             assertThat(facture.getMontantTva()).isEqualByComparingTo("8.40");
             assertThat(facture.getMontantTvac()).isEqualByComparingTo("48.38");
-            // Horodatee par l horloge injectee, jamais par Instant.now().
+            // Horodatée par l'horloge injectée, jamais par Instant.now().
             assertThat(facture.getDateEmission()).isEqualTo(MAINTENANT);
-            // Encaissement deja realise : rien a reclamer, donc pas d echeance.
+            // Encaissement déjà réalisé : rien à réclamer, donc pas d'échéance.
             assertThat(facture.getDateEcheance()).isNull();
             assertThat(facture.getCheminPdf())
                     .as("Le PDF est fabrique a la premiere demande, pas a l emission")
@@ -176,7 +176,7 @@ class FactureServiceTest {
             List<LignePanier> lignes = lignes(piece("P-1", "19.99", "21.00"), 2);
             Commande commande = commandePayeeAvec(lignes);
             when(factures.findByCommande(commande)).thenReturn(Optional.empty());
-            when(commandes.lignesDe(commande)).thenReturn(lignes);
+            when(commandes.toutesLesLignesDe(commande)).thenReturn(lignes);
             numeroAttribue("2026-0001", (short) 2026, 1);
             when(factures.save(any(Facture.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -192,7 +192,7 @@ class FactureServiceTest {
                     piece("P-2", "50.00", "6.00"), 1);
             Commande commande = commandePayeeAvec(lignes);
             when(factures.findByCommande(commande)).thenReturn(Optional.empty());
-            when(commandes.lignesDe(commande)).thenReturn(lignes);
+            when(commandes.toutesLesLignesDe(commande)).thenReturn(lignes);
             numeroAttribue("2026-0002", (short) 2026, 2);
             when(factures.save(any(Facture.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -218,8 +218,8 @@ class FactureServiceTest {
 
             assertThat(service.emettrePourCommande(commande.getReference())).isSameAs(existante);
 
-            // Le point qui compte : un rejeu ne doit pas bruler un numero, sinon la
-            // suite legale se troue a chaque webhook redistribue.
+            // Le point qui compte : un rejeu ne doit pas bruler un numéro, sinon la
+            // suite légale se troue à chaque webhook redistribué.
             verify(numeros, never()).prochain();
             verify(factures, never()).save(any());
         }

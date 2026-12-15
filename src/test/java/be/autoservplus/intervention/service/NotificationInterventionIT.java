@@ -1,5 +1,6 @@
 package be.autoservplus.intervention.service;
 
+import be.autoservplus.support.RelevesDeTest;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.communication.service.DetailsInterventionTerminee;
@@ -28,6 +29,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -42,22 +44,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * Contrat transactionnel de la notification de cloture (F17) contre un vrai
- * PostgreSQL : le courriel part APRES le commit de {@code terminer}, jamais dans
+ * Contrat transactionnel de la notification de clôture (F17) contre un vrai
+ * PostgreSQL : le courriel part APRÈS le commit de {@code terminer}, jamais dans
  * une transaction rollbackee.
  *
  * <p>Volontairement <b>sans</b> {@code @Transactional} de classe, contrairement aux
- * autres IT : envelopper les tests dans une transaction rollbackee empecherait tout
- * commit, et le listener {@code AFTER_COMMIT} ne se declencherait jamais. Le contrat
- * teste est precisement le commit. Consequence : les donnees inserees restent en base
- * du conteneur (jetable, un par classe), d ou les fixtures a suffixe unique.</p>
+ * autres IT : envelopper les tests dans une transaction rollbackee empêcherait tout
+ * commit, et le listener {@code AFTER_COMMIT} ne se déclencherait jamais. Le contrat
+ * testé est précisément le commit. Conséquence : les données insérées restent en base
+ * du conteneur (jetable, un par classe), d'où les fixtures à suffixe unique.</p>
  */
 @SpringBootTest
 @WithMockUser(username = "admin@garage.be", roles = "ADMINISTRATEUR")
 @DisplayName("Notification de cloture d'intervention (integration)")
 class NotificationInterventionIT extends SocleIntegration {
 
-    /** Numeros de RDV et creneaux uniques : sans rollback, chaque test laisse ses donnees. */
+    /** Numéros de RDV et créneaux uniques : sans rollback, chaque test laisse ses données. */
     private static final AtomicInteger COMPTEUR = new AtomicInteger(1);
 
     @Autowired private InterventionService service;
@@ -74,8 +76,8 @@ class NotificationInterventionIT extends SocleIntegration {
 
     @BeforeEach
     void setUp() {
-        // Fixtures partagees, creees au premier test puis reutilisees : sans rollback,
-        // une recreation violerait les contraintes d unicite (email, plaque).
+        // Fixtures partagées, créées au premier test puis reutilisées : sans rollback,
+        // une recreation violerait les contraintes d'unicité (email, plaque).
         transactions.executeWithoutResult(statut -> {
             Utilisateur marie = utilisateurs.findByEmail("marie@exemple.be")
                     .orElseGet(() -> utilisateurs.save(MembresDeTest.membre(
@@ -92,11 +94,11 @@ class NotificationInterventionIT extends SocleIntegration {
     }
 
     /**
-     * Un RDV sur un creneau unique (contrainte d exclusion) et son intervention
+     * Un RDV sur un créneau unique (contrainte d'exclusion) et son intervention
      * EN_COURS. La fixture est construite DANS une transaction : le constructeur de
-     * {@code Rdv} verifie RM-06 via {@code vehicule.appartientA(membre)}, et le membre
-     * d un vehicule recharge est un proxy lazy, hors session, il ne s initialise pas.
-     * La transaction est committee avant le test : c est le commit de {@code terminer},
+     * {@code Rdv} vérifie RM-06 via {@code vehicule.appartientA(membre)}, et le membre
+     * d'un véhicule recharge est un proxy lazy, hors session, il ne s'initialise pas.
+     * La transaction est committée avant le test : c'est le commit de {@code terminer},
      * pas celui-ci, que le test observe.
      */
     private UUID interventionEnCours() {
@@ -106,7 +108,7 @@ class NotificationInterventionIT extends SocleIntegration {
             Vehicule golf = vehicules.findAll().stream()
                     .filter(v -> "1-ABC-123".equals(v.getPlaque()))
                     .findFirst().orElseThrow();
-            // Catalogue et postes seedes par V16/V17 : on reutilise plutot que dupliquer.
+            // Catalogue et postes seedés par V16/V17 : on réutilise plutôt que dupliquer.
             Prestation prestation = prestations.findByActifTrueOrderByLibelleAsc().get(0);
             PosteAtelier poste = postes.findAll().get(0);
             Rdv rdv = rdvs.saveAndFlush(new Rdv("RDV-IT-NOTIF-%04d".formatted(n), marie, golf, poste,
@@ -114,7 +116,7 @@ class NotificationInterventionIT extends SocleIntegration {
                     Duration.ofMinutes(30), List.of(prestation), null));
             return interventions.saveAndFlush(new Intervention(numeros.prochain(), rdv)).getReference();
         });
-        service.demarrer(ref);
+        service.demarrer(ref, false);
         return ref;
     }
 
@@ -123,10 +125,10 @@ class NotificationInterventionIT extends SocleIntegration {
     void courrielApresCommit() {
         UUID ref = interventionEnCours();
 
-        service.terminer(ref);
+        service.terminer(ref, RelevesDeTest.complet());
 
-        // Le listener AFTER_COMMIT s execute de maniere synchrone au commit : la
-        // verification peut suivre immediatement l appel.
+        // Le listener AFTER_COMMIT s'exécute de manière synchrone au commit : la
+        // vérification peut suivre immédiatement l'appel.
         ArgumentCaptor<DetailsInterventionTerminee> captor =
                 ArgumentCaptor.forClass(DetailsInterventionTerminee.class);
         verify(courriel).envoyerInterventionTerminee(captor.capture());
@@ -135,6 +137,12 @@ class NotificationInterventionIT extends SocleIntegration {
         assertThat(details.prenom()).isEqualTo("Marie");
         assertThat(details.libelleVehicule()).isEqualTo("VW Golf");
         assertThat(details.immatriculation()).isEqualTo("1-ABC-123");
+        // Le document de fin de travaux est joint : un PDF, au nom du dossier.
+        assertThat(details.documentFinDeTravaux().typeMime()).isEqualTo("application/pdf");
+        assertThat(details.documentFinDeTravaux().nomFichier()).endsWith(".pdf");
+        assertThat(new String(details.documentFinDeTravaux().contenu(), 0, 4,
+                StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        assertThat(details.cheminSuivi()).isEqualTo("/mes-interventions/" + ref);
         assertThat(interventions.findByReference(ref).orElseThrow().getStatut())
                 .isEqualTo(StatutIntervention.TERMINEE);
     }
@@ -145,7 +153,7 @@ class NotificationInterventionIT extends SocleIntegration {
         UUID ref = interventionEnCours();
 
         transactions.executeWithoutResult(statut -> {
-            service.terminer(ref);
+            service.terminer(ref, RelevesDeTest.complet());
             statut.setRollbackOnly();
         });
 
@@ -156,13 +164,13 @@ class NotificationInterventionIT extends SocleIntegration {
     }
 
     @Test
-    @DisplayName("fournisseur mail en panne : la cloture committee ne retombe pas en erreur")
+    @DisplayName("courriel de clôture qui ne se rédige pas : la clôture validée ne retombe pas en erreur")
     void echecCourrielSansEffetSurLaCloture() {
         UUID ref = interventionEnCours();
         doThrow(new RuntimeException("SMTP indisponible"))
                 .when(courriel).envoyerInterventionTerminee(any());
 
-        assertThatCode(() -> service.terminer(ref)).doesNotThrowAnyException();
+        assertThatCode(() -> service.terminer(ref, RelevesDeTest.complet())).doesNotThrowAnyException();
 
         assertThat(interventions.findByReference(ref).orElseThrow().getStatut())
                 .isEqualTo(StatutIntervention.TERMINEE);

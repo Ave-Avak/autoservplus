@@ -3,12 +3,12 @@ package be.autoservplus.vente.service;
 import be.autoservplus.common.exception.RegleMetierException;
 
 /**
- * Contrainte de <b>F13</b> : seule une piece active peut etre ajoutee au panier.
- * Une piece devenue inactive APRES son ajout reste dans le panier et le
- * recapitulatif la signale, mais on ne peut plus en acquerir davantage.
+ * Contrainte de <b>F13</b> : seule une pièce active peut être ajoutée au panier.
+ * Une pièce devenue inactive APRES son ajout reste dans le panier et le
+ * récapitulatif la signale, mais on ne peut plus en acquérir davantage.
  *
- * <p>Pas de code RM : la contrainte est portee par la fonctionnalite F13 du CdC,
- * pas par une regle metier numerotee, d ou le constructeur sans code.</p>
+ * <p>Pas de code RM : la contrainte est portée par la fonctionnalité F13 du CdC,
+ * pas par une règle métier numérotée, d'où le constructeur sans code.</p>
  */
 public class PieceInactiveException extends RegleMetierException {
 

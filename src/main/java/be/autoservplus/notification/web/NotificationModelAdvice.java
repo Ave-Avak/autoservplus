@@ -8,16 +8,16 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 /**
- * Expose le compteur de notifications non lues ({@code nombreNotificationsNonLues}) a
- * toutes les pages, pour l en-tete commun. Limite a deux ecrans tant que l en-tete
- * etait recopie page par page. Le fragment commun le rend global en une edition.
+ * Expose le compteur de notifications non lues ({@code nombreNotificationsNonLues}) à
+ * toutes les pages, pour l'en-tête commun. Limité à deux écrans tant que l'en-tête
+ * était recopié page par page. Le fragment commun le rend global en une édition.
  *
- * <p>Le comptage s appuie sur {@code ix_notification_membre (membre_id, statut)}.</p>
+ * <p>Le comptage s'appuie sur {@code ix_notification_membre (membre_id, statut)}.</p>
  *
  * <p>Injection par {@link ObjectProvider}, comme {@code PanierModelAdvice} : les tests
- * {@code @WebMvcTest} d autres controleurs instancient tous les
+ * {@code @WebMvcTest} d'autres contrôleurs instancient tous les
  * {@code @ControllerAdvice} du projet sans fournir {@link NotificationService}. Le
- * provider rend l advice inerte (compteur a 0) plutot que de faire echouer leur
+ * provider rend l'advice inerte (compteur a 0) plutôt que de faire échouer leur
  * contexte.</p>
  */
 @ControllerAdvice

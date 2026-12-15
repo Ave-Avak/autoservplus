@@ -1,12 +1,16 @@
 package be.autoservplus.vente.domain;
 
 import be.autoservplus.common.montant.CalculTva;
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ChoixPiecesRefuseException;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.PrestationALHeureRefuseeException;
+import be.autoservplus.common.ReserveAuxTests;
 import be.autoservplus.common.entity.BaseEntity;
 import be.autoservplus.vente.service.PanierDeNatureMixteException;
 import be.autoservplus.identite.domain.Utilisateur;
+import be.autoservplus.reservation.domain.Vehicule;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import org.hibernate.annotations.SQLRestriction;
@@ -18,8 +22,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Panier d'achat d'un membre (F13). Un membre a au plus un panier en cours
@@ -93,28 +99,109 @@ public class Panier extends BaseEntity {
         return ligne;
     }
 
-    /**
-     * Ajoute une prestation au panier, ou incrémente la ligne existante (F12), selon
-     * le même patron que {@link #ajouterPiece} : valeurs figées à la première entrée.
-     *
-     * @throws PanierDeNatureMixteException si le panier contient déjà des pièces
-     * @throws PrestationALHeureRefuseeException prestation à l'heure (Q-H-36) : le devis F15,
-     *                                           qui naît du panier, n'en porte donc jamais
-     */
+    /** Pièces fournies par le garage quand la prestation propose le choix. */
+    @ReserveAuxTests
     public LignePanier ajouterService(Prestation prestation, int quantite) {
+        Objects.requireNonNull(prestation, "prestation");
+        return ajouterService(prestation, quantite, prestation.choixParDefaut(), null);
+    }
+
+    /** Prestation dont le véhicule reste à désigner sur la ligne. */
+    @ReserveAuxTests
+    public LignePanier ajouterService(Prestation prestation, int quantite, ChoixPieces choix) {
+        return ajouterService(prestation, quantite, choix, null);
+    }
+
+    /**
+     * Ajoute une prestation au panier (F12), une unité, une fois par véhicule : voir
+     * {@link PrestationUniqueAuPanierException}. Le choix des pièces est figé sur la ligne avec
+     * son prix, et un membre qui change d'avis retire la ligne puis ajoute l'autre.
+     *
+     * @throws PrestationUniqueAuPanierException quantité autre qu'une unité, ou prestation déjà
+     *                                           au panier pour ce véhicule (ou sans véhicule),
+     *                                           quel que soit son choix des pièces
+     * @param choix choix des pièces, {@code null} quand la prestation n'en propose pas
+     * @param vehicule véhicule du membre, {@code null} quand il reste à désigner sur la ligne
+     * @throws PanierDeNatureMixteException si le panier contient déjà des pièces
+     * @throws PrestationALHeureRefuseeException prestation à l'heure : le devis F15,
+     *                                           qui naît du panier, n'en porte donc jamais
+     * @throws ChoixPiecesRefuseException choix absent alors qu'il est proposé, ou l'inverse
+     */
+    public LignePanier ajouterService(Prestation prestation, int quantite, ChoixPieces choix,
+                                      Vehicule vehicule) {
         Objects.requireNonNull(prestation, "prestation");
         if (prestation.estALHeure()) {
             throw new PrestationALHeureRefuseeException(prestation.getLibelle());
         }
         exigerNatureCompatible(true);
-        LignePanier existante = lignePour(prestation).orElse(null);
-        if (existante != null) {
-            existante.augmenterQuantite(quantite);
-            return existante;
+        if (quantite != 1) {
+            throw PrestationUniqueAuPanierException.quantite();
         }
-        LignePanier ligne = new LignePanier(this, prestation, quantite);
+        Long vehiculeId = vehicule == null ? null : idDuVehiculeDuMembre(vehicule);
+        if (lignesDeService(prestation).anyMatch(l -> Objects.equals(l.getVehiculeId(), vehiculeId))) {
+            throw PrestationUniqueAuPanierException.dejaAuPanier(prestation.getLibelle());
+        }
+        LignePanier ligne = new LignePanier(this, prestation, quantite, choix);
+        if (vehiculeId != null) {
+            ligne.affecterVehicule(vehiculeId);
+        }
         this.lignes.add(ligne);
         return ligne;
+    }
+
+    /**
+     * Désigne le véhicule d'une ligne de prestation. Une même prestation ne vise un véhicule
+     * qu'une fois : deux fois au même rendez-vous, {@code uq_rdv_service} la refuserait.
+     *
+     * @return {@code false} si la ligne n'est pas dans ce panier
+     * @throws PrestationUniqueAuPanierException une autre ligne fait déjà cette prestation sur
+     *                                           ce véhicule
+     * @throws IllegalArgumentException véhicule d'un autre membre, ou ligne d'une pièce
+     */
+    public boolean choisirVehicule(Long ligneId, Vehicule vehicule) {
+        LignePanier ligne = ligne(ligneId).orElse(null);
+        if (ligne == null) {
+            return false;
+        }
+        if (!ligne.estService()) {
+            throw new IllegalArgumentException("Seule une prestation se fait sur un vehicule.");
+        }
+        Long vehiculeId = idDuVehiculeDuMembre(vehicule);
+        boolean dejaPrise = lignesDeService(ligne.getPrestation())
+                .anyMatch(autre -> autre != ligne && vehiculeId.equals(autre.getVehiculeId()));
+        if (dejaPrise) {
+            throw PrestationUniqueAuPanierException.memeVehicule(ligne.getLibelleFige());
+        }
+        ligne.affecterVehicule(vehiculeId);
+        return true;
+    }
+
+    /**
+     * Prestations encore sans véhicule parmi ceux que le membre peut désigner : aucun
+     * véhicule, ou un véhicule retiré de son parc depuis. Une commande ne se conclut pas tant
+     * qu'il en reste.
+     *
+     * @param vehiculesActifs identifiants des véhicules actifs du membre
+     */
+    public List<LignePanier> prestationsSansVehicule(Set<Long> vehiculesActifs) {
+        return lignes.stream()
+                .filter(LignePanier::estService)
+                .filter(l -> l.getVehiculeId() == null || !vehiculesActifs.contains(l.getVehiculeId()))
+                .toList();
+    }
+
+    private Long idDuVehiculeDuMembre(Vehicule vehicule) {
+        Objects.requireNonNull(vehicule, "vehicule");
+        if (!vehicule.appartientA(membre)) {
+            throw new IllegalArgumentException("Le vehicule n'appartient pas au titulaire du panier.");
+        }
+        return Objects.requireNonNull(vehicule.getId(), "vehicule enregistre");
+    }
+
+    private Stream<LignePanier> lignesDeService(Prestation prestation) {
+        return lignes.stream()
+                .filter(LignePanier::estService)
+                .filter(l -> l.getPrestation().getReference().equals(prestation.getReference()));
     }
 
     /**
@@ -147,9 +234,9 @@ public class Panier extends BaseEntity {
         return !lignes.isEmpty() && lignes.stream().allMatch(LignePanier::estService);
     }
 
-    /** Quantité déjà au panier pour cette prestation. */
+    /** Quantité déjà au panier pour cette prestation, tous choix des pièces et véhicules confondus. */
     public int quantitePour(Prestation prestation) {
-        return lignePour(prestation).map(ligne -> (int) ligne.getQuantite()).orElse(0);
+        return lignesDeService(prestation).mapToInt(LignePanier::getQuantite).sum();
     }
 
     /** Quantité déjà au panier pour cette pièce : sert au contrôle de stock cumulé. */
@@ -190,6 +277,26 @@ public class Panier extends BaseEntity {
         this.lignes.removeIf(l -> l.getCommande() == null);
     }
 
+    /**
+     * Les lignes reprennent le prix et le taux actuels du catalogue. Rend celles dont le prix
+     * a changé, avec l'ancien prix taxe comprise, pour que le récapitulatif le dise.
+     */
+    public List<PrixRevu> reprendreLesPrixDuCatalogue() {
+        List<PrixRevu> revus = new ArrayList<>();
+        for (LignePanier ligne : lignes) {
+            if (ligne.ecarteDuCatalogue()) {
+                BigDecimal ancien = ligne.prixUnitaireTvac();
+                ligne.reprendreLePrixDuCatalogue();
+                revus.add(new PrixRevu(ligne, ancien, ligne.prixUnitaireTvac()));
+            }
+        }
+        return revus;
+    }
+
+    /** Une ligne dont le prix a été repris du catalogue, avec l'ancien et le nouveau prix TVAC. */
+    public record PrixRevu(LignePanier ligne, BigDecimal ancienTvac, BigDecimal nouveauTvac) {
+    }
+
     public boolean estVide() {
         return lignes.isEmpty();
     }
@@ -208,14 +315,6 @@ public class Panier extends BaseEntity {
         return lignes.stream()
                 .filter(l -> !l.estService())
                 .filter(l -> l.getPiece().getReference().equals(piece.getReference()))
-                .findFirst();
-    }
-
-    /** Même recherche par référence pour une prestation (F12). */
-    private Optional<LignePanier> lignePour(Prestation prestation) {
-        return lignes.stream()
-                .filter(LignePanier::estService)
-                .filter(l -> l.getPrestation().getReference().equals(prestation.getReference()))
                 .findFirst();
     }
 
@@ -264,7 +363,8 @@ public class Panier extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof Panier panier)) return false;
-        return id != null && id.equals(panier.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(panier.getId());
     }
 
     @Override

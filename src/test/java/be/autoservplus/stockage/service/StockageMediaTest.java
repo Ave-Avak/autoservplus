@@ -6,6 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,11 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Fondation upload : la surface la plus exposee du lot.
+ * Fondation upload : la surface la plus exposée du lot.
  *
- * <p>Ce test verifie surtout ce que le stockage doit <b>refuser</b>. Un depot accepte
- * a tort met un fichier arbitraire sur le disque du serveur, et le nom que le client
- * propose ne doit jamais l atteindre.</p>
+ * <p>Ce test vérifie surtout ce que le stockage doit <b>refuser</b>. Un dépôt accepté
+ * à tort met un fichier arbitraire sur le disque du serveur, et le nom que le client
+ * propose ne doit jamais l'atteindre.</p>
  */
 @DisplayName("StockageMedia (fondation upload)")
 class StockageMediaTest {
@@ -63,7 +66,7 @@ class StockageMediaTest {
         @DisplayName("enregistre un PNG malgre un Content-Type annonce en JPEG")
         void typeReelPrimeSurLAnnonce() {
             // Le client annonce image/jpeg. Le contenu est un PNG. C'est le contenu
-            // qui doit decider, sinon l'annonce suffirait a faire passer n'importe quoi.
+            // qui doit décider, sinon l'annonce suffirait à faire passer n'importe quoi.
             String chemin = stockage().enregistrer(
                     fichier("mensonge.jpg", corps(EN_TETE_PNG, 64)), "pieces");
 
@@ -205,7 +208,7 @@ class StockageMediaTest {
         @DisplayName("un RIFF qui n est pas du WebP est refuse")
         void riffNonWebp() {
             // RIFF est aussi le conteneur de AVI et WAV : la seule signature RIFF ne
-            // suffit pas a conclure qu'il s'agit d'une image.
+            // suffit pas à conclure qu'il s'agit d'une image.
             byte[] wav = new byte[12];
             System.arraycopy(new byte[]{0x52, 0x49, 0x46, 0x46}, 0, wav, 0, 4);
             System.arraycopy("WAVE".getBytes(StandardCharsets.US_ASCII), 0, wav, 8, 4);
@@ -228,6 +231,47 @@ class StockageMediaTest {
         void enteteTropCourt() {
             assertThat(TypeMedia.reconnaitre(new byte[]{(byte) 0xFF})).isEmpty();
             assertThat(TypeMedia.reconnaitre(null)).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("Photos de démonstration et dimensions")
+    class DepotEtDimensions {
+
+        @Test
+        @DisplayName("un fichier déposé n'est jamais remplacé par un second dépôt")
+        void deposerSiAbsent() throws IOException {
+            StockageMedia s = stockage();
+
+            boolean premier = s.deposerSiAbsent("demonstration/a.webp",
+                    new ByteArrayInputStream(new byte[]{1, 2, 3}));
+            boolean second = s.deposerSiAbsent("demonstration/a.webp",
+                    new ByteArrayInputStream(new byte[]{9}));
+
+            assertThat(premier).isTrue();
+            assertThat(second).isFalse();
+            assertThat(s.lire("demonstration/a.webp")).containsExactly(1, 2, 3);
+        }
+
+        @Test
+        @DisplayName("un chemin qui sort de la racine est refusé, même pour un dépôt de l'application")
+        void evasionRefusee() {
+            assertThatThrownBy(() -> stockage().deposerSiAbsent("../dehors.webp",
+                    new ByteArrayInputStream(new byte[]{1})))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("les dimensions d'un fichier enregistré sont lues, un fichier absent n'en a pas")
+        void dimensions() throws IOException {
+            StockageMedia s = stockage();
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(new BufferedImage(20, 10, BufferedImage.TYPE_INT_RGB), "png", png);
+            String chemin = s.enregistrer(new MockMultipartFile("fichier", "v.png", "image/png",
+                    png.toByteArray()), "pieces");
+
+            assertThat(s.dimensionsDe(chemin)).contains(new DimensionsImage(20, 10));
+            assertThat(s.dimensionsDe("pieces/absent.png")).isEmpty();
         }
     }
 }

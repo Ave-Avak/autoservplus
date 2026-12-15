@@ -74,7 +74,8 @@ public class CompteurFacture {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof CompteurFacture compteur)) return false;
-        return exercice == compteur.exercice;
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return exercice == compteur.getExercice();
     }
 
     @Override

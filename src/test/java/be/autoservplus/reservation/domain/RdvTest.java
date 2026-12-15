@@ -2,7 +2,10 @@ package be.autoservplus.reservation.domain;
 
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
+import be.autoservplus.catalogue.domain.PrestationALHeureRefuseeException;
 import be.autoservplus.catalogue.domain.TypeCategorie;
+import be.autoservplus.catalogue.domain.UnitePrestation;
+import be.autoservplus.common.exception.TransitionRefusee;
 import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import org.junit.jupiter.api.DisplayName;
@@ -20,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests de l entite Rdv : invariants de construction, calcul de la fin, machine a etats
- * et delai d annulation. Aucune dependance Spring : l entite se teste seule.
+ * Tests de l'entité Rdv : invariants de construction, calcul de la fin, machine à états
+ * et délai d'annulation. Aucune dépendance Spring : l'entité se teste seule.
  */
 @DisplayName("Rdv")
 class RdvTest {
@@ -73,16 +76,16 @@ class RdvTest {
         @DisplayName("refuse une prestation à l'heure, qui ne se réserve pas (Q-H-36)")
         void refusePrestationALHeure() {
             Prestation mainDOeuvre = new Prestation(entretien, "MO", "Main-d'œuvre",
-                    new BigDecimal("65.00"), 60, be.autoservplus.catalogue.domain.UnitePrestation.HEURE);
+                    new BigDecimal("65.00"), 60, UnitePrestation.HEURE);
 
             assertThatThrownBy(() -> rdvDe(vidange, mainDOeuvre))
-                    .isInstanceOf(be.autoservplus.catalogue.domain.PrestationALHeureRefuseeException.class);
+                    .isInstanceOf(PrestationALHeureRefuseeException.class);
         }
 
         @Test
         @DisplayName("refuse un rendez-vous sans prestation")
         void refuseSansPrestation() {
-            assertThatThrownBy(() -> new Rdv("RDV-2026-0001", marie, golf, pont, DEBUT, PAS, List.of(), null))
+            assertThatThrownBy(() -> new Rdv("RDV-2026-0001", marie, golf, pont, DEBUT, PAS, List.<Prestation>of(), null))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -468,11 +471,11 @@ class RdvTest {
     }
 
     @Nested
-    @DisplayName("qui a annulé se lit au motif (tableau de bord, A25)")
+    @DisplayName("qui a annulé se lit à l'origine de l'annulation (tableau de bord, A25, V1002)")
     class AuteurDeLAnnulation {
 
         @Test
-        @DisplayName("annulé par le membre : aucun motif, en attente comme confirmé")
+        @DisplayName("annulé par le membre : origine MEMBRE, aucun motif, en attente comme confirmé")
         void membreSansMotif() {
             Rdv enAttente = rdvDe(vidange);
             enAttente.annulerParLeMembre(DEBUT.minus(Duration.ofDays(2)), Duration.ofHours(24));
@@ -485,6 +488,31 @@ class RdvTest {
             assertThat(enAttente.getMotifRefus()).isNull();
             assertThat(confirme.getStatut()).isEqualTo(StatutRdv.ANNULE);
             assertThat(confirme.getMotifRefus()).isNull();
+            assertThat(enAttente.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.MEMBRE);
+            assertThat(confirme.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.MEMBRE);
+        }
+
+        @Test
+        @DisplayName("annulé à la suppression du compte : origine SUPPRESSION_COMPTE, sans motif, même dans le délai")
+        void suppressionDuCompte() {
+            Rdv rdv = rdvDe(vidange);
+            Instant maintenant = DEBUT.minus(Duration.ofHours(1));
+
+            rdv.annulerALaSuppressionDuCompte(maintenant);
+
+            assertThat(rdv.getStatut()).isEqualTo(StatutRdv.ANNULE);
+            assertThat(rdv.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.SUPPRESSION_COMPTE);
+            assertThat(rdv.getMotifRefus()).isNull();
+            assertThat(rdv.getDateAnnulation()).isEqualTo(maintenant);
+        }
+
+        @Test
+        @DisplayName("un rendez-vous qui n'est pas annulé n'a pas d'origine")
+        void sansAnnulation() {
+            Rdv rdv = rdvDe(vidange);
+            rdv.confirmer(AVANT_LE_DEBUT);
+
+            assertThat(rdv.getOrigineAnnulation()).isNull();
         }
 
         @Test
@@ -503,6 +531,7 @@ class RdvTest {
 
             assertThat(rdv.getStatut()).isEqualTo(StatutRdv.ANNULE);
             assertThat(rdv.getMotifRefus()).isNotBlank();
+            assertThat(rdv.getOrigineAnnulation()).isEqualTo(OrigineAnnulation.GARAGE);
         }
     }
 
@@ -641,6 +670,18 @@ class RdvTest {
             rdv.confirmer(AVANT_LE_DEBUT);
             rdv.annulerParLeMembre(DEBUT.minus(Duration.ofDays(1)), DELAI_24H);
             assertThat(rdv.getStatut()).isEqualTo(StatutRdv.ANNULE);
+        }
+
+        @Test
+        @DisplayName("un rendez-vous deja annule est refuse par sa propre cle, pas par celle du delai")
+        void dejaAnnule() {
+            Rdv rdv = rdvDe(vidange);
+            Instant deuxJoursAvant = DEBUT.minus(Duration.ofDays(2));
+            rdv.annulerParLeMembre(deuxJoursAvant, DELAI_24H);
+
+            assertThatThrownBy(() -> rdv.annulerParLeMembre(deuxJoursAvant, DELAI_24H))
+                    .isInstanceOfSatisfying(TransitionRefusee.class,
+                            refus -> assertThat(refus.getCleMessage()).isEqualTo("rdv.annulation.terminee"));
         }
     }
 

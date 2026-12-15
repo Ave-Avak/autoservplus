@@ -1,0 +1,218 @@
+// Écrans à formulaire du site et de l'espace membre : inscription, connexion, véhicules,
+// rendez-vous, compte. Les champs sont ceux de Bootstrap (form-control, form-select,
+// form-check), mis aux couleurs du thème. Ce fichier ne pose que la colonne, l'espacement
+// et ce que Bootstrap ne connaît pas.
+
+// Une colonne de 36 rem au plus. Un champ qui ne reçoit qu'une adresse ou un nom ne gagne
+// rien à s'étirer sur 1280 px, et l'œil perd le libellé qui est à l'autre bout.
+.page-formulaire {
+  max-width: 36rem;
+  padding-top: 1rem;
+  padding-bottom: 3rem;
+}
+
+.page-formulaire__titre {
+  margin-bottom: .5rem;
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+  font-weight: 700;
+}
+
+.page-formulaire__intro {
+  margin-bottom: 1.5rem;
+  color: $gray-600;
+}
+
+.champ-site {
+  margin-bottom: 1.25rem;
+}
+
+.form-label {
+  font-weight: 600;
+  color: $gray-800;
+}
+
+// Aide sous le champ en gris 600 sur blanc : 7,6:1. Le gris de Bootstrap (secondaire à
+// 75 % d'opacité) descendait sous 4,5:1.
+.form-text {
+  color: $gray-600;
+}
+
+// Le message d'erreur est rendu par le serveur seulement quand le champ est en faute, il
+// s'affiche donc sans attendre la classe is-invalid sur un voisin.
+.invalid-feedback {
+  display: block;
+  font-size: .9375rem;
+}
+
+.form-check-label a {
+  font-weight: 600;
+}
+
+// Champ de mot de passe et son bouton « Afficher » (fragments/mot-de-passe), côte à côte.
+// Le champ garde au moins 10 rem : à 320 px, les deux tiennent sur une ligne, et le bouton
+// passe dessous seulement si la place manque encore (zoom, police agrandie).
+.champ-mot-de-passe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  .form-control {
+    flex: 1 1 10rem;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+// Largeur fixe : le bouton ne change pas de taille quand « Afficher » devient « Masquer ».
+// Texte marine dans tous les états, seul le fond fonce au survol et à l'appui. Le gris
+// inversé de btn-outline-secondary passait par une transition où le texte, en train de
+// blanchir, ne tranchait plus sur le fond (axe, color-contrast, juste après le clic).
+// Marine sur blanc 11,6:1, sur $gray-200 9,4:1. Bordure $gray-500 sur blanc 4,8:1.
+.bouton-mot-de-passe {
+  --bs-btn-color: #{$marine};
+  --bs-btn-bg: #{$white};
+  --bs-btn-border-color: #{$gray-500};
+  --bs-btn-hover-color: #{$marine};
+  --bs-btn-hover-bg: #{$gray-100};
+  --bs-btn-hover-border-color: #{$marine};
+  --bs-btn-active-color: #{$marine};
+  --bs-btn-active-bg: #{$gray-200};
+  --bs-btn-active-border-color: #{$marine};
+  flex: none;
+  min-width: 6.5rem;
+}
+
+// Résumé des erreurs, qui reçoit le focus au chargement de la page en faute : le contour
+// montre où la lecture reprend, sans masquer le cadre.
+.resume-erreurs:focus {
+  outline: 3px solid $danger;
+  outline-offset: 2px;
+}
+
+// Bouton principal en fin de formulaire, aligné à gauche, l'action secondaire à côté.
+.actions-formulaire {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1.5rem;
+}
+
+// Liens d'aide sous le formulaire (mot de passe oublié, lien d'activation à redemander).
+.liens-formulaire {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    margin-top: .5rem;
+  }
+
+  a {
+    display: inline-block;
+    padding-block: .25rem;
+  }
+}
+
+// Champ piège anti-robot (PiegeAntiBot) : retiré de l'affichage par la feuille, pas par
+// type="hidden", qu'un robot naïf saute.
+.piege {
+  display: none;
+}
+
+// Le widget Turnstile mesure 65 px de haut (4,0625 rem). La place est réservée avant son chargement
+// pour que le bouton ne descende pas sous le pointeur.
+.cf-turnstile {
+  min-height: 4.0625rem;
+  margin-top: 1rem;
+}
+
+// Code du second facteur : champ étroit, chiffres espacés, le code se relit d'un coup d'œil.
+.champ-code {
+  max-width: 12rem;
+  letter-spacing: .1em;
+}
+
+// Repli replié sous le formulaire principal (codes de secours).
+.details-formulaire {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid $gray-200;
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: $link-color;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: $link-hover-color;
+      text-decoration: underline;
+    }
+  }
+
+  > p {
+    margin-top: .75rem;
+  }
+}
+
+// Bloc d'un formulaire long : une étape du rendez-vous, une section du profil. Au
+// rendez-vous, la légende numérotée tient lieu d'indicateur de progression sur une seule page.
+.bloc-formulaire {
+  margin: 0 0 1.5rem;
+  padding: 1.25rem 1.25rem .25rem;
+  border: 1px solid $gray-200;
+  border-radius: $border-radius;
+  background: $white;
+}
+
+.bloc-formulaire__titre {
+  float: none;
+  width: auto;
+  margin-bottom: 1rem;
+  padding: 0;
+  color: $marine;
+  font-size: $h5-font-size;
+  font-weight: 700;
+}
+
+// Second facteur : code QR sur fond blanc, avec sa marge de silence, pour rester lisible
+// par l'application d'authentification quel que soit le thème.
+.code-qr-conteneur {
+  max-width: 14rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid $gray-200;
+  border-radius: $border-radius;
+  background: $white;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+// Clé et codes de secours en chasse fixe. La clé compte huit groupes de quatre
+// caractères : elle se coupe entre deux groupes, sans quoi elle élargirait la page à
+// 320 px.
+.cle-totp,
+.liste-codes code {
+  font-family: $font-family-monospace;
+  letter-spacing: .05em;
+}
+
+.liste-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: .75rem;
+  margin: 1rem 0 1.5rem;
+  padding: 0;
+  list-style: none;
+
+  code {
+    white-space: nowrap;
+  }
+}

@@ -4,6 +4,7 @@ import be.autoservplus.catalogue.domain.Traductions;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.importcsv.service.dto.RapportImport;
 import be.autoservplus.support.SocleIntegration;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -25,11 +26,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Import CSV du catalogue de bout en bout (BL-2), sur un PostgreSQL reel.
+ * Import CSV du catalogue de bout en bout (BL-2), sur un PostgreSQL réel.
  *
- * <p>Le point critique est le <b>tout ou rien</b> : il ne se verifie qu avec une vraie
- * transaction, et un test avec repository mocke ne prouverait rien. Une ligne invalide
- * placee <b>apres</b> des lignes valides doit annuler jusqu aux creations deja
+ * <p>Le point critique est le <b>tout ou rien</b> : il ne se vérifie qu'avec une vraie
+ * transaction, et un test avec repository mocké ne prouverait rien. Une ligne invalide
+ * placée <b>après</b> des lignes valides doit annuler jusqu'aux créations déjà
  * faites.</p>
  */
 @SpringBootTest
@@ -119,6 +120,48 @@ class ImportCatalogueIT extends SocleIntegration {
     }
 
     @Nested
+    @DisplayName("Colonne rayon des pièces")
+    class ColonneRayon {
+
+        private static final String ENTETE =
+                "categorie;reference_fabricant;libelle;marque;description;prix_htva;taux_tva;stock;seuil_alerte;rayon\r\n";
+
+        private String ligne(String rayon) {
+            return "P_FILTRES;" + code() + ";Filtre importé;;Desc;10,00;21,00;5;1;" + rayon + "\r\n";
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("rayon égal à celui de la catégorie, ou cellule vide : la ligne passe")
+        void rayonConforme() {
+            RapportImport rapport = imports.importerPieces(csv(ENTETE + ligne("PIECES_AUTO") + ligne("")));
+
+            assertThat(rapport.crees()).isEqualTo(2);
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("rayon différent de celui de la catégorie : ligne refusée, avec son numéro")
+        void rayonDifferent() {
+            assertThatThrownBy(() -> imports.importerPieces(csv(ENTETE + ligne("ACCESSOIRES"))))
+                    .isInstanceOf(ImportRefuseException.class)
+                    .extracting(e -> ((ImportRefuseException) e).rapport().erreurs().get(0).toString())
+                    .isEqualTo("LigneEnErreur[ligne=2, motif=Colonne « rayon » : ACCESSOIRES indiqué, "
+                            + "la catégorie P_FILTRES est rangée en PIECES_AUTO.]");
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("rayon inconnu : ligne refusée")
+        void rayonInconnu() {
+            assertThatThrownBy(() -> imports.importerPieces(csv(ENTETE + ligne("JARDIN"))))
+                    .isInstanceOf(ImportRefuseException.class)
+                    .extracting(e -> ((ImportRefuseException) e).rapport().erreurs().get(0).toString())
+                    .asString().contains("PIECES_AUTO, ACCESSOIRES ou ENTRETIEN attendu, « JARDIN » reçu");
+        }
+    }
+
+    @Nested
     @DisplayName("Traductions, colonnes facultatives")
     @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
     class ColonnesDeTraduction {
@@ -189,7 +232,7 @@ class ImportCatalogueIT extends SocleIntegration {
                     SELECT champ_modifie || ' : ' || COALESCE(valeur_avant, 'aucune') || ' / ' || valeur_apres
                     FROM historique_modification_catalogue WHERE entite_id = ? AND type_entite = 'PRESTATION'
                     ORDER BY champ_modifie""", String.class, id))
-                    .containsExactly("libelleEn : aucune / Oil change",
+                    .containsExactly("creation : aucune / " + code, "libelleEn : aucune / Oil change",
                             "libelleNl : Olie verversen / Olie vervangen");
         }
 
@@ -251,11 +294,37 @@ class ImportCatalogueIT extends SocleIntegration {
                     .extracting(e -> ((ImportRefuseException) e).rapport())
                     .extracting(RapportImport::erreurs);
 
-            erreur.asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+            erreur.asInstanceOf(InstanceOfAssertFactories.LIST)
                     .hasSize(1)
                     .first()
                     .hasToString("LigneEnErreur[ligne=2, motif=Colonne « taux_tva » : "
-                            + "taux « 17.00 » non admis en Belgique (0, 6, 12 ou 21).]");
+                            + "taux « 17.00 » non admis au catalogue (6, 12 ou 21).]");
+        }
+
+        @Test
+        @WithMockUser(username = "admin@autoservplus.be", roles = "ADMINISTRATEUR")
+        @DisplayName("un refus de la base au milieu du fichier : imputé à sa ligne, dit sans message SQL, les lignes suivantes jugées pour elles-mêmes")
+        void refusDeLaBaseEnMilieuDeFichier() {
+            String valideAvant = code();
+            // Neuf chiffres avant la virgule : au-delà de NUMERIC(10,2), que seule la base refuse.
+            String contenu = enTete()
+                    + "ENTRETIEN;" + valideAvant + ";Ligne valide;Desc;45,00;21,00;30\r\n"
+                    + "ENTRETIEN;" + code() + ";Prix hors de la colonne;Desc;123456789,00;21,00;30\r\n"
+                    + "ENTRETIEN;" + code() + ";Ligne valide aussi;Desc;50,00;21,00;30\r\n";
+
+            assertThatThrownBy(() -> imports.importerPrestations(csv(contenu)))
+                    .isInstanceOf(ImportRefuseException.class)
+                    .satisfies(e -> {
+                        var erreurs = ((ImportRefuseException) e).rapport().erreurs();
+                        assertThat(erreurs).as("seule la ligne fautive est en erreur").hasSize(1);
+                        assertThat(erreurs.getFirst().ligne()).isEqualTo(3);
+                        assertThat(erreurs.getFirst().motif())
+                                .as("le garage lit une phrase, pas le message de la base")
+                                .doesNotContainIgnoringCase("sql", "numeric", "could not execute", "constraint",
+                                        "exception", "transaction");
+                    });
+
+            assertThat(prestations.findByCode(valideAvant)).isEmpty();
         }
 
         @Test

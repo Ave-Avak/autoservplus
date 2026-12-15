@@ -11,15 +11,16 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Machines a etats du paiement et de la commande : les gardes vivent dans les
- * entites, en particulier celles qui tranchent la course job d expiration /
+ * Machines à états du paiement et de la commande : les gardes vivent dans les
+ * entités, en particulier celles qui tranchent la course job d'expiration /
  * webhook tardif, une PAYEE ne redevient pas ANNULEE, une ANNULEE ne devient
- * pas PAYEE, un REUSSI est irreversible.
+ * pas PAYEE, un REUSSI est irréversible.
  */
 @DisplayName("Machines a etats paiement et commande")
 class PaiementTest {
@@ -40,6 +41,90 @@ class PaiementTest {
     }
 
     @Nested
+    @DisplayName("remboursement par virement, après un refus ou un échec du prestataire (V1003)")
+    class RemboursementParVirement {
+
+        private final VirementClient virement = new VirementClient(
+                LocalDate.of(2026, 9, 16), "VIR-2026-0042", LocalDate.of(2026, 9, 15));
+
+        @Test
+        @DisplayName("sans refus ni échec du prestataire, le virement est refusé : le même moyen reste la règle")
+        void virementSansRefus() {
+            paiement.confirmer(MAINTENANT);
+
+            assertThat(paiement.peutEtreRembourseParVirement()).isFalse();
+            assertThatThrownBy(() -> paiement.rembourserParVirement(virement, MAINTENANT, "admin@garage.be"))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
+        @DisplayName("après un refus : remboursé avec le mode VIREMENT, sans référence chez le prestataire")
+        void virementApresRefus() {
+            paiement.confirmer(MAINTENANT);
+            paiement.constaterRefusDuRemboursement(MAINTENANT.plusSeconds(60));
+
+            paiement.rembourserParVirement(virement, MAINTENANT.plusSeconds(120), "admin@garage.be");
+
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
+            assertThat(paiement.getModeRemboursement()).isEqualTo(ModeRemboursement.VIREMENT);
+            assertThat(paiement.getReferenceRemboursement()).isNull();
+            assertThat(paiement.getVirementLe()).isEqualTo(LocalDate.of(2026, 9, 16));
+            assertThat(paiement.getReferenceVirement()).isEqualTo("VIR-2026-0042");
+            assertThat(paiement.getAccordVirementLe()).isEqualTo(LocalDate.of(2026, 9, 15));
+            assertThat(paiement.getVirementNotePar()).isEqualTo("admin@garage.be");
+            assertThat(paiement.rembourseAuClientLe()).isEqualTo(MAINTENANT.plusSeconds(120));
+            assertThat(paiement.peutEtreRembourseParVirement()).isFalse();
+        }
+
+        @Test
+        @DisplayName("un remboursement accepté puis échoué : REMBOURSEMENT_ECHOUE, puis remboursé par virement")
+        void echecPuisVirement() {
+            paiement.confirmer(MAINTENANT);
+            paiement.rembourser("re_fictif_0001");
+            assertThat(paiement.getModeRemboursement()).isEqualTo(ModeRemboursement.PRESTATAIRE);
+            assertThat(paiement.aUnRemboursementChezLePrestataire()).isTrue();
+
+            paiement.constaterEchecDuRemboursement(MAINTENANT.plusSeconds(3600));
+
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSEMENT_ECHOUE);
+            assertThat(paiement.getModeRemboursement()).isNull();
+            assertThat(paiement.rembourseAuClientLe()).isNull();
+            assertThat(paiement.figureAuxPaiementsARembourser()).isTrue();
+            assertThat(paiement.peutEtreRembourseParVirement()).isTrue();
+            // Un second échec ne se constate pas : la transition n'existe qu'une fois.
+            assertThatThrownBy(() -> paiement.constaterEchecDuRemboursement(MAINTENANT))
+                    .isInstanceOf(IllegalStateException.class);
+
+            paiement.rembourserParVirement(virement, MAINTENANT.plusSeconds(7200), "admin@garage.be");
+
+            assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
+            assertThat(paiement.getModeRemboursement()).isEqualTo(ModeRemboursement.VIREMENT);
+            // La référence du remboursement échoué reste : elle se rapproche chez le prestataire.
+            assertThat(paiement.getReferenceRemboursement()).isEqualTo("re_fictif_0001");
+        }
+
+        @Test
+        @DisplayName("un refus ne se constate que sur un paiement encaissé")
+        void refusSurPaiementEncaisse() {
+            assertThatThrownBy(() -> paiement.constaterRefusDuRemboursement(MAINTENANT))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
+        @DisplayName("le virement exige une référence et un accord qui le précède")
+        void virementValide() {
+            assertThatThrownBy(() -> new VirementClient(LocalDate.of(2026, 9, 16), " ", LocalDate.of(2026, 9, 15)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new VirementClient(LocalDate.of(2026, 9, 16), "x".repeat(101), LocalDate.of(2026, 9, 15)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new VirementClient(LocalDate.of(2026, 9, 16), "VIR", LocalDate.of(2026, 9, 17)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(new VirementClient(LocalDate.of(2026, 9, 16), "  VIR  ", LocalDate.of(2026, 9, 16)).reference())
+                    .isEqualTo("VIR");
+        }
+    }
+
+    @Nested
     @DisplayName("paiement")
     class MachinePaiement {
 
@@ -49,7 +134,7 @@ class PaiementTest {
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.INITIE);
             assertThat(paiement.getCleIdempotence()).isNotBlank();
 
-            // Un webhook « paid » peut arriver sans que « pending » ait ete vu.
+            // Un webhook « paid » peut arriver sans que « pending » ait été vu.
             paiement.confirmer(MAINTENANT.plusSeconds(60));
 
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REUSSI);
@@ -88,8 +173,8 @@ class PaiementTest {
             assertThat(paiement.getStatut()).isEqualTo(StatutPaiement.REMBOURSE);
             assertThat(paiement.getReferenceRemboursement()).isEqualTo("re_fictif_0001");
             assertThat(paiement.estTermine()).isTrue();
-            // La date de finalisation date l encaissement, pas le remboursement :
-            // c est elle que porte la facture immuable, elle ne se reecrit pas.
+            // La date de finalisation date l'encaissement, pas le remboursement :
+            // c'est elle que porte la facture immuable, elle ne se réécrit pas.
             assertThat(paiement.getDateFinalisation()).isEqualTo(MAINTENANT);
             assertThatThrownBy(() -> paiement.rembourser("re_fictif_0002"))
                     .isInstanceOf(IllegalStateException.class);
@@ -110,8 +195,8 @@ class PaiementTest {
         @Test
         @DisplayName("la cle d'idempotence du remboursement est stable et distincte de celle du paiement")
         void cleIdempotenceRemboursement() {
-            // Stable : un rejeu envoie la meme cle, le prestataire ne rembourse
-            // qu une fois. Une cle tiree au hasard donnerait la garantie inverse.
+            // Stable : un rejeu envoie la même clé, le prestataire ne rembourse
+            // qu'une fois. Une clé tirée au hasard donnerait la garantie inverse.
             assertThat(paiement.cleIdempotenceRemboursement())
                     .isEqualTo(paiement.cleIdempotenceRemboursement())
                     .isNotEqualTo(paiement.getCleIdempotence())
@@ -126,6 +211,16 @@ class PaiementTest {
             assertThatThrownBy(() -> paiement.enregistrerReferencePrestataire("tr_autre"))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(paiement.getReferenceMollie()).isEqualTo("tr_fictif_0001");
+        }
+
+        @Test
+        @DisplayName("la page de paiement se garde une seule fois")
+        void pageDePaiementUnique() {
+            paiement.garderPageDePaiement("https://pay.example/select-method/0001");
+
+            assertThatThrownBy(() -> paiement.garderPageDePaiement("https://pay.example/autre"))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(paiement.getUrlPaiement()).isEqualTo("https://pay.example/select-method/0001");
         }
     }
 
@@ -170,8 +265,8 @@ class PaiementTest {
 
             commande.rembourser(MAINTENANT.plusSeconds(86_400));
 
-            // REMBOURSEE et non ANNULEE : une commande encaissee puis contre-passee
-            // n est pas une commande jamais payee.
+            // REMBOURSEE et non ANNULEE : une commande encaissée puis contre-passée
+            // n'est pas une commande jamais payée.
             assertThat(commande.getStatut()).isEqualTo(StatutCommande.REMBOURSEE);
             assertThat(commande.getMotifAnnulation())
                     .isEqualTo(MotifAnnulationCommande.RETRACTATION_F30);

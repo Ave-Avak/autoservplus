@@ -1,17 +1,25 @@
 package be.autoservplus.vente.web.dto;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
 import be.autoservplus.common.montant.CalculTva;
 import be.autoservplus.reservation.service.support.FormatageRdv;
 import be.autoservplus.vente.domain.Commande;
 import be.autoservplus.vente.domain.LignePanier;
+import be.autoservplus.vente.domain.ModeRemboursement;
+import be.autoservplus.vente.domain.MotifAnnulationCommande;
 import be.autoservplus.vente.domain.Paiement;
 import be.autoservplus.vente.domain.SituationPaiement;
 import be.autoservplus.vente.domain.StatutCommande;
 import be.autoservplus.vente.domain.StatutPaiement;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -36,7 +44,7 @@ import java.util.UUID;
 public record CommandeDetailVue(
         UUID reference,
         String numero,
-        java.time.LocalDateTime date,
+        LocalDateTime date,
         StatutCommande statut,
         List<LigneVue> lignes,
         String totalHtva,
@@ -48,15 +56,36 @@ public record CommandeDetailVue(
         List<TvaParTauxVue> tvaParTaux,
         String totalTvac,
         String methodePaiement,
-        java.time.LocalDateTime datePaiement,
+        LocalDateTime datePaiement,
         StatutPaiement statutPaiement,
         SituationPaiement situation,
         UUID referenceFacture,
         String numeroFacture,
         /** Paiement reçu après l'annulation de la commande (V64), ou {@code null}. */
-        java.time.LocalDateTime recuApresAnnulationLe,
+        LocalDateTime recuApresAnnulationLe,
         /** Remboursement de ce paiement, ou {@code null} tant qu'il est à venir. */
-        java.time.LocalDateTime rembourseApresAnnulationLe) {
+        LocalDateTime rembourseApresAnnulationLe,
+        /**
+         * Langue du contrat et de la facture ({@code fr}, {@code nl} ou {@code en}), celle des
+         * libellés figés. L'écran la dit et la pose en attribut {@code lang} sur chaque
+         * libellé, qui peut différer de la langue de la page (WCAG 2.1, critère 3.1.2).
+         * Traduire le libellé dans la langue de l'écran a été écarté : le détail montrerait
+         * un intitulé que ni le contrat ni la facture ne portent.
+         */
+        String langueContrat,
+        /** Motif d'une commande annulée, ou {@code null} : la page dit pourquoi. */
+        MotifAnnulationCommande motifAnnulation,
+        /** Jour et heure de l'annulation, au garage, ou {@code null}. */
+        LocalDateTime annuleeLe,
+        /** Jour du virement par lequel le garage a remboursé, ou {@code null} (V1003). */
+        LocalDate rembourseParVirementLe,
+        /** Remboursement accepté par le prestataire puis non abouti, pas encore rendu (V1003). */
+        boolean remboursementNonAbouti) {
+
+    /** Motifs d'une commande annulée parce que son paiement n'est pas arrivé (RM-21). */
+    private static final Set<MotifAnnulationCommande> FAUTE_DE_PAIEMENT = EnumSet.of(
+            MotifAnnulationCommande.TIMEOUT_PAIEMENT, MotifAnnulationCommande.ABANDON_PAIEMENT,
+            MotifAnnulationCommande.ECHEC_DEFINITIF);
 
     /**
      * Une ligne commandée. {@code quantite} est un {@code int} et non le {@code short}
@@ -68,7 +97,18 @@ public record CommandeDetailVue(
             String prixUnitaireHtva,
             String tauxTva,
             String prixUnitaireTvac,
-            String totalTvac) {
+            String totalTvac,
+            /** Clé de la mention du choix des pièces, nulle sans choix. */
+            String mentionPieces,
+            /** Ligne d'une pièce, et non d'une prestation. */
+            boolean piece,
+            /**
+             * Plaque du véhicule de la prestation, figée à la conclusion (V89_1), nulle pour une
+             * pièce et pour une ligne d'avant V89_1. La page la nomme comme la facture.
+             */
+            String plaque,
+            /** Numéro de châssis figé avec la plaque, nul s'il n'était pas connu. */
+            String chassis) {
 
         static LigneVue de(LignePanier ligne) {
             return new LigneVue(
@@ -77,7 +117,11 @@ public record CommandeDetailVue(
                     FormatageRdv.eurosEcran(ligne.getPrixUnitaireHtva()),
                     pourcentage(ligne.getTauxTva()),
                     FormatageRdv.eurosEcran(ligne.prixUnitaireTvac()),
-                    FormatageRdv.eurosEcran(ligne.totalTvac()));
+                    FormatageRdv.eurosEcran(ligne.totalTvac()),
+                    ChoixPieces.cleMentionDe(ligne.getChoixPieces()),
+                    !ligne.estService(),
+                    ligne.getVehiculeFige().map(v -> v.plaque()).orElse(null),
+                    ligne.getVehiculeFige().map(v -> v.numeroChassis()).orElse(null));
         }
 
         /** 21.00 s'affiche « 21 % » : les décimales nulles d'un taux belge sont du bruit. */
@@ -112,7 +156,13 @@ public record CommandeDetailVue(
                 paiement == null ? null : paiement.getStatut(),
                 situation, null, null,
                 paiement == null ? null : local(paiement.getRecuApresAnnulationLe(), zone),
-                paiement == null ? null : local(paiement.getRembourseLe(), zone));
+                paiement == null ? null : local(paiement.getRembourseLe(), zone),
+                commande.getLangueDocument().name(),
+                commande.getMotifAnnulation(),
+                local(commande.getDateAnnulation(), zone),
+                paiement != null && paiement.getModeRemboursement() == ModeRemboursement.VIREMENT
+                        ? paiement.getVirementLe() : null,
+                paiement != null && paiement.getStatut() == StatutPaiement.REMBOURSEMENT_ECHOUE);
     }
 
     /** TVA par taux des lignes données, par le même calcul que la facture. */
@@ -122,8 +172,8 @@ public record CommandeDetailVue(
                 .toList()));
     }
 
-    private static java.time.LocalDateTime local(java.time.Instant instant, ZoneId zone) {
-        return instant == null ? null : java.time.LocalDateTime.ofInstant(instant, zone);
+    private static LocalDateTime local(Instant instant, ZoneId zone) {
+        return instant == null ? null : LocalDateTime.ofInstant(instant, zone);
     }
 
     /**
@@ -135,7 +185,15 @@ public record CommandeDetailVue(
     }
 
     public boolean paiementApresAnnulationRembourse() {
-        return rembourseApresAnnulationLe != null;
+        return rembourseApresAnnulationLe != null || rembourseParVirementLe != null;
+    }
+
+    /**
+     * Le remboursement en cours ou fait par le prestataire, sur le moyen de paiement utilisé : ni
+     * virement, ni échec. Les phrases qui le disent se taisent sinon.
+     */
+    public boolean rembourseParLePrestataire() {
+        return rembourseParVirementLe == null && !remboursementNonAbouti;
     }
 
     /** Le même détail, augmenté du lien vers sa facture. */
@@ -143,16 +201,33 @@ public record CommandeDetailVue(
         return new CommandeDetailVue(reference, numero, date, statut, lignes,
                 totalHtva, totalTva, tvaParTaux, totalTvac, methodePaiement, datePaiement,
                 statutPaiement, situation, referenceFacture, numeroFacture,
-                recuApresAnnulationLe, rembourseApresAnnulationLe);
+                recuApresAnnulationLe, rembourseApresAnnulationLe, langueContrat, motifAnnulation, annuleeLe,
+                rembourseParVirementLe, remboursementNonAbouti);
     }
 
     /**
-     * Au moins une pièce : la notice sur la garantie légale ne vise que les biens. Les
-     * lignes de ce détail sont celles de {@code CommandeRepository.lignesDe}, qui ne rend
-     * que les lignes de pièce.
+     * Commande annulée parce que son paiement n'est pas arrivé à temps (RM-21) : jamais
+     * payée, elle n'ouvre ni rétractation ni garantie, et la page dit pourquoi.
+     */
+    public boolean annuleeFauteDePaiement() {
+        return statut == StatutCommande.ANNULEE && FAUTE_DE_PAIEMENT.contains(motifAnnulation);
+    }
+
+    /**
+     * Annulée par le client, qui a passé une autre commande sans avoir payé celle-ci : une seule
+     * commande attend son paiement ({@code UneCommandeEnAttente}).
+     */
+    public boolean annuleeParUneNouvelleCommande() {
+        return statut == StatutCommande.ANNULEE && motifAnnulation == MotifAnnulationCommande.ANNULATION_MEMBRE;
+    }
+
+    /**
+     * Au moins une pièce : la notice sur la garantie légale ne vise que les biens. Le détail
+     * porte aussi les prestations ({@code CommandeRepository.toutesLesLignesDe}), une ligne
+     * quelconque ne suffit donc pas.
      */
     public boolean contientDesPieces() {
-        return !lignes.isEmpty();
+        return lignes.stream().anyMatch(LigneVue::piece);
     }
 
     /** Le lien de téléchargement n'apparaît que si la facture existe : condition de la liste. */

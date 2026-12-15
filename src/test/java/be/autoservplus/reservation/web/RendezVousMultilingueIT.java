@@ -1,5 +1,6 @@
 package be.autoservplus.reservation.web;
 
+import be.autoservplus.support.MembresDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Prestation;
 import be.autoservplus.catalogue.domain.Traductions;
@@ -7,7 +8,6 @@ import be.autoservplus.catalogue.domain.TypeCategorie;
 import be.autoservplus.catalogue.repository.CategorieRepository;
 import be.autoservplus.catalogue.repository.PrestationRepository;
 import be.autoservplus.identite.domain.Langue;
-import be.autoservplus.identite.domain.TypeUtilisateur;
 import be.autoservplus.identite.domain.Utilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
 import be.autoservplus.reservation.domain.Motorisation;
@@ -68,7 +68,7 @@ class RendezVousMultilingueIT extends SocleIntegration {
     @BeforeEach
     void semer() {
         String suffixe = UUID.randomUUID().toString().substring(0, 8);
-        membre = utilisateurs.save(new Utilisateur(MEMBRE, "$2a$12$h", "Peeters", "An", TypeUtilisateur.MEMBRE));
+        membre = utilisateurs.save(MembresDeTest.membre(MEMBRE, "$2a$12$h", "Peeters", "An"));
         Vehicule golf = vehicules.save(new Vehicule(membre, "1-LNG-123", "Volkswagen", "Golf", Motorisation.DIESEL));
 
         Categorie entretien = new Categorie("IT-LNG-" + suffixe, "Entretien du test", TypeCategorie.SERVICE);
@@ -117,25 +117,37 @@ class RendezVousMultilingueIT extends SocleIntegration {
     @DisplayName("formulaire de réservation : libellés dans la langue de l'écran, le repli déclaré en français")
     void formulaire() throws Exception {
         String neerlandais = pageDuMembre("/mes-rendez-vous/nouveau", "nl");
-        assertThat(neerlandais).contains("<span>Olie verversen van de test</span>")
-                .contains("<span lang=\"fr\">Géométrie du test</span>")
-                .contains(">Testonderhoud</h2>");
+        assertThat(neerlandais).contains("<span class=\"prestation-rdv__nom\">Olie verversen van de test</span>")
+                .contains("<span class=\"prestation-rdv__nom\" lang=\"fr\">Géométrie du test</span>")
+                .contains("<span class=\"groupe-prestations__titre\">Testonderhoud</span>");
 
         String anglais = pageDuMembre("/mes-rendez-vous/nouveau", "en");
-        assertThat(anglais).contains("<span lang=\"fr\">Vidange du test</span>")
-                .contains("<h2 lang=\"fr\">Entretien du test</h2>");
+        assertThat(anglais).contains("<span class=\"prestation-rdv__nom\" lang=\"fr\">Vidange du test</span>")
+                .contains("<span class=\"groupe-prestations__titre\" lang=\"fr\">Entretien du test</span>");
 
         assertThat(pageDuMembre("/mes-rendez-vous/nouveau", "fr"))
-                .contains("<span>Vidange du test</span>").contains("<h2>Entretien du test</h2>");
+                .contains("<span class=\"prestation-rdv__nom\">Vidange du test</span>").contains("<span class=\"groupe-prestations__titre\">Entretien du test</span>");
+    }
+
+    @Test
+    @DisplayName("formulaire de réservation : avant tout choix de prestation, l'invitation à cocher, et aucun « aucun jour » (K31)")
+    void aucunJourSeulementApresLeChoix() throws Exception {
+        String page = pageDuMembre("/mes-rendez-vous/nouveau", "fr");
+
+        assertThat(page).contains("Cochez au moins une prestation")
+                .doesNotContain("Aucun jour n")
+                .doesNotContain("n&#39;&#39;a");
     }
 
     @Test
     @DisplayName("back-office : détail et agenda dans la langue de l'administrateur")
     void ecransDuGarage() throws Exception {
         assertThat(pageDuGarage("/admin/rendez-vous/" + rdv.getReference(), "nl"))
-                .contains("Olie verversen van de test, Géométrie du test");
+                .contains("<li><span>Olie verversen van de test</span>")
+                .contains("<li><span>Géométrie du test</span>");
         assertThat(pageDuGarage("/admin/rendez-vous/" + rdv.getReference(), "fr"))
-                .contains("Vidange du test, Géométrie du test");
+                .contains("<li><span>Vidange du test</span>")
+                .contains("<li><span>Géométrie du test</span>");
 
         String agenda = mvc.perform(get("/admin/rendez-vous/agenda").param("lang", "nl")
                         .param("du", "2026-09-16").param("au", "2026-09-16")

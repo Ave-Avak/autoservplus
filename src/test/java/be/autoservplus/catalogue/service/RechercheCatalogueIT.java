@@ -1,7 +1,9 @@
 package be.autoservplus.catalogue.service;
 
+import be.autoservplus.catalogue.domain.Rayon;
 import be.autoservplus.catalogue.service.dto.ArticleVue;
 import be.autoservplus.support.SocleIntegration;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,7 @@ class RechercheCatalogueIT extends SocleIntegration {
 
     @BeforeEach
     void semer() {
-        jdbc.update("INSERT INTO categorie (code, libelle, type) VALUES ('ZQX_PIECES', 'Éclairage zqx', 'PIECE')");
+        jdbc.update("INSERT INTO categorie (code, libelle, type, rayon) VALUES ('ZQX_PIECES', 'Éclairage zqx', 'PIECE', 'PIECES_AUTO')");
         jdbc.update("INSERT INTO categorie (code, libelle, type) VALUES ('ZQX_SERVICES', 'Géométrie zqx', 'SERVICE')");
         jdbc.update("""
                 INSERT INTO piece (categorie_id, reference_fabricant, libelle, description, marque, prix_htva, quantite_stock)
@@ -62,14 +64,14 @@ class RechercheCatalogueIT extends SocleIntegration {
                 .containsExactly("Réglage zqx du parallélisme");
         assertThat(libelles(catalogue.rechercherPrestations("PARALLELISME", 0)))
                 .containsExactly("Réglage zqx du parallélisme");
-        assertThat(libelles(catalogue.rechercherPieces("àmpoule zqx", 0)))
+        assertThat(libelles(catalogue.rechercherProduits("àmpoule zqx", Rayon.PIECES_AUTO, 0)))
                 .containsExactly("Ampoule zqx");
     }
 
     @Test
     @DisplayName("la description d'une pièce est cherchée, comme celle d'une prestation")
     void descriptionDesPieces() {
-        assertThat(libelles(catalogue.rechercherPieces("antibrouillard a reflecteur", 0)))
+        assertThat(libelles(catalogue.rechercherProduits("antibrouillard a reflecteur", Rayon.PIECES_AUTO, 0)))
                 .containsExactly("Ampoule zqx");
         assertThat(libelles(catalogue.rechercherPrestations("trains roulants", 0)))
                 .containsExactly("Réglage zqx du parallélisme");
@@ -78,40 +80,50 @@ class RechercheCatalogueIT extends SocleIntegration {
     @Test
     @DisplayName("le libellé de la catégorie ramène ses articles actifs")
     void libelleDeLaCategorie() {
-        assertThat(libelles(catalogue.rechercherPieces("eclairage zqx", 0)))
+        assertThat(libelles(catalogue.rechercherProduits("eclairage zqx", Rayon.PIECES_AUTO, 0)))
                 .containsExactly("Additif zqx 100% synthèse", "Ampoule zqx");
         assertThat(libelles(catalogue.rechercherPrestations("geometrie zqx", 0)))
                 .containsExactly("Réglage zqx du parallélisme");
     }
 
     @Test
+    @DisplayName("plusieurs mots se cherchent chacun, à des endroits différents de l'article")
+    void motsSepares() {
+        assertThat(libelles(catalogue.rechercherPrestations("parallelisme roulants", 0)))
+                .containsExactly("Réglage zqx du parallélisme");
+        assertThat(libelles(catalogue.rechercherProduits("ampoule eclairage", Rayon.PIECES_AUTO, 0)))
+                .containsExactly("Ampoule zqx");
+        assertThat(libelles(catalogue.rechercherPrestations("parallelisme zqxabsent", 0))).isEmpty();
+    }
+
+    @Test
     @DisplayName("la marque et la référence du fabricant restent cherchées")
     void marqueEtReference() {
-        assertThat(libelles(catalogue.rechercherPieces("lumiere doree", 0))).containsExactly("Ampoule zqx");
-        assertThat(libelles(catalogue.rechercherPieces("zqx-001", 0))).containsExactly("Ampoule zqx");
+        assertThat(libelles(catalogue.rechercherProduits("lumiere doree", Rayon.PIECES_AUTO, 0))).containsExactly("Ampoule zqx");
+        assertThat(libelles(catalogue.rechercherProduits("zqx-001", Rayon.PIECES_AUTO, 0))).containsExactly("Ampoule zqx");
     }
 
     @Test
     @DisplayName("un joker saisi est cherché comme un caractère")
     void jokersNeutralises() {
-        assertThat(libelles(catalogue.rechercherPieces("zqx 100%", 0)))
+        assertThat(libelles(catalogue.rechercherProduits("zqx 100%", Rayon.PIECES_AUTO, 0)))
                 .containsExactly("Additif zqx 100% synthèse");
-        assertThat(catalogue.rechercherPieces("zqx 1_0", 0)).isEmpty();
-        assertThat(catalogue.rechercherPieces("%%", 0)).isEmpty();
-        assertThat(catalogue.rechercherPieces("z!x", 0)).isEmpty();
+        assertThat(catalogue.rechercherProduits("zqx 1_0", Rayon.PIECES_AUTO, 0)).isEmpty();
+        assertThat(catalogue.rechercherProduits("%%", Rayon.PIECES_AUTO, 0)).isEmpty();
+        assertThat(catalogue.rechercherProduits("z!x", Rayon.PIECES_AUTO, 0)).isEmpty();
     }
 
     @Test
     @DisplayName("une page demandée après la dernière rend la dernière, avec le bon total")
     void pageAuDelaDeLaDerniere() {
-        Page<ArticleVue> page = catalogue.rechercherPieces("zqx", 7);
+        Page<ArticleVue> page = catalogue.rechercherProduits("zqx", Rayon.PIECES_AUTO, 7);
 
         assertThat(page.getTotalElements()).isEqualTo(2);
         assertThat(page.getNumber()).isZero();
         assertThat(libelles(page)).containsExactly("Additif zqx 100% synthèse", "Ampoule zqx");
     }
 
-    private static java.util.List<String> libelles(Page<ArticleVue> page) {
+    private static List<String> libelles(Page<ArticleVue> page) {
         return page.getContent().stream().map(ArticleVue::libelle).toList();
     }
 }

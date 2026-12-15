@@ -1,8 +1,13 @@
 package be.autoservplus.devis.domain;
 
+import be.autoservplus.catalogue.domain.ChoixPieces;
+import be.autoservplus.catalogue.domain.ConvertisseurChoixPieces;
 import be.autoservplus.common.montant.CalculTva;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,6 +18,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Ligne d'un devis, recopiée d'une ligne du panier à l'émission. Elle naît avec son
@@ -45,18 +51,35 @@ public class LigneDevis {
     @Column(name = "taux_tva", nullable = false, updatable = false, precision = 5, scale = 2)
     private BigDecimal tauxTva;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "nature", nullable = false, updatable = false, length = 20)
+    private NatureLigneDevis nature;
+
+    /**
+     * Repris de la ligne du panier. La ligne de devis n'a aucune clé vers la prestation : sans
+     * ce champ, rien ne dirait plus quel choix le prix suppose.
+     */
+    @Convert(converter = ConvertisseurChoixPieces.class)
+    @Column(name = "pieces_client", updatable = false)
+    private ChoixPieces choixPieces;
+
     protected LigneDevis() {
         // requis par JPA
     }
 
-    LigneDevis(Devis devis, short rang, String libelle, short quantite,
-               BigDecimal prixUnitaireHtva, BigDecimal tauxTva) {
+    LigneDevis(Devis devis, short rang, NatureLigneDevis nature, String libelle, short quantite,
+               BigDecimal prixUnitaireHtva, BigDecimal tauxTva, ChoixPieces choixPieces) {
+        if (choixPieces != null && nature != NatureLigneDevis.PRESTATION) {
+            throw new IllegalArgumentException("Le choix des pièces ne vaut que pour une prestation.");
+        }
+        this.nature = Objects.requireNonNull(nature, "nature");
         this.devis = Objects.requireNonNull(devis, "devis");
         this.rang = rang;
         this.libelle = Objects.requireNonNull(libelle, "libelle");
         this.quantite = quantite;
         this.prixUnitaireHtva = Objects.requireNonNull(prixUnitaireHtva, "prixUnitaireHtva");
         this.tauxTva = Objects.requireNonNull(tauxTva, "tauxTva");
+        this.choixPieces = choixPieces;
     }
 
     /** Prix unitaire taxe comprise, celui que le panier affichait. */
@@ -75,12 +98,15 @@ public class LigneDevis {
     public short getQuantite() { return quantite; }
     public BigDecimal getPrixUnitaireHtva() { return prixUnitaireHtva; }
     public BigDecimal getTauxTva() { return tauxTva; }
+    public NatureLigneDevis getNature() { return nature; }
+    public Optional<ChoixPieces> getChoixPieces() { return Optional.ofNullable(choixPieces); }
 
     @Override
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof LigneDevis ligne)) return false;
-        return id != null && id.equals(ligne.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(ligne.getId());
     }
 
     @Override

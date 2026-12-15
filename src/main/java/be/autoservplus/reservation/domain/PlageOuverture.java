@@ -6,14 +6,15 @@ import jakarta.validation.constraints.NotNull;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalTime;
 import java.util.Objects;
 
 /**
- * Plage horaire d ouverture du garage pour un jour de la semaine.
+ * Plage horaire d'ouverture du garage pour un jour de la semaine.
  *
- * <p>Une journee peut comporter plusieurs plages : matin et apres-midi, separes par la
- * pause de midi. Les creneaux reservables sont generes a partir de ces plages.</p>
+ * <p>Une journée peut comporter plusieurs plages : matin et après-midi, séparés par la
+ * pause de midi. Les créneaux réservables sont générés à partir de ces plages.</p>
  */
 @Entity
 @Table(name = "plage_ouverture")
@@ -80,9 +81,9 @@ public class PlageOuverture extends BaseEntity {
         return DayOfWeek.of(jourSemaine);
     }
 
-    /** Nombre de creneaux de la duree indiquee que la plage peut contenir. */
+    /** Nombre de créneaux de la durée indiquée que la plage peut contenir. */
     public int nombreDeCreneaux(int dureeMinutes) {
-        long minutes = java.time.Duration.between(heureDebut, heureFin).toMinutes();
+        long minutes = Duration.between(heureDebut, heureFin).toMinutes();
         return (int) (minutes / dureeMinutes);
     }
 
@@ -98,7 +99,8 @@ public class PlageOuverture extends BaseEntity {
     public boolean equals(Object autre) {
         if (this == autre) return true;
         if (!(autre instanceof PlageOuverture plage)) return false;
-        return id != null && id.equals(plage.id);
+        // Par l'accesseur : l'autre objet peut être un mandataire Hibernate, dont les champs restent nuls.
+        return id != null && id.equals(plage.getId());
     }
 
     @Override

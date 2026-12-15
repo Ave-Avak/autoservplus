@@ -1,5 +1,6 @@
 package be.autoservplus.vente.web;
 
+import be.autoservplus.support.CommandesDeTest;
 import be.autoservplus.catalogue.domain.Categorie;
 import be.autoservplus.catalogue.domain.Piece;
 import be.autoservplus.catalogue.domain.TypeCategorie;
@@ -26,6 +27,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -33,6 +35,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -107,7 +110,7 @@ class AdminRemiseIT extends SocleIntegration {
         String redirection = mvc.perform(post("/commande").with(user(acheteur.getEmail()))
                         .with(csrf()).param("cgv", "true"))
                 .andReturn().getResponse().getRedirectedUrl();
-        UUID reference = UUID.fromString(redirection.replace("/commande/", "").replace("/confirmation", ""));
+        UUID reference = UUID.fromString(CommandesDeTest.reference(redirection, jdbc));
         String paiement = mvc.perform(post("/commande/{ref}/payer", reference)
                         .with(user(acheteur.getEmail())).with(csrf()))
                 .andExpect(redirectedUrlPattern("/paiement-fictif/*"))
@@ -131,7 +134,7 @@ class AdminRemiseIT extends SocleIntegration {
         }
     }
 
-    private org.springframework.test.web.servlet.ResultActions saisir(UUID commande, LocalDate jour)
+    private ResultActions saisir(UUID commande, LocalDate jour)
             throws Exception {
         administrateurExiste();
         return mvc.perform(post("/admin/commandes/{ref}/remise", commande)
@@ -161,7 +164,7 @@ class AdminRemiseIT extends SocleIntegration {
         // Trace : une ligne avec l'auteur et l'ancienne valeur (aucune), puis rien de plus
         // pour une date renvoyée inchangée.
         saisir(commande, aujourdhui).andExpect(flash().attributeExists("message"));
-        List<java.util.Map<String, Object>> traces = jdbc.queryForList("""
+        List<Map<String, Object>> traces = jdbc.queryForList("""
                 SELECT h.champ, h.valeur_avant, h.valeur_apres, u.email
                 FROM historique_modification_commande h
                 JOIN commande c ON c.id = h.commande_id

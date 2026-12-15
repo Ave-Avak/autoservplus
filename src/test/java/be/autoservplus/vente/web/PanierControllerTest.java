@@ -9,6 +9,7 @@ import be.autoservplus.vente.web.dto.PanierVue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.thymeleaf.ThymeleafAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -38,9 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * WebMvcTest du controleur panier : delegation au service, pattern PRG avec flash,
- * traduction des refus metier en messages, CSRF, et 404 non catche sur une ligne
- * d autrui. Le rendu reel des templates est couvert par {@code PanierTemplatesIT}.
+ * WebMvcTest du contrôleur panier : delegation au service, pattern PRG avec flash,
+ * traduction des refus métier en messages, CSRF, et 404 non catche sur une ligne
+ * d'autrui. Le rendu réel des templates est couvert par {@code PanierTemplatesIT}.
  */
 @WebMvcTest(controllers = PanierController.class,
         excludeAutoConfiguration = ThymeleafAutoConfiguration.class)
@@ -75,7 +76,7 @@ class PanierControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.mockito.Mockito.reset(service);
+        Mockito.reset(service);
     }
 
     @Test

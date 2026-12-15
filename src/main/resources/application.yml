@@ -1,10 +1,12 @@
 spring:
   servlet:
     multipart:
-      # Plafond du conteneur : il coupe la requete AVANT le controleur, c est la
-      # vraie protection contre la saturation. Le controle applicatif de
-      # StockageMedia est aligne dessus et sert aux tests hors requete HTTP.
-      max-file-size: ${MEDIAS_TAILLE_MAX_HTTP:5MB}
+      # Plafond du conteneur : il coupe la requête AVANT le contrôleur, c'est la
+      # vraie protection contre la saturation. Il est porté à celui de la requête et
+      # non à celui d'une photo (5 Mo, StockageMedia) : une requête coupée par le
+      # conteneur perd son jeton CSRF et reçoit un 403 sans rapport avec la taille,
+      # alors qu'un fichier refusé par StockageMedia reçoit son message à l'écran.
+      max-file-size: ${MEDIAS_TAILLE_MAX_HTTP:25MB}
       max-request-size: ${MEDIAS_REQUETE_MAX:25MB}
   application:
     name: autoservplus
@@ -15,6 +17,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/autoservplus}
     username: ${DB_USER:autoservplus}
     password: ${DB_PASSWORD:autoservplus}
+    # Taille du pool en variable : l'offre PostgreSQL de l'hébergeur fixe le nombre de
+    # connexions permises, et une instance n'en a pas besoin de plus. Défaut de HikariCP.
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
 
   jpa:
     open-in-view: false
@@ -43,6 +49,14 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+  # Pages, feuilles de style, scripts et JSON compressés au-delà de 1 Ko : le catalogue et
+  # le back-office pèsent plusieurs dizaines de Ko, et la démonstration se suit souvent depuis
+  # un téléphone. Les images et les PDF, déjà compressés, n'y sont pas.
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: text/html,text/css,application/javascript,application/json,image/svg+xml
 
   # Derriere un proxy TLS terminant HTTPS (Caddy en production, cloudflared pour la
   # repetition locale), l application ne voit qu une connexion HTTP en clair sur le
@@ -109,6 +123,12 @@ autoservplus:
   tva:
     taux-standard: 21.00
 
+  # Attente bornée du verrou d'une intervention, pris par la clôture : au-delà, la seconde
+  # écriture reçoit un conflit à recharger, et non une page d'erreur.
+  interventions:
+    attente-verrou: 3s
+
+
   # Compte super-administrateur d'exploitation (CdC 5.2.3), cree au demarrage s'il
   # n'existe pas deja. Les deux valeurs vont ENSEMBLE : n'en renseigner qu'une fait
   # echouer le demarrage, plutot que de creer un compte privilegie bancal ou de se
@@ -140,6 +160,17 @@ autoservplus:
   # fichier servi et le fichier joint au courriel soient identiques à l'octet près :
   # deux variantes du même UID se remplaceraient l'une l'autre dans l'agenda.
   url-publique: ${URL_PUBLIQUE:http://localhost:8080}
+  # Hébergeur nommé par les mentions légales. Il dépend du déploiement et non du garage,
+  # d'où sa place hors de autoservplus.garage. Obligatoire sous prod (démarrage refusé
+  # sans lui), celui de la démonstration en ligne sous demo, absent sous dev. hors-union
+  # choisit le texte des transferts de la politique de confidentialité et le pays déclaré
+  # de l'hébergeur : faux par défaut (Hetzner, Allemagne), vrai sous demo (Railway).
+  plateforme:
+    hebergeur:
+      nom: ${HEBERGEUR_NOM:}
+      adresse: ${HEBERGEUR_ADRESSE:}
+      site: ${HEBERGEUR_SITE:}
+      hors-union: ${HEBERGEUR_HORS_UNION:false}
 
   # Courriels transactionnels, en texte brut, remis à un relais SMTP. Le fournisseur
   # est un réglage : Brevo en production, Mailpit sur le poste (docker-compose.yml),
@@ -167,7 +198,7 @@ autoservplus:
       file: 200
 
   # Identification légale de l'émetteur des factures (mentions obligatoires :
-  # Code TVA art. 53, AR n°1 art. 5, CSA art. 2:20). Mono-tenant V1 : un seul garage,
+  # AR n° 1, art. 5, § 1er, CSA art. 2:20). Mono-tenant V1 : un seul garage,
   # donc en configuration plutôt qu'en base. Aucun repli ici : une variable absente donne
   # une chaîne vide, que le contrôle de démarrage du profil prod nomme dans son message
   # (IdentiteGarage.verifierPourProduction). Un repli de démonstration aurait imprimé un
@@ -255,6 +286,60 @@ autoservplus:
       profil-id: ${MOLLIE_PROFILE_ID:}
       mode-test: ${MOLLIE_MODE_TEST:true}
 
+  # Plafonds des surfaces coûteuses, appliqués par @Plafonne sur la méthode du contrôleur.
+  # Une surface comptée par compte retombe sur l'IP pour un visiteur anonyme. Toutes les
+  # limites d'une surface s'appliquent. Au-delà : 429 avec Retry-After. Voir SeauxParCle.
+  plafonds:
+    cles-max: 100000
+    surfaces:
+      # API publique en lecture, 60 requêtes par minute et par IP (F39).
+      api-publique:
+        par: ip
+        limites:
+          - { nombre: 60, periode: 1m }
+      # Clés d'API refusées, par IP : une clé inconnue coûte une lecture en base, et rien
+      # ne justifie d'en présenter trente fausses en une minute. Le quota d'une clé
+      # acceptée est le sien (clef_api.quota_minute, QuotaClefsApi).
+      api-clef-refusee:
+        par: ip
+        limites:
+          - { nombre: 30, periode: 1m }
+      # Mollie notifie une fois par changement de statut et rejoue en cas d'échec : le
+      # plafond est large et ne vise qu'un appel automatisé qui viendrait d'ailleurs.
+      webhook-paiement:
+        par: ip
+        limites:
+          - { nombre: 120, periode: 1m }
+      message-membre:
+        par: compte
+        limites:
+          - { nombre: 10, periode: 1m }
+          - { nombre: 60, periode: 1h }
+      message-garage:
+        par: compte
+        limites:
+          - { nombre: 60, periode: 1m }
+      pdf:
+        par: compte
+        limites:
+          - { nombre: 30, periode: 1m }
+      emission-devis:
+        par: compte
+        limites:
+          - { nombre: 20, periode: 1m }
+      depot-fichier:
+        par: compte
+        limites:
+          - { nombre: 60, periode: 1m }
+      export-rgpd:
+        par: compte
+        limites:
+          - { nombre: 3, periode: 1h }
+      import-csv:
+        par: compte
+        limites:
+          - { nombre: 5, periode: 10m }
+
   securite:
     # Cinq mots de passe faux dans les quinze minutes qui suivent le premier verrouillent
     # le compte quinze minutes (F2).
@@ -297,6 +382,24 @@ autoservplus:
       cle-site: ${TURNSTILE_CLE_SITE:}
       cle-secrete: ${TURNSTILE_CLE_SECRETE:}
 
+# Documentation de l'API aux adresses annoncées par le cahier des charges. Le contrat ne
+# décrit que /api/v1 : le webhook de paiement et les écrans n'y figurent pas. La clé saisie
+# dans Swagger UI n'est pas gardée d'une visite à l'autre.
+springdoc:
+  paths-to-match: /api/v1/**
+  api-docs:
+    path: /api/v1/openapi.json
+    version: openapi_3_1
+  swagger-ui:
+    path: /api/v1/docs
+    persist-authorization: false
+    # Aucun appel au validateur en ligne de swagger.io : la page ne charge rien hors du site.
+    validator-url: none
+    # Sans la barre du haut. Son logo porte la seule balise <style> en ligne de Swagger UI,
+    # que la politique de contenu de la page refuse. La barre n'apporte que ce logo et un
+    # champ pour charger un autre contrat, sans usage ici. La politique reste sans exception.
+    layout: BaseLayout
+
 logging:
   level:
     be.autoservplus: INFO
@@ -329,9 +432,11 @@ logging:
 # publies dans le depot.
 # =====================================================================================
 ---
-# Identité du garage de démonstration, pour le poste de développement, les tests, qui
-# tournent sous dev, et les déploiements de démonstration. C'est sa seule source : un test
-# qui en a besoin la lit d'ici. Une variable GARAGE_* définie l'emporte toujours.
+# Identité du garage de démonstration, Bielle Bleue, garage fictif, pour le poste de
+# développement, les tests, qui tournent sous dev, et les déploiements de démonstration.
+# C'est sa seule source : un test qui en a besoin la lit d'ici. Une variable GARAGE_*
+# définie l'emporte toujours. Le logiciel garde son nom, AutoServ+ : il signe le pied des
+# pages publiques et l'expéditeur des courriels.
 #
 # Le numéro d'entreprise est faux exprès : sa clé modulo 97 vaut 89 là où 49 est
 # attendu, et le numéro de TVA qui en dérive l'est donc aussi. Un numéro fictif qui
@@ -343,9 +448,13 @@ spring:
     activate:
       on-profile: "dev | demo"
 autoservplus:
+  # Bandeau qui dit au visiteur que le garage, les clients et les avis sont fictifs.
+  # Absent sous tout autre profil : faux par défaut.
+  vitrine:
+    mention-demonstration: true
   garage:
-    nom-commercial: ${GARAGE_NOM_COMMERCIAL:Garage Démo}
-    raison-sociale: ${GARAGE_RAISON_SOCIALE:Garage de démonstration}
+    nom-commercial: ${GARAGE_NOM_COMMERCIAL:Bielle Bleue}
+    raison-sociale: ${GARAGE_RAISON_SOCIALE:Bielle Bleue}
     forme-juridique: ${GARAGE_FORME_JURIDIQUE:SRL}
     rue: ${GARAGE_RUE:Rue de l'Atelier}
     numero-rue: ${GARAGE_NUMERO_RUE:12}
@@ -357,7 +466,7 @@ autoservplus:
     numero-tva: ${GARAGE_TVA:BE0123456789}
     iban: ${GARAGE_IBAN:BE68 5390 0754 7034}
     telephone: ${GARAGE_TELEPHONE:+32 2 000 00 00}
-    courriel: ${GARAGE_COURRIEL:garage@demo.test}
+    courriel: ${GARAGE_COURRIEL:atelier@bielle-bleue.test}
     # Siège de démonstration à Bruxelles : les deux langues, le français par défaut.
     langues-documents: ${GARAGE_LANGUES_DOCUMENTS:fr,nl}
     nl:
@@ -381,6 +490,18 @@ spring:
     # inferieur, que Flyway classerait « ignored » et refuserait a la validation sur une
     # base de demonstration persistante. Sous ce seul profil, elle s applique apres coup.
     out-of-order: true
+# Hébergeur de la démonstration en ligne (rapport écrit, section 5.11). Dénomination et
+# adresse publiées par l'addendum de traitement des données de Railway
+# (https://railway.com/legal/dpa, annexe B), lu le 2026-12-01.
+autoservplus:
+  plateforme:
+    hebergeur:
+      nom: ${HEBERGEUR_NOM:Railway Corporation}
+      adresse: ${HEBERGEUR_ADRESSE:548 Market St PMB 68956, San Francisco, CA 94104, États-Unis}
+      site: ${HEBERGEUR_SITE:https://railway.com}
+      # Railway Corporation est établie aux États-Unis et certifiée au cadre de protection
+      # des données UE-États-Unis (dataprivacyframework.gov/list, consultée le 2026-12-10).
+      hors-union: ${HEBERGEUR_HORS_UNION:true}
 ---
 # Cache des ressources statiques, sous prod seulement. Sans réglage, la chaîne de sécurité
 # pose « no-store » sur toute réponse : la feuille de style, les scripts et les notices de

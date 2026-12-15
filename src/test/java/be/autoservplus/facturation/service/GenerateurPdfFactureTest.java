@@ -12,18 +12,19 @@ import org.springframework.context.support.ResourceBundleMessageSource;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Contenu du PDF, lu dans le PDF lui-meme : chaque mention obligatoire d une
- * facture belge doit s y retrouver.
+ * Contenu du PDF, lu dans le PDF lui-même : chaque mention obligatoire d'une
+ * facture belge doit s'y retrouver.
  *
- * <p>Le {@code MessageSource} est le vrai, charge des fichiers {@code i18n} livres :
- * un bouchon rendrait le test aveugle a une cle manquante, qui est precisement
- * l erreur la plus probable sur un document multilingue.</p>
+ * <p>Le {@code MessageSource} est le vrai, chargé des fichiers {@code i18n} livrés :
+ * un bouchon rendrait le test aveugle à une clé manquante, qui est précisément
+ * l'erreur la plus probable sur un document multilingue.</p>
  */
 @DisplayName("GenerateurPdfFacture")
 class GenerateurPdfFactureTest {
@@ -57,13 +58,13 @@ class GenerateurPdfFactureTest {
                 "1050", "Ixelles", "Belgique");
     }
 
-    /** Facture a taux mixtes 6 % / 21 %, le cas ou la ventilation devient obligatoire. */
+    /** Facture à taux mixtes 6 % / 21 %, le cas où la ventilation devient obligatoire. */
     private static DocumentFacture factureMultiTaux(Locale locale) {
         List<DocumentFacture.LigneFacture> lignes = List.of(
                 new DocumentFacture.LigneFacture("Plaquettes de frein avant", 1,
-                        new BigDecimal("100.00"), new BigDecimal("21.00"), new BigDecimal("121.00")),
+                        new BigDecimal("100.00"), new BigDecimal("21.00"), new BigDecimal("121.00"), null),
                 new DocumentFacture.LigneFacture("Recyclage huile usagee", 1,
-                        new BigDecimal("50.00"), new BigDecimal("6.00"), new BigDecimal("53.00")));
+                        new BigDecimal("50.00"), new BigDecimal("6.00"), new BigDecimal("53.00"), null));
         VentilationTva ventilation = new VentilationTva(List.of(
                 new VentilationTva.TrancheTva(new BigDecimal("6"),
                         new BigDecimal("50.00"), new BigDecimal("3.00")),
@@ -77,9 +78,9 @@ class GenerateurPdfFactureTest {
     }
 
     /**
-     * Texte du PDF, blancs normalises : une cellule etroite renvoie son libelle a la
-     * ligne (« Maatstaf van / heffing »), ce qui n est pas un defaut du document mais
-     * casserait des assertions litterales.
+     * Texte du PDF, blancs normalisés : une cellule étroite renvoie son libellé à la
+     * ligne (« Maatstaf van / heffing »), ce qui n'est pas un défaut du document mais
+     * casserait des assertions littérales.
      */
     private static String texteDu(byte[] pdf) throws IOException {
         PdfReader lecteur = new PdfReader(pdf);
@@ -102,6 +103,26 @@ class GenerateurPdfFactureTest {
 
         assertThat(texte).contains("Facture", "2026-0042", "CMD-2026-0107");
         assertThat(texte).contains("22 août 2026");
+    }
+
+    @Test
+    @DisplayName("au nom du garage, AutoServ+ au bas de la page, milliers séparés par l'espace fine en Inter")
+    void nomDuGarageEtMilliers() throws Exception {
+        DocumentFacture facture = new DocumentFacture("2026-0043", Instant.parse("2026-08-22T14:30:00Z"),
+                "CMD-2026-0108", Instant.parse("2026-08-22T14:28:00Z"), marie(),
+                List.of(new DocumentFacture.LigneFacture("Distribution complète", 1, new BigDecimal("1000.00"),
+                        new BigDecimal("21.00"), new BigDecimal("1210.00"), null)),
+                new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("1000.00"), new BigDecimal("210.00")))),
+                new BigDecimal("1000.00"), new BigDecimal("210.00"), new BigDecimal("1210.00"), Locale.FRENCH);
+
+        String texte = texteDu(generateur.engendrer(facture));
+
+        assertThat(texte).contains("Garage de démonstration")
+                .contains("Propulsé par AutoServ+")
+                // Helvetica n'a pas l'espace fine insécable que Java place entre les milliers.
+                // L'extracteur de texte ajoute une espace autour de chaque espace spéciale.
+                .satisfies(t -> assertThat(t.replace(" ", "")).contains("1\u202F210,00\u00A0€"));
     }
 
     @Test
@@ -143,13 +164,42 @@ class GenerateurPdfFactureTest {
                 .doesNotContain("@");
     }
 
-    @Test
-    @DisplayName("detaille chaque ligne : description, quantite, prix unitaire, taux")
-    void detailDesLignes() throws Exception {
-        String texte = texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)));
+    /**
+     * Lignes à quantité plusieurs et à prix unitaire distinct de toute base et de tout total :
+     * une colonne absente ou permutée ne retrouve pas sa valeur ailleurs sur la page.
+     */
+    private static DocumentFacture factureAQuantites(Locale locale) {
+        List<DocumentFacture.LigneFacture> lignes = List.of(
+                new DocumentFacture.LigneFacture("Plaquettes de frein avant", 3,
+                        new BigDecimal("41.30"), new BigDecimal("21.00"), new BigDecimal("149.91"), null),
+                new DocumentFacture.LigneFacture("Liquide de frein DOT 4", 2,
+                        new BigDecimal("7.45"), new BigDecimal("6.00"), new BigDecimal("15.80"), null));
+        VentilationTva ventilation = new VentilationTva(List.of(
+                new VentilationTva.TrancheTva(new BigDecimal("6"),
+                        new BigDecimal("14.91"), new BigDecimal("0.89")),
+                new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("123.89"), new BigDecimal("26.02"))));
+        return new DocumentFacture("2026-0045", Instant.parse("2026-08-22T14:30:00Z"),
+                "CMD-2026-0110", Instant.parse("2026-08-22T14:28:00Z"),
+                marie(), lignes, ventilation,
+                new BigDecimal("138.80"), new BigDecimal("26.91"), new BigDecimal("165.71"),
+                locale);
+    }
 
-        assertThat(texte).contains("Plaquettes de frein avant", "Recyclage huile usagee");
-        assertThat(texte).contains("21 %", "6 %");
+    @Test
+    @DisplayName("détaille chaque ligne : description, quantité, prix unitaire, taux et total, dans cet ordre")
+    void detailDesLignes() throws Exception {
+        // L'extracteur colle les cellules d'une ligne sans séparateur, et le format monétaire
+        // place une espace insécable avant l'euro : seule compte la suite des cinq colonnes.
+        // Les valeurs de la fixture n'apparaissent qu'une fois, aucun autre découpage ne
+        // redonne la même suite.
+        String texte = texteDu(generateur.engendrer(factureAQuantites(Locale.FRENCH)))
+                .replace('\u00A0', ' ').replace('\u202F', ' ');
+
+        assertThat(texte).containsPattern(
+                "Plaquettes de frein avant\\s*3\\s*41,30\\s*€\\s*21 %\\s*149,91\\s*€");
+        assertThat(texte).containsPattern(
+                "Liquide de frein DOT 4\\s*2\\s*7,45\\s*€\\s*6 %\\s*15,80\\s*€");
     }
 
     @Test
@@ -158,7 +208,7 @@ class GenerateurPdfFactureTest {
         String texte = texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)));
 
         // Ventilation : base imposable et TVA de chaque taux, mention obligatoire
-        // des qu une facture melange plusieurs taux.
+        // dès qu'une facture mélange plusieurs taux.
         assertThat(texte).contains("Base imposable");
         assertThat(texte).contains("50,00", "3,00", "100,00", "21,00");
         // Totaux : HTVA, TVA, TVAC.
@@ -208,7 +258,7 @@ class GenerateurPdfFactureTest {
                 new DocumentFacture.ClientFacture("Jean Sansadresse", null, null, null, null,
                         "Belgique"),
                 List.of(new DocumentFacture.LigneFacture("Ampoule H7", 2,
-                        new BigDecimal("9.90"), new BigDecimal("21.00"), new BigDecimal("23.96"))),
+                        new BigDecimal("9.90"), new BigDecimal("21.00"), new BigDecimal("23.96"), null)),
                 new VentilationTva(List.of(new VentilationTva.TrancheTva(
                         new BigDecimal("21"), new BigDecimal("19.80"), new BigDecimal("4.16")))),
                 new BigDecimal("19.80"), new BigDecimal("4.16"), new BigDecimal("23.96"),
@@ -225,11 +275,11 @@ class GenerateurPdfFactureTest {
         DocumentFacture atelier = new DocumentFacture("2026-0050", Instant.parse("2026-11-24T15:00:00Z"),
                 null, null, marie(),
                 List.of(new DocumentFacture.LigneFacture("Main-d'œuvre (heure)", "1,5 h",
-                        new BigDecimal("65.00"), new BigDecimal("21.00"), new BigDecimal("117.98"))),
+                        new BigDecimal("65.00"), new BigDecimal("21.00"), new BigDecimal("117.98"), null)),
                 new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
                         new BigDecimal("97.50"), new BigDecimal("20.48")))),
                 new BigDecimal("97.50"), new BigDecimal("20.48"), new BigDecimal("117.98"),
-                Locale.FRENCH, "INT-2026-0012", java.time.LocalDate.of(2026, 11, 24),
+                Locale.FRENCH, "INT-2026-0012", LocalDate.of(2026, 11, 24),
                 "2026-0042", Instant.parse("2026-10-02T10:00:00Z"));
 
         String texte = texteDu(generateur.engendrer(atelier));
@@ -238,5 +288,95 @@ class GenerateurPdfFactureTest {
         assertThat(texte).contains("À régler à l'atelier. Échéance : 24 novembre 2026.");
         assertThat(texte).contains("Complète la facture 2026-0042 du 02/10/2026.");
         assertThat(texte).doesNotContain("Facture acquittée", "Commande :");
+    }
+
+    private static DocumentFacture deuxVidanges(Locale langue) {
+        return new DocumentFacture("2026-0044", Instant.parse("2026-08-22T14:30:00Z"), "CMD-2026-0109",
+                Instant.parse("2026-08-22T14:28:00Z"), marie(),
+                List.of(new DocumentFacture.LigneFacture("Vidange", 1, new BigDecimal("80.00"),
+                                new BigDecimal("21.00"), new BigDecimal("96.80"), null,
+                                new DocumentFacture.VehiculeDeLaLigne("1-ABC-123", "WVWZZZ1KZAW000001")),
+                        new DocumentFacture.LigneFacture("Vidange", 1, new BigDecimal("80.00"),
+                                new BigDecimal("21.00"), new BigDecimal("96.80"), null,
+                                new DocumentFacture.VehiculeDeLaLigne("1-ABC-124", null))),
+                new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("160.00"), new BigDecimal("33.60")))),
+                new BigDecimal("160.00"), new BigDecimal("33.60"), new BigDecimal("193.60"), langue);
+    }
+
+    @Test
+    @DisplayName("prestation commandée : la ligne nomme son véhicule, avec le châssis quand il est connu")
+    void vehiculeSousLaLigne() throws IOException {
+        String texte = texteDu(generateur.engendrer(deuxVidanges(Locale.FRENCH)));
+
+        assertThat(texte)
+                .contains("Véhicule : 1-ABC-123, châssis WVWZZZ1KZAW000001")
+                .contains("Véhicule : 1-ABC-124")
+                .doesNotContain("1-ABC-124, châssis");
+    }
+
+    @Test
+    @DisplayName("le véhicule de la ligne se rédige dans la langue de la facture")
+    void vehiculeSousLaLigneEnNeerlandais() throws IOException {
+        assertThat(texteDu(generateur.engendrer(deuxVidanges(Locale.forLanguageTag("nl")))))
+                .contains("Voertuig: 1-ABC-123, chassisnummer WVWZZZ1KZAW000001")
+                .contains("Voertuig: 1-ABC-124");
+    }
+
+    @Test
+    @DisplayName("une pièce commandée ne nomme aucun véhicule")
+    void pieceSansVehicule() throws Exception {
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH)))).doesNotContain("Véhicule :");
+    }
+
+    private static DocumentFacture atelierAvecVehicule(Locale langue, DocumentFacture.VehiculeDuDocument vehicule) {
+        return new DocumentFacture("2026-0051", Instant.parse("2026-11-24T15:00:00Z"), null, null, marie(),
+                List.of(new DocumentFacture.LigneFacture("Main-d'œuvre (heure)", "1,5 h",
+                        new BigDecimal("65.00"), new BigDecimal("21.00"), new BigDecimal("117.98"), null)),
+                new VentilationTva(List.of(new VentilationTva.TrancheTva(new BigDecimal("21"),
+                        new BigDecimal("97.50"), new BigDecimal("20.48")))),
+                new BigDecimal("97.50"), new BigDecimal("20.48"), new BigDecimal("117.98"),
+                langue, "INT-2026-0013", LocalDate.of(2026, 11, 24), null, null, vehicule);
+    }
+
+    @Test
+    @DisplayName("facture d'atelier : plaque, numéro de châssis et kilométrage relevé du véhicule")
+    void vehiculeDeLaFactureDAtelier() throws IOException {
+        String texte = texteDu(generateur.engendrer(atelierAvecVehicule(Locale.FRENCH,
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", "WVWZZZ1KZAW000001", 123_456))));
+
+        assertThat(texte)
+                .contains("Véhicule", "Plaque : 1-ABC-123", "Numéro de châssis : WVWZZZ1KZAW000001");
+        // L'extracteur de texte ajoute une espace autour de l'espace fine des milliers.
+        assertThat(texte.replace(" ", "")).contains("Kilométragerelevé:123\u202F456km");
+    }
+
+    @Test
+    @DisplayName("le véhicule de la facture d'atelier se rédige dans la langue du document")
+    void vehiculeDeLaFactureDAtelierEnNeerlandais() throws IOException {
+        assertThat(texteDu(generateur.engendrer(atelierAvecVehicule(Locale.forLanguageTag("nl"),
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", "WVWZZZ1KZAW000001", 987)))))
+                .contains("Nummerplaat: 1-ABC-123", "Chassisnummer: WVWZZZ1KZAW000001",
+                        "Afgelezen kilometerstand: 987 km");
+    }
+
+    @Test
+    @DisplayName("facture d'atelier d'avant le relevé : la plaque seule, sans ligne vide pour le reste")
+    void vehiculeSansChassisNiKilometrage() throws IOException {
+        String texte = texteDu(generateur.engendrer(atelierAvecVehicule(Locale.FRENCH,
+                new DocumentFacture.VehiculeDuDocument("1-ABC-123", null, null))));
+
+        assertThat(texte).contains("Plaque : 1-ABC-123").doesNotContain("Numéro de châssis", "Kilométrage relevé");
+    }
+
+    @Test
+    @DisplayName("le pays du client, saisi en français, s'imprime dans la langue de la facture")
+    void paysDuClientDansLaLangueDuDocument() throws Exception {
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.forLanguageTag("nl")))))
+                .contains("1050 Ixelles België");
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.ENGLISH))))
+                .contains("1050 Ixelles Belgium");
+        assertThat(texteDu(generateur.engendrer(factureMultiTaux(Locale.FRENCH))))
+                .contains("1050 Ixelles Belgique");
     }
 }

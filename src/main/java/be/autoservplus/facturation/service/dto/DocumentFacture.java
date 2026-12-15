@@ -34,14 +34,26 @@ public record DocumentFacture(
         String numeroIntervention,
         LocalDate echeance,
         String factureCompletee,
-        Instant dateFactureCompletee) {
+        Instant dateFactureCompletee,
+        VehiculeDuDocument vehicule) {
+
+    /** Facture d'atelier d'avant V89_2 dont le véhicule n'a pas pu être repris : aucun n'est imprimé. */
+    public DocumentFacture(String numero, Instant dateEmission, String numeroCommande, Instant datePaiement,
+                           ClientFacture client, List<LigneFacture> lignes, VentilationTva ventilation,
+                           BigDecimal totalHtva, BigDecimal totalTva, BigDecimal totalTvac, Locale locale,
+                           String numeroIntervention, LocalDate echeance, String factureCompletee,
+                           Instant dateFactureCompletee) {
+        this(numero, dateEmission, numeroCommande, datePaiement, client, lignes, ventilation, totalHtva,
+                totalTva, totalTvac, locale, numeroIntervention, echeance, factureCompletee,
+                dateFactureCompletee, null);
+    }
 
     /** Facture d'une commande payée : ni intervention, ni échéance, ni facture complétée. */
     public DocumentFacture(String numero, Instant dateEmission, String numeroCommande, Instant datePaiement,
                            ClientFacture client, List<LigneFacture> lignes, VentilationTva ventilation,
                            BigDecimal totalHtva, BigDecimal totalTva, BigDecimal totalTvac, Locale locale) {
         this(numero, dateEmission, numeroCommande, datePaiement, client, lignes, ventilation, totalHtva,
-                totalTva, totalTvac, locale, null, null, null, null);
+                totalTva, totalTvac, locale, null, null, null, null, null);
     }
 
     /** Facture d'atelier : à régler à l'atelier avant son échéance, rien n'est encore payé. */
@@ -85,20 +97,60 @@ public record DocumentFacture(
      * imposable n'existe que par taux, à la ventilation.
      */
     /**
-     * @param quantite rédigée dans la langue du document : « 2 » pour une pièce ou un
-     *                 forfait, « 1,5 h » pour des heures de main-d'œuvre
+     * @param quantite      rédigée dans la langue du document : « 2 » pour une pièce ou un
+     *                      forfait, « 1,5 h » pour des heures de main-d'œuvre
+     * @param mentionPieces clé de la mention du choix des pièces, traduite dans la langue du
+     *                      document à l'impression, {@code null} sans choix proposé
+     * @param vehicule      véhicule de la prestation, figé sur la ligne à la conclusion de la
+     *                      commande, {@code null} pour une pièce et pour une ligne d'atelier,
+     *                      dont le véhicule est celui du document
      */
     public record LigneFacture(
             String libelle,
             String quantite,
             BigDecimal prixUnitaireHtva,
             BigDecimal tauxTva,
-            BigDecimal totalTvac) {
+            BigDecimal totalTvac,
+            String mentionPieces,
+            VehiculeDeLaLigne vehicule) {
+
+        /** Ligne d'atelier, à la quantité déjà rédigée. */
+        public LigneFacture(String libelle, String quantite, BigDecimal prixUnitaireHtva, BigDecimal tauxTva,
+                            BigDecimal totalTvac, String mentionPieces) {
+            this(libelle, quantite, prixUnitaireHtva, tauxTva, totalTvac, mentionPieces, null);
+        }
 
         /** Ligne à quantité entière, celle d'une commande. */
         public LigneFacture(String libelle, int quantite, BigDecimal prixUnitaireHtva, BigDecimal tauxTva,
-                            BigDecimal totalTvac) {
-            this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac);
+                            BigDecimal totalTvac, String mentionPieces) {
+            this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac, mentionPieces, null);
         }
+
+        /** Ligne de prestation d'une commande, avec le véhicule qu'elle désigne. */
+        public LigneFacture(String libelle, int quantite, BigDecimal prixUnitaireHtva, BigDecimal tauxTva,
+                            BigDecimal totalTvac, String mentionPieces, VehiculeDeLaLigne vehicule) {
+            this(libelle, String.valueOf(quantite), prixUnitaireHtva, tauxTva, totalTvac, mentionPieces,
+                    vehicule);
+        }
+    }
+
+    /**
+     * Véhicule d'une facture d'atelier, figé à l'émission (arrêté royal du 30 septembre 2004,
+     * art. 1). La note de crédit qui annule la facture le reprend tel quel.
+     *
+     * @param plaque      plaque d'immatriculation
+     * @param chassis     numéro de châssis, {@code null} sur une facture d'avant V89_2
+     * @param kilometrage kilométrage relevé à la clôture, {@code null} sur une facture d'avant V89_2
+     */
+    public record VehiculeDuDocument(String plaque, String chassis, Integer kilometrage) {
+    }
+
+    /**
+     * Véhicule d'une prestation commandée, tel qu'il s'imprime sous son libellé.
+     *
+     * @param plaque  plaque d'immatriculation
+     * @param chassis numéro de châssis, ou {@code null} s'il n'était pas connu à la commande
+     */
+    public record VehiculeDeLaLigne(String plaque, String chassis) {
     }
 }

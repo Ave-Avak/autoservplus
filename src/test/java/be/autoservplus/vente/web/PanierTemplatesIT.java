@@ -36,10 +36,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rendu des ecrans du panier (F13) contre le contexte Spring complet : detail
- * HTVA / TVA / TVAC (RM-30), formulaire d ajout depuis la fiche piece, compteur
- * d en-tete, CSRF et protection d acces. Les requetes fixent la locale francaise :
- * les libelles passent par le MessageSource et MockMvc est anglophone par defaut.
+ * Rendu des écrans du panier (F13) contre le contexte Spring complet : détail
+ * HTVA / TVA / TVAC (RM-30), formulaire d'ajout depuis la fiche pièce, compteur
+ * d'en-tête, CSRF et protection d'accès. Les requêtes fixent la locale française :
+ * les libellés passent par le MessageSource et MockMvc est anglophone par défaut.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -89,7 +89,7 @@ class PanierTemplatesIT extends SocleIntegration {
         mvc.perform(get("/panier").locale(Locale.FRENCH))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Mon panier")))
-                .andExpect(content().string(containsString("Prix unitaire TVAC")))
+                .andExpect(content().string(containsString("Prix unitaire TVA comprise")))
                 // Ligne ampoule : 10,61 l'unité, 31,83 les trois.
                 .andExpect(content().string(containsString("10,61")))
                 .andExpect(content().string(containsString("31,83")))
@@ -107,9 +107,9 @@ class PanierTemplatesIT extends SocleIntegration {
                 .andExpect(content().string(containsString("1,80")))
                 .andExpect(content().string(containsString("TVA 21 %")))
                 .andExpect(content().string(containsString("8,40")))
-                .andExpect(content().string(containsString("Total TVAC")))
+                .andExpect(content().string(containsString("Total TVA comprise")))
                 .andExpect(content().string(containsString("80,21")))
-                // Compteur d en-tete : 5 articles.
+                // Compteur d'en-tête : 5 articles.
                 .andExpect(content().string(containsString("Panier (5)")));
     }
 

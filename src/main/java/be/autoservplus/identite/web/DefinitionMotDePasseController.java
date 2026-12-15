@@ -19,23 +19,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Definition du premier mot de passe d un administrateur cree au back-office, depuis le
- * lien recu par courriel.
+ * Définition du premier mot de passe d'un administrateur créé au back-office, depuis le
+ * lien reçu par courriel.
  *
- * <p><b>Le GET ne consomme rien.</b> Il verifie le jeton et le place en champ cache.
+ * <p><b>Le GET ne consomme rien.</b> Il vérifie le jeton et le place en champ caché.
  * Seul le POST le consomme. Les messageries et antivirus suivent les liens pour les
- * analyser : un jeton consomme a l ouverture serait brule avant que le titulaire n ait
+ * analyser : un jeton consommé à l'ouverture serait brûlé avant que le titulaire n'ait
  * clique.</p>
  *
- * <p><b>{@code Referrer-Policy: no-referrer} sur cette route seulement.</b> L adresse de
- * la page porte le jeton. La politique globale ({@code same-origin}) n envoie deja rien
- * a un tiers, mais transmettrait l URL complete aux requetes vers le site lui-meme, donc
- * a ses journaux d acces. Le gestionnaire d en-tetes de Spring Security n ecrit pas un
- * en-tete deja pose, ce qui rend la surcharge possible sans toucher a la configuration
+ * <p><b>{@code Referrer-Policy: no-referrer} sur cette route seulement.</b> L'adresse de
+ * la page porte le jeton. La politique globale ({@code same-origin}) n'envoie déjà rien
+ * à un tiers, mais transmettrait l'URL complète aux requêtes vers le site lui-même, donc
+ * à ses journaux d'accès. Le gestionnaire d'en-têtes de Spring Security n'écrit pas un
+ * en-tête déjà posé, ce qui rend la surcharge possible sans toucher à la configuration
  * globale.</p>
  *
- * <p>L ecran est celui du changement impose : dans les deux cas, le titulaire remplace un
- * secret qu il n a pas choisi.</p>
+ * <p>L'écran est celui du changement impose : dans les deux cas, le titulaire remplace un
+ * secret qu'il n'a pas choisi.</p>
  */
 @Controller
 @RequestMapping("/compte/definition")

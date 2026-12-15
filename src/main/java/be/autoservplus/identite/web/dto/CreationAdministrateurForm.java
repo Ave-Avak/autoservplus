@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Creation d un administrateur par le super-administrateur. Aucun champ de mot de passe,
- * et c est le point : le titulaire choisira le sien depuis le lien qu il recevra.
+ * Création d'un administrateur par le super-administrateur. Aucun champ de mot de passe,
+ * et c'est le point : le titulaire choisira le sien depuis le lien qu'il recevra.
  */
 public class CreationAdministrateurForm {
 
