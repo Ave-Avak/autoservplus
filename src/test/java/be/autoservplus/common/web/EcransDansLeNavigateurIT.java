@@ -48,6 +48,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.SelectOption;
 import com.microsoft.playwright.options.WaitForSelectorState;
@@ -142,6 +143,10 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
 
     /** Largeur à laquelle la recette du lot de navigation avait mesuré 916 px de page pour un administrateur. */
     private static final int LARGEUR_DU_DEFAUT_CONSTATE = 657;
+
+    /** Cas de la mesure des heures de l'accueil : Inter refusée, puis texte agrandi. */
+    private static final String SANS_INTER = "police de secours";
+    private static final String TEXTE_DOUBLE = "texte à 200 %";
 
     private static final String MOT_DE_PASSE = "phrase de passe des tests du navigateur";
     private static final byte[] SECRET_TOTP = "secret de vingt octs".getBytes(StandardCharsets.US_ASCII);
@@ -1095,22 +1100,56 @@ class EcransDansLeNavigateurIT extends SocleIntegration {
                 Stream.of(ETROIT, LARGE).map(largeur -> Arguments.of(langue, largeur)));
     }
 
-    /** À 320 px, les heures d'un jour ne laissent aucune heure seule sur sa ligne. */
-    @Test
-    @DisplayName("créneaux de l'accueil à 320 px : aucune heure seule sur sa ligne")
-    void heuresSansOrphelin() {
-        navigateur.parcourir("heures-orphelines", ETROIT, null, contexte -> {
+    /**
+     * Les heures d'un jour se rangent en lignes égales : quatre sur une ligne, deux plus
+     * deux, ou une par ligne quand deux ne tiennent pas (texte à 200 % à 320 px), jamais
+     * trois plus une, et sans sortir de la carte. Sous Linux, Inter arrondie au pixel
+     * faisait passer la quatrième heure seule à la ligne à 320 px. La mesure attend les
+     * polices, puis se refait sans Inter (police de secours) et avec le texte à 200 %
+     * (WCAG 1.4.4).
+     */
+    @ParameterizedTest(name = "{0} à {1} px")
+    @MethodSource("policesEtLargeursDesHeures")
+    @DisplayName("créneaux de l'accueil : aucune heure seule sur sa ligne")
+    void heuresSansOrphelin(String cas, int largeur) {
+        navigateur.parcourir("heures-orphelines-" + cas + "-" + largeur, largeur, null, contexte -> {
+            if (SANS_INTER.equals(cas)) {
+                contexte.route("**/*.woff2", Route::abort);
+            }
             Page page = contexte.newPage();
             page.navigate("/");
+            if (TEXTE_DOUBLE.equals(cas)) {
+                // Par le CSSOM : la politique de sécurité du site (style-src 'self') refuse une
+                // balise de style ajoutée à la page.
+                page.evaluate("() => document.documentElement.style.setProperty('font-size', '200%', 'important')");
+            }
             @SuppressWarnings("unchecked")
-            List<Number> derniereLigne = (List<Number>) page.evaluate("""
-                    () => [...document.querySelectorAll('.carte-creneaux__heures')].map(jour => {
-                        const hauts = [...jour.children].map(h => Math.round(h.getBoundingClientRect().top));
-                        const bas = Math.max(...hauts);
-                        return hauts.length === 1 ? 2 : hauts.filter(h => h === bas).length; })""");
-            assertThat(derniereLigne).isNotEmpty().allSatisfy(nombre ->
-                    assertThat(nombre.intValue()).as("heures sur la dernière ligne").isGreaterThanOrEqualTo(2));
+            List<Map<String, Object>> jours = (List<Map<String, Object>>) page.evaluate("""
+                    async () => {
+                        await document.fonts.ready;
+                        return [...document.querySelectorAll('.carte-creneaux__heures')].map(jour => {
+                            const hauts = [...jour.children].map(h => Math.round(h.getBoundingClientRect().top));
+                            const carte = jour.closest('.carte-creneaux').getBoundingClientRect();
+                            const droite = Math.max(...[...jour.children].map(h => h.getBoundingClientRect().right));
+                            return {
+                                lignes: [...new Set(hauts)].map(haut => hauts.filter(h => h === haut).length),
+                                dansLaCarte: droite <= carte.right
+                            };
+                        });
+                    }""");
+            assertThat(jours).isNotEmpty().allSatisfy(jour -> {
+                List<?> lignes = (List<?>) jour.get("lignes");
+                assertThat(lignes.stream().map(n -> ((Number) n).intValue()).distinct().count())
+                        .as("heures par ligne %s", lignes).isEqualTo(1);
+                assertThat(jour.get("dansLaCarte")).as("heures dans la carte, lignes %s", lignes).isEqualTo(true);
+            });
+            Navigateur.garder(page, "accueil-heures-" + cas);
         });
+    }
+
+    static Stream<Arguments> policesEtLargeursDesHeures() {
+        return Stream.of("Inter", SANS_INTER, TEXTE_DOUBLE).flatMap(cas ->
+                Stream.of(ETROIT, LARGE).map(largeur -> Arguments.of(cas, largeur)));
     }
 
     /**
