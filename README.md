@@ -198,7 +198,7 @@ le profil `demo` écrit les courriels au journal.
 
 La commande exécute les tests unitaires (Surefire, suffixe `Test`), les tests
 d'intégration (Failsafe, suffixe `IT`) et la vérification de couverture. Sur le commit
-`f58a020` de la version 1.1.0, sous Java 21 : 2 242 tests unitaires et 1 579 tests
+`a55e259` de la version 1.1.0, sous Java 21 : 2 243 tests unitaires et 1 593 tests
 d'intégration, sans échec, et 94 % des instructions couvertes pour un seuil de JaCoCo
 de 60 %.
 
