@@ -37,7 +37,9 @@ $bordure-douce: tint-color($marine, 78%);
   gap: .75rem;
 }
 
+// Conteneur des requêtes qui disposent les heures (.carte-creneaux__heures).
 .carte-creneaux {
+  container: creneaux / inline-size;
   padding: 1.5rem;
   background: $white;
   border: 1px solid $bordure-douce;
@@ -77,9 +79,16 @@ $bordure-douce: tint-color($marine, 78%);
 // Chaque heure est un lien souligné vers le formulaire de rendez-vous, l'heure cochée. Pas
 // de pastille qui imite un bouton : le membre confirme encore l'heure au formulaire, le
 // lien ne réserve rien (NN/g, signifiants). 24 px de haut au moins (WCAG 2.5.8).
+//
+// Une, deux ou quatre colonnes selon la largeur de la carte, jamais un retour à la ligne
+// libre. Avec flex-wrap, quatre heures tenaient à 3 px près dans la carte à 320 px : Inter
+// arrondie au pixel sous Linux, une police de secours ou un texte agrandi laissaient une
+// heure seule sur la dernière ligne. Les seuils comptent 3,5em par heure, au-dessus des
+// largeurs mesurées (Inter 2,86em sous Windows et 3em sous Linux, Arial 2,56em). En em de
+// la carte, ils suivent la taille du texte.
 .carte-creneaux__heures {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content;
   gap: .25rem 1.25rem;
   margin: 0;
   padding: 0;
@@ -90,6 +99,29 @@ $bordure-douce: tint-color($marine, 78%);
     display: inline-block;
     min-height: 1.5rem;
     padding-block: .125rem;
+  }
+}
+
+// Un jour qui n'a que trois heures libres les met sur une ligne, ou une par ligne, jamais
+// deux plus une.
+$heures-autres: ".carte-creneaux__heures:not(:has(> :nth-child(3):last-child))";
+$heures-trois: ".carte-creneaux__heures:has(> :nth-child(3):last-child)";
+
+@container creneaux (min-width: 8.25em) {
+  #{$heures-autres} {
+    grid-template-columns: repeat(2, max-content);
+  }
+}
+
+@container creneaux (min-width: 13em) {
+  #{$heures-trois} {
+    grid-template-columns: repeat(3, max-content);
+  }
+}
+
+@container creneaux (min-width: 17.75em) {
+  #{$heures-autres} {
+    grid-template-columns: repeat(4, max-content);
   }
 }
 
