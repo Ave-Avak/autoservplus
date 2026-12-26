@@ -2,6 +2,7 @@ package be.autoservplus.identite.web;
 
 import be.autoservplus.identite.domain.StatutUtilisateur;
 import be.autoservplus.identite.repository.UtilisateurRepository;
+import be.autoservplus.support.AccesDeDemonstration;
 import be.autoservplus.support.SocleIntegration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -49,7 +50,6 @@ class CompteDemonstrationIT extends SocleIntegration {
     @Autowired private DataSource source;
 
     private static final String ADRESSE_DE_LA_GRAINE = "admin@bielle-bleue.test";
-    private static final String MOT_DE_PASSE_DE_LA_GRAINE = "bielle-bleue-atelier-2026";
 
     private String connexion() throws Exception {
         return connexion(ADRESSE, MOT_DE_PASSE_PUBLIE);
@@ -121,7 +121,7 @@ class CompteDemonstrationIT extends SocleIntegration {
         assertThat(connexion()).contains("erreur");
         assertThat(utilisateurs.findByEmail(ADRESSE_DE_LA_GRAINE).orElseThrow().getStatut())
                 .isEqualTo(StatutUtilisateur.ACTIF);
-        assertThat(connexion(ADRESSE_DE_LA_GRAINE, MOT_DE_PASSE_DE_LA_GRAINE))
+        assertThat(connexion(ADRESSE_DE_LA_GRAINE, AccesDeDemonstration.MOT_DE_PASSE_ADMINISTRATEUR))
                 .as("le mot de passe passe, le second facteur reste à franchir")
                 .doesNotContain("erreur");
 

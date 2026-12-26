@@ -3,6 +3,7 @@ package be.autoservplus.identite.web.dto;
 import be.autoservplus.identite.service.MotsDePasseCourants;
 import be.autoservplus.identite.service.PolitiqueMotDePasse;
 import be.autoservplus.identite.service.VerificateurCompromission;
+import be.autoservplus.support.AccesDeDemonstration;
 import jakarta.validation.ConstraintValidatorContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -139,7 +140,7 @@ class ValidateurMotDePasseSolideTest {
         // pour l'évaluateur autant qu'une contradiction.
         for (String motDePasse : new String[]{
                 "atelier-demonstration-2026",
-                "marie-conduit-une-golf-bleue",
+                AccesDeDemonstration.MOT_DE_PASSE_MEMBRE,
                 "MotDePasseSolide2026!"}) {
             assertThat(sansService().isValid(motDePasse, null))
                     .as("Refusé : " + motDePasse)
