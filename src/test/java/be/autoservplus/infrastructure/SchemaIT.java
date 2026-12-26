@@ -191,15 +191,14 @@ class SchemaIT extends SocleIntegration {
     @Test
     @DisplayName("le compte admin de seed est suspendu sur une base migrée sans graine")
     void leCompteAdminDeSeedEstSuspendu() {
-        // V10 insère l'admin et V37 lui pose le mot de passe publié au README. V45 le
+        // V10 insère l'admin et V37 lui pose un mot de passe publié dans le dépôt. V45 le
         // suspend sur toute base, la graine de démonstration V902 le réactive sous demo.
         Utilisateur admin = utilisateurs.findByEmail("admin@autoservplus.be")
                 .orElseThrow(() -> new AssertionError(
                         "Le seed V10 doit insérer un compte admin@autoservplus.be"));
 
         assertThat(admin.getStatut()).isEqualTo(StatutUtilisateur.SUSPENDU);
-        // L'empreinte reste celle du mot de passe publié : c'est elle que V902 cherche,
-        // et c'est elle que le README annonce pour la démonstration.
+        // L'empreinte reste celle du mot de passe publié : c'est elle que V902 cherche.
         assertThat(new BCryptPasswordEncoder(12)
                 .matches("atelier-demonstration-2026", admin.getMotDePasseHache()))
                 .as("Le hash BCrypt du seed doit correspondre au mot de passe documenté")

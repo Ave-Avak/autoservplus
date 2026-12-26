@@ -18,11 +18,11 @@ import java.time.Clock;
  * Sème le second facteur du compte administrateur de démonstration, sous le profil
  * {@code demo} seulement.
  *
- * <p><b>Pourquoi un secret publié, et pas une exemption.</b> Le second facteur est
+ * <p><b>Pourquoi un secret fixé, et pas une exemption.</b> Le second facteur est
  * obligatoire au back-office. L'exempter sous un profil créerait un chemin de connexion
- * qui le contourne, et ce chemin existerait dans le binaire livré. Publier le secret du
- * compte de démonstration est de même nature que publier son mot de passe, ce que le
- * projet fait déjà, et proscrit déjà en production.</p>
+ * qui le contourne, et ce chemin existerait dans le binaire livré. Le secret du compte de
+ * démonstration est de même nature que son mot de passe : fixé par le projet, communiqué
+ * sur demande avec les accès de démonstration, et proscrit en production.</p>
  *
  * <p><b>Pourquoi Java et non SQL.</b> Le secret est chiffré sous la clé maître DU
  * DEPLOIEMENT, qu'une migration ne connaît pas : un chiffré figé en SQL ne se
@@ -37,7 +37,7 @@ import java.time.Clock;
  * changement de {@code MFA_CLE_MAITRE} sans que l'ancienne ait été conservée dans
  * {@code MFA_CLES_PRECEDENTES} : sur un poste de démonstration, l'oubli le plus probable.
  * Le laisser enfermerait l'admin de démonstration hors du back-office, alors que le secret
- * publié au README est le seul qu'il puisse connaître.</p>
+ * de cette classe est le seul qui lui soit communiqué.</p>
  */
 @Component
 @Profile("demo")
@@ -47,7 +47,7 @@ public class SecondFacteurDemonstration implements ApplicationRunner {
 
     static final String ADRESSE_ADMIN_DEMO = "admin@bielle-bleue.test";
 
-    /** Publié au README. À saisir tel quel dans une application d'authentification. */
+    /** Communiqué sur demande. À saisir tel quel dans une application d'authentification. */
     public static final String SECRET_PUBLIE = "IF2XI32TMVZHMK2EMVWW6LKUJ5KFAMRW";
 
     private final UtilisateurRepository utilisateurs;
@@ -102,7 +102,7 @@ public class SecondFacteurDemonstration implements ApplicationRunner {
         admin.commencerEnrolement(chiffre.donnees(), chiffre.version());
         // Pas zéro : tout code courant est accepté dès le premier essai après démarrage.
         admin.confirmerEnrolement(horloge.instant(), 0L);
-        JOURNAL.warn("Second facteur de demonstration seme pour {} (secret publie au README). "
+        JOURNAL.warn("Second facteur de demonstration seme pour {} (secret communique sur demande). "
                 + "Profil a ne jamais deployer.", ADRESSE_ADMIN_DEMO);
     }
 }
