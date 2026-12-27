@@ -12,10 +12,12 @@ import be.autoservplus.avis.service.dto.SyntheseAvis;
 import be.autoservplus.galerie.service.dto.PhotoVue;
 import be.autoservplus.identite.mfa.Base32;
 import be.autoservplus.identite.mfa.Totp;
+import be.autoservplus.identite.service.SecondFacteurDemonstration;
 import be.autoservplus.identite.web.PageArrivee;
 import be.autoservplus.intervention.service.GenerateurNumeroIntervention;
 import be.autoservplus.reservation.service.GenerateurNumeroRdv;
 import be.autoservplus.stockage.service.DimensionsImage;
+import be.autoservplus.support.AccesDeDemonstration;
 import be.autoservplus.support.SocleIntegration;
 import be.autoservplus.vente.service.GenerateurNumeroCommande;
 import org.jsoup.Jsoup;
@@ -120,12 +122,10 @@ class GraineDemonstrationIT extends SocleIntegration {
      */
     private static final String ADMINISTRATEUR_DE_V10 = "admin@autoservplus.be";
 
-    /** Administrateur de la démonstration (V910), publié au README. */
-    private static final String ADMINISTRATEUR_DE_LA_GRAINE = "admin@bielle-bleue.test";
+    /** Administrateur de la démonstration (V910), dont le README donne l'adresse. */
+    private static final String ADMINISTRATEUR_DE_LA_GRAINE = AccesDeDemonstration.ADMINISTRATEUR;
 
-    private static final Pattern LIGNE_DE_COMPTE =
-            Pattern.compile("^\\| [^|]+ \\| `([^`]+)` \\| `([^`]+)` \\|$");
-    private static final Pattern CLE_TOTP = Pattern.compile("^\\| `([A-Z2-7 ]+)` \\| SHA-1");
+    private static final Pattern LIGNE_DE_COMPTE = Pattern.compile("^\\| [^|]+ \\| `([^`]+)` \\|$");
     private static final Pattern EMPREINTE_COUT_12 = Pattern.compile("^\\$2[aby]\\$12\\$.{53}$");
 
     @Autowired private JdbcTemplate jdbc;
@@ -265,18 +265,20 @@ class GraineDemonstrationIT extends SocleIntegration {
 
     @Test
     @Order(7)
-    @DisplayName("chaque compte publié au README se connecte, second facteur compris")
+    @DisplayName("chaque compte nommé au README se connecte, second facteur compris")
     void comptesDuReadmeSeConnectent() throws Exception {
-        List<String> readme = Files.readAllLines(Path.of("README.md"), StandardCharsets.UTF_8);
-        Map<String, String> comptes = comptesPublies(readme);
-        byte[] secret = Base32.decoder(clePubliee(readme).replace(" ", ""));
-        assertThat(comptes).containsKey(ADMINISTRATEUR_DE_LA_GRAINE).doesNotContainKey(ADMINISTRATEUR_DE_V10);
+        List<String> adresses = adressesDuReadme(Files.readAllLines(Path.of("README.md"), StandardCharsets.UTF_8));
+        // Le README ne donne que les adresses : les accès sont communiqués sur demande.
+        Map<String, String> motsDePasse = AccesDeDemonstration.motsDePasseParAdresse();
+        byte[] secret = Base32.decoder(SecondFacteurDemonstration.SECRET_PUBLIE);
+        assertThat(adresses).as("comptes du README, ceux de la graine et eux seuls")
+                .containsExactlyInAnyOrderElementsOf(motsDePasse.keySet());
         assertThat(jdbc.queryForObject("SELECT statut FROM utilisateur WHERE email = ?", String.class,
                 ADMINISTRATEUR_DE_V10)).as("administrateur de V10 suspendu sous la graine").isEqualTo("SUSPENDU");
 
-        for (Map.Entry<String, String> compte : comptes.entrySet()) {
+        for (String adresse : adresses) {
             MvcResult motDePasse = mvc.perform(post("/connexion").with(csrf())
-                            .param("email", compte.getKey()).param("password", compte.getValue()))
+                            .param("email", adresse).param("password", motsDePasse.get(adresse)))
                     .andExpect(status().is3xxRedirection())
                     .andReturn();
             MockHttpSession session = (MockHttpSession) motDePasse.getRequest().getSession(false);
@@ -289,7 +291,7 @@ class GraineDemonstrationIT extends SocleIntegration {
                         .andReturn().getResponse().getRedirectedUrl();
             }
 
-            assertThat(destination).as("arrivée de %s", compte.getKey())
+            assertThat(destination).as("arrivée de %s", adresse)
                     .isIn(PageArrivee.MEMBRE, PageArrivee.BACK_OFFICE);
             mvc.perform(get(destination).session(session)).andExpect(status().isOk());
         }
@@ -506,6 +508,12 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("chaque compteur annuel a une ligne par année émise, au dernier numéro émis")
+    void compteursSurLesDocuments() {
+        regles().compteursSurLesDocuments();
+    }
+
+    @Test
     @DisplayName("sous demo, aucune réponse ne s'indexe : page, refus de la sécurité et PDF portent X-Robots-Tag")
     void aucuneReponseIndexee() throws Exception {
         mvc.perform(get("/"))
@@ -622,11 +630,11 @@ class GraineDemonstrationIT extends SocleIntegration {
         regles().comptesEnVolume();
     }
 
-    private static Map<String, String> comptesPublies(List<String> readme) {
-        Map<String, String> comptes = new LinkedHashMap<>();
+    private static List<String> adressesDuReadme(List<String> readme) {
+        List<String> adresses = new ArrayList<>();
         boolean dansLeTableau = false;
         for (String ligne : readme) {
-            if (ligne.startsWith("| Rôle | Adresse | Mot de passe |")) {
+            if (ligne.startsWith("| Rôle | Adresse |")) {
                 dansLeTableau = true;
                 continue;
             }
@@ -635,17 +643,11 @@ class GraineDemonstrationIT extends SocleIntegration {
             }
             Matcher compte = LIGNE_DE_COMPTE.matcher(ligne);
             if (dansLeTableau && compte.matches()) {
-                comptes.put(compte.group(1), compte.group(2));
+                adresses.add(compte.group(1));
             }
         }
-        assertThat(comptes).as("comptes de démonstration lus dans le README").isNotEmpty();
-        return comptes;
-    }
-
-    private static String clePubliee(List<String> readme) {
-        return readme.stream().map(CLE_TOTP::matcher).filter(Matcher::find)
-                .map(cle -> cle.group(1)).findFirst()
-                .orElseThrow(() -> new AssertionError("clé TOTP absente du README"));
+        assertThat(adresses).as("comptes de démonstration lus dans le README").isNotEmpty();
+        return adresses;
     }
 
     private static Path dossierTemporaire() {

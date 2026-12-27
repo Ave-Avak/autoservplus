@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,6 +44,16 @@ final class ReglesDeLaGraine {
             "creneau_choisi", "date_expiration", "verrouille_jusqu_a", "jeton_expiration",
             "jeton_reinitialisation_expiration", "jeton_definition_expiration", "jeton_changement_expiration",
             "echeance_reponse", "date_effet");
+
+    /** Chaque compteur annuel et le document qu'il numérote. */
+    private static final Map<String, DocumentNumerote> COMPTEURS = Collections.unmodifiableSortedMap(new TreeMap<>(Map.of(
+            "compteur_avoir", DocumentNumerote.parNumero("avoir"),
+            "compteur_commande", DocumentNumerote.parNumero("commande"),
+            "compteur_devis", DocumentNumerote.parNumero("devis"),
+            "compteur_facture", new DocumentNumerote("facture", "exercice", "sequence_annuelle"),
+            "compteur_fil", DocumentNumerote.parNumero("conversation"),
+            "compteur_intervention", DocumentNumerote.parNumero("intervention"),
+            "compteur_rdv", DocumentNumerote.parNumero("rdv"))));
 
     private final JdbcTemplate jdbc;
 
@@ -545,20 +556,54 @@ final class ReglesDeLaGraine {
         incident.put("rdv_service", 1L);
         incident.put("retenue_creneau", 1L);
         incident.forEach((table, ajout) -> lignes.merge(table, ajout, Long::sum));
-        // Un compteur par exercice et par document : l'historique de quinze mois couvre deux ou
-        // trois exercices selon le jour du déploiement, lu dans la base.
-        long exercices = exercicesDeLaGraine();
-        for (String compteur : List.of("compteur_avoir", "compteur_commande", "compteur_devis", "compteur_facture",
-                "compteur_fil", "compteur_intervention", "compteur_rdv")) {
-            lignes.put(compteur, exercices);
-        }
+        // Un compteur naît à la première émission de son document dans l'année. Compter les
+        // années de l'historique écartait la graine jouée en début d'année : quinze mois avant
+        // le 2 janvier 2027 touchent trois années, et la graine n'émet de note de crédit et de devis
+        // que sur deux d'entre elles. Années et derniers numéros : compteursSurLesDocuments.
+        COMPTEURS.forEach((compteur, document) ->
+                lignes.put(compteur, (long) derniersRangsParAnnee(document).size()));
         return Collections.unmodifiableMap(lignes);
     }
 
-    /** Exercices que couvre l'historique de la graine, de quinze mois avant le jour de la base à ce jour. */
-    private long exercicesDeLaGraine() {
-        LocalDate aujourdhui = jdbc.queryForObject("SELECT (now() AT TIME ZONE 'Europe/Brussels')::date", LocalDate.class);
-        return aujourdhui.getYear() - aujourdhui.minusMonths(15).getYear() + 1L;
+    /**
+     * Chaque compteur annuel a une ligne pour chaque année où son document a été émis, et pour
+     * aucune autre, et son dernier numéro est le plus grand rang émis cette année-là.
+     *
+     * <p>Pour que la règle ne passe pas à vide, chaque document couvre au moins une année, et
+     * l'ensemble des documents au moins deux : l'historique de quinze mois en chevauche toujours
+     * deux.</p>
+     */
+    void compteursSurLesDocuments() {
+        Set<Integer> anneesEmises = new TreeSet<>();
+        COMPTEURS.forEach((compteur, document) -> {
+            Map<Integer, Integer> emis = derniersRangsParAnnee(document);
+            Map<Integer, Integer> compte = new TreeMap<>();
+            jdbc.query("SELECT exercice, dernier_numero FROM " + compteur,
+                    (ligne, rang) -> compte.put(ligne.getInt(1), ligne.getInt(2)));
+            assertThat(emis).as("années où %s a été émis", document.table()).isNotEmpty();
+            assertThat(compte).as("%s : une ligne par année émise, au dernier numéro émis", compteur)
+                    .isEqualTo(emis);
+            anneesEmises.addAll(emis.keySet());
+        });
+        assertThat(anneesEmises).as("années couvertes par les documents de la graine").hasSizeGreaterThanOrEqualTo(2);
+    }
+
+    /** Plus grand rang émis, par année, dans la table du document. */
+    private Map<Integer, Integer> derniersRangsParAnnee(DocumentNumerote document) {
+        Map<Integer, Integer> derniers = new TreeMap<>();
+        jdbc.query("SELECT " + document.annee() + ", max(" + document.rang() + ") FROM " + document.table()
+                        + " WHERE " + document.annee() + " IS NOT NULL GROUP BY 1",
+                (ligne, rang) -> derniers.put(ligne.getInt(1), ligne.getInt(2)));
+        return derniers;
+    }
+
+    /** Table d'un document numéroté par année, et l'expression SQL de son année et de son rang. */
+    private record DocumentNumerote(String table, String annee, String rang) {
+
+        /** Numéro {@code PREFIXE-AAAA-NNNN}, celui de tous les documents sauf la facture. */
+        static DocumentNumerote parNumero(String table) {
+            return new DocumentNumerote(table, "split_part(numero, '-', 2)::int", "split_part(numero, '-', 3)::int");
+        }
     }
 
     /**

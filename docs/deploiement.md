@@ -562,7 +562,7 @@ durée de chaque étape.
 
 4. Relire les variables de l'application sans les changer : `SPRING_PROFILES_ACTIVE=demo`,
    Mollie en mode test, `URL_PUBLIQUE`, `MFA_CLE_MAITRE`. Au démarrage, le profil `demo`
-   pose le secret du second facteur publié au README.
+   pose le secret du second facteur de l'administrateur de démonstration.
 
 5. Déployer la nouvelle version, seulement maintenant. Sur Railway, chaque poussée de la
    branche redéploie : poussée avant l'étape 3, elle jouerait les nouvelles migrations sur

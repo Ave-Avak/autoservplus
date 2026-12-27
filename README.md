@@ -70,10 +70,12 @@ déploiement. Ce jeu de données de démonstration (seed data) suppose une base 
 une démonstration se rebascule selon
 [`docs/deploiement.md`](docs/deploiement.md#basculer-une-démonstration-sur-une-nouvelle-version).
 
-| Rôle | Adresse | Mot de passe |
-|---|---|---|
-| Administrateur | `admin@bielle-bleue.test` | `bielle-bleue-atelier-2026` |
-| Membre | `marie.dupont@demo.test` | `marie-conduit-une-golf-bleue` |
+| Rôle | Adresse |
+|---|---|
+| Administrateur | `admin@bielle-bleue.test` |
+| Membre | `marie.dupont@demo.test` |
+
+Accès de démonstration sur demande.
 
 Les données de démonstration sont fictives : garage, clients, véhicules, articles et
 prix. Les adresses de courriel sont en `.test`, un domaine réservé aux essais qui ne
@@ -94,11 +96,10 @@ définition, depuis l'écran des comptes du back-office.
 La vérification en deux étapes est obligatoire au back-office, démonstration comprise.
 Après le mot de passe, l'application demande un code. Ajoutez le compte dans une
 application d'authentification (Google Authenticator, Aegis, 2FAS...) en saisissant à la
-main la clé publiée ci-dessous, puis entrez le code à six chiffres qu'elle affiche.
+main la clé du compte (SHA-1, six chiffres, trente secondes), puis entrez le code à six
+chiffres qu'elle affiche.
 
-| Clé TOTP publiée | Paramètres |
-|---|---|
-| `IF2X I32T MVZH MK2E MVWW 6LKU J5KF AMRW` | SHA-1, six chiffres, trente secondes |
+Accès de démonstration sur demande.
 
 Au démarrage sous le profil `demo`, le secret est posé si l'administrateur n'en a pas,
 ou si celui en place ne se déchiffre plus après un changement de clé maître. Un secret
