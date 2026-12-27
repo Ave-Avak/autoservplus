@@ -8,6 +8,9 @@ du HTML rendu, et l'application est développée, déployée et sécurisée par 
 Décision : toutes les pages, vitrine et back-office compris, sont rendues par le serveur avec Thymeleaf. HTMX
 recharge une partie de page quand il le faut, Bootstrap donne l'apparence. Aucun React, Angular ni équivalent.
 
-Conséquences : les pages fonctionnent sans JavaScript et une seule surface est à sécuriser et à déployer. Le
+Conséquences : une seule surface est à sécuriser et à déployer. Le fonctionnement sans script n'est vérifié
+qu'en trois points (`EcransDansLeNavigateurIT`) : le menu se déplie sur l'accueil et la liste des
+prestations, le champ de mot de passe reste ordinaire, et le panier garde un bouton d'envoi. Les formulaires protégés par Cloudflare Turnstile (inscription, mot de passe
+oublié, nouvel envoi du lien de vérification, connexion après des échecs) demandent JavaScript. Le
 choix se rouvre seulement pour un écran manipulé en continu, comme un planning d'atelier partagé en direct entre
 plusieurs mécaniciens. Un tel composant serait limité à cet écran et branché sur l'API versionnée existante.
