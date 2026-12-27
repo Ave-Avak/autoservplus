@@ -508,6 +508,12 @@ class GraineDemonstrationIT extends SocleIntegration {
     }
 
     @Test
+    @DisplayName("chaque compteur annuel a une ligne par année émise, au dernier numéro émis")
+    void compteursSurLesDocuments() {
+        regles().compteursSurLesDocuments();
+    }
+
+    @Test
     @DisplayName("sous demo, aucune réponse ne s'indexe : page, refus de la sécurité et PDF portent X-Robots-Tag")
     void aucuneReponseIndexee() throws Exception {
         mvc.perform(get("/"))

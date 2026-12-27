@@ -23,14 +23,18 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Le jeu de démonstration joué à six heures de la semaine, sous une horloge de base décalée.
+ * Le jeu de démonstration joué à six heures de la semaine et à deux jours de janvier, sous une
+ * horloge de base décalée.
  *
  * <p>La graine date ses lignes par rapport à {@code now()} au moment où elle est jouée : le
  * dernier moment d'ouverture du garage, le rendez-vous pris dans la journée, la commande payée
  * pendant une fermeture. Joué seulement à l'heure du build, le test ne dit rien d'une bascule
- * faite à une autre heure. Les six instants encadrent la fermeture du samedi à 13:00, là où le
- * calcul du dernier moment d'ouverture change de branche, et comprennent l'heure prévue de la
- * bascule du jury, le samedi à 10:00.</p>
+ * faite à une autre heure. Les six heures de la semaine encadrent la fermeture du samedi à
+ * 13:00, là où le calcul du dernier moment d'ouverture change de branche, et comprennent
+ * l'heure prévue de la bascule du jury, le samedi à 10:00. Le 1er et le 15 janvier, les
+ * prochains à venir, placent le jour de la base juste après un changement d'année : quinze
+ * mois d'historique y touchent trois années, dont une sans aucun document de certains types,
+ * donc sans leur compteur.</p>
  *
  * <p>Un conteneur partage l'horloge du noyau de l'hôte, et ni une fonction SQL ni un fuseau
  * ne déplacent {@code now()}, {@code current_timestamp} et les valeurs par défaut des
@@ -45,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@link ReglesDeLaGraine}, en SQL et sur l'heure de la base. Les pages restent vérifiées
  * par {@code GraineDemonstrationIT}, à l'heure du build.</p>
  */
-@DisplayName("Graine de démonstration jouée à six heures de la semaine, horloge de base décalée (intégration)")
+@DisplayName("Graine de démonstration jouée à huit moments, horloge de base décalée (intégration)")
 class GraineAHeureDecaleeIT {
 
     private static final ZoneId BRUXELLES = ZoneId.of("Europe/Brussels");
@@ -55,7 +59,7 @@ class GraineAHeureDecaleeIT {
 
     static Stream<String> instants() {
         return Stream.of("samedi 10:00", "samedi 12:55", "samedi 13:05", "samedi 14:00", "dimanche 11:00",
-                "lundi 08:30");
+                "lundi 08:30", "1er janvier 10:00", "15 janvier 10:00");
     }
 
     @ParameterizedTest(name = "bascule le {0} (Bruxelles)")
@@ -101,6 +105,7 @@ class GraineAHeureDecaleeIT {
             regles.toutesLesMigrationsSontAppliquees();
             regles.lignesParTable();
             regles.numerosDansLOrdreDesDates();
+            regles.compteursSurLesDocuments();
             regles.heuresDesGestes();
             regles.aucunHorodatageDansLeFutur();
             regles.auditEtCreneauPerdu();
@@ -129,9 +134,19 @@ class GraineAHeureDecaleeIT {
         return DockerImageName.parse(nom).asCompatibleSubstituteFor("postgres");
     }
 
-    /** Prochain jour et heure nommés, à Bruxelles, strictement après {@code maintenant}. */
+    /**
+     * Prochain jour et heure nommés, à Bruxelles, strictement après {@code maintenant} : un jour
+     * de la semaine (« samedi 10:00 ») ou un jour de janvier (« 15 janvier 10:00 »), pris l'année
+     * suivante une fois passé, pour que le décalage de l'horloge reste positif.
+     */
     private static ZonedDateTime prochain(String instant, ZonedDateTime maintenant) {
         String[] parties = instant.split(" ");
+        if (parties.length == 3 && parties[1].equals("janvier")) {
+            int quantieme = Integer.parseInt(parties[0].replace("er", ""));
+            ZonedDateTime vise = maintenant.withMonth(1).withDayOfMonth(quantieme)
+                    .with(LocalTime.parse(parties[2]));
+            return vise.isAfter(maintenant) ? vise : vise.plusYears(1);
+        }
         DayOfWeek jour = switch (parties[0]) {
             case "lundi" -> DayOfWeek.MONDAY;
             case "samedi" -> DayOfWeek.SATURDAY;
